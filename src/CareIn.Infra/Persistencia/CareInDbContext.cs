@@ -1197,6 +1197,9 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 t.HasCheckConstraint("ck_assinaturas_clinica_documento", "documento_cobranca ~ '^([0-9]{11}|[0-9]{14})$'");
                 t.HasCheckConstraint("ck_assinaturas_clinica_periodicidade", TextosPlanos.Periodicidade.Check("periodicidade"));
                 t.HasCheckConstraint("ck_assinaturas_clinica_credito", "credito_centavos >= 0");
+                t.HasCheckConstraint("ck_assinaturas_clinica_proxima_periodicidade",
+                    "proxima_periodicidade is null or " + TextosPlanos.Periodicidade.Check("proxima_periodicidade"));
+                t.HasCheckConstraint("ck_assinaturas_clinica_agendado", "(plano_agendado_id is null) = (plano_agendado_em is null)");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -1220,6 +1223,14 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.CreditoCentavos).HasColumnName("credito_centavos").HasDefaultValue(0);
             e.Property(x => x.ProximaAssinaturaNoGateway).HasColumnName("proxima_assinatura_no_gateway").HasMaxLength(64);
             e.Property(x => x.ProximoValorCentavos).HasColumnName("proximo_valor_centavos");
+            e.Property(x => x.ProximaPeriodicidade).HasColumnName("proxima_periodicidade").HasMaxLength(20)
+                .HasConversion(new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Periodicidade?, string?>(
+                    v => v == null ? null : TextosPlanos.Periodicidade.Texto(v.Value),
+                    t => t == null ? null : TextosPlanos.Periodicidade.DoTexto(t)));
+            e.Property(x => x.PlanoAgendadoId).HasColumnName("plano_agendado_id");
+            e.Property(x => x.PlanoAgendadoEm).HasColumnName("plano_agendado_em");
+            e.HasOne<Plano>().WithMany().HasForeignKey(x => x.PlanoAgendadoId)
+                .HasConstraintName("fk_assinaturas_clinica_plano_agendado").OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => x.AssinaturaNoGateway).IsUnique().HasDatabaseName("uq_assinaturas_clinica_gateway");
             e.HasIndex(x => x.ProximaAssinaturaNoGateway).IsUnique().HasDatabaseName("uq_assinaturas_clinica_proxima");
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");

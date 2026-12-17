@@ -110,4 +110,7 @@ public static class AcoesTrilha
     public const string RenovacaoCancelada = "renovacao_cancelada";
     public const string PeriodicidadeAgendada = "periodicidade_agendada";
     public const string CreditoGerado = "credito_gerado";
+    public const string CreditoAplicado = "credito_aplicado";
+    public const string PlanoAgendado = "plano_agendado";
+    public const string PlanoAgendadoDesfeito = "plano_agendado_desfeito";
 }

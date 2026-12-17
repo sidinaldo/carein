@@ -69,6 +69,9 @@ public interface IGatewayCobranca
     /// <summary>Muda o valor de UMA cobrança já gerada e ainda em aberto (crédito abatido na renovação).</summary>
     Task AlterarValorPagamentoAsync(string idPagamento, int valorCentavos, CancellationToken ct);
 
+    /// <summary>Remove uma cobrança em aberto (a forma de pagamento mudou antes do vencimento dela).</summary>
+    Task RemoverPagamentoAsync(string idPagamento, CancellationToken ct);
+
     Task CancelarAssinaturaAsync(string idAssinatura, CancellationToken ct);
 
     /// <summary>Muda o valor da assinatura (profissional adicional entrou ou saiu), inclusive das

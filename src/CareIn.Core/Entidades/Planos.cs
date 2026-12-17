@@ -155,6 +155,13 @@ public class AssinaturaClinica : IPertenceAClinica
     /// no gateway (com o primeiro vencimento no fim do ano), que vira a principal no primeiro pagamento.</summary>
     public string? ProximaAssinaturaNoGateway { get; set; }
     public int? ProximoValorCentavos { get; set; }
+    /// <summary>Forma da próxima assinatura (mensal quando sai do anual; anual quando sai do mensal).</summary>
+    public Periodicidade? ProximaPeriodicidade { get; set; }
+
+    /// <summary>Downgrade agendado pelo dono: vale no fim do período pago (o anual inteiro, ou o mês),
+    /// na primeira cobrança que o gateway gerar com vencimento a partir de `PlanoAgendadoEm`.</summary>
+    public long? PlanoAgendadoId { get; set; }
+    public DateTime? PlanoAgendadoEm { get; set; }
 
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }

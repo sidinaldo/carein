@@ -253,6 +253,14 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("piloto_ate");
 
+                    b.Property<DateTime?>("PlanoAgendadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("plano_agendado_em");
+
+                    b.Property<long?>("PlanoAgendadoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("plano_agendado_id");
+
                     b.Property<long>("PlanoId")
                         .HasColumnType("bigint")
                         .HasColumnName("plano_id");
@@ -261,6 +269,11 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("proxima_assinatura_no_gateway");
+
+                    b.Property<string>("ProximaPeriodicidade")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("proxima_periodicidade");
 
                     b.Property<int?>("ProximoValorCentavos")
                         .HasColumnType("integer")
@@ -304,11 +317,15 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     b.ToTable("assinaturas_clinica", null, t =>
                         {
+                            t.HasCheckConstraint("ck_assinaturas_clinica_agendado", "(plano_agendado_id is null) = (plano_agendado_em is null)");
+
                             t.HasCheckConstraint("ck_assinaturas_clinica_credito", "credito_centavos >= 0");
 
                             t.HasCheckConstraint("ck_assinaturas_clinica_documento", "documento_cobranca ~ '^([0-9]{11}|[0-9]{14})$'");
 
                             t.HasCheckConstraint("ck_assinaturas_clinica_periodicidade", "periodicidade IN ('mensal', 'anual_12x', 'anual_a_vista')");
+
+                            t.HasCheckConstraint("ck_assinaturas_clinica_proxima_periodicidade", "proxima_periodicidade is null or proxima_periodicidade IN ('mensal', 'anual_12x', 'anual_a_vista')");
 
                             t.HasCheckConstraint("ck_assinaturas_clinica_situacao", "situacao IN ('piloto', 'ativa', 'cancelada')");
                         });
@@ -3471,6 +3488,12 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_assinaturas_clinica_clinica");
+
+                    b.HasOne("CareIn.Core.Entidades.Plano", null)
+                        .WithMany()
+                        .HasForeignKey("PlanoAgendadoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_assinaturas_clinica_plano_agendado");
 
                     b.HasOne("CareIn.Core.Entidades.Plano", null)
                         .WithMany()

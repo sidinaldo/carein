@@ -53,7 +53,16 @@ public sealed class PlanoController(IServicoPlanos planos) : ControllerBase
     [HttpGet("upgrades")]
     public Task<IReadOnlyList<OpcaoUpgradeDto>> Upgrades(CancellationToken ct) => planos.UpgradesAsync(ct);
 
-    /// <summary>Upgrade de plano: vale na hora, com a diferença proporcional.</summary>
+    /// <summary>Planos menores para agendar o downgrade (vale no fim do período pago).</summary>
+    [HttpGet("downgrades")]
+    public Task<IReadOnlyList<OpcaoDowngradeDto>> Downgrades(CancellationToken ct) => planos.DowngradesAsync(ct);
+
+    /// <summary>Desfaz o downgrade agendado.</summary>
+    [HttpDelete("troca")]
+    public Task<PlanoDaClinicaDto> DesfazerTroca(CancellationToken ct) =>
+        planos.DesfazerTrocaAgendadaAsync(RateLimitingConfig.Ip(HttpContext), ct);
+
+    /// <summary>Troca de plano: maior vale na hora, com a diferença proporcional; menor fica agendado para o fim do período pago.</summary>
     [HttpPut("troca")]
     public Task<PlanoDaClinicaDto> Trocar(PedidoTrocaDePlano corpo, CancellationToken ct) =>
         planos.TrocarPlanoAsync(corpo.PlanoId, RateLimitingConfig.Ip(HttpContext), ct);

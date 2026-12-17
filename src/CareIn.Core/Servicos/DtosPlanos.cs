@@ -38,9 +38,16 @@ public sealed record PlanoDaClinicaDto(
     int? PrecoProfissionalAdicionalCentavos = null, int? PrecoAnualParcelaCentavos = null, int? ValorMensalCentavos = null,
     int? ValorContratadoCentavos = null, int? PrecoAnualProfissionalAdicionalCentavos = null, int? ValorParcelaAnualCentavos = null,
     string Periodicidade = "mensal", int? ValorAnualAVistaCentavos = null, long PlanoId = 0, string? CicloFim = null,
-    bool RenovacaoCancelada = false, string? TrocaParaMensalEm = null, int CreditoCentavos = 0);
+    bool RenovacaoCancelada = false, string? TrocaParaMensalEm = null, int CreditoCentavos = 0,
+    string? ProximaPeriodicidade = null, string? TrocaDePeriodicidadeEm = null, int? ProximoValorCentavos = null,
+    string? PlanoAgendado = null, string? PlanoAgendadoEm = null, int? PlanoAgendadoValorCentavos = null);
 
-/// <summary>Trocar a forma de pagamento (hoje: do anual para o mensal, no fim do ciclo).</summary>
+/// <summary>Plano menor para o downgrade: o valor por mês (ou parcela/anuidade, na forma de pagamento que
+/// valerá) a partir de `ValeEm`, e se cabe (profissionais ativos dentro do teto).</summary>
+public sealed record OpcaoDowngradeDto(long Id, string Nome, string? Descricao, int ValorCentavos, string Forma, string ValeEm,
+    bool Cabe, string? Motivo, bool WhatsappOficial, int LimiteConexoes, int? LimiteProfissionais);
+
+/// <summary>Trocar a forma de pagamento: do anual para o mensal no fim do ciclo; do mensal para o anual no próximo vencimento.</summary>
 public sealed record PedidoPeriodicidade(string? Periodicidade);
 
 /// <summary>Upgrade de plano pelo dono.</summary>
@@ -83,6 +90,9 @@ public interface IServicoPlanos
     Task<PlanoDaClinicaDto> TrocarPlanoAsync(long planoId, string? ip, CancellationToken ct);
     /// <summary>Planos maiores para onde a clínica assinada pode ir agora, com o valor por mês/parcela e a diferença de hoje.</summary>
     Task<IReadOnlyList<OpcaoUpgradeDto>> UpgradesAsync(CancellationToken ct);
+    /// <summary>Planos menores para agendar o downgrade (vale no fim do período pago).</summary>
+    Task<IReadOnlyList<OpcaoDowngradeDto>> DowngradesAsync(CancellationToken ct);
+    Task<PlanoDaClinicaDto> DesfazerTrocaAgendadaAsync(string? ip, CancellationToken ct);
 
     /// <summary>Profissional ativo entrou ou saiu: se a clínica já assinou um plano com profissional
     /// adicional, a assinatura no gateway passa a cobrar o valor novo (e as mensalidades em aberto).</summary>

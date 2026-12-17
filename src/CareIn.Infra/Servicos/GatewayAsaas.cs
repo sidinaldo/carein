@@ -102,6 +102,10 @@ public sealed class GatewayAsaas(HttpClient http, ILogger<GatewayAsaas> log) : I
         await EnviarAsync<Criado>(HttpMethod.Post, $"subscriptions/{Uri.EscapeDataString(idAssinatura)}",
             new NovoValor(valorCentavos / 100m, true), ct);
 
+    /// <summary>`DELETE payments/{id}` (só cobrança em aberto).</summary>
+    public async Task RemoverPagamentoAsync(string idPagamento, CancellationToken ct) =>
+        await EnviarAsync<Criado>(HttpMethod.Delete, $"payments/{Uri.EscapeDataString(idPagamento)}", null, ct);
+
     public async Task CancelarAssinaturaAsync(string idAssinatura, CancellationToken ct) =>
         await EnviarAsync<Criado>(HttpMethod.Delete, $"subscriptions/{Uri.EscapeDataString(idAssinatura)}", null, ct);
 
