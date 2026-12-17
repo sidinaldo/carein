@@ -6,12 +6,13 @@ import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { DadosClinica, Onboarding } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { LembretesClinica } from './lembretes';
+import { ListaEsperaClinica } from './lista-espera-config';
 
 /** OS DADOS DA CLÍNICA e os primeiros passos (Fase 2, bloco 1). Só o dono abre. O endereço do
  *  portal (slug) não se edita aqui. Os passos vêm do servidor, derivados do estado real. */
 @Component({
   selector: 'app-clinica',
-  imports: [FormsModule, LembretesClinica],
+  imports: [FormsModule, LembretesClinica, ListaEsperaClinica],
   templateUrl: './clinica.html',
   styleUrl: '../equipe/equipe.css'
 })

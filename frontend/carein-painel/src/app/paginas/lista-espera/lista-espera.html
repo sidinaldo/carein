@@ -1,0 +1,171 @@
+<div class="pagina">
+  <div class="topo linha-topo">
+    <div>
+      <h1>Lista de espera</h1>
+      <p class="sub fraco">Quando uma consulta é cancelada ou remarcada, a vaga é oferecida pelo WhatsApp ao primeiro da fila que combina com ela.
+        Quem não responde no prazo perde a vez nesta vaga, e ela passa ao próximo.</p>
+    </div>
+    <button type="button" class="btn" (click)="novo()">Incluir paciente</button>
+  </div>
+
+  @if (erro()) { <p class="erro">{{ erro() }}</p> }
+  @if (lista(); as l) {
+    @if (!l.ativa) {
+      <p class="aviso-faixa">A lista está desligada: vagas novas não são oferecidas.
+        @if (auth.pode('configurar_clinica')) { Ligue em <a routerLink="/clinica">Clínica</a>. } @else { Quem configura a clínica pode ligar. }</p>
+    }
+    @if (ligar().length) {
+      <div class="cartao ligar">
+        <div class="cartao-corpo">
+          <strong>Ligar para o paciente</strong>
+          <ul>
+            @for (x of ligar(); track x.o.id) {
+              <li><strong>{{ x.o.paciente }}</strong>: vaga de {{ quando(x.v.inicio) }} com {{ x.v.profissional }}. <span class="fraco">{{ x.o.motivo }}</span></li>
+            }
+          </ul>
+        </div>
+      </div>
+    }
+
+    @if (form(); as f) {
+      <div class="cartao">
+        <form class="cartao-corpo formulario" (ngSubmit)="salvar()">
+          <strong>Incluir na lista de espera</strong>
+          <div class="grade-form">
+            <div class="campo largo">
+              <label for="lbusca">Paciente</label>
+              @if (f.paciente; as p) {
+                <div class="escolhido">{{ p.nome }} <span class="fraco">{{ p.telefone ?? 'sem telefone' }}</span>
+                  <button type="button" class="btn-link" (click)="campo('paciente', null)">trocar</button></div>
+              } @else {
+                <input id="lbusca" name="busca" type="search" placeholder="Nome, telefone ou CPF" [ngModel]="busca()" (ngModelChange)="digitou($event)" />
+                @if (achados().length) {
+                  <ul class="achados">
+                    @for (p of achados(); track p.id) {
+                      <li><button type="button" (click)="escolherPaciente(p)">{{ p.nome }} <span class="fraco">{{ p.telefone ?? 'sem telefone' }}</span></button></li>
+                    }
+                  </ul>
+                }
+              }
+            </div>
+            <div class="campo">
+              <label for="lalvo">Espera por</label>
+              <select id="lalvo" name="alvo" [ngModel]="f.alvo" (ngModelChange)="campo('alvo', $event)">
+                <option value="profissional">Um profissional</option>
+                <option value="especialidade">Qualquer profissional da especialidade</option>
+              </select>
+            </div>
+            @if (f.alvo === 'profissional') {
+              <div class="campo"><label for="lprof">Profissional</label>
+                <select id="lprof" name="prof" [ngModel]="f.profissionalId ?? ''" (ngModelChange)="campo('profissionalId', $event)">
+                  <option value="">Escolha</option>
+                  @for (p of profissionais(); track p.id) { <option [value]="p.id">{{ p.nome }}</option> }
+                </select></div>
+            } @else {
+              <div class="campo"><label for="lesp">Especialidade</label>
+                <select id="lesp" name="esp" [ngModel]="f.especialidadeId ?? ''" (ngModelChange)="campo('especialidadeId', $event)">
+                  <option value="">Escolha</option>
+                  @for (e of especialidades(); track e.id) { <option [value]="e.id">{{ e.nome }}</option> }
+                </select></div>
+            }
+            <div class="campo largo">
+              <span class="rotulo">Dias da semana <span class="fraco">(nenhum marcado = qualquer dia)</span></span>
+              <div class="dias">
+                @for (d of dias; track $index) {
+                  <label class="dia" [class.marcado]="f.dias.includes($index)">
+                    <input type="checkbox" [checked]="f.dias.includes($index)" (change)="alternarDia($index)" />{{ d }}</label>
+                }
+              </div>
+            </div>
+            <div class="campo"><label for="lturno">Turno</label>
+              <select id="lturno" name="turno" [ngModel]="f.turno" (ngModelChange)="campo('turno', $event)">
+                <option value="qualquer">Qualquer</option>
+                <option value="manha">Manhã (antes do meio-dia)</option>
+                <option value="tarde">Tarde</option>
+              </select></div>
+            <div class="campo"><label for="lobs">Observação</label>
+              <input id="lobs" name="obs" maxlength="300" [ngModel]="f.observacao" (ngModelChange)="campo('observacao', $event)" /></div>
+          </div>
+          <div class="linha-acoes">
+            <button type="submit" class="btn" [disabled]="salvando()">Incluir</button>
+            <button type="button" class="btn btn-neutro" (click)="form.set(null)">Cancelar</button>
+          </div>
+        </form>
+      </div>
+    }
+
+    <div class="colunas">
+      <section class="cartao">
+        <div class="cartao-topo"><strong>Na fila</strong> <span class="fraco">{{ naFila().length }}</span></div>
+        @if (naFila().length === 0) { <p class="fraco vazio">Ninguém esperando.</p> }
+        @else {
+          <table class="tabela">
+            <thead><tr><th>#</th><th>Paciente</th><th>Espera por</th><th>Preferência</th><th></th></tr></thead>
+            <tbody>
+              @for (e of naFila(); track e.id) {
+                <tr>
+                  <td>{{ e.posicao }}</td>
+                  <td><strong>{{ e.paciente }}</strong><div class="fraco pequeno">{{ e.telefone }} · desde {{ quando(e.desde) }}</div>
+                    @if (e.observacao) { <div class="fraco pequeno">{{ e.observacao }}</div> }</td>
+                  <td>{{ alvo(e) }}</td>
+                  <td>{{ preferencia(e) }}@if (e.estado === 'ofertada') { <div><span class="selo ofertada">com oferta em aberto</span></div> }</td>
+                  <td class="acao"><button type="button" class="btn-link" (click)="retirar(e)">Tirar</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+        @if (sairam().length) {
+          <div class="cartao-corpo sairam">
+            <span class="fraco pequeno">Saíram nos últimos 7 dias:</span>
+            @for (e of sairam(); track e.id) {
+              <span class="selo" [attr.data-estado]="e.estado">{{ e.paciente }} · {{ e.estado === 'atendida' ? 'ficou com uma vaga' : 'saiu' }}</span>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="vagas">
+        <h2>Vagas</h2>
+        @if (l.vagas.length === 0) { <p class="fraco">Nenhuma vaga aberta. Ela aparece aqui quando uma consulta é cancelada ou remarcada.</p> }
+        @for (v of l.vagas; track v.id) {
+          <div class="cartao vaga" [attr.data-estado]="v.estado">
+            <div class="cartao-topo">
+              <strong>{{ quando(v.inicio) }}–{{ hora(v.fim) }}</strong>
+              <span>{{ v.profissional }}</span>
+              <span class="selo" [attr.data-estado]="v.estado">{{ estadoVaga(v.estado) }}</span>
+            </div>
+            <div class="cartao-corpo">
+              @if (v.ofertas.length) {
+                <ol class="ofertas">
+                  @for (o of v.ofertas; track o.id) {
+                    <li>
+                      <strong>{{ o.paciente }}</strong>
+                      <span class="selo" [attr.data-estado]="o.estado">{{ estadoOferta(o.estado) }}</span>
+                      <div class="fraco pequeno">
+                        {{ o.origem === 'manual' ? 'oferecida por ' + (o.por ?? 'alguém da equipe') : 'oferta automática' }} em {{ quando(o.quando) }}
+                        @if (o.estado === 'ofertada') { · responde até {{ quando(o.prazo) }} }
+                        @if (o.motivo && o.estado !== 'expirada') { · {{ o.motivo }} }
+                      </div>
+                    </li>
+                  }
+                </ol>
+              } @else if (v.estado === 'aberta') {
+                <p class="fraco pequeno">Ninguém da fila combina com este horário ainda.</p>
+              }
+              @if (v.estado === 'aberta' && !emAberto(v) && aguardando().length) {
+                <div class="oferecer">
+                  <select [attr.aria-label]="'Oferecer a vaga de ' + quando(v.inicio)" [ngModel]="escolha()[v.id] ?? ''" (ngModelChange)="escolher(v.id, $event)">
+                    <option value="">Oferecer a…</option>
+                    @for (e of aguardando(); track e.id) { <option [value]="e.id">{{ e.posicao }}. {{ e.paciente }} ({{ alvo(e) }})</option> }
+                  </select>
+                  <button type="button" class="btn btn-neutro" [disabled]="!escolha()[v.id]" (click)="ofertar(v)">Oferecer</button>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </section>
+    </div>
+  }
+</div>

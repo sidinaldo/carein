@@ -1,0 +1,45 @@
+<div class="cartao bloco lembretes">
+  <div class="cartao-topo"><strong>Lista de espera</strong></div>
+  @if (erro()) { <p class="erro cartao-corpo">{{ erro() }}</p> }
+  @if (cfg(); as c) {
+    <form class="cartao-corpo formulario" (ngSubmit)="salvar()">
+      <label class="em-linha"><input type="checkbox" name="ativo" [ngModel]="c.ativo" (ngModelChange)="campo('ativo', $event)" />
+        Oferecer pelo WhatsApp as vagas que abrirem</label>
+      <div class="dica">Vale para consultas canceladas ou remarcadas a mais de 1 hora do horário. O paciente que pediu para não receber mensagens não recebe: a recepção vê quem ligar.</div>
+
+      @if (c.avisos.length) {
+        <ul class="avisos">
+          @for (a of c.avisos; track a) { <li>{{ a }}</li> }
+        </ul>
+      }
+
+      <fieldset class="campo portal" [disabled]="!c.ativo">
+        <legend>Prazo para responder</legend>
+        <div class="em-linha horario">
+          <input id="lprazo" name="prazo" type="number" min="10" max="1440" [ngModel]="c.prazoMinutos" (ngModelChange)="campo('prazoMinutos', $event)" />
+          <label for="lprazo">minutos</label>
+        </div>
+        <div class="dica">Sem resposta no prazo, a vaga passa ao próximo da fila. O prazo acaba no máximo 30 minutos antes do horário.</div>
+      </fieldset>
+
+      <fieldset class="campo portal" [disabled]="!c.ativo">
+        <legend>Por qual número</legend>
+        <select id="lenum" name="conexao" [ngModel]="c.conexaoId ?? ''" (ngModelChange)="numero($event)">
+          <option value="">O único número conectado</option>
+          @for (x of c.conexoes; track x.id) {
+            <option [value]="x.id">{{ x.nome }} ({{ x.canal === 'cloud_api' ? 'oficial' : 'QR' }}{{ x.conectada ? '' : ', desconectado' }})</option>
+          }
+        </select>
+        @if (oficial()) {
+          <label for="lemod">Template da oferta</label>
+          <select id="lemod" name="modelo" [ngModel]="c.modeloId ?? ''" (ngModelChange)="modelo($event)">
+            <option value="">Nenhum</option>
+            @for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.nome }} ({{ status(m.status) }})</option> }
+          </select>
+          <div class="dica">Fora das 24 horas depois da última mensagem do paciente, só sai o template aprovado. Ele deve dizer "Responda 1 para ficar com o horário, 2 para recusar ou 3 para sair da lista".</div>
+        }
+      </fieldset>
+      <button type="submit" class="btn" [disabled]="salvando()">Salvar lista de espera</button>
+    </form>
+  }
+</div>

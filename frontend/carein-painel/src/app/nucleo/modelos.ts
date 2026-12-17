@@ -377,3 +377,26 @@ export interface MarcacaoPortal {
 
 // ===================== Remarcação pelo link do WhatsApp (Fase 3, bloco 3) =====================
 export interface RemarcacaoPortal { profissionalId: number; profissional: string; data: string; hora: string; }
+
+// ===================== LISTA DE ESPERA (Fase 3, bloco 4) =====================
+export interface EntradaLista {
+  id: number; posicao: number | null; pacienteId: number; paciente: string; telefone: string | null;
+  profissionalId: number | null; profissional: string | null; especialidadeId: number | null; especialidade: string | null;
+  dias: number[]; turno: string; estado: string; observacao: string | null; desde: string; consultaId: number | null;
+}
+export interface OfertaVaga {
+  id: number; entradaId: number; paciente: string; estado: string; origem: string; prazo: string;
+  motivo: string | null; quando: string; por: string | null;
+}
+export interface VagaLista {
+  id: number; profissionalId: number; profissional: string; inicio: string; fim: string; estado: string;
+  consultaId: number | null; ofertas: OfertaVaga[];
+}
+export interface ListaEspera { ativa: boolean; entradas: EntradaLista[]; vagas: VagaLista[]; }
+export interface NovaEntradaLista {
+  pacienteId: number; profissionalId: number | null; especialidadeId: number | null; dias: number[]; turno: string; observacao: string | null;
+}
+export interface AlteracaoListaEspera { ativo: boolean; prazoMinutos: number; conexaoId: number | null; modeloId: number | null; }
+export interface ConfiguracaoListaEspera extends AlteracaoListaEspera {
+  conexoes: ConexaoParaLembrete[]; modelos: ModeloParaLembrete[]; avisos: string[];
+}
