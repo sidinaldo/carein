@@ -56,20 +56,40 @@ public class ServicoConversas(
         return new PaginaConversasDto(linhas.Take(TamanhoPagina).Select(Dto).ToList(), pagina, temMais);
     }
 
-    private sealed record LinhaResumo(
-        long Id, long ConexaoId, string ConexaoNome, CanalWhatsapp Canal, string Telefone, string? NomePerfil,
-        DateTime UltimaMensagemEm, DirecaoMensagem? Direcao, string? Previa, int NaoLidas,
-        DateTime? AguardandoDesde, bool OptOut, DateTime? UltimaEntradaEm, string? WabaId, string InstanceName,
-        string? WaId, string TelefoneChave);
+    /// <summary>Com inicializador, e não construtor: o EF só traduz ordenação por membro atribuído.</summary>
+    private sealed class LinhaResumo
+    {
+        public long Id { get; init; }
+        public long ConexaoId { get; init; }
+        public string ConexaoNome { get; init; } = null!;
+        public CanalWhatsapp Canal { get; init; }
+        public string Telefone { get; init; } = null!;
+        public string? NomePerfil { get; init; }
+        public DateTime UltimaMensagemEm { get; init; }
+        public DirecaoMensagem? Direcao { get; init; }
+        public string? Previa { get; init; }
+        public int NaoLidas { get; init; }
+        public DateTime? AguardandoDesde { get; init; }
+        public bool OptOut { get; init; }
+        public DateTime? UltimaEntradaEm { get; init; }
+        public string? WabaId { get; init; }
+        public string InstanceName { get; init; } = null!;
+        public string? WaId { get; init; }
+        public string TelefoneChave { get; init; } = null!;
+    }
 
     private IQueryable<LinhaResumo> Resumos(IQueryable<Conversa> conversas) =>
         from c in conversas
         join x in db.Conexoes on c.ConexaoId equals x.Id
-        select new LinhaResumo(
-            c.Id, c.ConexaoId, x.Nome, x.Canal, c.Telefone, c.NomePerfil, c.UltimaMensagemEm,
-            c.UltimaMensagemDirecao, c.UltimaMensagemPrevia, c.NaoLidas, c.AguardandoDesde,
-            db.NumerosListaNegra.Any(n => n.TelefoneChave == c.TelefoneChave),
-            c.UltimaEntradaEm, x.WabaId, x.InstanceName, c.WaId, c.TelefoneChave);
+        select new LinhaResumo
+        {
+            Id = c.Id, ConexaoId = c.ConexaoId, ConexaoNome = x.Nome, Canal = x.Canal, Telefone = c.Telefone,
+            NomePerfil = c.NomePerfil, UltimaMensagemEm = c.UltimaMensagemEm, Direcao = c.UltimaMensagemDirecao,
+            Previa = c.UltimaMensagemPrevia, NaoLidas = c.NaoLidas, AguardandoDesde = c.AguardandoDesde,
+            OptOut = db.NumerosListaNegra.Any(n => n.TelefoneChave == c.TelefoneChave),
+            UltimaEntradaEm = c.UltimaEntradaEm, WabaId = x.WabaId, InstanceName = x.InstanceName, WaId = c.WaId,
+            TelefoneChave = c.TelefoneChave
+        };
 
     private static ConversaResumoDto Dto(LinhaResumo c) => new(
         c.Id, c.ConexaoId, c.ConexaoNome, c.Canal.ParaApi(), c.Telefone, CanonicalizadorTelefone.Formatar(c.Telefone),

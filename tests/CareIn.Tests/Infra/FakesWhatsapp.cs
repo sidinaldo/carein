@@ -15,6 +15,10 @@ public sealed class EvolutionDeTeste : HttpMessageHandler
 {
     public List<string> Pedidos { get; } = [];
 
+    /// <summary>Cada envio com o seu id (EVO-1, EVO-2…), como a Evolution de verdade. Desligado, todo
+    /// envio responde EVO-1.</summary>
+    public bool IdsSequenciais { get; set; }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage pedido, CancellationToken ct)
     {
         var caminho = pedido.RequestUri!.AbsolutePath;
@@ -24,7 +28,7 @@ public sealed class EvolutionDeTeste : HttpMessageHandler
         var json = caminho.Contains("/chat/whatsappNumbers/")
             ? """[{"exists":true,"jid":"5584988887777@s.whatsapp.net","number":"5584988887777"}]"""
             : caminho.Contains("/message/send")
-                ? """{"key":{"id":"EVO-1","remoteJid":"5584988887777@s.whatsapp.net","fromMe":true}}"""
+                ? $$$"""{"key":{"id":"EVO-{{{(IdsSequenciais ? Envios : 1)}}}","remoteJid":"5584988887777@s.whatsapp.net","fromMe":true}}"""
                 : """{"instance":{"state":"open"}}""";
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
     }
@@ -40,8 +44,12 @@ public sealed class CloudApiDeTeste : IClienteCloudApi
 {
     public List<(string PhoneNumberId, string Para, string Oque)> Envios { get; } = [];
 
+    /// <summary>Lançada no próximo envio (texto ou template), para provar que a falha fica gravada.</summary>
+    public Exception? ErroNoEnvio { get; set; }
+
     public Task<string> EnviarTextoAsync(string phoneNumberId, string token, string para, string texto, CancellationToken ct)
     {
+        if (ErroNoEnvio is { } erro) throw erro;
         Envios.Add((phoneNumberId, para, "texto:" + texto));
         return Task.FromResult("wamid.TEXTO");
     }
@@ -49,7 +57,8 @@ public sealed class CloudApiDeTeste : IClienteCloudApi
     public Task<string> EnviarModeloAsync(string phoneNumberId, string token, string para, string nome, string idioma,
         IReadOnlyList<string> parametros, CancellationToken ct)
     {
-        Envios.Add((phoneNumberId, para, "modelo:" + nome));
+        if (ErroNoEnvio is { } erro) throw erro;
+        Envios.Add((phoneNumberId, para, "modelo:" + nome + ":" + string.Join("|", parametros)));
         return Task.FromResult("wamid.MODELO");
     }
 
@@ -86,7 +95,15 @@ public sealed class CloudApiDeTeste : IClienteCloudApi
         return Task.CompletedTask;
     }
 
-    public Task<MidiaRecebida> BaixarMidiaAsync(string mediaId, string token, CancellationToken ct) => throw new NotSupportedException();
+    /// <summary>Os ids de mídia pedidos à Meta, e o que ela entrega.</summary>
+    public List<string> MidiasPedidas { get; } = [];
+    public byte[] MidiaEntregue { get; set; } = [];
+
+    public Task<MidiaRecebida> BaixarMidiaAsync(string mediaId, string token, CancellationToken ct)
+    {
+        MidiasPedidas.Add(mediaId);
+        return Task.FromResult(new MidiaRecebida(Convert.ToBase64String(MidiaEntregue), "image/jpeg", null));
+    }
     public Task<ModeloNaMeta> CriarModeloAsync(string wabaId, string token, string nome, string categoria, string idioma,
         string corpo, IReadOnlyList<string> exemplos, CancellationToken ct) => throw new NotSupportedException();
     public Task<ModeloNaMeta> LerModeloAsync(string idMeta, string token, CancellationToken ct) => throw new NotSupportedException();
@@ -119,4 +136,32 @@ public static class CifraDeTeste
 {
     public static readonly CifraSegredos Cifra =
         new(new OpcoesCifra { ChaveCifra = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) });
+}
+
+/// <summary>Só a parte de RECEBER mídia do canal: devolve o que o teste mandar e guarda o JSON que
+/// chegou (a Evolution precisa do nó `data`, não do webhook inteiro).</summary>
+public sealed class MidiaDeTeste : IClienteWhatsApp
+{
+    public Func<MidiaRecebida?> Entrega { get; set; } = () => null;
+    public List<string> JsonsRecebidos { get; } = [];
+
+    public Task<MidiaRecebida?> ObterMidiaAsync(string instanceName, string waMessageId, string mensagemJson, CancellationToken ct)
+    {
+        JsonsRecebidos.Add(mensagemJson);
+        return Task.FromResult(Entrega());
+    }
+
+    public static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, (byte)'J', (byte)'F', (byte)'I', (byte)'F', 0, 1, 2, 3];
+
+    public Task<string> EnviarTextoAsync(string i, string t, string x, CancellationToken ct) => throw new NotSupportedException();
+    public Task<string> EnviarMidiaAsync(string i, string t, string b, string m, string mi, string f, string? l, CancellationToken ct) => throw new NotSupportedException();
+    public Task<string> EnviarAudioAsync(string i, string t, string b, CancellationToken ct) => throw new NotSupportedException();
+    public Task<string> EnviarModeloAsync(string i, string t, ModeloParaEnvio m, CancellationToken ct) => throw new NotSupportedException();
+    public Task MarcarComoLidaAsync(string i, string w, CancellationToken ct) => throw new NotSupportedException();
+    public Task<string> StatusInstanciaAsync(string i, CancellationToken ct) => throw new NotSupportedException();
+    public Task<bool?> TemWhatsappAsync(string i, string t, CancellationToken ct) => throw new NotSupportedException();
+    public Task<RespostaQr> ConectarInstanciaAsync(string i, string? n, CancellationToken ct) => throw new NotSupportedException();
+    public Task<DetalhesInstancia?> ObterDetalhesInstanciaAsync(string i, CancellationToken ct) => throw new NotSupportedException();
+    public Task DesconectarInstanciaAsync(string i, CancellationToken ct) => throw new NotSupportedException();
+    public Task RemoverInstanciaAsync(string i, CancellationToken ct) => throw new NotSupportedException();
 }
