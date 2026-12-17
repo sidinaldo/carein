@@ -59,3 +59,21 @@ public interface IEsquecerSessao
 {
     void Esquecer(long usuarioId);
 }
+
+/// <summary>Profissionais, especialidades e tipos de consulta (Fase 2, bloco 2). Ler é de toda a
+/// equipe (a agenda precisa); alterar é `GerenciarCadastros`, conferido na rota.</summary>
+public interface IServicoCadastrosClinicos
+{
+    Task<IReadOnlyList<EspecialidadeDto>> EspecialidadesAsync(bool incluirInativas, CancellationToken ct);
+    Task<EspecialidadeDto> CriarEspecialidadeAsync(NovaEspecialidade nova, CancellationToken ct);
+    Task<EspecialidadeDto> AlterarEspecialidadeAsync(long id, AlteracaoEspecialidade alteracao, CancellationToken ct);
+
+    Task<IReadOnlyList<ProfissionalDto>> ProfissionaisAsync(bool incluirInativos, CancellationToken ct);
+    Task<ProfissionalDto> ProfissionalAsync(long id, CancellationToken ct);
+    Task<ProfissionalDto> CriarProfissionalAsync(NovoProfissional novo, CancellationToken ct);
+    Task<ProfissionalDto> AlterarProfissionalAsync(long id, AlteracaoProfissional alteracao, CancellationToken ct);
+
+    Task<IReadOnlyList<TipoConsultaDto>> TiposConsultaAsync(bool incluirInativos, CancellationToken ct);
+    Task<TipoConsultaDto> CriarTipoConsultaAsync(NovoTipoConsulta novo, CancellationToken ct);
+    Task<TipoConsultaDto> AlterarTipoConsultaAsync(long id, AlteracaoTipoConsulta alteracao, CancellationToken ct);
+}

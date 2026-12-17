@@ -35,7 +35,7 @@ public sealed class ServicoClinica(CareInDbContext db, IContextoClinica contexto
 
     /// <summary>===================== PRIMEIROS PASSOS: DERIVADOS, NÃO GUARDADOS =====================
     /// Cada passo é uma pergunta ao estado real (padrão do Nexora): o WhatsApp que cai volta a acender
-    /// o passo sozinho. Os passos de profissional e grade entram com os blocos 2 e 3.
+    /// o passo sozinho. O passo da grade entra com o bloco 3.
     /// ==============================================================</summary>
     public async Task<OnboardingDto> OnboardingAsync(CancellationToken ct)
     {
@@ -46,7 +46,11 @@ public sealed class ServicoClinica(CareInDbContext db, IContextoClinica contexto
             new("equipe", "Convidar a equipe",
                 await db.Usuarios.AsNoTracking().AnyAsync(u => u.Papel != PapelUsuario.Dono && u.Ativo, ct)),
             new("whatsapp", "Conectar o WhatsApp da clínica",
-                await db.Conexoes.AsNoTracking().AnyAsync(c => c.Status == StatusConexao.Conectado, ct))
+                await db.Conexoes.AsNoTracking().AnyAsync(c => c.Status == StatusConexao.Conectado, ct)),
+            new("profissional", "Cadastrar quem atende",
+                await db.Profissionais.AsNoTracking().AnyAsync(p => p.Ativo, ct)),
+            new("tipo_consulta", "Cadastrar os tipos de consulta",
+                await db.TiposConsulta.AsNoTracking().AnyAsync(t => t.Ativo, ct))
         };
         return new OnboardingDto(passos, passos.All(p => p.Feito));
     }

@@ -49,4 +49,10 @@ public static class AcoesTrilha
     public const string UsuarioReativado = "usuario_reativado";
     public const string PermissaoAlterada = "permissao_alterada";
     public const string ClinicaAlterada = "clinica_alterada";
+    public const string ProfissionalCriado = "profissional_criado";
+    public const string ProfissionalAlterado = "profissional_alterado";
+    public const string EspecialidadeCriada = "especialidade_criada";
+    public const string EspecialidadeAlterada = "especialidade_alterada";
+    public const string TipoConsultaCriado = "tipo_consulta_criado";
+    public const string TipoConsultaAlterado = "tipo_consulta_alterado";
 }

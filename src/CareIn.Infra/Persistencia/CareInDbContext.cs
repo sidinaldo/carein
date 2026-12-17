@@ -46,6 +46,12 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<Mensagem> Mensagens => Set<Mensagem>();
     public DbSet<ArquivoMidia> Midias => Set<ArquivoMidia>();
 
+    // Núcleo clínico (Fase 2).
+    public DbSet<Profissional> Profissionais => Set<Profissional>();
+    public DbSet<Especialidade> Especialidades => Set<Especialidade>();
+    public DbSet<ProfissionalEspecialidade> ProfissionaisEspecialidades => Set<ProfissionalEspecialidade>();
+    public DbSet<TipoConsulta> TiposConsulta => Set<TipoConsulta>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder cfg)
     {
         // Como no Nexora: índice só quando uma consulta pede, declarado explicitamente. O Postgres
@@ -583,6 +589,121 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 .HasFilter("estado = 'pendente'");
             e.HasIndex(x => x.ExpiraEm).HasDatabaseName("ix_midias_retencao")
                 .HasFilter("estado = 'baixada'");
+        });
+
+        ConfigurarNucleoClinico(mb);
+    }
+
+    /// <summary>===================== NÚCLEO CLÍNICO (FASE 2) =====================
+    /// Nome único por clínica SEM diferenciar maiúsculas: a coluna gerada `nome_chave = lower(nome)`
+    /// carrega o índice único, e o serviço só traduz a recusa numa mensagem clara.
+    /// ======================================================================</summary>
+    private static void ConfigurarNucleoClinico(ModelBuilder mb)
+    {
+        // ==================================================================== especialidades
+        mb.Entity<Especialidade>(e =>
+        {
+            e.ToTable("especialidades");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.Nome).HasColumnName("nome").IsRequired().HasMaxLength(80);
+            e.Property<string>("NomeChave").HasColumnName("nome_chave").HasMaxLength(80)
+                .HasComputedColumnSql("lower(nome)", stored: true);
+            e.Property(x => x.Ativa).HasColumnName("ativa").HasDefaultValue(true);
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_especialidades_id_clinica");
+            e.HasIndex("ClinicaId", "NomeChave").IsUnique().HasDatabaseName("uq_especialidades_nome");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_especialidades_clinica").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ==================================================================== profissionais
+        mb.Entity<Profissional>(e =>
+        {
+            e.ToTable("profissionais", t =>
+            {
+                t.HasCheckConstraint("ck_profissionais_duracao",
+                    $"duracao_padrao_minutos between {Profissional.DuracaoMinima} and {Profissional.DuracaoMaxima} AND duracao_padrao_minutos % 5 = 0");
+                t.HasCheckConstraint("ck_profissionais_cor", "cor ~ '^#[0-9a-f]{6}$'");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.Nome).HasColumnName("nome").IsRequired().HasMaxLength(120);
+            e.Property<string>("NomeChave").HasColumnName("nome_chave").HasMaxLength(120)
+                .HasComputedColumnSql("lower(nome)", stored: true);
+            e.Property(x => x.Registro).HasColumnName("registro").HasMaxLength(40);
+            e.Property(x => x.DuracaoPadraoMinutos).HasColumnName("duracao_padrao_minutos");
+            e.Property(x => x.Cor).HasColumnName("cor").IsRequired().HasMaxLength(7);
+            e.Property(x => x.Ativo).HasColumnName("ativo").HasDefaultValue(true);
+            e.Property(x => x.UsuarioId).HasColumnName("usuario_id");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
+
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_profissionais_id_clinica");
+            e.HasIndex("ClinicaId", "NomeChave").IsUnique().HasDatabaseName("uq_profissionais_nome");
+            // Uma pessoa da equipe é no máximo UM profissional.
+            e.HasIndex(x => x.UsuarioId).IsUnique().HasDatabaseName("uq_profissionais_usuario")
+                .HasFilter("usuario_id IS NOT NULL");
+
+            // FK composta: o login ligado é da MESMA clínica (com usuario_id nulo, nada a conferir).
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => new { x.UsuarioId, x.ClinicaId })
+                .HasPrincipalKey(u => new { u.Id, u.ClinicaId })
+                .HasConstraintName("fk_profissionais_usuario").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_profissionais_clinica").OnDelete(DeleteBehavior.Restrict);
+
+            e.HasMany(x => x.Especialidades).WithOne()
+                .HasForeignKey(x => new { x.ProfissionalId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_profissionais_especialidades_profissional")
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ==================================================================== profissionais_especialidades
+        mb.Entity<ProfissionalEspecialidade>(e =>
+        {
+            e.ToTable("profissionais_especialidades");
+            e.HasKey(x => new { x.ProfissionalId, x.EspecialidadeId });
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.ProfissionalId).HasColumnName("profissional_id");
+            e.Property(x => x.EspecialidadeId).HasColumnName("especialidade_id");
+
+            e.HasOne<Especialidade>().WithMany()
+                .HasForeignKey(x => new { x.EspecialidadeId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_profissionais_especialidades_especialidade")
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.EspecialidadeId).HasDatabaseName("ix_profissionais_especialidades_especialidade");
+        });
+
+        // ==================================================================== tipos_consulta
+        mb.Entity<TipoConsulta>(e =>
+        {
+            e.ToTable("tipos_consulta", t =>
+            {
+                t.HasCheckConstraint("ck_tipos_consulta_duracao",
+                    $"duracao_minutos between {Profissional.DuracaoMinima} and {Profissional.DuracaoMaxima} AND duracao_minutos % 5 = 0");
+                t.HasCheckConstraint("ck_tipos_consulta_preco", "preco_referencia IS NULL OR preco_referencia >= 0");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.Nome).HasColumnName("nome").IsRequired().HasMaxLength(80);
+            e.Property<string>("NomeChave").HasColumnName("nome_chave").HasMaxLength(80)
+                .HasComputedColumnSql("lower(nome)", stored: true);
+            e.Property(x => x.DuracaoMinutos).HasColumnName("duracao_minutos");
+            e.Property(x => x.PrecoReferencia).HasColumnName("preco_referencia").HasPrecision(10, 2);
+            e.Property(x => x.Ativo).HasColumnName("ativo").HasDefaultValue(true);
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
+
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_tipos_consulta_id_clinica");
+            e.HasIndex("ClinicaId", "NomeChave").IsUnique().HasDatabaseName("uq_tipos_consulta_nome");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_tipos_consulta_clinica").OnDelete(DeleteBehavior.Restrict);
         });
     }
 
