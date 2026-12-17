@@ -61,6 +61,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<ConsultaEvento> ConsultasEventos => Set<ConsultaEvento>();
     public DbSet<Lembrete> Lembretes => Set<Lembrete>();
     public DbSet<ConfiguracaoLembretes> ConfiguracoesLembretes => Set<ConfiguracaoLembretes>();
+    public DbSet<RespostaPaciente> RespostasPaciente => Set<RespostaPaciente>();
+    public DbSet<LinkRemarcacao> LinksRemarcacao => Set<LinkRemarcacao>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder cfg)
     {
@@ -960,6 +962,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             {
                 t.HasCheckConstraint("ck_consultas_eventos_de", TextosConsulta.Estado.Check("de"));
                 t.HasCheckConstraint("ck_consultas_eventos_para", TextosConsulta.Estado.Check("para"));
+                t.HasCheckConstraint("ck_consultas_eventos_canal", TextosConsulta.CanalEvento.Check("canal"));
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -969,6 +972,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.Para).HasColumnName("para").IsRequired().HasMaxLength(20).HasConversion(Texto(TextosConsulta.Estado));
             e.Property(x => x.Motivo).HasColumnName("motivo").HasMaxLength(300);
             e.Property(x => x.UsuarioId).HasColumnName("usuario_id");
+            e.Property(x => x.Canal).HasColumnName("canal").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosConsulta.CanalEvento)).HasDefaultValueSql("'recepcao'");
             e.Property(x => x.Quando).HasColumnName("quando").HasDefaultValueSql("now()");
             e.HasIndex(x => x.ConsultaId).HasDatabaseName("ix_consultas_eventos_consulta");
             e.HasOne<Consulta>().WithMany().HasForeignKey(x => new { x.ConsultaId, x.ClinicaId })
@@ -1037,6 +1042,55 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.HasOne<ModeloMensagem>().WithMany().HasForeignKey(x => new { x.ModeloDuasHorasId, x.ClinicaId })
                 .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
                 .HasConstraintName("fk_configuracoes_lembretes_modelo_duas_horas").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        mb.Entity<RespostaPaciente>(e =>
+        {
+            e.ToTable("respostas_paciente", t =>
+            {
+                t.HasCheckConstraint("ck_respostas_paciente_estado", TextosResposta.Estado.Check("estado"));
+                t.HasCheckConstraint("ck_respostas_paciente_intencao",
+                    "intencao IS NULL OR intencao IN ('confirmar', 'cancelar', 'remarcar', 'ambigua')");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.MensagemId).HasColumnName("mensagem_id");
+            e.Property(x => x.ConversaId).HasColumnName("conversa_id");
+            e.Property(x => x.Estado).HasColumnName("estado").IsRequired().HasMaxLength(20).HasConversion(Texto(TextosResposta.Estado));
+            e.Property(x => x.Intencao).HasColumnName("intencao").HasMaxLength(20);
+            e.Property(x => x.ConsultaId).HasColumnName("consulta_id");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.TratadoEm).HasColumnName("tratado_em");
+            // Uma mensagem, uma resposta: o webhook repetido não confirma duas vezes.
+            e.HasIndex(x => x.MensagemId).IsUnique().HasDatabaseName("uq_respostas_paciente_mensagem");
+            e.HasIndex(x => x.Id).HasDatabaseName("ix_respostas_paciente_fila").HasFilter("estado = 'pendente'");
+            e.HasOne<Mensagem>().WithMany().HasForeignKey(x => new { x.MensagemId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_respostas_paciente_mensagem").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Conversa>().WithMany().HasForeignKey(x => new { x.ConversaId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_respostas_paciente_conversa").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Consulta>().WithMany().HasForeignKey(x => new { x.ConsultaId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_respostas_paciente_consulta").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        mb.Entity<LinkRemarcacao>(e =>
+        {
+            e.ToTable("links_remarcacao");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.ConsultaId).HasColumnName("consulta_id");
+            e.Property(x => x.TokenHash).HasColumnName("token_hash").IsRequired().HasMaxLength(64);
+            e.Property(x => x.ExpiraEm).HasColumnName("expira_em");
+            e.Property(x => x.UsadoEm).HasColumnName("usado_em");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.HasIndex(x => x.TokenHash).IsUnique().HasDatabaseName("uq_links_remarcacao_token");
+            e.HasOne<Consulta>().WithMany().HasForeignKey(x => new { x.ConsultaId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_links_remarcacao_consulta").OnDelete(DeleteBehavior.Restrict);
         });
     }
 

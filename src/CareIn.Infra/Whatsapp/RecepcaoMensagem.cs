@@ -112,6 +112,19 @@ public class RecepcaoMensagem(CareInDbContext db, TimeProvider relogio, ILogger 
 
             await AtualizarConversaAsync(conversa, m, texto, ct);
 
+            // A resposta a um lembrete (Fase 3, bloco 3) entra na fila na MESMA transação: o webhook
+            // não decide nada, só garante que a rodada vai olhar. Só quando há o que responder.
+            if (m.Entrada && !m.Historico && !string.IsNullOrWhiteSpace(m.Texto)
+                && await EsperaRespostaAsync(conexao.ClinicaId, conversa.Id, ct))
+            {
+                db.RespostasPaciente.Add(new RespostaPaciente
+                {
+                    ClinicaId = conexao.ClinicaId, MensagemId = id.Value, ConversaId = conversa.Id,
+                    CriadoEm = relogio.GetUtcNow().UtcDateTime
+                });
+                await db.SaveChangesAsync(ct);
+            }
+
             // O anexo entra na fila do `BaixadorMidias` (decisão do Muse: download assíncrono, fora do
             // webhook). O do histórico de antes do CareIn não: são meses de arquivos que a clínica não
             // pediu para guardar.
@@ -140,6 +153,16 @@ public class RecepcaoMensagem(CareInDbContext db, TimeProvider relogio, ILogger 
         {
             if (tx is not null) await tx.DisposeAsync();
         }
+    }
+
+    /// <summary>A conversa tem um lembrete ENVIADO de consulta que ainda vai acontecer e segue de pé.</summary>
+    private Task<bool> EsperaRespostaAsync(long clinicaId, long conversaId, CancellationToken ct)
+    {
+        var agora = relogio.GetUtcNow().UtcDateTime;
+        return db.Lembretes.IgnoreQueryFilters().AnyAsync(l => l.ClinicaId == clinicaId && l.Estado == EstadoLembrete.Enviado
+            && db.Mensagens.IgnoreQueryFilters().Any(x => x.Id == l.MensagemId && x.ClinicaId == clinicaId && x.ConversaId == conversaId)
+            && db.Consultas.IgnoreQueryFilters().Any(c => c.Id == l.ConsultaId && c.ClinicaId == clinicaId && c.Inicio > agora
+                && (c.Estado == EstadoConsulta.Agendada || c.Estado == EstadoConsulta.Confirmada)), ct);
     }
 
     /// <summary>Pela chave do telefone, DENTRO da conexão e da clínica dela. Os dados de exibição (nome

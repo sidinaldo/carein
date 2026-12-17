@@ -54,6 +54,8 @@ services:
       Cadastro__ChaveAdministracao: ${CADASTRO_CHAVE_ADMIN:?}
       # ⚠️ É ARRAY: sem o `__0` o CORS fica vazio e o painel inteiro cai com erro de "rede".
       Cors__Origens__0: ${CAREIN_PUBLIC_PANEL_URL:?}
+      # O link do portal mandado ao paciente pelo WhatsApp (remarcação, bloco 3 da Fase 3).
+      Painel__UrlPublica: ${CAREIN_PUBLIC_PANEL_URL:?}
       # O IP real atrás do Cloudflare. Sem isto o rate limit colapsa num balde só.
       RateLimit__ConfiarProxyReverso: "true"
       RateLimit__CabecalhoIpReal: ${RATE_LIMIT_CABECALHO_IP:-CF-Connecting-IP}

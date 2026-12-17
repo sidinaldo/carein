@@ -7,12 +7,13 @@ public sealed class OpcoesLembretes
 {
     /// <summary>Desligada só nos testes, que chamam a rodada à mão com o relógio parado.</summary>
     public bool RodadaLigada { get; set; } = true;
-    public int IntervaloSegundos { get; set; } = 30;
+    public int IntervaloSegundos { get; set; } = 10;
 }
 
-/// <summary>Roda o `ProcessadorLembretes` a cada `Lembretes:IntervaloSegundos` (lote cheio = há mais,
-/// e a próxima rodada começa na hora). Uma rodada que falha não derruba o serviço. Rodar em mais de
-/// uma instância é seguro: a rodada pega com `FOR UPDATE SKIP LOCKED`.</summary>
+/// <summary>Roda, a cada `Lembretes:IntervaloSegundos`, as RESPOSTAS dos pacientes (primeiro: quem
+/// escreveu espera a volta) e os LEMBRETES (lote cheio = há mais, e a próxima rodada começa na hora).
+/// Uma rodada que falha não derruba o serviço. Rodar em mais de uma instância é seguro: as duas
+/// pegam com `FOR UPDATE SKIP LOCKED`.</summary>
 public class AgendadorLembretes(IServiceProvider provedor, OpcoesLembretes opcoes, ILogger<AgendadorLembretes> log)
     : BackgroundService
 {
@@ -24,6 +25,12 @@ public class AgendadorLembretes(IServiceProvider provedor, OpcoesLembretes opcoe
             try
             {
                 int pegos;
+                do
+                {
+                    using var escopo = provedor.CreateScope();
+                    pegos = await escopo.ServiceProvider.GetRequiredService<ProcessadorRespostas>().ProcessarLoteAsync(ct);
+                }
+                while (pegos == ProcessadorRespostas.Lote && !ct.IsCancellationRequested);
                 do
                 {
                     using var escopo = provedor.CreateScope();

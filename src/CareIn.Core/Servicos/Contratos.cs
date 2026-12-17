@@ -138,6 +138,8 @@ public interface IServicoPortal
     Task<PortalDaClinica> ObterAsync(string slug, CancellationToken ct);
     Task<HorariosPortal> HorariosAsync(string slug, string de, string? ate, long? profissionalId, long? especialidadeId, CancellationToken ct);
     Task<MarcacaoPortal> MarcarAsync(string slug, PedidoPortal pedido, CancellationToken ct);
+    Task<RemarcacaoPortal> LerRemarcacaoAsync(string slug, TokenRemarcacao t, CancellationToken ct);
+    Task<MarcacaoPortal> RemarcarAsync(string slug, PedidoRemarcacaoPortal pedido, CancellationToken ct);
 }
 
 /// <summary>A configuração dos lembretes da clínica (Fase 3). O envio é do `ProcessadorLembretes`.</summary>

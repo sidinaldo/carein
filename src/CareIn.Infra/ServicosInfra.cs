@@ -120,6 +120,9 @@ public static class ServicosInfra
         // Lembretes D-1 e H-2 (Fase 3, bloco 2).
         services.AddScoped<IServicoLembretes, ServicoLembretes>();
         services.AddScoped<ProcessadorLembretes>();
+        // Resposta do paciente ao lembrete (bloco 3).
+        services.AddScoped<ServicoRespostas>();
+        services.AddScoped<ProcessadorRespostas>();
         return services;
     }
 }

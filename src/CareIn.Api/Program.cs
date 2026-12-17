@@ -139,6 +139,7 @@ builder.Services.AddHostedService<CareIn.Api.Servicos.AgendadorWebhooksMeta>();
 if (opcoesMidia.BaixadorLigado) builder.Services.AddHostedService<CareIn.Api.Servicos.AgendadorMidias>();
 var opcoesLembretes = cfg.GetSection("Lembretes").Get<CareIn.Api.Servicos.OpcoesLembretes>() ?? new CareIn.Api.Servicos.OpcoesLembretes();
 builder.Services.AddSingleton(opcoesLembretes);
+builder.Services.AddSingleton(cfg.GetSection("Painel").Get<CareIn.Infra.Servicos.OpcoesPainel>() ?? new CareIn.Infra.Servicos.OpcoesPainel());
 if (opcoesLembretes.RodadaLigada) builder.Services.AddHostedService<CareIn.Api.Servicos.AgendadorLembretes>();
 
 builder.Services.AdicionarRateLimit(rateLimit);

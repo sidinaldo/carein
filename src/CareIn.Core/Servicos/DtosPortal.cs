@@ -20,3 +20,12 @@ public sealed record PedidoPortal(long ProfissionalId, string Inicio, string Nom
 /// <summary>A resposta é a MESMA para paciente novo ou já cadastrado: não revela cadastro.</summary>
 public sealed record MarcacaoPortal(string Clinica, string Profissional, string Data, string Hora, bool AguardaAprovacao,
     string? TelefoneClinica, string? Endereco);
+
+/// <summary>O link de remarcação (bloco 3): o token que veio no fragmento do endereço.</summary>
+public sealed record TokenRemarcacao(string Token);
+
+/// <summary>A consulta que o link remarca: só profissional, dia e hora — nada do paciente, porque o
+/// link pode ter sido encaminhado.</summary>
+public sealed record RemarcacaoPortal(long ProfissionalId, string Profissional, string Data, string Hora);
+
+public sealed record PedidoRemarcacaoPortal(string Token, string Inicio);

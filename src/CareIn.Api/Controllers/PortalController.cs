@@ -29,6 +29,17 @@ public sealed class PortalController(IServicoPortal portal) : ControllerBase, IA
     [EnableRateLimiting(RateLimitingConfig.PolPortalMarcar)]
     public Task<MarcacaoPortal> Marcar(string slug, PedidoPortal pedido, CancellationToken ct) => portal.MarcarAsync(slug, pedido, ct);
 
+    /// <summary>O link de remarcação mandado na conversa (bloco 3). POST para o token não ir parar na
+    /// URL nem em log.</summary>
+    [HttpPost("remarcacao")]
+    public Task<RemarcacaoPortal> LerRemarcacao(string slug, TokenRemarcacao t, CancellationToken ct) =>
+        portal.LerRemarcacaoAsync(slug, t, ct);
+
+    [HttpPost("remarcacao/confirmar")]
+    [EnableRateLimiting(RateLimitingConfig.PolPortalMarcar)]
+    public Task<MarcacaoPortal> Remarcar(string slug, PedidoRemarcacaoPortal pedido, CancellationToken ct) =>
+        portal.RemarcarAsync(slug, pedido, ct);
+
     [NonAction]
     public void OnActionExecuting(ActionExecutingContext context) => context.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
 

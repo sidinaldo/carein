@@ -63,7 +63,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         return new ConsultaDetalhe((await DtosAsync([c], fuso, ct))[0], eventos.Select(e => new EventoConsultaDto(
             e.De is { } d ? EstadosDaConsulta.Nome(d) : null, EstadosDaConsulta.Nome(e.Para), e.Motivo,
             e.UsuarioId is { } u && nomes.TryGetValue(u, out var n) ? n : null,
-            HoraLocal(e.Quando, fuso))).ToList(), await ServicoLembretes.DaConsultaAsync(db, id, fuso, ct));
+            HoraLocal(e.Quando, fuso), TextosConsulta.CanalEvento.Texto(e.Canal))).ToList(), await ServicoLembretes.DaConsultaAsync(db, id, fuso, ct));
     }
 
     // ==================================================================== marcar
@@ -104,8 +104,25 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
     /// meia hora depois no mesmo profissional não conflita com ela própria.</summary>
     public async Task<ConsultaDto> RemarcarAsync(long id, Remarcacao r, CancellationToken ct)
     {
-        var motivo = Opcional(r.Motivo, MaxMotivo, "O motivo");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var feito = await RemarcarNaTransacaoAsync(id, r, ct);
+        await tx.CommitAsync(ct);
+        await AvisarRemarcacaoAsync(feito);
+        return feito.Nova;
+    }
+
+    private sealed record Remarcada(long Id, long ProfissionalAntigo, ConsultaDto Nova);
+
+    private async Task AvisarRemarcacaoAsync(Remarcada r)
+    {
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, r.ProfissionalAntigo);
+        if (r.Nova.ProfissionalId != r.ProfissionalAntigo) await avisos.AgendaMudouAsync(contexto.ClinicaId, r.Nova.ProfissionalId);
+    }
+
+    /// <summary>O corpo da remarcação, dentro da transação de quem chama.</summary>
+    private async Task<Remarcada> RemarcarNaTransacaoAsync(long id, Remarcacao r, CancellationToken ct)
+    {
+        var motivo = Opcional(r.Motivo, MaxMotivo, "O motivo");
         var antiga = await db.Consultas.FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw new NaoEncontradoException();
         var agora = Agora();
         if (EstadosDaConsulta.Recusa(antiga.Estado, EstadoConsulta.Remarcada, antiga.Inicio, agora) is { } recusa)
@@ -131,10 +148,22 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         await ServicoLembretes.DescartarPendentesAsync(db, antiga.Id, "A consulta foi remarcada.", agora, ct);
         await ServicoLembretes.PlanejarAsync(db, nova, await leitor.FusoAsync(ct), agora, ct);
         await db.SaveChangesAsync(ct);
+        return new Remarcada(nova.Id, antiga.ProfissionalId, (await DtosAsync([nova], await leitor.FusoAsync(ct), ct))[0]);
+    }
+
+    /// <summary>O paciente remarcando pelo link do portal (bloco 3): a mesma remarcação da recepção,
+    /// sem encaixe, com o canal portal, e o link gasto na MESMA transação — ele vale uma vez.</summary>
+    internal async Task<Consulta> RemarcarPeloLinkAsync(long id, long linkId, string inicio, CancellationToken ct)
+    {
+        CanalDoEvento = CanalEvento.Portal;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var gasto = await db.LinksRemarcacao.Where(l => l.Id == linkId && l.UsadoEm == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.UsadoEm, Agora()), ct);
+        if (gasto == 0) throw new NaoEncontradoException("Este link de remarcação não vale mais. Fale com a clínica pelo WhatsApp.");
+        var feito = await RemarcarNaTransacaoAsync(id, new Remarcacao(inicio, null, null, "Pelo link do WhatsApp.", false), ct);
         await tx.CommitAsync(ct);
-        await avisos.AgendaMudouAsync(contexto.ClinicaId, antiga.ProfissionalId);
-        if (nova.ProfissionalId != antiga.ProfissionalId) await avisos.AgendaMudouAsync(contexto.ClinicaId, nova.ProfissionalId);
-        return (await DtosAsync([nova], await leitor.FusoAsync(ct), ct))[0];
+        await AvisarRemarcacaoAsync(feito);
+        return await db.Consultas.AsNoTracking().FirstAsync(c => c.Id == feito.Id, ct);
     }
 
     // ==================================================================== estado
@@ -285,6 +314,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
     internal async Task<Consulta> MarcarPeloPortalAsync(long profissionalId, string inicio, string nome, string telefoneChave,
         bool exigeAprovacao, int maxEmAbertoPorTelefone, CancellationToken ct)
     {
+        CanalDoEvento = CanalEvento.Portal;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var agora = Agora();
         // Anti-abuso: um WhatsApp não segura a agenda inteira. Conta o que ele tem em aberto pelo portal.
@@ -412,14 +442,19 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
 
     private ConsultaEvento Evento(long consultaId, EstadoConsulta? de, EstadoConsulta para, string? motivo) => new()
     {
-        ConsultaId = consultaId, De = de, Para = para, Motivo = motivo, UsuarioId = Quem, Quando = Agora()
+        ConsultaId = consultaId, De = de, Para = para, Motivo = motivo, UsuarioId = Quem, Canal = CanalDoEvento, Quando = Agora()
     };
+
+    /// <summary>Por onde vem o gesto desta requisição: a recepção, salvo quando o portal ou a
+    /// resposta no WhatsApp chamam (o escopo é de um gesto só).</summary>
+    internal CanalEvento CanalDoEvento { get; set; } = CanalEvento.Recepcao;
 
     /// <summary>Quem fez: o usuário logado, ou ninguém (o paciente, pelo portal).</summary>
     private long? Quem => contexto.UsuarioId == 0 ? null : contexto.UsuarioId;
 
     private void Trilha(string acao, string alvo) =>
-        ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, Quem, acao, alvo);
+        ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, Quem, acao,
+            CanalDoEvento == CanalEvento.Recepcao ? alvo : $"{alvo}:{TextosConsulta.CanalEvento.Texto(CanalDoEvento)}");
 
     private DateTime Agora() => relogio.GetUtcNow().UtcDateTime;
 

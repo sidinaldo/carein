@@ -107,6 +107,59 @@ public sealed class ServicoPortal(CareInDbContext db, ContextoDeFundo fundo, ICo
             local.ToString("HH:mm", CultureInfo.InvariantCulture), nova.Estado == EstadoConsulta.Solicitada, clinica.Telefone, clinica.Endereco);
     }
 
+    // ==================================================================== remarcação pelo link
+    public async Task<RemarcacaoPortal> LerRemarcacaoAsync(string slug, TokenRemarcacao t, CancellationToken ct)
+    {
+        var clinica = await AssumirAsync(slug, ct);
+        var (_, consulta, prof) = await LinkValidoAsync(t.Token, ct);
+        var local = HorarioDaClinica.ParaLocal(consulta.Inicio, clinica.FusoHorario);
+        return new RemarcacaoPortal(prof.Id, prof.Nome, local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            local.ToString("HH:mm", CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Remarca a consulta do link para um horário que o portal ofereceria, com o MESMO
+    /// profissional. A antiga vira remarcada e a nova nasce agendada (a consulta já era da clínica;
+    /// não passa pela aprovação). O link vale uma vez.</summary>
+    public async Task<MarcacaoPortal> RemarcarAsync(string slug, PedidoRemarcacaoPortal pedido, CancellationToken ct)
+    {
+        var clinica = await AssumirAsync(slug, ct);
+        var (link, consulta, prof) = await LinkValidoAsync(pedido.Token, ct);
+        if (!DateTime.TryParseExact(pedido.Inicio?.Trim(), "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None,
+                out var comeco))
+            throw new RegraDeNegocioException("Horário inválido.");
+        var dia = DateOnly.FromDateTime(comeco);
+        var hoje = Hoje(clinica.FusoHorario);
+        var oferecido = dia >= hoje && dia <= hoje.AddDays(clinica.PortalDiasAFrente)
+                        && (await OfertaAsync(prof.Id, dia, dia, clinica.FusoHorario, ct))
+                            .Any(d => d.Dia == dia && d.Slots.Any(s => s.Inicio == comeco));
+        if (!oferecido) throw new RegraDeNegocioException("Esse horário não está mais disponível. Escolha outro.", conflito: true);
+
+        var nova = await consultas.RemarcarPeloLinkAsync(consulta.Id, link.Id,
+            comeco.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture), ct);
+        var local = HorarioDaClinica.ParaLocal(nova.Inicio, clinica.FusoHorario);
+        return new MarcacaoPortal(clinica.Nome, prof.Nome, local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            local.ToString("HH:mm", CultureInfo.InvariantCulture), false, clinica.Telefone, clinica.Endereco);
+    }
+
+    /// <summary>O link existe nesta clínica, não foi usado, não venceu, e a consulta ainda está de pé.
+    /// Qualquer outra coisa é o mesmo 404: o link não diz por que não vale.</summary>
+    private async Task<(LinkRemarcacao Link, Consulta Consulta, Profissional Prof)> LinkValidoAsync(string? token, CancellationToken ct)
+    {
+        var agora = relogio.GetUtcNow().UtcDateTime;
+        var hash = string.IsNullOrWhiteSpace(token) || token.Length > 100 ? "" : ServicoRespostas.Hash(token.Trim());
+        var achado = await (
+                from l in db.LinksRemarcacao
+                join c in db.Consultas on l.ConsultaId equals c.Id
+                join p in db.Profissionais on c.ProfissionalId equals p.Id
+                where l.TokenHash == hash && l.UsadoEm == null && l.ExpiraEm > agora && c.Inicio > agora
+                      && (c.Estado == EstadoConsulta.Agendada || c.Estado == EstadoConsulta.Confirmada)
+                select new { l, c, p })
+            .AsNoTracking().FirstOrDefaultAsync(ct);
+        if (achado is null)
+            throw new NaoEncontradoException("Este link de remarcação não vale mais. Fale com a clínica pelo WhatsApp.");
+        return (achado.l, achado.c, achado.p);
+    }
+
     // ==================================================================== apoio
     /// <summary>Acha a clínica pelo slug (sem filtro: ainda não há clínica no contexto) e a assume.
     /// Depois confere que o contexto É ela — se algum token tivesse passado, o filtro seria o da

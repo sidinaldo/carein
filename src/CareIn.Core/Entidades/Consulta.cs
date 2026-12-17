@@ -92,8 +92,14 @@ public class ConsultaEvento : IPertenceAClinica
     public EstadoConsulta Para { get; set; }
     public string? Motivo { get; set; }
     public long? UsuarioId { get; set; }
+
+    /// <summary>Por onde veio: a recepção (com o usuário), o portal ou a resposta no WhatsApp (o
+    /// paciente, sem usuário).</summary>
+    public CanalEvento Canal { get; set; } = CanalEvento.Recepcao;
     public DateTime Quando { get; set; }
 }
+
+public enum CanalEvento { Recepcao, Portal, Whatsapp }
 
 public static class TextosConsulta
 {
@@ -105,6 +111,10 @@ public static class TextosConsulta
 
     public static readonly MapaDeTexto<CanalConsulta> Canal = new(
         (CanalConsulta.Recepcao, "recepcao"), (CanalConsulta.Portal, "portal"));
+
+    public static readonly MapaDeTexto<CanalEvento> CanalEvento = new(
+        (Entidades.CanalEvento.Recepcao, "recepcao"), (Entidades.CanalEvento.Portal, "portal"),
+        (Entidades.CanalEvento.Whatsapp, "whatsapp"));
 
     /// <summary>Os estados que OCUPAM a agenda (entram na constraint e no motor como "ocupado").
     /// `solicitada` (portal com aprovação) ocupa: segura o horário até a recepção decidir.</summary>

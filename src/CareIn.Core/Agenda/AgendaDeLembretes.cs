@@ -50,8 +50,12 @@ public static class AgendaDeLembretes
     public static string TextoLivre(TipoLembrete tipo, DadosDoModelo dados) => PreenchedorModelo.Preencher(
         tipo == TipoLembrete.D1
             ? "Olá, {{nome}}! Passando para lembrar da sua consulta amanhã, {{data}}, às {{hora}}, com {{profissional}}, na {{clinica}}."
-            : "Olá, {{nome}}! Sua consulta com {{profissional}} é hoje às {{hora}}, na {{clinica}}. Até já!",
+              + Opcoes
+            : "Olá, {{nome}}! Sua consulta com {{profissional}} é hoje às {{hora}}, na {{clinica}}." + Opcoes,
         dados);
+
+    /// <summary>O que o paciente pode responder (bloco 3, `InterpretadorResposta`).</summary>
+    public const string Opcoes = "\n\nResponda 1 para confirmar, 2 para cancelar ou 3 para remarcar.";
 
     /// <summary>Como o lembrete aparece nas frases de motivo ("não há template escolhido para ...").</summary>
     public static string Finalidade(TipoLembrete tipo) =>

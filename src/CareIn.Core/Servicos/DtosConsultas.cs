@@ -8,7 +8,8 @@ public sealed record ConsultaDto(long Id, long ProfissionalId, string Profission
     string Inicio, string Fim, string Estado, bool Encaixe, string? Observacao,
     long? OrigemId, long? RemarcadaParaId, long? RetornoDeId, string? RetornoAte, string Canal = "recepcao");
 
-public sealed record EventoConsultaDto(string? De, string Para, string? Motivo, string? UsuarioNome, string Quando);
+public sealed record EventoConsultaDto(string? De, string Para, string? Motivo, string? UsuarioNome, string Quando,
+    string Canal = "recepcao");
 public sealed record ConsultaDetalhe(ConsultaDto Consulta, IReadOnlyList<EventoConsultaDto> Historico,
     IReadOnlyList<LembreteDto>? Lembretes = null);
 
