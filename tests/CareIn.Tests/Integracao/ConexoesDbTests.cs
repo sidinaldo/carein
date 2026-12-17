@@ -289,4 +289,74 @@ public sealed class ConexoesDbTests
         Assert.Null(conexao.VerifyToken);
         Assert.NotNull((await m.Servico.ListarAsync(default)).CadastroMeta);
     }
+
+    // ==================================================================== teto de números (Muse)
+
+    [Fact]
+    public async Task O_TETO_PADRAO_E_5_E_O_SEXTO_E_RECUSADO_ANTES_DA_META()
+    {
+        var c = await Semente.ClinicaAsync("ConTeto");
+        await LigarOficialAsync(c.Id, true);
+        await using var m = Como(c);
+        for (var i = 1; i <= 5; i++) await m.Servico.CriarAsync(new NovaConexao($"Número {i}"), default);
+
+        var lista = await m.Servico.ListarAsync(default);
+        Assert.Equal(5, lista.Limite);
+        Assert.Equal(5, lista.EmUso);
+        Assert.False(lista.PodeAdicionar);
+
+        var qr = await Assert.ThrowsAsync<RegraDeNegocioException>(() => m.Servico.CriarAsync(new NovaConexao("Sexto"), default));
+        Assert.True(qr.Conflito);
+        Assert.Equal(ServicoConexoes.SemVaga, qr.Message);
+        await Assert.ThrowsAsync<RegraDeNegocioException>(() => m.Servico.CriarAsync(Oficial("Sexto oficial"), default));
+        Assert.Empty(m.Cloud.Chamadas);
+        Assert.Equal(5, await m.Db.Conexoes.CountAsync());
+    }
+
+    [Fact]
+    public async Task CONECTAR_PELA_META_SEM_VAGA_NAO_GASTA_O_CODIGO()
+    {
+        var c = await Semente.ClinicaAsync("ConTetoMeta");
+        await LigarOficialAsync(c.Id, true);
+        await AlterarLimiteAsync(c.Id, 1);
+        var meta = new OpcoesMeta { AppId = "123", AppSecret = "segredo-do-app", ConfigId = "456", VerifyToken = "vt" };
+        await using var m = Como(c, meta);
+        await m.Servico.CriarAsync(new NovaConexao("Único"), default);
+
+        await Assert.ThrowsAsync<RegraDeNegocioException>(() => m.Servico.ConectarPelaMetaAsync(
+            new ConexaoPelaMeta("Pela Meta", "codigo-da-meta", "123456789", "987654321"), default));
+        Assert.DoesNotContain("trocar-codigo", m.Cloud.Chamadas);
+    }
+
+    [Fact]
+    public async Task SO_O_OPERADOR_MUDA_O_TETO_E_NAO_ABAIXO_DO_QUE_JA_SE_USA()
+    {
+        var c = await Semente.ClinicaAsync("ConTetoOp");
+        await using (var m = Como(c))
+        {
+            await m.Servico.CriarAsync(new NovaConexao("Um"), default);
+            await m.Servico.CriarAsync(new NovaConexao("Dois"), default);
+        }
+
+        var abaixo = await Assert.ThrowsAsync<RegraDeNegocioException>(() => AlterarLimiteAsync(c.Id, 1));
+        Assert.True(abaixo.Conflito);
+        await Assert.ThrowsAsync<RegraDeNegocioException>(() => AlterarLimiteAsync(c.Id, 0));
+        await Assert.ThrowsAsync<RegraDeNegocioException>(() => AlterarLimiteAsync(c.Id, Clinica.LimiteConexoesMaximo + 1));
+        await Assert.ThrowsAsync<NaoEncontradoException>(() => AlterarLimiteAsync(long.MaxValue, 6));
+
+        var novo = await AlterarLimiteAsync(c.Id, 7);
+        Assert.Equal(7, novo.Limite);
+        Assert.Equal(2, novo.EmUso);
+
+        await using var depois = Como(c);
+        Assert.Equal(7, (await depois.Servico.ListarAsync(default)).Limite);
+        Assert.True(await depois.Db.EventosAcesso.AnyAsync(e =>
+            e.Acao == AcoesTrilha.LimiteConexoesAlterado && e.Alvo == "limite_conexoes:5->7"));
+    }
+
+    private static async Task<LimiteConexoesDaClinica> AlterarLimiteAsync(long clinicaId, int limite)
+    {
+        await using var db = BancoTeste.NovoContexto(new ContextoMutavel());
+        return await new ServicoCadastro(db, Relogio).AlterarLimiteConexoesAsync(clinicaId, limite, "127.0.0.1", default);
+    }
 }

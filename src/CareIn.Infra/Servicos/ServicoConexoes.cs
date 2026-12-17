@@ -93,7 +93,9 @@ public class ServicoConexoes(
         var templates = liberado && itens.Any(i => i.Canal == CanalWhatsapp.CloudApi.ParaApi());
         var aviso = !liberado && itens.Any(i => i.SoRecebe) ? OficialForaDoPlano.Motivo : null;
 
-        return new ConexoesDto(itens, liberado, templates, liberado ? CadastroMetaDe() : null, aviso);
+        var limite = await LimiteAsync(ct);
+        return new ConexoesDto(itens, liberado, templates, liberado ? CadastroMetaDe() : null, aviso,
+            limite, itens.Count, itens.Count < limite);
     }
 
     /// <summary>O botão "Conectar com a Meta" aparece quando o servidor tem o app da Meta DO CAREIN.</summary>
@@ -113,6 +115,7 @@ public class ServicoConexoes(
         // O oficial pedido sem a chave do operador: recusado antes de qualquer coisa.
         if (canal == CanalWhatsapp.CloudApi) await ExigirOficialLiberadoAsync(ct);
 
+        await ExigirVagaAsync(ct);
         await ExigirNomeLivreAsync(nome, ignorarId: null, ct);
 
         long id;
@@ -194,6 +197,7 @@ public class ServicoConexoes(
         var app = AppDaMeta();
         await ExigirOficialLiberadoAsync(ct);
         ExigirLiberacaoDoApp(dados.Coexistencia);
+        await ExigirVagaAsync(ct);
         var nome = ValidarNome(dados.Nome);
         var codigo = AutorizacaoDaMeta(dados.Codigo);
         var wabaId = IdDaMeta(dados.WabaId);
@@ -748,6 +752,22 @@ public class ServicoConexoes(
     }
 
     // ==================================================================== apoio
+    // ==================================================================== teto de números
+    public const string SemVaga =
+        "A clínica já usa todos os números de WhatsApp que tem direito. Fale com o suporte do CareIn para aumentar.";
+
+    private Task<int> LimiteAsync(CancellationToken ct) =>
+        db.Clinicas.AsNoTracking().Where(c => c.Id == contexto.ClinicaId)
+            .Select(c => c.LimiteConexoes).FirstAsync(ct);
+
+    /// <summary>O teto da clínica (decisão do Muse: 5 por padrão, só o operador aumenta). Conferido
+    /// ANTES de qualquer chamada ao provedor — no oficial, antes de gastar o código da Meta.</summary>
+    private async Task ExigirVagaAsync(CancellationToken ct)
+    {
+        var limite = await LimiteAsync(ct);
+        if (await db.Conexoes.CountAsync(ct) >= limite) throw new RegraDeNegocioException(SemVaga, conflito: true);
+    }
+
     private async Task ExigirOficialLiberadoAsync(CancellationToken ct)
     {
         if (!await direitos.LiberadoAsync(contexto.ClinicaId, ct))

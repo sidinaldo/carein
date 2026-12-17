@@ -24,5 +24,12 @@ public class Clinica
     /// clínica: é recurso pago, com custo na Meta. A clínica só enxerga o estado. Quando houver plano
     /// comercial, esta chave passa a derivar do plano — a regra de envio não muda.</summary>
     public bool WhatsappOficialLiberado { get; set; }
+
+    /// <summary>Teto de números de WhatsApp (conexões) da clínica. Padrão 5 (decisão do Muse): a
+    /// recepção e os avisos cabem com folga, e evita instância da Evolution sem controle. SÓ O
+    /// OPERADOR aumenta (rota de administração); com planos, passa a derivar do plano.</summary>
+    public int LimiteConexoes { get; set; } = LimiteConexoesPadrao;
+    public const int LimiteConexoesPadrao = 5;
+    public const int LimiteConexoesMaximo = 50;
     public DateTime CriadoEm { get; set; }
 }

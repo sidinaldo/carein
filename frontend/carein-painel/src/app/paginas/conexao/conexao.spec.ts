@@ -23,7 +23,10 @@ describe('Conexao (tela de WhatsApp da clínica)', () => {
   }
 
   function lista(p: Partial<Conexoes> = {}): Conexoes {
-    return { itens: [], oficialLiberado: false, templatesVisiveis: false, cadastroMeta: null, avisoOficial: null, ...p };
+    return {
+      itens: [], oficialLiberado: false, templatesVisiveis: false, cadastroMeta: null, avisoOficial: null,
+      limite: 5, emUso: 0, podeAdicionar: true, ...p
+    };
   }
 
   async function abrirCom(r: Conexoes): Promise<HTMLElement> {
@@ -104,6 +107,13 @@ describe('Conexao (tela de WhatsApp da clínica)', () => {
     (el.querySelector('.alerta-meta button') as HTMLButtonElement).click();
     http.expectOne(`${API}/conexoes/1/eventos/lidos`).flush(null);
     http.expectOne(`${API}/conexoes`).flush(lista());
+  });
+
+  it('sem vaga, mostra o teto e esconde o formulário de novo número', async () => {
+    const el = await abrirCom(lista({ itens: [numero()], limite: 1, emUso: 1, podeAdicionar: false }));
+    expect(el.querySelector('.contagem')!.textContent).toContain('1 de 1 número');
+    expect(el.querySelector('.sem-vaga')!.textContent).toContain('Fale com o suporte do CareIn');
+    expect(el.querySelector('#nome')).toBeNull();
   });
 
   it('o atalho de templates só existe quando o servidor diz', async () => {

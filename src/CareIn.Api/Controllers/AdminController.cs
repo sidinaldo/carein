@@ -47,6 +47,20 @@ public sealed class AdminController(
         return await cadastro.AlterarWhatsappOficialAsync(id, alteracao.Liberado, RateLimitingConfig.Ip(HttpContext), ct);
     }
 
+    /// <summary>Muda o teto de números de WhatsApp de uma clínica (padrão 5). SÓ O OPERADOR.</summary>
+    [HttpPut("clinicas/{id:long}/limite-conexoes")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingConfig.PolAdmin)]
+    public async Task<ActionResult<LimiteConexoesDaClinica>> AlterarLimiteConexoes(
+        long id, AlteracaoLimiteConexoes alteracao, [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(opcoes.ChaveAdministracao)) return NotFound();
+        if (!ChaveAdmin.Confere(chave, opcoes.ChaveAdministracao)) return Recusada();
+
+        return await cadastro.AlterarLimiteConexoesAsync(id, alteracao.Limite, RateLimitingConfig.Ip(HttpContext), ct);
+    }
+
     /// <summary>Os avisos que o operador precisa ver em todas as clínicas: críticos da Meta ainda não lidos
     /// e conexões que receberam mensagem só com LID (decisões do Muse no bloco 3).</summary>
     [HttpGet("whatsapp/alertas")]

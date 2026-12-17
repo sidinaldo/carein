@@ -80,4 +80,27 @@ public sealed class ConexoesHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste
         Assert.Equal(JsonValueKind.Array, corpo.GetProperty("criticos").ValueKind);
         Assert.Equal(JsonValueKind.Array, corpo.GetProperty("soLid").ValueKind);
     }
+
+    [Fact]
+    public async Task O_TETO_SO_MUDA_COM_A_CHAVE_DO_OPERADOR()
+    {
+        var a = await Semente.ClinicaAsync("HttpConTeto");
+        var dono = await api.ComoAsync(a.Dono.Email);
+        HttpRequestMessage Pedido(string? chave)
+        {
+            var p = new HttpRequestMessage(HttpMethod.Put, $"/api/admin/clinicas/{a.Id}/limite-conexoes")
+            {
+                Content = JsonContent.Create(new { limite = 8 })
+            };
+            if (chave is not null) p.Headers.Add("X-Chave-Admin", chave);
+            return p;
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await dono.SendAsync(Pedido(null))).StatusCode);
+        Assert.Equal(5, (await dono.GetFromJsonAsync<JsonElement>("/api/conexoes")).GetProperty("limite").GetInt32());
+
+        var ok = await api.CreateClient().SendAsync(Pedido(ApiDeTeste.ChaveAdmin));
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal(8, (await dono.GetFromJsonAsync<JsonElement>("/api/conexoes")).GetProperty("limite").GetInt32());
+    }
 }

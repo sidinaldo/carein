@@ -47,6 +47,10 @@ export class Conexao implements OnInit, OnDestroy {
   templatesVisiveis = signal(false);
   /** A frase do servidor quando há número oficial que só recebe. */
   avisoOficial = signal<string | null>(null);
+  /** O teto vem do servidor: a tela não recalcula, só desenha. */
+  limite = signal(0);
+  emUso = signal(0);
+  podeAdicionar = signal(false);
   /** O que o botão da Meta precisa. Nulo = o CareIn não tem o app da Meta configurado. */
   cadastroMeta = signal<CadastroMeta | null>(null);
 
@@ -144,6 +148,9 @@ export class Conexao implements OnInit, OnDestroy {
     this.oficialLiberado.set(r.oficialLiberado);
     this.templatesVisiveis.set(r.templatesVisiveis);
     this.avisoOficial.set(r.avisoOficial);
+    this.limite.set(r.limite);
+    this.emUso.set(r.emUso);
+    this.podeAdicionar.set(r.podeAdicionar);
     this.cadastroMeta.set(r.cadastroMeta);
     if (!r.oficialLiberado) this.fCanal.set('evolution');
     this.carregando.set(false);

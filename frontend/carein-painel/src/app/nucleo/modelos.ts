@@ -84,6 +84,10 @@ export interface Conexoes {
   cadastroMeta: CadastroMeta | null;
   /** A frase do servidor quando há número oficial que só recebe. */
   avisoOficial: string | null;
+  /** O teto de números da clínica (padrão 5; só o operador aumenta). */
+  limite: number;
+  emUso: number;
+  podeAdicionar: boolean;
 }
 
 export interface NovaConexao {

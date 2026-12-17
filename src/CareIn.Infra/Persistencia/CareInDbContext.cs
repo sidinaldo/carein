@@ -58,6 +58,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.ToTable("clinicas", t =>
             {
                 t.HasCheckConstraint("ck_clinicas_slug", "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");
+                t.HasCheckConstraint("ck_clinicas_limite_conexoes",
+                    $"limite_conexoes between 1 and {Clinica.LimiteConexoesMaximo}");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -67,6 +69,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 .HasDefaultValue(Clinica.FusoPadrao);
             e.Property(x => x.Ativa).HasColumnName("ativa");
             e.Property(x => x.WhatsappOficialLiberado).HasColumnName("whatsapp_oficial_liberado");
+            e.Property(x => x.LimiteConexoes).HasColumnName("limite_conexoes")
+                .HasDefaultValue(Clinica.LimiteConexoesPadrao);
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.HasIndex(x => x.Slug).IsUnique().HasDatabaseName("uq_clinicas_slug");
 

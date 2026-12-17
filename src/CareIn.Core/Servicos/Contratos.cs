@@ -22,6 +22,11 @@ public interface IServicoCadastro
     /// não existe = `NaoEncontradoException`.</summary>
     Task<WhatsappOficialDaClinica> AlterarWhatsappOficialAsync(
         long clinicaId, bool liberado, string? ip, CancellationToken ct);
+
+    /// <summary>Só o operador: muda o teto de números de WhatsApp. Abaixo do que a clínica já usa é
+    /// recusado (não some número de ninguém).</summary>
+    Task<LimiteConexoesDaClinica> AlterarLimiteConexoesAsync(
+        long clinicaId, int limite, string? ip, CancellationToken ct);
 }
 
 public interface IServicoTrilha

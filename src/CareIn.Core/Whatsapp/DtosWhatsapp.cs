@@ -24,7 +24,8 @@ public sealed record ConexaoDto(
 /// botão "Conectar com a Meta" não aparece (o app da Meta do CareIn não está configurado).</summary>
 public sealed record ConexoesDto(
     IReadOnlyList<ConexaoDto> Itens, bool OficialLiberado, bool TemplatesVisiveis,
-    CadastroMetaDto? CadastroMeta, string? AvisoOficial);
+    CadastroMetaDto? CadastroMeta, string? AvisoOficial,
+    int Limite, int EmUso, bool PodeAdicionar);
 
 /// <summary>`PodeConectar`/`Coexistencia`: o que a política do app da Meta libera para ESTA clínica
 /// (app ainda em desenvolvimento = só as clínicas liberadas). A tela só desenha; a rota confere de novo.</summary>

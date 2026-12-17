@@ -26,7 +26,7 @@
     <section class="cartao bloco">
       <div class="cartao-topo">
         <h2>Números da clínica</h2>
-        <span class="fraco contagem">{{ lista().length }} {{ lista().length === 1 ? 'número' : 'números' }}</span>
+        <span class="fraco contagem">{{ emUso() }} de {{ limite() }} {{ limite() === 1 ? 'número' : 'números' }}</span>
       </div>
 
       @if (lista().length === 0) {
@@ -331,6 +331,10 @@
     <section class="cartao bloco">
       <div class="cartao-topo"><h2>Novo número</h2></div>
       <div class="cartao-corpo">
+        @if (!podeAdicionar()) {
+          <p class="explica fraco sem-vaga">A clínica pode ter {{ limite() }} {{ limite() === 1 ? 'número' : 'números' }}
+            de WhatsApp, e todos já estão em uso. Fale com o suporte do CareIn para aumentar.</p>
+        } @else {
         <!-- O canal é escolhido aqui e nunca muda depois. Sem a chave do operador, não há o que
              escolher: o número novo é pelo QR Code. -->
         @if (oficialLiberado()) {
@@ -450,6 +454,7 @@
         }
 
         @if (erroNovo()) { <div class="erro">{{ erroNovo() }}</div> }
+        }
       </div>
     </section>
   }

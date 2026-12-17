@@ -71,4 +71,30 @@ public sealed class ServicoCadastro(CareInDbContext db, TimeProvider relogio) : 
 
         return new WhatsappOficialDaClinica(clinica.Id, clinica.WhatsappOficialLiberado);
     }
+
+    public async Task<LimiteConexoesDaClinica> AlterarLimiteConexoesAsync(
+        long clinicaId, int limite, string? ip, CancellationToken ct)
+    {
+        var clinica = await db.Clinicas.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.Id == clinicaId, ct)
+                      ?? throw new NaoEncontradoException("Clínica não encontrada.");
+        if (limite < 1 || limite > Clinica.LimiteConexoesMaximo)
+            throw new RegraDeNegocioException($"O limite vai de 1 a {Clinica.LimiteConexoesMaximo} números.");
+
+        var emUso = await db.Conexoes.IgnoreQueryFilters().CountAsync(c => c.ClinicaId == clinicaId, ct);
+        if (limite < emUso)
+            throw new RegraDeNegocioException(
+                $"A clínica já tem {emUso} números. Desconecte e apague os que sobram antes de baixar o limite.",
+                conflito: true);
+
+        if (clinica.LimiteConexoes != limite)
+        {
+            var antes = clinica.LimiteConexoes;
+            clinica.LimiteConexoes = limite;
+            ServicoTrilha.Registrar(db, relogio, clinica.Id, null, AcoesTrilha.LimiteConexoesAlterado,
+                $"limite_conexoes:{antes}->{limite}", ip);
+            await db.SaveChangesAsync(ct);
+        }
+
+        return new LimiteConexoesDaClinica(clinica.Id, clinica.LimiteConexoes, emUso);
+    }
 }

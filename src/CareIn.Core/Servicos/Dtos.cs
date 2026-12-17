@@ -34,4 +34,8 @@ public sealed record AlteracaoWhatsappOficial(bool Liberado);
 
 public sealed record WhatsappOficialDaClinica(long ClinicaId, bool Liberado);
 
+/// <summary>O operador muda o teto de números de WhatsApp de uma clínica.</summary>
+public sealed record AlteracaoLimiteConexoes(int Limite);
+public sealed record LimiteConexoesDaClinica(long ClinicaId, int Limite, int EmUso);
+
 public sealed record EventoTrilha(long Id, long? UsuarioId, string Acao, string? Alvo, string? Ip, DateTime Quando);

@@ -49,6 +49,12 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasDefaultValue("America/Fortaleza")
                         .HasColumnName("fuso_horario");
 
+                    b.Property<int>("LimiteConexoes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(5)
+                        .HasColumnName("limite_conexoes");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -73,6 +79,8 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     b.ToTable("clinicas", null, t =>
                         {
+                            t.HasCheckConstraint("ck_clinicas_limite_conexoes", "limite_conexoes between 1 and 50");
+
                             t.HasCheckConstraint("ck_clinicas_slug", "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");
                         });
                 });
