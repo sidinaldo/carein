@@ -13,6 +13,9 @@
     </header>
 
     <section class="cartao">
+      @if (linkInvalido()) {
+        <p class="aviso" role="alert">Este link de remarcação não vale mais (já foi usado ou a consulta mudou). Fale com a clínica pelo WhatsApp, ou marque um novo horário abaixo.</p>
+      }
       @if (podeVoltar()) { <button type="button" class="voltar" (click)="voltar()">‹ Voltar</button> }
 
       @switch (passo()) {
@@ -39,8 +42,14 @@
           </div>
         }
         @case ('horario') {
-          <h2>Escolha o horário</h2>
-          <p class="fraco">{{ profissionalId() ? nomeDoProfissional(profissionalId()!) : 'Primeiro disponível' }}</p>
+          @if (remarcacao(); as r) {
+            <h2>Remarcar sua consulta</h2>
+            <p class="resumo">Hoje marcada: <strong>{{ diaPorExtenso(r.data) }}, {{ r.hora }}</strong><br />{{ r.profissional }}</p>
+            <p class="fraco">Escolha o novo horário. A consulta atual continua marcada até você confirmar a troca.</p>
+          } @else {
+            <h2>Escolha o horário</h2>
+            <p class="fraco">{{ profissionalId() ? nomeDoProfissional(profissionalId()!) : 'Primeiro disponível' }}</p>
+          }
           <div class="semana">
             <button type="button" class="btn btn-neutro" (click)="mudarSemana(-1)" [disabled]="!podeVoltarSemana() || carregando()" aria-label="Semana anterior">‹</button>
             <span>a partir de {{ semana().split('-').reverse().join('/') }}</span>
@@ -61,7 +70,16 @@
           }
         }
         @case ('dados') {
-          @if (escolhido(); as e) {
+          @if (remarcacao(); as r) {
+            @if (escolhido(); as e) {
+              <h2>Trocar o horário?</h2>
+              <p class="resumo">De <s>{{ diaPorExtenso(r.data) }}, {{ r.hora }}</s><br />
+                para <strong>{{ diaPorExtenso(e.data) }}, {{ e.horario.inicio }}</strong><br />{{ r.profissional }}</p>
+              @if (erro()) { <p class="erro" role="alert">{{ erro() }}</p> }
+              <button type="button" class="btn largo" [disabled]="enviando()" (click)="remarcar()">
+                {{ enviando() ? 'Remarcando…' : 'Confirmar novo horário' }}</button>
+            }
+          } @else if (escolhido(); as e) {
             <h2>Seus dados</h2>
             <p class="resumo"><strong>{{ diaPorExtenso(e.data) }}, {{ e.horario.inicio }}</strong><br />{{ nomeDoProfissional(e.horario.profissionalId) }}</p>
             <form (ngSubmit)="marcar()" class="formulario">
@@ -80,7 +98,7 @@
           @if (feito(); as f) {
             <div class="centro">
               <div class="selo-feito" aria-hidden="true">✓</div>
-              <h2>{{ f.aguardaAprovacao ? 'Pedido enviado' : 'Consulta marcada' }}</h2>
+              <h2>{{ remarcacao() ? 'Consulta remarcada' : f.aguardaAprovacao ? 'Pedido enviado' : 'Consulta marcada' }}</h2>
               <p class="resumo"><strong>{{ diaPorExtenso(f.data) }}, {{ f.hora }}</strong><br />{{ f.profissional }} · {{ f.clinica }}</p>
               @if (f.aguardaAprovacao) {
                 <p>O horário fica guardado para você. A clínica confirma o pedido pelo WhatsApp informado.</p>

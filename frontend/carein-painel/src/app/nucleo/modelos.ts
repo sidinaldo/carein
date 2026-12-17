@@ -335,7 +335,7 @@ export interface Consulta {
   origemId: number | null; remarcadaParaId: number | null; retornoDeId: number | null; retornoAte: string | null;
   canal?: 'recepcao' | 'portal' | string;
 }
-export interface EventoConsulta { de: string | null; para: string; motivo: string | null; usuarioNome: string | null; quando: string; }
+export interface EventoConsulta { de: string | null; para: string; motivo: string | null; usuarioNome: string | null; quando: string; canal?: 'recepcao' | 'portal' | 'whatsapp'; }
 export interface ConsultaDetalhe { consulta: Consulta; historico: EventoConsulta[]; lembretes?: LembreteConsulta[] | null; }
 
 // ===================== Lembretes D-1 e H-2 (Fase 3, bloco 2) =====================
@@ -374,3 +374,6 @@ export interface MarcacaoPortal {
   clinica: string; profissional: string; data: string; hora: string; aguardaAprovacao: boolean;
   telefoneClinica: string | null; endereco: string | null;
 }
+
+// ===================== Remarcação pelo link do WhatsApp (Fase 3, bloco 3) =====================
+export interface RemarcacaoPortal { profissionalId: number; profissional: string; data: string; hora: string; }

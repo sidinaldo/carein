@@ -3,7 +3,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { Portal, somarDiasPortal } from './portal';
+import { Portal, somarDiasPortal, tokenDoFragmento } from './portal';
 import { API } from '../../nucleo/api-base';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { interceptorToken } from '../../nucleo/seguranca/interceptor-token';
@@ -19,10 +19,10 @@ describe('Portal', () => {
     profissionais: [{ id: 1, nome: 'Dra. Ana', especialidadeIds: [7] }, { id: 2, nome: 'Dr. Bruno', especialidadeIds: [7] }], ...o
   });
 
-  function abrir(c: PortalDaClinica | null) {
+  function abrir(c: PortalDaClinica | null, fragmento: string | null = null) {
     TestBed.configureTestingModule({
       providers: [provideZonelessChangeDetection(), provideHttpClient(withInterceptors([interceptorToken])), provideHttpClientTesting(),
-        provideRouter([]), { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ slug: 'sol' }) } } }]
+        provideRouter([]), { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ slug: 'sol' }), fragment: fragmento } } }]
     });
     http = TestBed.inject(HttpTestingController);
     spyOnProperty(TestBed.inject(AuthServico), 'token', 'get').and.returnValue('token-da-recepcao');
@@ -89,5 +89,46 @@ describe('Portal', () => {
 
   it('soma dias no calendário', () => {
     expect(somarDiasPortal('2030-02-26', 6)).toBe('2030-03-04');
+  });
+
+  it('lê o token de remarcação só do fragmento', () => {
+    expect(tokenDoFragmento('r=0123456789abcdef0123')).toBe('0123456789abcdef0123');
+    expect(tokenDoFragmento('x=1&r=0123456789abcdef0123')).toBe('0123456789abcdef0123');
+    expect(tokenDoFragmento('r=curto')).toBeNull();
+    expect(tokenDoFragmento(null)).toBeNull();
+  });
+
+  it('com o link do WhatsApp, remarca a consulta do mesmo profissional sem pedir dados', () => {
+    const token = 'abcdef0123456789abcdef01';
+    const f = abrir(clinica(), `r=${token}`);
+    const el = f.nativeElement as HTMLElement;
+    const ler = http.expectOne(`${API}/portal/sol/remarcacao`);
+    expect(ler.request.body).toEqual({ token });
+    expect(ler.request.headers.has('Authorization')).toBeFalse();
+    ler.flush({ profissionalId: 2, profissional: 'Dr. Bruno', data: '2030-03-12', hora: '09:00' });
+    const h = http.expectOne(r => r.url === `${API}/portal/sol/horarios`);
+    expect(h.request.params.get('profissionalId')).toBe('2');
+    h.flush({ dias: [{ data: '2030-03-13', horarios: [{ profissionalId: 2, inicio: '10:30' }] }] });
+    f.detectChanges();
+    expect(el.textContent).toContain('Remarcar sua consulta');
+
+    (el.querySelector('.hora') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(el.querySelector('#pnome')).toBeNull();
+    (Array.from(el.querySelectorAll('button')).find(b => b.textContent!.includes('Confirmar novo horário')) as HTMLButtonElement).click();
+    const r = http.expectOne(`${API}/portal/sol/remarcacao/confirmar`);
+    expect(r.request.body).toEqual({ token, inicio: '2030-03-13T10:30' });
+    r.flush({ clinica: 'Clínica Sol', profissional: 'Dr. Bruno', data: '2030-03-13', hora: '10:30', aguardaAprovacao: false,
+      telefoneClinica: null, endereco: null });
+    f.detectChanges();
+    expect(el.textContent).toContain('Consulta remarcada');
+  });
+
+  it('link que não vale mais avisa e deixa marcar normalmente', () => {
+    const f = abrir(clinica(), 'r=abcdef0123456789abcdef01');
+    http.expectOne(`${API}/portal/sol/remarcacao`).flush({ erro: 'x' }, { status: 404, statusText: 'Not Found' });
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('não vale mais');
+    expect(f.nativeElement.textContent).toContain('Qual especialidade?');
   });
 });

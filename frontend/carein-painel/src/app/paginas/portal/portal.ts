@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { PortalServico } from '../../nucleo/servicos/portal.servico';
-import { DiaPortal, HorarioPortal, MarcacaoPortal, PortalDaClinica, ProfissionalPortal } from '../../nucleo/modelos';
+import { DiaPortal, HorarioPortal, MarcacaoPortal, PortalDaClinica, ProfissionalPortal, RemarcacaoPortal } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 
 type Passo = 'especialidade' | 'profissional' | 'horario' | 'dados' | 'pronto';
@@ -12,6 +12,12 @@ export function somarDiasPortal(data: string, dias: number): string {
   const [a, m, d] = data.split('-').map(Number);
   const x = new Date(Date.UTC(a, m - 1, d + dias));
   return x.toISOString().slice(0, 10);
+}
+
+/** O token de remarcação do fragmento (#r=...), que o navegador nunca manda a servidor. */
+export function tokenDoFragmento(fragmento: string | null): string | null {
+  const m = /(?:^|&)r=([0-9a-f]{16,100})(?:&|$)/.exec(fragmento ?? '');
+  return m ? m[1] : null;
 }
 
 /** O PORTAL PÚBLICO (Fase 3, bloco 1): o paciente marca sozinho, no celular, sem login.
@@ -42,6 +48,10 @@ export class Portal implements OnInit {
   enviando = signal(false);
   erro = signal('');
   feito = signal<MarcacaoPortal | null>(null);
+  /** Remarcando pelo link do WhatsApp (bloco 3): a consulta atual e o token. */
+  remarcacao = signal<RemarcacaoPortal | null>(null);
+  linkInvalido = signal(false);
+  private token: string | null = null;
 
   readonly profissionaisDaEspecialidade = computed(() => {
     const c = this.clinica(); const e = this.especialidadeId();
@@ -52,15 +62,44 @@ export class Portal implements OnInit {
 
   ngOnInit() {
     this.slug = this.rota.snapshot.paramMap.get('slug') ?? '';
+    this.token = tokenDoFragmento(this.rota.snapshot.fragment);
+    // O token sai da barra de endereço (não fica no histórico nem vai num print).
+    if (this.token) history.replaceState(null, '', location.pathname + location.search);
     this.servico.obter(this.slug).subscribe({
       next: c => {
         this.clinica.set(c);
         this.semana.set(c.hoje);
         document.title = `Agendar · ${c.nome}`;
-        if (c.especialidades.length === 0) this.irParaProfissional();
+        if (this.token) this.abrirRemarcacao(this.token);
+        else if (c.especialidades.length === 0) this.irParaProfissional();
       },
       error: e => {
         if (e?.status === 404) this.naoEncontrada.set(true); else this.erro.set(erroAo(e, 'abrir a agenda online'));
+      }
+    });
+  }
+
+  private abrirRemarcacao(token: string) {
+    this.servico.lerRemarcacao(this.slug, token).subscribe({
+      next: r => { this.remarcacao.set(r); this.escolherProfissional(r.profissionalId); },
+      error: e => {
+        this.token = null;
+        if (e?.status === 404) this.linkInvalido.set(true); else this.erro.set(erroAo(e, 'abrir a remarcação'));
+        if (this.clinica()!.especialidades.length === 0) this.irParaProfissional();
+      }
+    });
+  }
+
+  remarcar() {
+    const e = this.escolhido(); if (!e || !this.token) return;
+    this.enviando.set(true);
+    this.erro.set('');
+    this.servico.remarcar(this.slug, this.token, `${e.data}T${e.horario.inicio}`).subscribe({
+      next: m => { this.feito.set(m); this.passo.set('pronto'); this.enviando.set(false); this.token = null; },
+      error: err => {
+        this.enviando.set(false);
+        this.erro.set(erroAo(err, 'remarcar'));
+        if (err?.status === 409) { this.passo.set('horario'); this.carregarSemana(true); }
       }
     });
   }
@@ -142,6 +181,7 @@ export class Portal implements OnInit {
   podeVoltar() {
     const p = this.passo(); const c = this.clinica();
     if (!c || p === 'pronto' || p === 'especialidade') return false;
+    if (this.remarcacao()) return p === 'dados';
     if (p === 'profissional') return c.especialidades.length > 0;
     if (p === 'horario') return this.profissionaisDaEspecialidade().length > 1 || c.especialidades.length > 0;
     return true;
@@ -161,6 +201,7 @@ export class Portal implements OnInit {
   }
 
   novaMarcacao() {
+    this.remarcacao.set(null); this.linkInvalido.set(false);
     this.feito.set(null); this.escolhido.set(null); this.nome.set(''); this.whatsapp.set('');
     this.especialidadeId.set(null); this.profissionalId.set(null);
     const c = this.clinica()!;

@@ -176,7 +176,7 @@
           <h3>Histórico</h3>
           <ul class="historico">
             @for (e of p.d.historico; track $index) {
-              <li><strong>{{ estado(e.para) }}</strong> <span class="fraco">{{ brHora(e.quando) }}@if (e.usuarioNome) { · {{ e.usuarioNome }} }</span>
+              <li><strong>{{ estado(e.para) }}</strong> <span class="fraco">{{ brHora(e.quando) }}@if (e.usuarioNome) { · {{ e.usuarioNome }} }@if (e.canal === 'whatsapp') { · pelo WhatsApp } @else if (e.canal === 'portal') { · pelo portal }</span>
                 @if (e.motivo) { <div class="pequeno">{{ e.motivo }}</div> }</li>
             }
           </ul>
