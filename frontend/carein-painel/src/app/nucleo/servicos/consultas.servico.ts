@@ -23,4 +23,9 @@ export class ConsultasServico {
   indicarRetorno(id: number, prazoDias: number): Observable<Consulta> {
     return this.http.put<Consulta>(`${API}/consultas/${id}/retorno`, { prazoDias });
   }
+  // Sala de espera (Fase 4): só no dia, conferido no servidor.
+  checkIn(id: number): Observable<Consulta> { return this.http.post<Consulta>(`${API}/consultas/${id}/check-in`, null); }
+  desfazerCheckIn(id: number): Observable<Consulta> { return this.http.delete<Consulta>(`${API}/consultas/${id}/check-in`); }
+  chamar(id: number): Observable<Consulta> { return this.http.post<Consulta>(`${API}/consultas/${id}/chamar`, null); }
+  finalizar(id: number): Observable<Consulta> { return this.http.post<Consulta>(`${API}/consultas/${id}/finalizar`, null); }
 }

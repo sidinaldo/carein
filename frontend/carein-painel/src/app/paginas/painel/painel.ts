@@ -9,7 +9,7 @@ import { erroAo } from '../../nucleo/erros';
 export const SITUACOES: Record<string, string> = {
   nao_respondeu: 'Não respondeu', sem_lembrete: 'Sem lembrete', aguardando_aprovacao: 'Pedido do portal',
   aguardando_lembrete: 'Lembrete ainda vai sair', confirmou: 'Confirmou', cancelou: 'Cancelou', remarcou: 'Remarcou',
-  atendida: 'Atendida', faltou: 'Faltou'
+  chegou: 'Na sala de espera', em_atendimento: 'Em atendimento', atendida: 'Atendida', faltou: 'Faltou'
 };
 
 function hojeLocal(): string {

@@ -44,7 +44,8 @@ const ESTADOS_LEMBRETE: Record<string, string> = {
   pendente: 'Aguardando', enviando: 'Enviando', enviado: 'Enviado', descartado: 'Não sai', falhou: 'Falhou', incerto: 'Incerto'
 };
 const ESTADOS: Record<string, string> = {
-  agendada: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', remarcada: 'Remarcada', faltou: 'Faltou', atendida: 'Atendida', solicitada: 'Pedido do portal'
+  agendada: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', remarcada: 'Remarcada', faltou: 'Faltou', atendida: 'Atendida', solicitada: 'Pedido do portal',
+  aguardando: 'Na sala de espera', em_atendimento: 'Em atendimento'
 };
 
 /** ===================== A AGENDA DA RECEPÇÃO (Fase 2, bloco 7) =====================
@@ -303,6 +304,16 @@ export class Agenda implements OnInit, OnDestroy {
       error: e => this.erroPainel.set(erroAo(e, 'mudar a consulta'))
     });
   }
+  /** Chegou: o servidor só aceita no dia da consulta. */
+  checkIn() {
+    const p = this.painel();
+    if (p?.tipo !== 'consulta') return;
+    this.consultas_.checkIn(p.d.consulta.id).subscribe({
+      next: c => { this.toast.sucesso('Chegada registrada: o paciente está na sala de espera.'); this.abrirConsulta(c); this.carregar(true); },
+      error: e => this.erroPainel.set(erroAo(e, 'registrar a chegada'))
+    });
+  }
+  ehHoje(inicio: string) { return inicio.slice(0, 10) === hojeLocal(); }
   indicarRetorno(dias: number) {
     const p = this.painel();
     if (p?.tipo !== 'consulta' || !dias) return;

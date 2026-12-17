@@ -1,0 +1,79 @@
+<div class="pagina">
+  <div class="topo linha">
+    <div>
+      <h1>Sala de espera</h1>
+      @if (sala(); as s) { <p class="sub fraco">Hoje, {{ dataBr(s.data) }} · atualizado às {{ s.agora }}</p> }
+    </div>
+    <select aria-label="Profissional" [ngModel]="profissionalId()" (ngModelChange)="filtrar($event)">
+      <option [ngValue]="null">Todos os profissionais</option>
+      @for (p of profissionais(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
+    </select>
+  </div>
+  @if (erro()) { <p class="erro">{{ erro() }}</p> }
+
+  @if (sala(); as s) {
+    <div class="colunas">
+      <section class="cartao coluna">
+        <div class="cartao-topo"><strong>A chegar</strong> <span class="fraco">({{ s.aChegar.length }})</span></div>
+        <ul class="fila">
+          @for (i of s.aChegar; track i.consultaId) {
+            <li [class.atrasado]="i.atrasoMinutos !== null">
+              <span class="faixa" [style.background]="i.cor"></span>
+              <div class="quem">
+                <div><span class="hora">{{ i.inicio }}</span> <strong>{{ i.paciente }}</strong></div>
+                <div class="fraco pequeno">{{ i.profissional }}@if (i.estado === 'confirmada') { · confirmou }</div>
+                @if (i.atrasoMinutos !== null) { <div class="atraso pequeno">Atrasado {{ minutos(i.atrasoMinutos) }}</div> }
+              </div>
+              @if (i.podeCheckIn) {
+                <button type="button" class="btn btn-pequeno" [disabled]="ocupado() === i.consultaId" (click)="checkIn(i)">Chegou</button>
+              }
+            </li>
+          } @empty { <li class="vazio fraco">Ninguém mais para chegar hoje.</li> }
+        </ul>
+      </section>
+
+      <section class="cartao coluna">
+        <div class="cartao-topo"><strong>Na sala</strong> <span class="fraco">({{ s.naSala.length }})</span></div>
+        <ul class="fila">
+          @for (i of s.naSala; track i.consultaId) {
+            <li>
+              <span class="faixa" [style.background]="i.cor"></span>
+              <div class="quem">
+                <div><span class="hora">{{ i.inicio }}</span> <strong>{{ i.paciente }}</strong></div>
+                <div class="fraco pequeno">{{ i.profissional }} · chegou às {{ i.chegouEm }}</div>
+                <div class="espera pequeno" [class.longa]="(i.esperaMinutos ?? 0) >= 30">Esperando há {{ minutos(i.esperaMinutos ?? 0) }}</div>
+              </div>
+              <div class="botoes">
+                @if (i.podeChamar) {
+                  <button type="button" class="btn btn-pequeno" [disabled]="ocupado() === i.consultaId" (click)="chamar(i)">Chamar</button>
+                }
+                @if (i.podeDesfazerCheckIn) {
+                  <button type="button" class="link pequeno" [disabled]="ocupado() === i.consultaId" (click)="desfazer(i)">Desfazer chegada</button>
+                }
+              </div>
+            </li>
+          } @empty { <li class="vazio fraco">Sala vazia.</li> }
+        </ul>
+      </section>
+
+      <section class="cartao coluna">
+        <div class="cartao-topo"><strong>Em atendimento</strong> <span class="fraco">({{ s.emAtendimento.length }})</span></div>
+        <ul class="fila">
+          @for (i of s.emAtendimento; track i.consultaId) {
+            <li>
+              <span class="faixa" [style.background]="i.cor"></span>
+              <div class="quem">
+                <div><span class="hora">{{ i.inicio }}</span> <strong>{{ i.paciente }}</strong></div>
+                <div class="fraco pequeno">{{ i.profissional }} · chamado às {{ i.chamadoEm }}</div>
+              </div>
+              @if (i.podeFinalizar) {
+                <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="ocupado() === i.consultaId" (click)="finalizar(i)">Encerrar</button>
+              }
+            </li>
+          } @empty { <li class="vazio fraco">Ninguém em atendimento.</li> }
+        </ul>
+        <p class="rodape fraco pequeno">Hoje: {{ s.atendidas }} atendida(s) · {{ s.faltas }} falta(s)</p>
+      </section>
+    </div>
+  }
+</div>

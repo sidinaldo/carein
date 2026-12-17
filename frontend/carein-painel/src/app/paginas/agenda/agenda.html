@@ -125,6 +125,9 @@
           @if (c.retornoAte) { <p class="pequeno">Retorno indicado até <strong>{{ br(c.retornoAte) }}</strong></p> }
           <p class="pequeno"><a [routerLink]="['/pacientes']" [queryParams]="{ id: c.pacienteId }">Ver ficha do paciente</a></p>
 
+          @if (c.estado === 'aguardando' || c.estado === 'em_atendimento') {
+            <p class="pequeno"><a routerLink="/sala-de-espera">Abrir a sala de espera</a> para chamar ou encerrar.</p>
+          }
           @if (c.canal === 'portal') { <p class="pequeno fraco">Marcada pelo paciente na agenda online.</p> }
           @if (podeAgendar() && c.estado === 'solicitada') {
             <div class="sub-bloco pedido">
@@ -136,6 +139,7 @@
           }
           @if (podeAgendar() && (c.estado === 'agendada' || c.estado === 'confirmada')) {
             <div class="acoes-estado">
+              @if (ehHoje(c.inicio)) { <button type="button" class="btn" (click)="checkIn()">Chegou</button> }
               @if (c.estado === 'agendada') { <button type="button" class="btn" (click)="mudarEstado('confirmada')">Confirmar</button> }
               <button type="button" class="btn btn-neutro" (click)="mudarEstado('atendida')">Atendida</button>
               <button type="button" class="btn btn-neutro" (click)="mudarEstado('faltou')">Faltou</button>

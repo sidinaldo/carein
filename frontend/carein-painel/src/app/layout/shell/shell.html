@@ -17,6 +17,7 @@
       }
       @if (auth.pode('ver_agenda')) {
         <li><a routerLink="/agenda" routerLinkActive="ativo">Agenda</a></li>
+        <li><a routerLink="/sala-de-espera" routerLinkActive="ativo">Sala de espera</a></li>
       }
       @if (auth.pode('ver_pacientes')) {
         <li><a routerLink="/pacientes" routerLinkActive="ativo">Pacientes</a></li>

@@ -326,7 +326,8 @@ export interface DadosPaciente {
 export interface PacienteDaConversa { id: number; nome: string; }
 
 // ===================== Consultas (Fase 2, blocos 5 e 7) — horas locais da clínica =====================
-export type EstadoConsulta = 'agendada' | 'confirmada' | 'cancelada' | 'remarcada' | 'faltou' | 'atendida' | 'solicitada';
+export type EstadoConsulta = 'agendada' | 'confirmada' | 'cancelada' | 'remarcada' | 'faltou' | 'atendida' | 'solicitada'
+  | 'aguardando' | 'em_atendimento';
 export interface Consulta {
   id: number; profissionalId: number; profissionalNome: string; profissionalCor: string;
   pacienteId: number; pacienteNome: string; pacienteTelefone: string | null;
@@ -411,4 +412,16 @@ export interface MetricasPainel {
   de: string; ate: string; consultas: number; confirmacoes: number; confirmacoesPeloPaciente: number; taxaDeConfirmacao: number | null;
   cancelamentos: number; cancelamentosPeloPaciente: number; remarcacoes: number; atendidas: number; faltas: number;
   taxaDeFalta: number | null; vagasAbertas: number; vagasReaproveitadas: number; lembretesEnviados: number; lembretesNaoSairam: number;
+}
+
+// ===================== SALA DE ESPERA (FASE 4, BLOCO 1) =====================
+/** Uma consulta de hoje vista da recepção. Atraso, espera e cada botão vêm decididos do servidor. */
+export interface ItemSalaDeEspera {
+  consultaId: number; inicio: string; fim: string; profissionalId: number; profissional: string; cor: string;
+  pacienteId: number; paciente: string; estado: string; chegouEm: string | null; chamadoEm: string | null;
+  atrasoMinutos: number | null; esperaMinutos: number | null; podeCheckIn: boolean; podeDesfazerCheckIn: boolean; podeChamar: boolean; podeFinalizar: boolean;
+}
+export interface SalaDeEspera {
+  data: string; agora: string; aChegar: ItemSalaDeEspera[]; naSala: ItemSalaDeEspera[]; emAtendimento: ItemSalaDeEspera[];
+  atendidas: number; faltas: number;
 }

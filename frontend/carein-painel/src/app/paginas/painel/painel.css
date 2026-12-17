@@ -5,7 +5,7 @@ input { font: inherit; padding: 6px 10px; border: 1px solid var(--cor-borda); bo
 .resumo { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .chip { display: inline-block; font-size: 12.5px; padding: 3px 10px; border-radius: 999px; background: var(--cor-fundo); border: 1px solid var(--cor-borda); white-space: nowrap; }
 .chip[data-situacao=nao_respondeu], .chip[data-situacao=sem_lembrete], .chip[data-situacao=aguardando_aprovacao] { border-color: #f59e0b; color: #b45309; }
-.chip[data-situacao=confirmou], .chip[data-situacao=atendida] { border-color: #16a34a; color: #15803d; }
+.chip[data-situacao=confirmou], .chip[data-situacao=atendida], .chip[data-situacao=chegou], .chip[data-situacao=em_atendimento] { border-color: #16a34a; color: #15803d; }
 .chip[data-situacao=cancelou], .chip[data-situacao=faltou] { border-color: #dc2626; color: #b91c1c; }
 .chip[data-situacao=remarcou], .chip[data-situacao=aguardando_lembrete] { color: var(--cor-texto-fraco, #64748b); }
 h3 { font-size: 14px; margin: 16px 0 6px; }
