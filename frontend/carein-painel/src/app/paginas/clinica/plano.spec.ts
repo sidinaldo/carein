@@ -26,7 +26,8 @@ describe('Plano da clínica', () => {
   const base: PlanoDaClinica = {
     resumo: { plano: 'Piloto', codigo: 'piloto', gratuito: true, estado: 'piloto_vencido', venceEm: '2027-03-31', enviaAutomatico: false, avisar: true },
     descricao: null, precoMensalCentavos: null, whatsappOficial: false, limiteConexoes: 5, podePagar: false,
-    aviso: 'O piloto terminou. Lembretes pararam.', cobrancas: [], documentoCobranca: null, assinado: false, limiteProfissionais: null, profissionaisAtivos: 1
+    aviso: 'O piloto terminou. Lembretes pararam.', cobrancas: [], documentoCobranca: null, assinado: false, limiteProfissionais: null, profissionaisAtivos: 1,
+    profissionaisIncluidos: null, precoProfissionalAdicionalCentavos: null, precoAnualParcelaCentavos: null, valorMensalCentavos: null, valorContratadoCentavos: null
   };
 
   it('piloto encerrado: mostra o aviso do servidor, automático parado e nada a pagar', async () => {
@@ -40,10 +41,20 @@ describe('Plano da clínica', () => {
 
   it('plano pago com cobrança ligada: botão de pagar e valor em reais', async () => {
     const el = await abrir({ ...base, resumo: { ...base.resumo, plano: 'Essencial', codigo: 'essencial', gratuito: false, estado: 'em_dia', enviaAutomatico: true, avisar: false },
-      precoMensalCentavos: 19900, podePagar: true, aviso: null });
+      precoMensalCentavos: 19900, valorMensalCentavos: 19900, podePagar: true, aviso: null });
     expect(el.textContent).toContain('Assinar plano');
     expect(el.textContent).toContain('Pix, boleto ou cartão');
     expect(el.textContent).toMatch(/R\$\s?199,00/);
+  });
+
+  it('Clínica: profissionais incluídos, adicional e mensalidade calculada pelo servidor, e o anual', async () => {
+    const el = await abrir({ ...base, resumo: { ...base.resumo, plano: 'Clínica', codigo: 'clinica', gratuito: false, estado: 'em_dia', enviaAutomatico: true, avisar: false },
+      precoMensalCentavos: 24900, profissionaisIncluidos: 5, precoProfissionalAdicionalCentavos: 2900, precoAnualParcelaCentavos: 21200,
+      profissionaisAtivos: 7, valorMensalCentavos: 30700, aviso: null });
+    expect(el.textContent).toContain('7 (5 incluídos no preço)');
+    expect(el.textContent).toMatch(/\+R\$\s?29,00 por profissional adicional/);
+    expect(el.textContent).toMatch(/R\$\s?307,00/);
+    expect(el.textContent).toMatch(/Anual: 12x de R\$\s?212,00/);
   });
 
   it('mostra os profissionais ativos contra o limite do plano', async () => {
@@ -54,7 +65,7 @@ describe('Plano da clínica', () => {
 
   it('assinar: grava o CPF/CNPJ, assina no servidor e mostra o vencimento da mensalidade', async () => {
     const pago: PlanoDaClinica = { ...base, resumo: { ...base.resumo, plano: 'Essencial', codigo: 'essencial', gratuito: false, estado: 'vencido', enviaAutomatico: false, avisar: false },
-      precoMensalCentavos: 19900, podePagar: true, aviso: null };
+      precoMensalCentavos: 19900, valorMensalCentavos: 19900, podePagar: true, aviso: null };
     const el = await abrir(pago);
     spyOn(window, 'open');
     const input = el.querySelector('#pdoc') as HTMLInputElement;

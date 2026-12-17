@@ -7,13 +7,19 @@
     <div class="cartao-corpo">
       <p class="nome-plano"><strong>{{ p.resumo.plano }}</strong>
         @if (p.resumo.gratuito) { <span class="fraco"> · gratuito</span> } @else { <span class="fraco"> · {{ valor(p.precoMensalCentavos) }} por mês</span> }</p>
+      @if (!p.resumo.gratuito && p.precoAnualParcelaCentavos !== null) { <p class="fraco">Anual: 12x de {{ valor(p.precoAnualParcelaCentavos) }}</p> }
       @if (p.descricao) { <p class="fraco">{{ p.descricao }}</p> }
       <ul class="itens">
         <li>{{ p.resumo.gratuito ? 'Vale até' : 'Pago até' }}: <strong>{{ p.resumo.venceEm ? dia(p.resumo.venceEm) : 'sem prazo definido' }}</strong></li>
         <li>Números de WhatsApp: até {{ p.limiteConexoes }}</li>
-        <li>Profissionais ativos: {{ p.limiteProfissionais === null ? p.profissionaisAtivos + ' (sem limite)' : p.profissionaisAtivos + ' de ' + p.limiteProfissionais }}
+        <li>Profissionais ativos: {{ p.limiteProfissionais !== null ? p.profissionaisAtivos + ' de ' + p.limiteProfissionais
+            : p.profissionaisIncluidos !== null ? p.profissionaisAtivos + ' (' + p.profissionaisIncluidos + ' incluídos no preço)' : p.profissionaisAtivos + ' (sem limite)' }}
+          @if (p.precoProfissionalAdicionalCentavos !== null) { <span class="fraco"> · +{{ valor(p.precoProfissionalAdicionalCentavos) }} por profissional adicional</span> }
           @if (p.limiteProfissionais !== null && p.profissionaisAtivos > p.limiteProfissionais) { <span class="fraco"> · acima do plano: os atuais continuam, novos só depois de desativar</span> }</li>
         <li>WhatsApp oficial no plano: {{ p.whatsappOficial ? 'sim' : 'não (pode ser liberado pelo CareIn)' }}</li>
+        @if (!p.resumo.gratuito && p.valorMensalCentavos !== null && p.valorMensalCentavos !== p.precoMensalCentavos) {
+          <li>Mensalidade com os profissionais de hoje: <strong>{{ valor(p.valorMensalCentavos) }}</strong></li>
+        }
         <li>Lembretes e mensagens automáticas: <strong>{{ p.resumo.enviaAutomatico ? 'saindo' : 'parados' }}</strong></li>
       </ul>
       @if (p.aviso) { <p class="aviso-plano" [class.ruim]="ruim(p.resumo.estado)">{{ p.aviso }}</p> }
@@ -25,7 +31,7 @@
               [ngModel]="documento()" (ngModelChange)="documento.set($event)" placeholder="000.000.000-00" />
           </div>
           <button type="button" class="btn" [disabled]="assinando()" (click)="assinar()">Assinar plano</button>
-          <p class="fraco">Mensalidade de {{ valor(p.precoMensalCentavos) }}, paga por Pix, boleto ou cartão na página do Asaas. Os avisos de vencimento chegam por e-mail.</p>
+          <p class="fraco">Mensalidade de {{ valor(p.valorMensalCentavos) }}, paga por Pix, boleto ou cartão na página do Asaas. Os avisos de vencimento chegam por e-mail.</p>
         </div>
       }
       @if (p.assinado) {

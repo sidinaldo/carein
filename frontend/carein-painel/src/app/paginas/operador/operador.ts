@@ -47,6 +47,8 @@ export class OperadorPagina {
   pilotoAte = '';
   editando = signal<DadosPlano & { id: number | null } | null>(null);
   precoReais = '';
+  adicionalReais = '';
+  anualReais = '';
 
   entrar() {
     if (!this.chaveDigitada.trim()) return;
@@ -133,14 +135,18 @@ export class OperadorPagina {
 
   novoPlano() {
     this.precoReais = '';
-    this.editando.set({ id: null, codigo: '', nome: '', descricao: null, gratuito: false, precoMensalCentavos: null, whatsappOficial: true, limiteConexoes: 5, ativo: true, limiteProfissionais: null });
+    this.editando.set({ id: null, codigo: '', nome: '', descricao: null, gratuito: false, precoMensalCentavos: null, whatsappOficial: true, limiteConexoes: 5, ativo: true, limiteProfissionais: null,
+      profissionaisIncluidos: null, precoProfissionalAdicionalCentavos: null, precoAnualParcelaCentavos: null });
+    this.adicionalReais = ''; this.anualReais = '';
   }
 
   editarPlano(p: PlanoCatalogo) {
     this.precoReais = p.precoMensalCentavos === null ? '' : (p.precoMensalCentavos / 100).toFixed(2).replace('.', ',');
     this.editando.set({ id: p.id, nome: p.nome, descricao: p.descricao, gratuito: p.gratuito, precoMensalCentavos: p.precoMensalCentavos,
       whatsappOficial: p.whatsappOficial, limiteConexoes: p.limiteConexoes, ativo: p.ativo,
-      limiteProfissionais: p.limiteProfissionais });
+      limiteProfissionais: p.limiteProfissionais, profissionaisIncluidos: p.profissionaisIncluidos,
+      precoProfissionalAdicionalCentavos: p.precoProfissionalAdicionalCentavos, precoAnualParcelaCentavos: p.precoAnualParcelaCentavos });
+    this.adicionalReais = paraReais(p.precoProfissionalAdicionalCentavos); this.anualReais = paraReais(p.precoAnualParcelaCentavos);
   }
 
   salvarCatalogo() {
@@ -150,7 +156,11 @@ export class OperadorPagina {
     const preco = e.gratuito || !texto ? null : Math.round(Number(texto) * 100);
     if (preco !== null && !(preco > 0)) { this.toast.erro('Preço inválido. Deixe em branco enquanto não houver preço.'); return; }
     const prof = e.limiteProfissionais === null || String(e.limiteProfissionais).trim() === '' ? null : Number(e.limiteProfissionais);
-    const dados: DadosPlano = { ...e, precoMensalCentavos: preco, limiteConexoes: Number(e.limiteConexoes), limiteProfissionais: prof };
+    const inc = e.profissionaisIncluidos === null || String(e.profissionaisIncluidos).trim() === '' ? null : Number(e.profissionaisIncluidos);
+    const adicional = deReais(this.adicionalReais), anual = e.gratuito ? null : deReais(this.anualReais);
+    if (Number.isNaN(adicional) || Number.isNaN(anual)) { this.toast.erro('Valor inválido. Use, por exemplo, 29,00.'); return; }
+    const dados: DadosPlano = { ...e, precoMensalCentavos: preco, limiteConexoes: Number(e.limiteConexoes), limiteProfissionais: prof,
+      profissionaisIncluidos: inc, precoProfissionalAdicionalCentavos: adicional, precoAnualParcelaCentavos: anual };
     const pedido = e.id === null ? this.servico.criarPlano(dados) : this.servico.alterarPlano(e.id, dados);
     this.ocupado.set(true);
     pedido.subscribe({
@@ -187,4 +197,14 @@ export class OperadorPagina {
   status(s: string) { return STATUS[s] ?? s; }
   br(s: string | null) { return s ? dataBr(s) : '—'; }
   taxa(t: number | null) { return t === null ? '—' : `${t}%`; }
+}
+
+/** Centavos -> "29,00" (vazio quando nulo). */
+function paraReais(c: number | null): string { return c === null ? '' : (c / 100).toFixed(2).replace('.', ','); }
+/** "29,00" -> 2900; vazio = null; inválido = NaN. */
+function deReais(t: string): number | null {
+  const x = (t ?? '').trim().replace(/\./g, '').replace(',', '.');
+  if (!x) return null;
+  const n = Math.round(Number(x) * 100);
+  return n > 0 ? n : NaN;
 }
