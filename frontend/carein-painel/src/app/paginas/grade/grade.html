@@ -1,0 +1,207 @@
+<div class="pagina">
+  <div class="topo">
+    <h1>Grade e bloqueios</h1>
+    <p class="sub fraco">Quando cada profissional atende, os dias fora do padrão, os bloqueios e os feriados. Todas as horas são no fuso da clínica.</p>
+  </div>
+
+  <div class="abas" role="tablist">
+    <button type="button" role="tab" [class.ativa]="aba() === 'semana'" (click)="aba.set('semana')">Grade semanal</button>
+    <button type="button" role="tab" [class.ativa]="aba() === 'excecoes'" (click)="aba.set('excecoes')">Exceções de um dia</button>
+    <button type="button" role="tab" [class.ativa]="aba() === 'bloqueios'" (click)="aba.set('bloqueios')">Bloqueios</button>
+    <button type="button" role="tab" [class.ativa]="aba() === 'feriados'" (click)="aba.set('feriados')">Feriados</button>
+  </div>
+
+  @if (aba() === 'semana' || aba() === 'excecoes') {
+    @if (profissionais().length === 0) {
+      <p class="fraco">Nenhum profissional ativo. Cadastre quem atende em Cadastros.</p>
+    } @else {
+      <div class="seletor">
+        <label for="prof" style="margin: 0">Profissional</label>
+        <select id="prof" [ngModel]="profissionalId()" (ngModelChange)="escolher($event)">
+          @for (p of profissionais(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
+        </select>
+      </div>
+    }
+  }
+
+  @switch (aba()) {
+    @case ('semana') {
+      @if (profissionalId() !== null) {
+        <div class="cartao bloco">
+          <div class="cartao-corpo">
+            <ul class="dias">
+              @for (nome of dias; track $index; let dia = $index) {
+                <li>
+                  <span class="nome-dia">{{ nome }}</span>
+                  <div class="turnos">
+                    @for (t of semana()[dia]; track $index; let i = $index) {
+                      <span class="turno">
+                        <input type="time" step="300" [ngModel]="t.inicio" (ngModelChange)="mudarTurno(dia, i, 'inicio', $event)" [attr.aria-label]="nome + ' início'" />
+                        –
+                        <input type="time" step="300" [ngModel]="t.fim" (ngModelChange)="mudarTurno(dia, i, 'fim', $event)" [attr.aria-label]="nome + ' fim'" />
+                        <button type="button" class="x" (click)="removerTurno(dia, i)" aria-label="Remover turno">×</button>
+                      </span>
+                    } @empty { <span class="fraco-dia">Não atende</span> }
+                    <button type="button" class="btn btn-neutro btn-pequeno" (click)="adicionarTurno(dia)">+ turno</button>
+                  </div>
+                </li>
+              }
+            </ul>
+            <div class="linha-acoes">
+              <button type="button" class="btn" [disabled]="salvando()" (click)="salvarSemana()">Salvar grade</button>
+            </div>
+          </div>
+        </div>
+        <div class="cartao">
+          <div class="cartao-corpo">
+            <strong>Conferir um dia</strong>
+            <p class="fraco pequeno">Mostra a grade daquele dia já com exceção, feriado e bloqueios aplicados.</p>
+            <div class="linha">
+              <input type="date" [ngModel]="diaTeste()" (ngModelChange)="diaTeste.set($event)" aria-label="Dia" />
+              <button type="button" class="btn btn-neutro" (click)="verDia()" [disabled]="!diaTeste()">Ver</button>
+            </div>
+            @if (teste(); as d) {
+              <div class="teste">
+                <div><strong>{{ diaDaSemana(d.data) }}, {{ br(d.data) }}</strong>
+                  @if (d.feriado) { <span class="selo selo-atencao">Feriado: {{ d.nomeFeriado }}</span> }
+                  @if (d.excecao) { <span class="selo selo-info">Exceção</span> }</div>
+                <div class="pequeno">Turnos: {{ faixas(d.turnos) }}</div>
+                <div class="pequeno">Livre para marcar: {{ faixas(d.livre) }}</div>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    }
+
+    @case ('excecoes') {
+      @if (profissionalId() !== null) {
+        <div class="cartao bloco">
+          <form class="cartao-corpo" (ngSubmit)="salvarExcecao()">
+            <strong>Nova exceção</strong>
+            <p class="fraco pequeno">Os turnos daqui substituem os da semana só neste dia. Sem turno, o profissional não atende no dia.</p>
+            <div class="grade-form">
+              <div><label for="edata">Dia</label><input id="edata" name="data" type="date" [ngModel]="excData()" (ngModelChange)="excData.set($event)" required /></div>
+              <div><label for="emot">Motivo</label><input id="emot" name="motivo" maxlength="200" [ngModel]="excMotivo()" (ngModelChange)="excMotivo.set($event)" /></div>
+            </div>
+            <div class="turnos" style="margin-top: 12px">
+              @for (t of excTurnos(); track $index; let i = $index) {
+                <span class="turno">
+                  <input type="time" step="300" [ngModel]="t.inicio" [ngModelOptions]="{standalone: true}" (ngModelChange)="mudarTurnoExcecao(i, 'inicio', $event)" aria-label="Início" />
+                  –
+                  <input type="time" step="300" [ngModel]="t.fim" [ngModelOptions]="{standalone: true}" (ngModelChange)="mudarTurnoExcecao(i, 'fim', $event)" aria-label="Fim" />
+                  <button type="button" class="x" (click)="removerTurnoExcecao(i)" aria-label="Remover turno">×</button>
+                </span>
+              } @empty { <span class="fraco-dia">Não atende neste dia</span> }
+              <button type="button" class="btn btn-neutro btn-pequeno" (click)="adicionarTurnoExcecao()">+ turno</button>
+            </div>
+            <div class="linha-acoes"><button type="submit" class="btn" [disabled]="!excData()">Salvar exceção</button></div>
+          </form>
+        </div>
+        @if (excecoes().length === 0) {
+          <p class="fraco">Nenhuma exceção daqui para a frente.</p>
+        } @else {
+          <div class="cartao tabela-rolagem">
+            <table class="tabela">
+              <thead><tr><th>Dia</th><th>Atende</th><th>Motivo</th><th></th></tr></thead>
+              <tbody>
+                @for (x of excecoes(); track x.data) {
+                  <tr>
+                    <td><strong>{{ br(x.data) }}</strong> <span class="fraco pequeno">{{ diaDaSemana(x.data) }}</span></td>
+                    <td>{{ faixas(x.turnos) }}</td>
+                    <td>{{ x.motivo ?? '—' }}</td>
+                    <td class="acoes"><button type="button" class="btn btn-neutro" (click)="removerExcecao(x)">Remover</button></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    }
+
+    @case ('bloqueios') {
+      <div class="cartao bloco">
+        <form class="cartao-corpo" (ngSubmit)="criarBloqueio()">
+          <strong>Novo bloqueio</strong>
+          <div class="grade-form" style="margin-top: 12px">
+            <div><label for="bprof">De quem</label>
+              <select id="bprof" name="prof" [ngModel]="novoBloq().profissionalId" (ngModelChange)="campoBloq('profissionalId', $event)">
+                <option [ngValue]="null">A clínica inteira</option>
+                @for (p of profissionais(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
+              </select></div>
+            <div><label for="btipo">Tipo</label>
+              <select id="btipo" name="tipo" [ngModel]="novoBloq().tipo" (ngModelChange)="campoBloq('tipo', $event)">
+                @for (t of tipos | keyvalue; track t.key) { <option [value]="t.key">{{ t.value }}</option> }
+              </select></div>
+            <div><label for="bini">Começa</label><input id="bini" name="ini" type="datetime-local" step="300" [ngModel]="novoBloq().inicio" (ngModelChange)="campoBloq('inicio', $event)" required /></div>
+            <div><label for="bfim">Termina</label><input id="bfim" name="fim" type="datetime-local" step="300" [ngModel]="novoBloq().fim" (ngModelChange)="campoBloq('fim', $event)" required /></div>
+            <div><label for="brec">Repete</label>
+              <select id="brec" name="rec" [ngModel]="novoBloq().recorrencia" (ngModelChange)="campoBloq('recorrencia', $event)">
+                @for (r of recorrencias | keyvalue; track r.key) { <option [value]="r.key">{{ r.value }}</option> }
+              </select></div>
+            @if (novoBloq().recorrencia !== 'nenhuma') {
+              <div><label for="bate">Repete até</label><input id="bate" name="ate" type="date" [ngModel]="novoBloq().recorrenteAte" (ngModelChange)="campoBloq('recorrenteAte', $event)" />
+                <div class="dica">Em branco: sem fim.</div></div>
+            }
+            <div><label for="bmot">Motivo</label><input id="bmot" name="mot" maxlength="200" [ngModel]="novoBloq().motivo" (ngModelChange)="campoBloq('motivo', $event)" /></div>
+          </div>
+          <div class="linha-acoes"><button type="submit" class="btn" [disabled]="!novoBloq().inicio || !novoBloq().fim">Criar bloqueio</button></div>
+        </form>
+      </div>
+      @if (bloqueios().length === 0) {
+        <p class="fraco">Nenhum bloqueio vigente.</p>
+      } @else {
+        <div class="cartao tabela-rolagem">
+          <table class="tabela">
+            <thead><tr><th>De quem</th><th>Tipo</th><th>Período</th><th>Repete</th><th>Motivo</th><th></th></tr></thead>
+            <tbody>
+              @for (b of bloqueios(); track b.id) {
+                <tr>
+                  <td>{{ b.profissionalNome ?? 'Clínica inteira' }}</td>
+                  <td>{{ tipos[b.tipo] }}</td>
+                  <td>{{ br(b.inicio) }} → {{ br(b.fim) }}</td>
+                  <td>{{ recorrencias[b.recorrencia] }}@if (b.recorrenteAte) { <span class="fraco pequeno"> até {{ br(b.recorrenteAte) }}</span> }</td>
+                  <td>{{ b.motivo ?? '—' }}</td>
+                  <td class="acoes"><button type="button" class="btn btn-neutro" (click)="removerBloqueio(b)">Remover</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+
+    @case ('feriados') {
+      <div class="bloco linha">
+        <button type="button" class="btn btn-neutro" (click)="mudarAno(-1)" aria-label="Ano anterior">‹</button>
+        <strong style="padding: 8px 4px">{{ ano() }}</strong>
+        <button type="button" class="btn btn-neutro" (click)="mudarAno(1)" aria-label="Próximo ano">›</button>
+        <button type="button" class="btn" (click)="importar()">Importar feriados nacionais de {{ ano() }}</button>
+      </div>
+      <form class="bloco linha" (ngSubmit)="criarFeriado()">
+        <div><label for="fdata">Dia</label><input id="fdata" name="data" type="date" [ngModel]="ferData()" (ngModelChange)="ferData.set($event)" /></div>
+        <div><label for="fnome">Nome</label><input id="fnome" name="nome" maxlength="80" [ngModel]="ferNome()" (ngModelChange)="ferNome.set($event)" placeholder="Aniversário da cidade" /></div>
+        <button type="submit" class="btn btn-neutro" [disabled]="!ferData() || !ferNome().trim()">Adicionar feriado</button>
+      </form>
+      @if (feriados().length === 0) {
+        <p class="fraco">Nenhum feriado em {{ ano() }}. Importe os nacionais e acrescente os da cidade.</p>
+      } @else {
+        <div class="cartao tabela-rolagem">
+          <table class="tabela">
+            <thead><tr><th>Dia</th><th>Feriado</th><th></th></tr></thead>
+            <tbody>
+              @for (f of feriados(); track f.id) {
+                <tr>
+                  <td><strong>{{ br(f.data) }}</strong> <span class="fraco pequeno">{{ diaDaSemana(f.data) }}</span></td>
+                  <td>{{ f.nome }}</td>
+                  <td class="acoes"><button type="button" class="btn btn-neutro" (click)="removerFeriado(f)">Remover</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</div>

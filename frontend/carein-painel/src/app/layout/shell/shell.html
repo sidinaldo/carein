@@ -18,6 +18,9 @@
       @if (auth.pode('gerenciar_cadastros')) {
         <li><a routerLink="/cadastros" routerLinkActive="ativo">Cadastros</a></li>
       }
+      @if (auth.pode('gerenciar_grade')) {
+        <li><a routerLink="/grade" routerLinkActive="ativo">Grade</a></li>
+      }
       @if (auth.pode('gerenciar_equipe')) {
         <li><a routerLink="/equipe" routerLinkActive="ativo">Equipe</a></li>
       }

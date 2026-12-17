@@ -282,3 +282,19 @@ export interface ProfissionalEdicao {
   especialidadeIds: number[]; usuarioId: number | null; ativo: boolean;
 }
 export interface TipoConsulta { id: number; nome: string; duracaoMinutos: number; precoReferencia: number | null; ativo: boolean; }
+
+// ===================== Grade e bloqueios (Fase 2, bloco 3) — horas locais da clínica =====================
+export interface TurnoSemanal { diaSemana: number; inicio: string; fim: string; }
+export interface Grade { profissionalId: number; turnos: TurnoSemanal[]; }
+export interface Horario { inicio: string; fim: string; }
+export interface ExcecaoGrade { data: string; motivo: string | null; turnos: Horario[]; }
+export interface Bloqueio {
+  id: number; profissionalId: number | null; profissionalNome: string | null; tipo: string;
+  inicio: string; fim: string; motivo: string | null; recorrencia: string; recorrenteAte: string | null;
+}
+export interface NovoBloqueio {
+  profissionalId: number | null; tipo: string; inicio: string; fim: string; motivo: string | null;
+  recorrencia: string; recorrenteAte: string | null;
+}
+export interface Feriado { id: number; data: string; nome: string; }
+export interface DisponibilidadeDoDia { data: string; feriado: boolean; nomeFeriado: string | null; excecao: boolean; turnos: Horario[]; livre: Horario[]; }

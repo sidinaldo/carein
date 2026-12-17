@@ -1,0 +1,202 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { KeyValuePipe } from '@angular/common';
+import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
+import { DIAS_SEMANA, GradeServico, RECORRENCIAS, TIPOS_BLOQUEIO } from '../../nucleo/servicos/grade.servico';
+import { ToastServico } from '../../nucleo/toast/toast.servico';
+import { Bloqueio, DisponibilidadeDoDia, ExcecaoGrade, Feriado, Horario, NovoBloqueio, Profissional } from '../../nucleo/modelos';
+import { erroAo } from '../../nucleo/erros';
+
+type Aba = 'semana' | 'excecoes' | 'bloqueios' | 'feriados';
+
+/** GRADE E BLOQUEIOS (Fase 2, bloco 3). A semana se edita inteira e se salva de uma vez; a exceção
+ *  vale para um dia só, sem tocar na semana. Toda validação (sobreposição, 5 em 5 minutos, fuso) é do
+ *  servidor; a tela mostra a frase dele. */
+@Component({
+  selector: 'app-grade',
+  imports: [FormsModule, KeyValuePipe],
+  templateUrl: './grade.html',
+  styleUrl: './grade.css'
+})
+export class GradePagina implements OnInit {
+  private servico = inject(GradeServico);
+  private cadastros = inject(CadastrosServico);
+  private toast = inject(ToastServico);
+
+  readonly dias = DIAS_SEMANA;
+  readonly tipos = TIPOS_BLOQUEIO;
+  readonly recorrencias = RECORRENCIAS;
+
+  aba = signal<Aba>('semana');
+  profissionais = signal<Profissional[]>([]);
+  profissionalId = signal<number | null>(null);
+  salvando = signal(false);
+
+  /** Turnos por dia da semana (0 = domingo). */
+  semana = signal<Horario[][]>([[], [], [], [], [], [], []]);
+  diaTeste = signal('');
+  teste = signal<DisponibilidadeDoDia | null>(null);
+
+  excecoes = signal<ExcecaoGrade[]>([]);
+  excData = signal('');
+  excMotivo = signal('');
+  excTurnos = signal<Horario[]>([]);
+
+  bloqueios = signal<Bloqueio[]>([]);
+  novoBloq = signal<NovoBloqueio>(this.bloqueioVazio());
+
+  ano = signal(new Date().getFullYear());
+  feriados = signal<Feriado[]>([]);
+  ferData = signal('');
+  ferNome = signal('');
+
+  ngOnInit() {
+    this.cadastros.profissionais(false).subscribe({
+      next: p => { this.profissionais.set(p); if (p.length) this.escolher(p[0].id); },
+      error: e => this.toast.erro(erroAo(e, 'carregar os profissionais'))
+    });
+    this.carregarBloqueios();
+    this.carregarFeriados();
+  }
+
+  escolher(id: number) {
+    this.profissionalId.set(Number(id));
+    this.teste.set(null);
+    this.servico.grade(Number(id)).subscribe({
+      next: g => {
+        const s: Horario[][] = [[], [], [], [], [], [], []];
+        for (const t of g.turnos) s[t.diaSemana].push({ inicio: t.inicio, fim: t.fim });
+        this.semana.set(s);
+      },
+      error: e => this.toast.erro(erroAo(e, 'carregar a grade'))
+    });
+    this.carregarExcecoes();
+  }
+
+  // ==================================================================== semana
+  adicionarTurno(dia: number) {
+    const s = this.semana().map(d => [...d]);
+    const ultimo = s[dia][s[dia].length - 1];
+    s[dia].push(ultimo ? { inicio: ultimo.fim, fim: ultimo.fim } : { inicio: '08:00', fim: '12:00' });
+    this.semana.set(s);
+  }
+  removerTurno(dia: number, i: number) {
+    const s = this.semana().map(d => [...d]);
+    s[dia].splice(i, 1);
+    this.semana.set(s);
+  }
+  mudarTurno(dia: number, i: number, campo: 'inicio' | 'fim', valor: string) {
+    const s = this.semana().map(d => d.map(t => ({ ...t })));
+    s[dia][i][campo] = valor;
+    this.semana.set(s);
+  }
+  salvarSemana() {
+    const prof = this.profissionalId();
+    if (prof === null) return;
+    const turnos = this.semana().flatMap((d, dia) => d.map(t => ({ diaSemana: dia, inicio: t.inicio, fim: t.fim })));
+    this.salvando.set(true);
+    this.servico.salvarGrade(prof, turnos).subscribe({
+      next: () => { this.toast.sucesso('Grade salva.'); this.salvando.set(false); this.escolher(prof); },
+      error: e => { this.toast.erro(erroAo(e, 'salvar a grade')); this.salvando.set(false); }
+    });
+  }
+  verDia() {
+    const prof = this.profissionalId();
+    if (prof === null || !this.diaTeste()) return;
+    this.servico.disponibilidade(prof, this.diaTeste()).subscribe({
+      next: d => this.teste.set(d),
+      error: e => this.toast.erro(erroAo(e, 'ver o dia'))
+    });
+  }
+
+  // ==================================================================== exceções
+  carregarExcecoes() {
+    const prof = this.profissionalId();
+    if (prof === null) return;
+    this.servico.excecoes(prof).subscribe({ next: x => this.excecoes.set(x), error: () => {} });
+  }
+  adicionarTurnoExcecao() { this.excTurnos.set([...this.excTurnos(), { inicio: '08:00', fim: '12:00' }]); }
+  mudarTurnoExcecao(i: number, campo: 'inicio' | 'fim', valor: string) {
+    this.excTurnos.set(this.excTurnos().map((t, j) => j === i ? { ...t, [campo]: valor } : t));
+  }
+  removerTurnoExcecao(i: number) { this.excTurnos.set(this.excTurnos().filter((_, j) => j !== i)); }
+  salvarExcecao() {
+    const prof = this.profissionalId();
+    if (prof === null) return;
+    this.servico.definirExcecao(prof, this.excData(), this.excMotivo() || null, this.excTurnos()).subscribe({
+      next: () => {
+        this.toast.sucesso('Exceção salva.');
+        this.excData.set(''); this.excMotivo.set(''); this.excTurnos.set([]);
+        this.carregarExcecoes();
+      },
+      error: e => this.toast.erro(erroAo(e, 'salvar a exceção'))
+    });
+  }
+  removerExcecao(x: ExcecaoGrade) {
+    const prof = this.profissionalId();
+    if (prof === null) return;
+    this.servico.removerExcecao(prof, x.data).subscribe({
+      next: () => this.carregarExcecoes(),
+      error: e => this.toast.erro(erroAo(e, 'remover a exceção'))
+    });
+  }
+
+  // ==================================================================== bloqueios
+  private bloqueioVazio(): NovoBloqueio {
+    return { profissionalId: null, tipo: 'ferias', inicio: '', fim: '', motivo: null, recorrencia: 'nenhuma', recorrenteAte: null };
+  }
+  campoBloq<K extends keyof NovoBloqueio>(campo: K, valor: NovoBloqueio[K]) { this.novoBloq.set({ ...this.novoBloq(), [campo]: valor }); }
+  carregarBloqueios() { this.servico.bloqueios().subscribe({ next: b => this.bloqueios.set(b), error: () => {} }); }
+  criarBloqueio() {
+    const b = this.novoBloq();
+    const pedido: NovoBloqueio = {
+      ...b, profissionalId: b.profissionalId === null ? null : Number(b.profissionalId),
+      motivo: b.motivo || null, recorrenteAte: b.recorrencia === 'nenhuma' ? null : (b.recorrenteAte || null)
+    };
+    this.servico.criarBloqueio(pedido).subscribe({
+      next: () => { this.toast.sucesso('Bloqueio criado.'); this.novoBloq.set(this.bloqueioVazio()); this.carregarBloqueios(); },
+      error: e => this.toast.erro(erroAo(e, 'criar o bloqueio'))
+    });
+  }
+  removerBloqueio(b: Bloqueio) {
+    this.servico.removerBloqueio(b.id).subscribe({
+      next: () => this.carregarBloqueios(),
+      error: e => this.toast.erro(erroAo(e, 'remover o bloqueio'))
+    });
+  }
+
+  // ==================================================================== feriados
+  carregarFeriados() { this.servico.feriados(this.ano()).subscribe({ next: f => this.feriados.set(f), error: () => {} }); }
+  mudarAno(delta: number) { this.ano.set(this.ano() + delta); this.carregarFeriados(); }
+  importar() {
+    this.servico.importarFeriados(this.ano()).subscribe({
+      next: n => { this.toast.sucesso(n.length ? `${n.length} feriados importados.` : 'Nada novo para importar.'); this.carregarFeriados(); },
+      error: e => this.toast.erro(erroAo(e, 'importar os feriados'))
+    });
+  }
+  criarFeriado() {
+    this.servico.criarFeriado(this.ferData(), this.ferNome()).subscribe({
+      next: () => { this.ferData.set(''); this.ferNome.set(''); this.carregarFeriados(); },
+      error: e => this.toast.erro(erroAo(e, 'criar o feriado'))
+    });
+  }
+  removerFeriado(f: Feriado) {
+    this.servico.removerFeriado(f.id).subscribe({
+      next: () => this.carregarFeriados(),
+      error: e => this.toast.erro(erroAo(e, 'remover o feriado'))
+    });
+  }
+
+  // ==================================================================== exibição
+  /** "2030-03-04" → "04/03/2030"; "2030-03-04T10:00" → "04/03/2030 10:00". */
+  br(texto: string): string {
+    const [d, h] = texto.split('T');
+    const [a, m, dia] = d.split('-');
+    return `${dia}/${m}/${a}${h ? ' ' + h : ''}`;
+  }
+  diaDaSemana(data: string): string {
+    const [a, m, d] = data.split('-').map(Number);
+    return this.dias[new Date(a, m - 1, d).getDay()];
+  }
+  faixas(h: Horario[]): string { return h.length ? h.map(t => `${t.inicio}–${t.fim}`).join(', ') : 'não atende'; }
+}
