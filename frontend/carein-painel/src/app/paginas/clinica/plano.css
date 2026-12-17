@@ -1,0 +1,5 @@
+.plano .nome-plano { margin: 0 0 4px; }
+.plano .itens { margin: 12px 0; padding-left: 18px; display: grid; gap: 4px; }
+.aviso-plano { background: #fff7e6; border-left: 3px solid #d68a00; padding: 10px 12px; border-radius: 4px; margin: 12px 0; }
+.aviso-plano.ruim { background: #fdecea; border-left-color: #c0392b; }
+.plano .tabela { margin-top: 12px; }

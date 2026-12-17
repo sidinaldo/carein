@@ -1,0 +1,37 @@
+@if (plano(); as p) {
+  <div class="cartao bloco plano">
+    <div class="cartao-topo">
+      <strong>Plano</strong>
+      <span class="selo" [class.selo-ok]="!ruim(p.resumo.estado) && !p.resumo.avisar" [class.selo-atencao]="p.resumo.avisar">{{ estado(p.resumo.estado) }}</span>
+    </div>
+    <div class="cartao-corpo">
+      <p class="nome-plano"><strong>{{ p.resumo.plano }}</strong>
+        @if (p.resumo.gratuito) { <span class="fraco"> · gratuito</span> } @else { <span class="fraco"> · {{ valor(p.precoMensalCentavos) }} por mês</span> }</p>
+      @if (p.descricao) { <p class="fraco">{{ p.descricao }}</p> }
+      <ul class="itens">
+        <li>{{ p.resumo.gratuito ? 'Vale até' : 'Pago até' }}: <strong>{{ p.resumo.venceEm ? dia(p.resumo.venceEm) : 'sem prazo definido' }}</strong></li>
+        <li>Números de WhatsApp: até {{ p.limiteConexoes }}</li>
+        <li>WhatsApp oficial no plano: {{ p.whatsappOficial ? 'sim' : 'não (pode ser liberado pelo CareIn)' }}</li>
+        <li>Lembretes e mensagens automáticas: <strong>{{ p.resumo.enviaAutomatico ? 'saindo' : 'parados' }}</strong></li>
+      </ul>
+      @if (p.aviso) { <p class="aviso-plano" [class.ruim]="ruim(p.resumo.estado)">{{ p.aviso }}</p> }
+      @if (p.podePagar) {
+        <button type="button" class="btn" [disabled]="pagando()" (click)="pagar()">Pagar mensalidade</button>
+      }
+      @if (p.cobrancas.length) {
+        <table class="tabela">
+          <thead><tr><th>Criada em</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
+          <tbody>
+            @for (c of p.cobrancas; track c.id) {
+              <tr>
+                <td>{{ quando(c.criadaEm) }}</td><td>{{ valor(c.valorCentavos) }}</td>
+                <td>{{ c.situacao === 'paga' ? 'Paga em ' + quando(c.pagaEm) : c.situacao === 'pendente' ? 'Aguardando pagamento' : 'Cancelada' }}</td>
+                <td>@if (c.urlPagamento) { <a [href]="c.urlPagamento" target="_blank" rel="noopener">Pagar</a> }</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+  </div>
+}

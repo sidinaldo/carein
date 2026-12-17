@@ -2,7 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { OperadorServico } from '../../nucleo/servicos/operador.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
-import { ClinicaDoOperador, DetalheClinicaOperador, UsuarioDoOperador } from '../../nucleo/modelos';
+import { ClinicaDoOperador, DadosPlano, DetalheClinicaOperador, PlanoCatalogo, UsuarioDoOperador } from '../../nucleo/modelos';
+import { ESTADOS_PLANO, diaBr, reais } from '../../nucleo/servicos/plano.servico';
 import { erroAo } from '../../nucleo/erros';
 import { dataBr } from '../lgpd/lgpd';
 
@@ -10,7 +11,8 @@ const PAPEIS: Record<string, string> = { dono: 'Dono', recepcionista: 'Recepçã
 const ACOES: Record<string, string> = {
   clinica_criada: 'Clínica criada', clinica_bloqueada: 'Bloqueada', clinica_desbloqueada: 'Desbloqueada',
   convite_reenviado_operador: 'Convite reenviado', whatsapp_oficial_alterado: 'WhatsApp oficial alterado',
-  limite_conexoes_alterado: 'Limite de números alterado'
+  limite_conexoes_alterado: 'Limite de números alterado', plano_alterado: 'Plano alterado',
+  cobranca_paga: 'Mensalidade paga', cobranca_recusada: 'Pagamento recusado (valor não confere)'
 };
 const STATUS: Record<string, string> = {
   conectado: 'Conectado', conectando: 'Conectando', desconectado: 'Desconectado', offline: 'Fora do ar', nao_criada: 'Não criada'
@@ -39,6 +41,13 @@ export class OperadorPagina {
   ocupado = signal(false);
   link = signal<{ nome: string; url: string; expiraEm: string } | null>(null);
 
+  // Plano (Fase 4, bloco 5)
+  planos = signal<PlanoCatalogo[]>([]);
+  planoEscolhido: number | null = null;
+  pilotoAte = '';
+  editando = signal<DadosPlano & { id: number | null } | null>(null);
+  precoReais = '';
+
   entrar() {
     if (!this.chaveDigitada.trim()) return;
     this.servico.usar(this.chaveDigitada);
@@ -60,13 +69,21 @@ export class OperadorPagina {
       next: l => { this.clinicas.set(l); this.entrando.set(false); },
       error: e => this.falhou(e, 'carregar as clínicas')
     });
+    this.servico.planos().subscribe({ next: p => this.planos.set(p), error: e => this.falhou(e, 'carregar os planos') });
   }
 
   abrir(id: number) {
     this.link.set(null);
     this.pedindoBloqueio.set(false);
     this.motivo = '';
-    this.servico.detalhe(id).subscribe({ next: d => this.detalhe.set(d), error: e => this.falhou(e, 'abrir a clínica') });
+    this.servico.detalhe(id).subscribe({
+      next: d => {
+        this.detalhe.set(d);
+        this.planoEscolhido = this.planos().find(p => p.codigo === d.clinica.plano?.codigo)?.id ?? null;
+        this.pilotoAte = d.clinica.plano?.gratuito ? (d.clinica.plano.venceEm ?? '') : '';
+      },
+      error: e => this.falhou(e, 'abrir a clínica')
+    });
   }
 
   bloquear() {
@@ -100,6 +117,55 @@ export class OperadorPagina {
       error: e => this.falhou(e, 'gerar o convite')
     });
   }
+
+  escolhidoGratuito() { return this.planos().find(p => p.id === Number(this.planoEscolhido))?.gratuito ?? false; }
+
+  salvarPlanoDaClinica() {
+    const d = this.detalhe();
+    if (!d || !this.planoEscolhido) return;
+    this.ocupado.set(true);
+    const ate = this.escolhidoGratuito() && this.pilotoAte ? this.pilotoAte : null;
+    this.servico.definirPlano(d.clinica.id, Number(this.planoEscolhido), ate).subscribe({
+      next: () => { this.ocupado.set(false); this.toast.sucesso('Plano da clínica salvo.'); this.atualizar(d.clinica.id); },
+      error: e => { this.ocupado.set(false); this.falhou(e, 'salvar o plano da clínica'); }
+    });
+  }
+
+  novoPlano() {
+    this.precoReais = '';
+    this.editando.set({ id: null, codigo: '', nome: '', descricao: null, gratuito: false, precoMensalCentavos: null, whatsappOficial: true, limiteConexoes: 5, ativo: true });
+  }
+
+  editarPlano(p: PlanoCatalogo) {
+    this.precoReais = p.precoMensalCentavos === null ? '' : (p.precoMensalCentavos / 100).toFixed(2).replace('.', ',');
+    this.editando.set({ id: p.id, nome: p.nome, descricao: p.descricao, gratuito: p.gratuito, precoMensalCentavos: p.precoMensalCentavos,
+      whatsappOficial: p.whatsappOficial, limiteConexoes: p.limiteConexoes, ativo: p.ativo });
+  }
+
+  salvarCatalogo() {
+    const e = this.editando();
+    if (!e) return;
+    const texto = this.precoReais.trim().replace(/\./g, '').replace(',', '.');
+    const preco = e.gratuito || !texto ? null : Math.round(Number(texto) * 100);
+    if (preco !== null && !(preco > 0)) { this.toast.erro('Preço inválido. Deixe em branco enquanto não houver preço.'); return; }
+    const dados: DadosPlano = { ...e, precoMensalCentavos: preco, limiteConexoes: Number(e.limiteConexoes) };
+    const pedido = e.id === null ? this.servico.criarPlano(dados) : this.servico.alterarPlano(e.id, dados);
+    this.ocupado.set(true);
+    pedido.subscribe({
+      next: () => { this.ocupado.set(false); this.editando.set(null); this.toast.sucesso('Plano salvo.'); this.carregar(); },
+      error: err => { this.ocupado.set(false); this.falhou(err, 'salvar o plano'); }
+    });
+  }
+
+  campoPlano<K extends keyof DadosPlano>(k: K, v: DadosPlano[K]) {
+    const e = this.editando();
+    if (e) this.editando.set({ ...e, [k]: v });
+  }
+
+  estadoPlano(e: string) { return ESTADOS_PLANO[e] ?? e; }
+  dia(s: string | null) { return diaBr(s); }
+  valor(c: number | null) { return reais(c); }
+  ruimPlano(e: string) { return e === 'piloto_vencido' || e === 'vencido' || e === 'cancelado'; }
 
   private atualizar(id: number) { this.carregar(); this.abrir(id); }
 

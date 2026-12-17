@@ -27,3 +27,6 @@
   .lateral ul { flex-direction: row; }
   .rodape { margin: 0 0 0 auto; flex-direction: row; align-items: center; }
 }
+.faixa-plano { background: #fff7e6; border-bottom: 1px solid #f0d199; padding: 8px 24px; font-size: 14px; }
+.faixa-plano.ruim { background: #fdecea; border-bottom-color: #f1b0a8; }
+.faixa-plano a { margin-left: 8px; }

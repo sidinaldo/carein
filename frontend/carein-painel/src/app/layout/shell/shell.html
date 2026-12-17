@@ -46,6 +46,11 @@
       <button type="button" class="sair" (click)="auth.sair()">Sair</button>
     </div>
   </nav>
-  <main class="conteudo"><router-outlet /></main>
+  <main class="conteudo">
+    @if (avisoPlano(); as a) {
+      <div class="faixa-plano" [class.ruim]="a.ruim">{{ a.texto }} <a routerLink="/clinica">Ver o plano</a></div>
+    }
+    <router-outlet />
+  </main>
 </div>
 <app-toast />

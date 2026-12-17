@@ -454,6 +454,7 @@ export interface ClinicaDoOperador {
   id: number; nome: string; slug: string; bloqueada: boolean; bloqueadaEm: string | null; motivoBloqueio: string | null;
   criadaEm: string; usuarios: number; convitesPendentes: number; ultimoAcessoEm: string | null;
   whatsapp: { numeros: number; conectados: number; limite: number; oficialLiberado: boolean; alertasCriticos: number };
+  plano: PlanoDaClinicaResumo | null;
 }
 export interface UsuarioDoOperador {
   id: number; nome: string; email: string; papel: string; ativo: boolean; convitePendente: boolean;
@@ -482,4 +483,23 @@ export interface DocumentoClinico { id: number; tipo: string; descricao: string;
 export interface Prontuario {
   pacienteId: number; paciente: string; nascimento: string | null; registros: RegistroClinico[]; documentos: DocumentoClinico[];
   consultas: { id: number; inicio: string; profissional: string; estado: string }[]; modelos: ModeloAnamnese[];
+}
+
+// ===================== PLANOS E COBRANÇA (FASE 4, BLOCO 5) =====================
+export type EstadoPlano = 'piloto' | 'piloto_vencido' | 'em_dia' | 'em_atraso' | 'vencido' | 'cancelado';
+export interface PlanoDaClinicaResumo {
+  plano: string; codigo: string; gratuito: boolean; estado: EstadoPlano; venceEm: string | null; enviaAutomatico: boolean; avisar: boolean;
+}
+export interface PlanoCatalogo {
+  id: number; codigo: string; nome: string; descricao: string | null; gratuito: boolean; precoMensalCentavos: number | null;
+  whatsappOficial: boolean; limiteConexoes: number; ativo: boolean; clinicas: number;
+}
+export interface DadosPlano {
+  codigo?: string; nome: string; descricao: string | null; gratuito: boolean; precoMensalCentavos: number | null;
+  whatsappOficial: boolean; limiteConexoes: number; ativo: boolean;
+}
+export interface CobrancaPlano { id: number; valorCentavos: number; situacao: 'pendente' | 'paga' | 'cancelada'; criadaEm: string; pagaEm: string | null; urlPagamento: string | null; }
+export interface PlanoDaClinica {
+  resumo: PlanoDaClinicaResumo; descricao: string | null; precoMensalCentavos: number | null; whatsappOficial: boolean; limiteConexoes: number;
+  podePagar: boolean; aviso: string | null; cobrancas: CobrancaPlano[];
 }

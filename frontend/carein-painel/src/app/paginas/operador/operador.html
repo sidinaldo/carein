@@ -28,7 +28,10 @@
               <tr (click)="abrir(c.id)" [class.escolhida]="detalhe()?.clinica?.id === c.id">
                 <td><strong>{{ c.nome }}</strong><div class="fraco pequeno">{{ c.slug }}</div></td>
                 <td>@if (c.bloqueada) { <span class="chip chip-erro">Bloqueada</span> } @else { <span class="chip chip-ok">Ativa</span> }</td>
-                <td class="fraco">sem plano definido</td>
+                <td>@if (c.plano; as p) {
+                  {{ p.plano }} <span class="chip" [class.chip-erro]="ruimPlano(p.estado)" [class.chip-aviso]="!ruimPlano(p.estado) && p.avisar">{{ estadoPlano(p.estado) }}</span>
+                  <div class="fraco pequeno">{{ p.venceEm ? 'até ' + dia(p.venceEm) : 'sem prazo' }}</div>
+                } @else { <span class="fraco">sem plano</span> }</td>
                 <td>{{ c.usuarios }}@if (c.convitesPendentes) { <span class="fraco"> + {{ c.convitesPendentes }} convite(s)</span> }</td>
                 <td><div class="whats">
                   {{ c.whatsapp.conectados }}/{{ c.whatsapp.numeros }} conectados
@@ -41,6 +44,48 @@
           </tbody>
         </table>
       </div>
+    </section>
+
+    <section class="cartao">
+      <div class="cartao-topo"><h2>Planos</h2><button type="button" class="btn btn-neutro btn-pequeno" (click)="novoPlano()">Novo plano</button></div>
+      <div class="tabela-rolagem">
+        <table class="tabela">
+          <thead><tr><th>Plano</th><th>Preço</th><th>WhatsApp oficial</th><th>Números</th><th>Clínicas</th><th></th></tr></thead>
+          <tbody>
+            @for (p of planos(); track p.id) {
+              <tr>
+                <td><strong>{{ p.nome }}</strong><span class="fraco pequeno"> · {{ p.codigo }}</span>@if (!p.ativo) { <span class="chip">arquivado</span> }</td>
+                <td>{{ p.gratuito ? 'gratuito' : valor(p.precoMensalCentavos) }}</td>
+                <td>{{ p.whatsappOficial ? 'sim' : 'não' }}</td>
+                <td>{{ p.limiteConexoes }}</td>
+                <td>{{ p.clinicas }}</td>
+                <td class="num"><button type="button" class="btn btn-neutro btn-pequeno" (click)="editarPlano(p)">Editar</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (editando(); as e) {
+        <form class="cartao-corpo form-plano" (ngSubmit)="salvarCatalogo()">
+          @if (e.id === null) {
+            <label class="campo"><span>Código</span><input name="codigo" [ngModel]="e.codigo" (ngModelChange)="campoPlano('codigo', $event)" placeholder="essencial" /></label>
+          }
+          <label class="campo"><span>Nome</span><input name="nome" [ngModel]="e.nome" (ngModelChange)="campoPlano('nome', $event)" maxlength="80" /></label>
+          <label class="campo"><span>Descrição</span><input name="descricao" [ngModel]="e.descricao" (ngModelChange)="campoPlano('descricao', $event)" maxlength="500" /></label>
+          <label class="em-linha"><input type="checkbox" name="gratuito" [ngModel]="e.gratuito" (ngModelChange)="campoPlano('gratuito', $event)" /> Gratuito</label>
+          @if (!e.gratuito) {
+            <label class="campo"><span>Preço por mês (R$)</span><input name="preco" [(ngModel)]="precoReais" placeholder="em branco = sem preço definido" /></label>
+          }
+          <label class="em-linha"><input type="checkbox" name="oficial" [ngModel]="e.whatsappOficial" (ngModelChange)="campoPlano('whatsappOficial', $event)" /> WhatsApp oficial incluído</label>
+          <label class="campo"><span>Números de WhatsApp</span><input type="number" min="1" max="50" name="limite" [ngModel]="e.limiteConexoes" (ngModelChange)="campoPlano('limiteConexoes', $event)" /></label>
+          <label class="em-linha"><input type="checkbox" name="ativo" [ngModel]="e.ativo" (ngModelChange)="campoPlano('ativo', $event)" /> Ativo (desmarcado = arquivado: sai da escolha, quem já está continua)</label>
+          <p class="fraco pequeno">Sem preço, o plano não cobra. Mudar recursos vale na hora para todas as clínicas do plano; mudar o preço vale para as próximas cobranças.</p>
+          <div class="linha">
+            <button type="submit" class="btn btn-pequeno" [disabled]="ocupado()">Salvar plano</button>
+            <button type="button" class="btn btn-neutro btn-pequeno" (click)="editando.set(null)">Cancelar</button>
+          </div>
+        </form>
+      }
     </section>
 
     @if (detalhe(); as d) {
@@ -67,6 +112,24 @@
             </div>
           } @else {
             <button type="button" class="btn btn-perigo btn-pequeno" (click)="pedindoBloqueio.set(true)">Bloquear…</button>
+          }
+
+          <h3>Plano</h3>
+          <div class="plano-clinica">
+            <label class="campo"><span>Plano</span>
+              <select name="planoClinica" [(ngModel)]="planoEscolhido">
+                @for (p of planos(); track p.id) { @if (p.ativo || p.codigo === d.clinica.plano?.codigo) {
+                  <option [ngValue]="p.id">{{ p.nome }} · {{ p.gratuito ? 'gratuito' : valor(p.precoMensalCentavos) }}</option> } }
+              </select></label>
+            @if (escolhidoGratuito()) {
+              <label class="campo"><span>Último dia do piloto</span>
+                <input type="date" name="pilotoAte" [(ngModel)]="pilotoAte" /></label>
+            }
+            <button type="button" class="btn btn-pequeno" [disabled]="ocupado() || !planoEscolhido" (click)="salvarPlanoDaClinica()">Salvar plano</button>
+          </div>
+          @if (d.clinica.plano; as p) {
+            <p class="fraco pequeno">Agora: {{ p.plano }} · {{ estadoPlano(p.estado) }} · {{ p.venceEm ? 'até ' + dia(p.venceEm) : 'sem prazo definido' }} ·
+              mensagens automáticas {{ p.enviaAutomatico ? 'saindo' : 'paradas' }}. No fim do piloto só o automático para; nada é apagado.</p>
           }
 
           <h3>Piloto: últimos 30 dias ({{ br(d.metricas.de) }} a {{ br(d.metricas.ate) }})</h3>

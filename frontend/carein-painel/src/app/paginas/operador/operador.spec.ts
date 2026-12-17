@@ -33,6 +33,9 @@ describe('OperadorPagina', () => {
     expect(r.request.headers.has('Authorization')).toBeFalse();
     expect(r.request.urlWithParams).not.toContain('chave-secreta');
     r.flush([]);
+    const planos = http.expectOne(`${API}/admin/operador/planos`);
+    expect(planos.request.headers.get('X-Chave-Admin')).toBe('chave-secreta-do-operador');
+    planos.flush([]);
     expect(JSON.stringify({ ...localStorage })).not.toContain('chave-secreta');
     expect(JSON.stringify({ ...sessionStorage })).not.toContain('chave-secreta');
     expect(f.componentInstance.chaveDigitada).toBe('');
@@ -43,6 +46,7 @@ describe('OperadorPagina', () => {
     f.componentInstance.chaveDigitada = 'errada';
     f.componentInstance.entrar();
     http.expectOne(`${API}/admin/operador/clinicas`).flush({ erro: 'Chave inválida.' }, { status: 401, statusText: 'Unauthorized' });
+    http.match(`${API}/admin/operador/planos`).forEach(r => r.flush({ erro: 'Chave inválida.' }, { status: 401, statusText: 'Unauthorized' }));
     expect(TestBed.inject(OperadorServico).temChave()).toBeFalse();
     expect(f.componentInstance.erroChave()).toBe('Chave inválida.');
   });

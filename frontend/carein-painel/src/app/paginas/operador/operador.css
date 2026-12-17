@@ -29,3 +29,8 @@ h3 { font-size: 14.5px; margin: 22px 0 10px; }
 .num { text-align: right; }
 @media (max-width: 900px) { .numeros { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .whats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.plano-clinica { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.plano-clinica .campo { margin: 0; }
+.form-plano { display: grid; gap: 10px; max-width: 560px; border-top: 1px solid var(--borda, #e5e7eb); }
+.em-linha { display: flex; gap: 8px; align-items: center; }
+.em-linha input { width: auto; flex: none; }
