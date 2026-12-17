@@ -59,6 +59,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<Paciente> Pacientes => Set<Paciente>();
     public DbSet<Consulta> Consultas => Set<Consulta>();
     public DbSet<ConsultaEvento> ConsultasEventos => Set<ConsultaEvento>();
+    public DbSet<Lembrete> Lembretes => Set<Lembrete>();
+    public DbSet<ConfiguracaoLembretes> ConfiguracoesLembretes => Set<ConfiguracaoLembretes>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder cfg)
     {
@@ -972,6 +974,69 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.HasOne<Consulta>().WithMany().HasForeignKey(x => new { x.ConsultaId, x.ClinicaId })
                 .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
                 .HasConstraintName("fk_consultas_eventos_consulta").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ==================================================================== lembretes (Fase 3)
+        mb.Entity<Lembrete>(e =>
+        {
+            e.ToTable("lembretes", t =>
+            {
+                t.HasCheckConstraint("ck_lembretes_tipo", TextosLembrete.Tipo.Check("tipo"));
+                t.HasCheckConstraint("ck_lembretes_estado", TextosLembrete.Estado.Check("estado"));
+                t.HasCheckConstraint("ck_lembretes_tentativas", "tentativas >= 0");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.ConsultaId).HasColumnName("consulta_id");
+            e.Property(x => x.Tipo).HasColumnName("tipo").IsRequired().HasMaxLength(10).HasConversion(Texto(TextosLembrete.Tipo));
+            e.Property(x => x.Estado).HasColumnName("estado").IsRequired().HasMaxLength(20).HasConversion(Texto(TextosLembrete.Estado));
+            e.Property(x => x.AgendadoPara).HasColumnName("agendado_para");
+            e.Property(x => x.ProximaTentativaEm).HasColumnName("proxima_tentativa_em");
+            e.Property(x => x.Tentativas).HasColumnName("tentativas");
+            e.Property(x => x.MensagemId).HasColumnName("mensagem_id");
+            e.Property(x => x.Motivo).HasColumnName("motivo").HasMaxLength(300);
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
+
+            // O envio único: um lembrete de cada tipo por consulta.
+            e.HasIndex(x => new { x.ConsultaId, x.Tipo }).IsUnique().HasDatabaseName("uq_lembretes_consulta_tipo");
+            // A fila da rodada: só os que ainda esperam.
+            e.HasIndex(x => x.ProximaTentativaEm).HasDatabaseName("ix_lembretes_fila").HasFilter("estado = 'pendente'");
+            e.HasOne<Consulta>().WithMany().HasForeignKey(x => new { x.ConsultaId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_lembretes_consulta").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Mensagem>().WithMany().HasForeignKey(x => new { x.MensagemId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_lembretes_mensagem").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        mb.Entity<ConfiguracaoLembretes>(e =>
+        {
+            e.ToTable("configuracoes_lembretes", t =>
+                t.HasCheckConstraint("ck_configuracoes_lembretes_janela", "janela_inicio < janela_fim"));
+            e.HasKey(x => x.ClinicaId);
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id").ValueGeneratedNever();
+            e.Property(x => x.Ativo).HasColumnName("ativo");
+            e.Property(x => x.VesperaAtivo).HasColumnName("vespera_ativo");
+            e.Property(x => x.DuasHorasAtivo).HasColumnName("duas_horas_ativo");
+            e.Property(x => x.ConexaoId).HasColumnName("conexao_id");
+            e.Property(x => x.ModeloVesperaId).HasColumnName("modelo_vespera_id");
+            e.Property(x => x.ModeloDuasHorasId).HasColumnName("modelo_duas_horas_id");
+            e.Property(x => x.JanelaInicio).HasColumnName("janela_inicio");
+            e.Property(x => x.JanelaFim).HasColumnName("janela_fim");
+            e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
+            e.HasOne<Clinica>().WithOne().HasForeignKey<ConfiguracaoLembretes>(x => x.ClinicaId)
+                .HasConstraintName("fk_configuracoes_lembretes_clinica").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Conexao>().WithMany().HasForeignKey(x => new { x.ConexaoId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_configuracoes_lembretes_conexao").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ModeloMensagem>().WithMany().HasForeignKey(x => new { x.ModeloVesperaId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_configuracoes_lembretes_modelo_vespera").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ModeloMensagem>().WithMany().HasForeignKey(x => new { x.ModeloDuasHorasId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_configuracoes_lembretes_modelo_duas_horas").OnDelete(DeleteBehavior.Restrict);
         });
     }
 

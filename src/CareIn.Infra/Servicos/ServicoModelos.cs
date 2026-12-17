@@ -193,6 +193,9 @@ public class ServicoModelos(
         if (await db.Mensagens.AnyAsync(m => m.ModeloId == id, ct))
             throw new RegraDeNegocioException(
                 "Este template já foi enviado a pacientes e fica no histórico das conversas.", conflito: true);
+        if (await db.ConfiguracoesLembretes.AnyAsync(c => c.ModeloVesperaId == id || c.ModeloDuasHorasId == id, ct))
+            throw new RegraDeNegocioException(
+                "Este template é usado pelos lembretes. Troque-o na configuração dos lembretes antes de apagar.", conflito: true);
 
         if (modelo.IdMeta != null)
             await cloud.ApagarModeloAsync(modelo.WabaId, Token(modelo.Conexao), modelo.Nome, modelo.IdMeta, ct);

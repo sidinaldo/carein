@@ -139,3 +139,10 @@ public interface IServicoPortal
     Task<HorariosPortal> HorariosAsync(string slug, string de, string? ate, long? profissionalId, long? especialidadeId, CancellationToken ct);
     Task<MarcacaoPortal> MarcarAsync(string slug, PedidoPortal pedido, CancellationToken ct);
 }
+
+/// <summary>A configuração dos lembretes da clínica (Fase 3). O envio é do `ProcessadorLembretes`.</summary>
+public interface IServicoLembretes
+{
+    Task<ConfiguracaoLembretesDto> ObterAsync(CancellationToken ct);
+    Task<ConfiguracaoLembretesDto> AlterarAsync(AlteracaoLembretes alteracao, CancellationToken ct);
+}

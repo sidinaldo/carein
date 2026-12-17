@@ -137,6 +137,9 @@ builder.Services.AddSingleton<IFilaSegundoPlano>(sp => sp.GetRequiredService<Fil
 builder.Services.AddHostedService<ProcessadorSegundoPlano>();
 builder.Services.AddHostedService<CareIn.Api.Servicos.AgendadorWebhooksMeta>();
 if (opcoesMidia.BaixadorLigado) builder.Services.AddHostedService<CareIn.Api.Servicos.AgendadorMidias>();
+var opcoesLembretes = cfg.GetSection("Lembretes").Get<CareIn.Api.Servicos.OpcoesLembretes>() ?? new CareIn.Api.Servicos.OpcoesLembretes();
+builder.Services.AddSingleton(opcoesLembretes);
+if (opcoesLembretes.RodadaLigada) builder.Services.AddHostedService<CareIn.Api.Servicos.AgendadorLembretes>();
 
 builder.Services.AdicionarRateLimit(rateLimit);
 builder.Services.AddHealthChecks()

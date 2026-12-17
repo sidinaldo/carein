@@ -484,6 +484,9 @@ public class ServicoConexoes(
         // MESMA frase que a lista mostra no botão.
         if (MotivoParaNaoRemover(conversas, temMensagem) is { } motivo)
             throw new RegraDeNegocioException(motivo, conflito: true);
+        if (await db.ConfiguracoesLembretes.AnyAsync(c => c.ConexaoId == conexaoId, ct))
+            throw new RegraDeNegocioException(
+                "Os lembretes saem por este número. Escolha outro na configuração dos lembretes antes de removê-lo.", conflito: true);
 
         // O PROVEDOR PRIMEIRO: apagar a linha antes deixaria a instância viva do outro lado, sem o nome
         // guardado em lugar nenhum. Na ordem contrária, o pior caso é a linha sobreviver, visível e

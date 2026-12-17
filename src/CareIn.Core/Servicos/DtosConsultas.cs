@@ -9,7 +9,8 @@ public sealed record ConsultaDto(long Id, long ProfissionalId, string Profission
     long? OrigemId, long? RemarcadaParaId, long? RetornoDeId, string? RetornoAte, string Canal = "recepcao");
 
 public sealed record EventoConsultaDto(string? De, string Para, string? Motivo, string? UsuarioNome, string Quando);
-public sealed record ConsultaDetalhe(ConsultaDto Consulta, IReadOnlyList<EventoConsultaDto> Historico);
+public sealed record ConsultaDetalhe(ConsultaDto Consulta, IReadOnlyList<EventoConsultaDto> Historico,
+    IReadOnlyList<LembreteDto>? Lembretes = null);
 
 /// <summary>Cadastro mínimo na marcação (o completo é a tela de pacientes).</summary>
 public sealed record NovoPacienteMinimo(string Nome, string? Telefone);

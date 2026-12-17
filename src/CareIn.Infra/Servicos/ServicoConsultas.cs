@@ -63,7 +63,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         return new ConsultaDetalhe((await DtosAsync([c], fuso, ct))[0], eventos.Select(e => new EventoConsultaDto(
             e.De is { } d ? EstadosDaConsulta.Nome(d) : null, EstadosDaConsulta.Nome(e.Para), e.Motivo,
             e.UsuarioId is { } u && nomes.TryGetValue(u, out var n) ? n : null,
-            HoraLocal(e.Quando, fuso))).ToList());
+            HoraLocal(e.Quando, fuso))).ToList(), await ServicoLembretes.DaConsultaAsync(db, id, fuso, ct));
     }
 
     // ==================================================================== marcar
@@ -91,6 +91,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         });
         db.ConsultasEventos.Add(Evento(nova.Id, null, EstadoConsulta.Agendada, n.RetornoDeId is { } r ? $"retorno da consulta #{r}" : null));
         Trilha(AcoesTrilha.ConsultaMarcada, $"consulta:{nova.Id}");
+        await ServicoLembretes.PlanejarAsync(db, nova, await leitor.FusoAsync(ct), Agora(), ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         await avisos.AgendaMudouAsync(contexto.ClinicaId, nova.ProfissionalId);
@@ -127,6 +128,8 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
             });
         db.ConsultasEventos.Add(Evento(nova.Id, null, EstadoConsulta.Agendada, $"remarcada da consulta #{antiga.Id}"));
         Trilha(AcoesTrilha.ConsultaRemarcada, $"consulta:{antiga.Id}->{nova.Id}");
+        await ServicoLembretes.DescartarPendentesAsync(db, antiga.Id, "A consulta foi remarcada.", agora, ct);
+        await ServicoLembretes.PlanejarAsync(db, nova, await leitor.FusoAsync(ct), agora, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         await avisos.AgendaMudouAsync(contexto.ClinicaId, antiga.ProfissionalId);
@@ -161,7 +164,11 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
                 ? (para == EstadoConsulta.Agendada ? AcoesTrilha.PedidoDoPortalAprovado : AcoesTrilha.PedidoDoPortalRecusado)
                 : AcoesTrilha.ConsultaEstadoAlterado,
             $"consulta:{c.Id}:{EstadosDaConsulta.Nome(para)}");
+        if (de == EstadoConsulta.Solicitada && para == EstadoConsulta.Agendada)
+            await ServicoLembretes.PlanejarAsync(db, c, await leitor.FusoAsync(ct), agora, ct);
         await SalvarConcorrenteAsync(ct);
+        if (para is EstadoConsulta.Cancelada or EstadoConsulta.Faltou or EstadoConsulta.Atendida)
+            await ServicoLembretes.DescartarPendentesAsync(db, c.Id, $"A consulta está {EstadosDaConsulta.Nome(para)}.", agora, ct);
         await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
         return (await DtosAsync([c], await leitor.FusoAsync(ct), ct))[0];
     }
@@ -296,6 +303,8 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
             c.Estado = estado;
         }, doPortal: true);
         db.ConsultasEventos.Add(Evento(nova.Id, null, estado, "pelo portal"));
+        // O pedido que espera aprovação ganha os lembretes quando for aprovado.
+        if (estado == EstadoConsulta.Agendada) await ServicoLembretes.PlanejarAsync(db, nova, await leitor.FusoAsync(ct), agora, ct);
         Trilha(AcoesTrilha.ConsultaMarcadaPeloPortal, $"consulta:{nova.Id}");
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

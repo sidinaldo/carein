@@ -116,6 +116,10 @@ public static class ServicosInfra
         services.AddScoped<IServicoModelos, ServicoModelos>();
         services.AddScoped<IServicoMidias, ServicoMidias>();
         services.AddScoped<BaixadorMidias>();
+
+        // Lembretes D-1 e H-2 (Fase 3, bloco 2).
+        services.AddScoped<IServicoLembretes, ServicoLembretes>();
+        services.AddScoped<ProcessadorLembretes>();
         return services;
     }
 }

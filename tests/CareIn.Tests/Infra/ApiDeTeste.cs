@@ -54,6 +54,7 @@ public class ApiDeTeste : WebApplicationFactory<Program>
             ["Evolution:SegredoWebhook"] = SegredoEvolution,
             // A rodada de mídia é chamada à mão nos testes; o disco é uma pasta temporária do processo.
             ["Midia:BaixadorLigado"] = "false",
+            ["Lembretes:RodadaLigada"] = "false",
             ["Midia:Pasta"] = PastaMidia,
             ["Logging:LogLevel:Default"] = "Warning",
             ["Logging:LogLevel:Microsoft"] = "Critical",
