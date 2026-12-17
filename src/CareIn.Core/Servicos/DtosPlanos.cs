@@ -23,12 +23,16 @@ public sealed record PlanoDaClinicaResumo(
 /// (data local da clínica, "aaaa-mm-dd"); vale até o fim desse dia. Nulo = sem prazo.</summary>
 public sealed record DefinicaoPlanoDaClinica(long PlanoId, string? PilotoAte);
 
-public sealed record CobrancaDto(long Id, int ValorCentavos, string Situacao, string CriadaEm, string? PagaEm, string? UrlPagamento);
+public sealed record CobrancaDto(long Id, int ValorCentavos, string Situacao, string CriadaEm, string? PagaEm, string? UrlPagamento,
+    string? VenceEm = null);
 
 /// <summary>A tela "Plano" da clínica (só o dono).</summary>
 public sealed record PlanoDaClinicaDto(
     PlanoDaClinicaResumo Resumo, string? Descricao, int? PrecoMensalCentavos, bool WhatsappOficial, int LimiteConexoes,
-    bool PodePagar, string? Aviso, IReadOnlyList<CobrancaDto> Cobrancas);
+    bool PodePagar, string? Aviso, IReadOnlyList<CobrancaDto> Cobrancas, string? DocumentoCobranca = null, bool Assinado = false);
+
+/// <summary>O CPF ou CNPJ de quem paga, que o Asaas exige.</summary>
+public sealed record DocumentoDeCobranca(string? Documento);
 
 public enum ResultadoPagamento { Liberado, JaProcessado, ReferenciaDesconhecida, ValorDivergente, Ignorado }
 
@@ -43,7 +47,9 @@ public interface IServicoPlanos
 
     // ---- clínica (dono)
     Task<PlanoDaClinicaDto> DaClinicaAsync(CancellationToken ct);
-    Task<CobrancaDto> NovaCobrancaAsync(string? ip, CancellationToken ct);
+    /// <summary>Assina o plano pago no gateway; devolve a mensalidade em aberto, se já houver.</summary>
+    Task<CobrancaDto?> AssinarAsync(string? ip, CancellationToken ct);
+    Task<PlanoDaClinicaDto> DefinirDocumentoCobrancaAsync(string? documento, string? ip, CancellationToken ct);
 
     // ---- webhook (sem clínica: a cobrança diz de quem é)
     Task<ResultadoPagamento> ProcessarPagamentoAsync(AvisoDePagamento aviso, string? ip, CancellationToken ct);

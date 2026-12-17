@@ -57,8 +57,13 @@ var cifraProntuario = new CifraProntuario(opcoesProntuario);
 // Cobrança (Fase 4, bloco 5): DESLIGADA por padrão. Ligar exige o segredo do webhook do gateway
 // (user-secrets/.env, nunca no código) — senão a API não sobe, para não "ligar" sem conferir nada.
 var opcoesCobranca = cfg.GetSection("Cobranca").Get<CareIn.Core.Planos.OpcoesCobranca>() ?? new CareIn.Core.Planos.OpcoesCobranca();
+var opcoesAsaas = cfg.GetSection("Asaas").Get<CareIn.Core.Planos.OpcoesAsaas>() ?? new CareIn.Core.Planos.OpcoesAsaas();
 if (opcoesCobranca.Ligada && (opcoesCobranca.SegredoWebhook?.Length ?? 0) < 32)
-    throw new InvalidOperationException("Cobranca:Ligada exige Cobranca:SegredoWebhook com 32 caracteres ou mais.");
+    throw new InvalidOperationException("Cobranca:Ligada exige Cobranca:SegredoWebhook (o token do webhook do Asaas) com 32 caracteres ou mais.");
+if (opcoesCobranca.Ligada && string.IsNullOrWhiteSpace(opcoesAsaas.ChaveApi))
+    throw new InvalidOperationException("Cobranca:Ligada exige Asaas:ChaveApi.");
+if (!Uri.TryCreate(opcoesAsaas.UrlBase, UriKind.Absolute, out var urlAsaas) || urlAsaas.Scheme != Uri.UriSchemeHttps)
+    throw new InvalidOperationException("Asaas:UrlBase precisa ser https.");
 var rateLimit = cfg.GetSection("RateLimit").Get<OpcoesRateLimit>() ?? new OpcoesRateLimit();
 
 // ===================== API =====================
@@ -147,6 +152,17 @@ builder.Services.AddSingleton(cifra);
 builder.Services.AddSingleton(opcoesProntuario);
 builder.Services.AddSingleton(cifraProntuario);
 builder.Services.AddSingleton(opcoesCobranca);
+builder.Services.AddSingleton(opcoesAsaas);
+// O Asaas só entra com a cobrança ligada; desligada, fica o `GatewayNaoConfigurado` (recusa).
+if (opcoesCobranca.Ligada)
+    builder.Services.AddHttpClient<CareIn.Core.Planos.IGatewayCobranca, CareIn.Infra.Servicos.GatewayAsaas>(http =>
+        {
+            http.BaseAddress = new Uri(opcoesAsaas.UrlBase.TrimEnd('/') + "/");
+            http.DefaultRequestHeaders.Add("access_token", opcoesAsaas.ChaveApi);
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("CareIn/1.0");
+            http.Timeout = TimeSpan.FromSeconds(20);
+        })
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddSingleton(cfg.GetSection("Cadastro").Get<OpcoesCadastro>() ?? new OpcoesCadastro());
 
 // ===================== FILA, LIMITES, SAÚDE, CORS =====================

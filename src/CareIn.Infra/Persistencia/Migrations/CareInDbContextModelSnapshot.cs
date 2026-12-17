@@ -178,11 +178,21 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("AssinaturaNoGateway")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("assinatura_no_gateway");
+
                     b.Property<DateTime>("AtualizadoEm")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizado_em")
                         .HasDefaultValueSql("now()");
+
+                    b.Property<string>("ClienteNoGateway")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("cliente_no_gateway");
 
                     b.Property<long>("ClinicaId")
                         .HasColumnType("bigint")
@@ -193,6 +203,11 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em")
                         .HasDefaultValueSql("now()");
+
+                    b.Property<string>("DocumentoCobranca")
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)")
+                        .HasColumnName("documento_cobranca");
 
                     b.Property<DateTime?>("PagoAte")
                         .HasColumnType("timestamp with time zone")
@@ -212,10 +227,18 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("situacao");
 
+                    b.Property<int?>("ValorContratadoCentavos")
+                        .HasColumnType("integer")
+                        .HasColumnName("valor_contratado_centavos");
+
                     b.HasKey("Id");
 
                     b.HasAlternateKey("Id", "ClinicaId")
                         .HasName("uq_assinaturas_clinica_id_clinica");
+
+                    b.HasIndex("AssinaturaNoGateway")
+                        .IsUnique()
+                        .HasDatabaseName("uq_assinaturas_clinica_gateway");
 
                     b.HasIndex("ClinicaId")
                         .IsUnique()
@@ -226,6 +249,8 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     b.ToTable("assinaturas_clinica", null, t =>
                         {
+                            t.HasCheckConstraint("ck_assinaturas_clinica_documento", "documento_cobranca ~ '^([0-9]{11}|[0-9]{14})$'");
+
                             t.HasCheckConstraint("ck_assinaturas_clinica_situacao", "situacao IN ('piloto', 'ativa', 'cancelada')");
                         });
                 });
@@ -521,6 +546,10 @@ namespace CareIn.Infra.Persistencia.Migrations
                     b.Property<int>("ValorCentavos")
                         .HasColumnType("integer")
                         .HasColumnName("valor_centavos");
+
+                    b.Property<DateOnly?>("VenceEm")
+                        .HasColumnType("date")
+                        .HasColumnName("vence_em");
 
                     b.HasKey("Id");
 

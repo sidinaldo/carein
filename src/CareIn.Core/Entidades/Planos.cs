@@ -71,14 +71,27 @@ public class AssinaturaClinica : IPertenceAClinica
     /// <summary>Até quando está pago (UTC). Só o webhook de pagamento conferido avança esta data.</summary>
     public DateTime? PagoAte { get; set; }
 
+    /// <summary>CPF ou CNPJ de quem paga (só dígitos), informado pelo dono. O Asaas exige para cobrar.</summary>
+    public string? DocumentoCobranca { get; set; }
+
+    /// <summary>O id da clínica como cliente no gateway (Asaas: `cus_…`), criado na primeira cobrança.</summary>
+    public string? ClienteNoGateway { get; set; }
+
+    /// <summary>A assinatura recorrente no gateway (Asaas: `sub_…`). Nula = ainda não assinou.</summary>
+    public string? AssinaturaNoGateway { get; set; }
+
+    /// <summary>O valor mensal CONTRATADO no gateway (cópia do preço do plano no momento de assinar). O
+    /// webhook só libera mensalidade deste valor.</summary>
+    public int? ValorContratadoCentavos { get; set; }
+
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
 }
 
 public enum SituacaoCobranca { Pendente, Paga, Cancelada }
 
-/// <summary>Uma mensalidade pedida ao gateway. O VALOR É UMA CÓPIA do preço do plano no momento em que
-/// a cobrança nasceu, tirada no servidor; o webhook só libera se o valor pago for EXATAMENTE este.</summary>
+/// <summary>Uma mensalidade gerada pelo gateway na assinatura da clínica, registrada pelo webhook.
+/// `Referencia` = o id do pagamento no gateway (único). Só vira `paga` se o valor for o contratado.</summary>
 public class Cobranca : IPertenceAClinica
 {
     public long Id { get; set; }
@@ -92,6 +105,7 @@ public class Cobranca : IPertenceAClinica
     public SituacaoCobranca Situacao { get; set; } = SituacaoCobranca.Pendente;
     public string? IdNoGateway { get; set; }
     public string? UrlPagamento { get; set; }
+    public DateOnly? VenceEm { get; set; }
     public DateTime CriadaEm { get; set; }
     public DateTime? PagaEm { get; set; }
 }

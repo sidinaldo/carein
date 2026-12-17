@@ -70,6 +70,7 @@ public class ApiDeTeste : WebApplicationFactory<Program>
             // Cobrança LIGADA no teste, com um gateway falso (ver `GatewayDeTeste`).
             ["Cobranca:Ligada"] = "true",
             ["Cobranca:SegredoWebhook"] = SegredoCobranca,
+            ["Asaas:ChaveApi"] = "chave-falsa-de-teste-nunca-sai-daqui",
             ["Logging:LogLevel:Default"] = "Warning",
             ["Logging:LogLevel:Microsoft"] = "Critical",
         };
@@ -79,7 +80,8 @@ public class ApiDeTeste : WebApplicationFactory<Program>
         builder.ConfigureTestServices(s =>
         {
             s.RemoveAll<CareIn.Core.Planos.IGatewayCobranca>();
-            s.AddSingleton<CareIn.Core.Planos.IGatewayCobranca, GatewayDeTeste>();
+            s.AddSingleton<GatewayDeTeste>();
+            s.AddSingleton<CareIn.Core.Planos.IGatewayCobranca>(sp => sp.GetRequiredService<GatewayDeTeste>());
         });
     }
 
@@ -109,9 +111,20 @@ public sealed record RespostaTokenTeste(string Token, DateTime ExpiraEm, Usuario
 public sealed record MembroTeste(long Id, string Nome, string Email, string Papel, bool Ativo);
 public sealed record EventoTeste(long Id, long? UsuarioId, string Acao, string? Alvo);
 
-/// <summary>O gateway de mentira: devolve um link previsível, sem rede.</summary>
+/// <summary>O gateway de mentira: guarda o que pediram e devolve ids previsíveis, sem rede.</summary>
 public sealed class GatewayDeTeste : CareIn.Core.Planos.IGatewayCobranca
 {
-    public Task<CareIn.Core.Planos.CobrancaNoGateway> CriarAsync(string referencia, int valorCentavos, string descricao, CancellationToken ct) =>
-        Task.FromResult(new CareIn.Core.Planos.CobrancaNoGateway("gw-" + referencia, "https://pagamento.exemplo/" + referencia));
+    public readonly System.Collections.Concurrent.ConcurrentBag<(long ClinicaId, int Valor, string Documento)> Assinaturas = [];
+    public readonly System.Collections.Concurrent.ConcurrentBag<string> Canceladas = [];
+
+    public Task<CareIn.Core.Planos.AssinaturaNoGateway> AssinarAsync(CareIn.Core.Planos.ClienteDeCobranca cliente, string referencia,
+        int valorCentavos, string descricao, DateOnly primeiroVencimento, CancellationToken ct)
+    {
+        Assinaturas.Add((cliente.ClinicaId, valorCentavos, cliente.Documento));
+        var id = $"sub_{cliente.ClinicaId}_{Guid.NewGuid():N}";
+        return Task.FromResult(new CareIn.Core.Planos.AssinaturaNoGateway(id, cliente.IdNoGateway ?? $"cus_{cliente.ClinicaId}",
+            new CareIn.Core.Planos.MensalidadeNoGateway($"pay_{id}_1", valorCentavos, primeiroVencimento, $"https://sandbox.asaas.com/i/{id}")));
+    }
+
+    public Task CancelarAssinaturaAsync(string idAssinatura, CancellationToken ct) { Canceladas.Add(idAssinatura); return Task.CompletedTask; }
 }

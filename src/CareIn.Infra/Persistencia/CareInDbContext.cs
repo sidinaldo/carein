@@ -1176,7 +1176,10 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
         mb.Entity<AssinaturaClinica>(e =>
         {
             e.ToTable("assinaturas_clinica", t =>
-                t.HasCheckConstraint("ck_assinaturas_clinica_situacao", TextosPlanos.SituacaoAssinatura.Check("situacao")));
+            {
+                t.HasCheckConstraint("ck_assinaturas_clinica_situacao", TextosPlanos.SituacaoAssinatura.Check("situacao"));
+                t.HasCheckConstraint("ck_assinaturas_clinica_documento", "documento_cobranca ~ '^([0-9]{11}|[0-9]{14})$'");
+            });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
             e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
@@ -1185,6 +1188,11 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 .HasConversion(Texto(TextosPlanos.SituacaoAssinatura));
             e.Property(x => x.PilotoAte).HasColumnName("piloto_ate");
             e.Property(x => x.PagoAte).HasColumnName("pago_ate");
+            e.Property(x => x.DocumentoCobranca).HasColumnName("documento_cobranca").HasMaxLength(14);
+            e.Property(x => x.ClienteNoGateway).HasColumnName("cliente_no_gateway").HasMaxLength(64);
+            e.Property(x => x.AssinaturaNoGateway).HasColumnName("assinatura_no_gateway").HasMaxLength(64);
+            e.Property(x => x.ValorContratadoCentavos).HasColumnName("valor_contratado_centavos");
+            e.HasIndex(x => x.AssinaturaNoGateway).IsUnique().HasDatabaseName("uq_assinaturas_clinica_gateway");
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
             e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_assinaturas_clinica_id_clinica");
@@ -1214,6 +1222,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 .HasConversion(Texto(TextosPlanos.SituacaoCobranca));
             e.Property(x => x.IdNoGateway).HasColumnName("id_no_gateway").HasMaxLength(120);
             e.Property(x => x.UrlPagamento).HasColumnName("url_pagamento").HasMaxLength(500);
+            e.Property(x => x.VenceEm).HasColumnName("vence_em");
             e.Property(x => x.CriadaEm).HasColumnName("criada_em");
             e.Property(x => x.PagaEm).HasColumnName("paga_em");
             e.HasIndex(x => x.Referencia).IsUnique().HasDatabaseName("uq_cobrancas_referencia");

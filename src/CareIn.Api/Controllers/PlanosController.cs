@@ -1,4 +1,3 @@
-using System.Text.Json;
 using CareIn.Api.Seguranca;
 using CareIn.Core.Planos;
 using CareIn.Core.Seguranca;
@@ -19,11 +18,16 @@ public sealed class PlanoController(IServicoPlanos planos) : ControllerBase
     [HttpGet]
     public Task<PlanoDaClinicaDto> Obter(CancellationToken ct) => planos.DaClinicaAsync(ct);
 
-    [HttpPost("cobrancas")]
-    public async Task<ActionResult<CobrancaDto>> Cobrar(CancellationToken ct)
+    [HttpPut("documento-cobranca")]
+    public Task<PlanoDaClinicaDto> Documento(DocumentoDeCobranca corpo, CancellationToken ct) =>
+        planos.DefinirDocumentoCobrancaAsync(corpo.Documento, RateLimitingConfig.Ip(HttpContext), ct);
+
+    /// <summary>Assina o plano pago no gateway (Pix, boleto ou cartão, à escolha na página dele).</summary>
+    [HttpPost("assinatura")]
+    public async Task<ActionResult<CobrancaDto?>> Assinar(CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
-        return await planos.NovaCobrancaAsync(RateLimitingConfig.Ip(HttpContext), ct);
+        return Ok(await planos.AssinarAsync(RateLimitingConfig.Ip(HttpContext), ct));
     }
 }
 
@@ -81,14 +85,17 @@ public sealed class OperadorPlanosController(
     }
 }
 
-/// <summary>===================== O AVISO DE PAGAMENTO DO GATEWAY =====================
+/// <summary>===================== O AVISO DE PAGAMENTO DO ASAAS =====================
 ///
-/// Contrato do CareIn (o adaptador do gateway escolhido traduz para ele): corpo JSON
-/// `{ referencia, valorCentavos, situacao, idNoGateway }` e o cabeçalho `X-CareIn-Assinatura:
-/// sha256=&lt;hex&gt;` = HMAC-SHA256 dos bytes crus com `Cobranca:SegredoWebhook`.
+/// O Asaas não assina o corpo: manda o token cadastrado no webhook, intacto, no cabeçalho
+/// `asaas-access-token` (conferido em tempo constante com `Cobranca:SegredoWebhook`). Corpo:
+/// `{ id, event, payment: { id, value, externalReference, status } }`. Libera só em
+/// PAYMENT_CONFIRMED ou PAYMENT_RECEIVED, e só se `value` for o valor que o SERVIDOR cobrou.
 ///
-/// Cobrança desligada = a rota "não existe" (404). Assinatura inválida = 401 e nada muda. Referência
-/// desconhecida = 404. Valor diferente do cobrado = 422, fica na trilha, e o plano NÃO é liberado.
+/// Cobrança desligada = a rota "não existe" (404). Token inválido = 401 e nada muda. O resto responde
+/// 200 — inclusive referência desconhecida e valor divergente, que NÃO liberam e ficam no log e na
+/// trilha: o Asaas pausa a fila de webhooks depois de 15 falhas seguidas, e um aviso ruim não pode
+/// travar os bons. Entrega repetida não paga duas vezes (a cobrança já está paga).
 /// ==============================================================================</summary>
 [ApiController]
 [Route("api/webhook/cobranca")]
@@ -96,35 +103,25 @@ public sealed class OperadorPlanosController(
 public sealed class WebhookCobrancaController(
     IServicoPlanos planos, OpcoesCobranca opcoes, ILogger<WebhookCobrancaController> log) : ControllerBase
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-
     [HttpPost]
     [EnableRateLimiting(RateLimitingConfig.PolWebhook)]
     [RequestSizeLimit(64 * 1024)]
     public async Task<IActionResult> Receber(CancellationToken ct)
     {
         if (!opcoes.Ligada || string.IsNullOrEmpty(opcoes.SegredoWebhook)) return NotFound();
-
-        using var memoria = new MemoryStream();
-        await Request.Body.CopyToAsync(memoria, ct);
-        var corpo = memoria.ToArray();
-        if (!AssinaturaWebhookCobranca.Confere(corpo, Request.Headers[AssinaturaWebhookCobranca.Cabecalho].FirstOrDefault(), opcoes.SegredoWebhook))
+        if (!TokenWebhookCobranca.Confere(Request.Headers[TokenWebhookCobranca.Cabecalho].FirstOrDefault(), opcoes.SegredoWebhook))
         {
-            log.LogWarning("Webhook de cobrança recusado: assinatura inválida.");
+            log.LogWarning("Webhook de cobrança recusado: token inválido.");
             return Unauthorized();
         }
 
-        AvisoDePagamento? aviso;
-        try { aviso = JsonSerializer.Deserialize<AvisoDePagamento>(corpo, Json); }
-        catch (JsonException) { aviso = null; }
-        if (aviso is null || string.IsNullOrWhiteSpace(aviso.Referencia) || string.IsNullOrWhiteSpace(aviso.Situacao))
-            return BadRequest(new { erro = "Aviso de pagamento malformado." });
+        using var memoria = new MemoryStream();
+        await Request.Body.CopyToAsync(memoria, ct);
+        if (CareIn.Infra.Servicos.WebhookAsaas.Traduzir(memoria.ToArray()) is not { } aviso) return Ok();
 
-        return await planos.ProcessarPagamentoAsync(aviso, RateLimitingConfig.Ip(HttpContext), ct) switch
-        {
-            ResultadoPagamento.ReferenciaDesconhecida => NotFound(),
-            ResultadoPagamento.ValorDivergente => UnprocessableEntity(new { erro = "O valor pago não confere com a cobrança." }),
-            _ => Ok()
-        };
+        var resultado = await planos.ProcessarPagamentoAsync(aviso, RateLimitingConfig.Ip(HttpContext), ct);
+        if (resultado is ResultadoPagamento.ReferenciaDesconhecida or ResultadoPagamento.ValorDivergente)
+            log.LogWarning("Webhook de cobrança não liberou: {Resultado}.", resultado);
+        return Ok();
     }
 }

@@ -57,6 +57,8 @@ services:
       Prontuario__Pasta: /dados/prontuario
       Cobranca__Ligada: ${COBRANCA_LIGADA:-false}
       Cobranca__SegredoWebhook: ${COBRANCA_SEGREDO_WEBHOOK:-}
+      Asaas__ChaveApi: ${ASAAS_CHAVE_API:-}
+      Asaas__UrlBase: ${ASAAS_URL_BASE:-https://api-sandbox.asaas.com/v3/}
       Cadastro__ChaveAdministracao: ${CADASTRO_CHAVE_ADMIN:?}
       # ⚠️ É ARRAY: sem o `__0` o CORS fica vazio e o painel inteiro cai com erro de "rede".
       Cors__Origens__0: ${CAREIN_PUBLIC_PANEL_URL:?}

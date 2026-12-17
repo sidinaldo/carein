@@ -47,8 +47,13 @@ Sem `CLOUDFLARE_TUNNEL_TOKEN` ele sobe tudo menos a borda (útil para ensaiar nu
   backup e da `SEGREDOS_CHAVE_CIFRA`. Restaurar documentos: `restaurar-midias.sh` com
   `-v carein_prontuario:/restauro` e o arquivo `prontuario-<carimbo>.tar.enc` do mesmo carimbo do dump.
 - **Planos e cobrança (Fase 4)**: no piloto a cobrança fica DESLIGADA (`COBRANCA_LIGADA=false`); o
-  webhook `/api/webhook/cobranca` responde 404. Ligar exige preço no plano, gateway escolhido e
-  `COBRANCA_SEGREDO_WEBHOOK` (HMAC-SHA256 do corpo no cabeçalho `X-CareIn-Assinatura`).
+  webhook `/api/webhook/cobranca` responde 404. Gateway: Asaas, atrás de `IGatewayCobranca`. Ligar exige
+  preço no plano, `ASAAS_CHAVE_API` (sandbox por padrão; produção só com aval do Sidinaldo) e
+  `COBRANCA_SEGREDO_WEBHOOK`. No painel do Asaas, cadastre o webhook `https://<api>/api/webhook/cobranca`
+  com esse mesmo token (cabeçalho `asaas-access-token`) e os eventos `PAYMENT_CREATED`,
+  `PAYMENT_CONFIRMED` e `PAYMENT_RECEIVED`. O webhook responde 200 mesmo ao recusar um aviso (valor
+  diferente do contratado, assinatura desconhecida), para o Asaas não pausar a fila; token errado = 401.
+  A régua de cobrança (avisos de vencimento) e a NFS-e são configuradas na conta do Asaas.
 - **Saúde**: o `/health` da API checa banco, Evolution e mídia. Evolution fora = `Degraded` (a API
   segue servindo; o deploy avisa). O motivo vai para o log, nunca para a resposta.
 - **Log**: JSON, uma linha por evento. `whatsapp.envio` e `whatsapp.recebimento` trazem clínica,
