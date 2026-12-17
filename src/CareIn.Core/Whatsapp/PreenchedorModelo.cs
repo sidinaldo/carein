@@ -91,6 +91,11 @@ public static class PreenchedorModelo
     public static IReadOnlyList<string> Valores(IReadOnlyList<string> variaveis, DadosDoModelo dados) =>
         variaveis.Select(v => Valor(v, dados)).ToList();
 
+    /// <summary>As variáveis que ESTE envio não tem como preencher (hoje: data e hora sem consulta).
+    /// Decisão do Muse: template só sai com todas preenchidas — nada de mensagem com buraco.</summary>
+    public static IReadOnlyList<string> Faltando(IReadOnlyList<string> variaveis, DadosDoModelo dados) =>
+        dados.Horario is null ? variaveis.Where(v => v is "data" or "hora").ToList() : [];
+
     /// <summary>O texto que o paciente vai ler — o que fica na conversa.</summary>
     public static string Preencher(string corpo, DadosDoModelo dados) =>
         Variavel.Replace(corpo, m => Valor(m.Groups[1].Value.ToLowerInvariant(), dados));

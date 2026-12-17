@@ -73,6 +73,7 @@
               }
               @if (m.texto) { <p class="texto">{{ m.texto }}</p> }
               <div class="rodape-balao">
+                @if (m.historico) { <span title="Conversa de antes do CareIn, importada do app WhatsApp Business. Os anexos dela não foram baixados.">Histórico do app ·</span> }
                 @if (m.origem === 'automatica') { <span>Automática ·</span> }
                 @if (m.modelo) { <span>Template ·</span> }
                 @if (m.enviadaPor) { <span>{{ m.enviadaPor }} ·</span> }

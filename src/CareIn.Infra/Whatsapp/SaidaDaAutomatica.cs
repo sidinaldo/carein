@@ -63,6 +63,13 @@ public class SaidaDaAutomatica(
             return SaidaAutomatica.NaoSai(
                 $"{Fechou} e o template escolhido para {pedido.Finalidade} é de outra conta da Meta: não sai por este número.");
 
+        // Template só sai inteiro (decisão do Muse): sem o dado de uma variável, não sai, e o motivo
+        // fica na conversa — nunca uma mensagem com buraco.
+        if (PreenchedorModelo.Faltando(modelo.Variaveis, pedido.Dados) is { Count: > 0 } faltam)
+            return SaidaAutomatica.NaoSai(
+                $"O template escolhido para {pedido.Finalidade} usa {string.Join(" e ", faltam.Select(v => "{{" + v + "}}"))}, "
+              + "e este envio não tem esse dado.");
+
         return SaidaAutomatica.PorModelo(
             new ModeloParaEnvio(modelo.Nome, modelo.Idioma, PreenchedorModelo.Valores(modelo.Variaveis, pedido.Dados)),
             modelo.Id,

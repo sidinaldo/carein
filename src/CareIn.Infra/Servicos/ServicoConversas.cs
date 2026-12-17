@@ -171,16 +171,13 @@ public class ServicoConversas(
             .Select(m => new { m.Id, m.Nome, m.Corpo, m.Variaveis })
             .ToListAsync(ct);
         var modelos = aprovados
-            .Where(m => !UsaHorario(m.Variaveis))
+            .Where(m => PreenchedorModelo.Faltando(m.Variaveis, dados).Count == 0)
             .Select(m => new ModeloParaConversaDto(m.Id, m.Nome, PreenchedorModelo.Preencher(m.Corpo, dados)))
             .ToList();
 
         return new EnvioDaConversaDto(aberta, aberta ? null : JanelaFechada,
             JanelaWhatsapp.De(c.Canal.ParaApi(), c.UltimaEntradaEm), modelos);
     }
-
-    private static bool UsaHorario(IReadOnlyList<string> variaveis) =>
-        variaveis.Contains("data") || variaveis.Contains("hora");
 
     /// <summary>Na Fase 1 a conversa não tem paciente nem consulta: o nome é o do perfil do WhatsApp,
     /// e quem fala é a clínica.</summary>
@@ -234,9 +231,10 @@ public class ServicoConversas(
         if (modelo.WabaId != c.WabaId)
             throw new RegraDeNegocioException(
                 "Este template é de outra conta da Meta: não sai por este número.", conflito: true);
-        if (UsaHorario(modelo.Variaveis)) throw new RegraDeNegocioException(ModeloComHorario, conflito: true);
-
+        // Só sai com todas as variáveis preenchidas; a conversa guarda o texto final que o paciente lê.
         var dados = await DadosAsync(c, ct);
+        if (PreenchedorModelo.Faltando(modelo.Variaveis, dados).Count > 0)
+            throw new RegraDeNegocioException(ModeloComHorario, conflito: true);
         var paraEnvio = new ModeloParaEnvio(modelo.Nome, modelo.Idioma, PreenchedorModelo.Valores(modelo.Variaveis, dados));
         var feito = await enviador.EnviarModeloAsync(
             Saida(c, PreenchedorModelo.Preencher(modelo.Corpo, dados), modelo.Id), Destino(c), paraEnvio, ct);

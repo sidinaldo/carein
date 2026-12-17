@@ -277,6 +277,42 @@ public sealed class EnvioEConversasDbTests
         Assert.Equal(c.ComHorario.Id, Assert.Single(await MensagensAsync(c.Clinica.Id, c.PeloOficial.Id)).ModeloId);
     }
 
+    [Fact]
+    public async Task AUTOMATICA_COM_TEMPLATE_DE_DATA_E_SEM_CONSULTA_NAO_SAI_COM_BURACO()
+    {
+        var c = await CenarioAsync("EnvAutoBuraco", liberado: true, ultimaEntrada: Agora.AddDays(-2));
+        await using var m = Montar(c.Clinica);
+
+        var pedido = Pedido(c, c.Oficial, c.ComHorario.Id) with
+        {
+            Dados = new DadosDoModelo("Maria Souza", "Clínica Teste", null, null)
+        };
+        var feito = await m.Enviador.EnviarAutomaticaAsync(pedido, c.PeloOficial.Id, c.Oficial.InstanceName, "x", default);
+
+        Assert.Equal(ResultadoEnvio.Descartada, feito.Resultado);
+        Assert.Contains("{{data}} e {{hora}}", feito.Erro);
+        Assert.Empty(m.Cloud.Envios);
+        // A linha fica, visível, com o motivo: nada de mensagem invisível.
+        Assert.NotNull(Assert.Single(await MensagensAsync(c.Clinica.Id, c.PeloOficial.Id)).DescartadaEm);
+    }
+
+    [Fact]
+    public async Task ANEXO_DO_HISTORICO_APARECE_COMO_NAO_BAIXADO_COM_O_MOTIVO()
+    {
+        var c = await CenarioAsync("EnvHistMidia", liberado: false, ultimaEntrada: Agora.AddHours(-1));
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+            await new RecepcaoMensagem(db, Relogio, NullLogger.Instance).ReceberAsync(c.Qr,
+                new MensagemEntrante("HIST-" + Guid.NewGuid().ToString("N"), Paciente, null, true, Agora.AddMonths(-2),
+                    null, "Maria", null, "imageMessage", "{}", new MidiaAnunciada(TipoMidia.Imagem, "image/jpeg", null),
+                    Historico: true), default);
+        await using var m = Montar(c.Clinica);
+
+        var midia = (await m.Conversas.ObterAsync(c.PeloQr.Id, null, default)).Mensagens.Single(x => x.Historico).Midia!;
+        Assert.Equal("anunciada", midia.Estado);
+        Assert.False(midia.PodeBaixar);
+        Assert.Contains("histórico", midia.Motivo);
+    }
+
     // ==================================================================== oficial fora do plano
     [Fact]
     public async Task OFICIAL_FORA_DO_PLANO_NAO_ENVIA_NADA_NEM_COM_A_JANELA_ABERTA()
