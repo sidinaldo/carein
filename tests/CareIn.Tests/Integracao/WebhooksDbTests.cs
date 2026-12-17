@@ -272,6 +272,20 @@ public sealed class WebhooksDbTests
     }
 
     [Fact]
+    public async Task MENSAGEM_SO_COM_LID_E_IGNORADA_E_CONTADA_NA_CONEXAO()
+    {
+        var c = await CenarioAsync("WhEvoLid");
+        await EvolutionAsync(PayloadEvolution.Mensagem(c.Qr.InstanceName, "181286291378345@lid", "LID-1", "oi"));
+        await EvolutionAsync(PayloadEvolution.Mensagem(c.Qr.InstanceName, "181286291378345@lid", "LID-2", "oi de novo"));
+
+        Assert.Empty(await MensagensAsync(c.ClinicaId));
+        await using var db = SemClinica();
+        var conexao = await db.Conexoes.IgnoreQueryFilters().SingleAsync(x => x.Id == c.Qr.Id && x.ClinicaId == c.ClinicaId);
+        Assert.Equal(2, conexao.MensagensSoLid);
+        Assert.NotNull(conexao.MensagemSoLidEm);
+    }
+
+    [Fact]
     public async Task PAYLOAD_QUE_NAO_E_JSON_E_DESCARTADO_SEM_ERRO()
     {
         await EvolutionAsync("isto não é json");

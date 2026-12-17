@@ -73,6 +73,10 @@ public static class ServicosInfra
         services.AddScoped<IProcessadorWebhookMeta, ProcessadorWebhookCloudApi>();
         services.AddScoped<MotorWebhooksMeta>();
         services.AddScoped<ImportacaoDoApp>();
+
+        // Onboarding do número (bloco 4).
+        services.AddScoped<IServicoConexoes, ServicoConexoes>();
+        services.AddScoped<AlertasWhatsappDoOperador>();
         return services;
     }
 }

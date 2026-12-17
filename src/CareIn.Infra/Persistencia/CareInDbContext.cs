@@ -208,6 +208,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.StatusEm).HasColumnName("status_em");
             e.Property(x => x.ConectadoEm).HasColumnName("conectado_em");
             e.Property(x => x.DesconectadoEm).HasColumnName("desconectado_em");
+            e.Property(x => x.MensagensSoLid).HasColumnName("mensagens_so_lid").HasDefaultValue(0);
+            e.Property(x => x.MensagemSoLidEm).HasColumnName("mensagem_so_lid_em");
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
 

@@ -1,5 +1,6 @@
 using CareIn.Api.Seguranca;
 using CareIn.Core.Servicos;
+using CareIn.Core.Whatsapp;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -44,6 +45,20 @@ public sealed class AdminController(
         if (!ChaveAdmin.Confere(chave, opcoes.ChaveAdministracao)) return Recusada();
 
         return await cadastro.AlterarWhatsappOficialAsync(id, alteracao.Liberado, RateLimitingConfig.Ip(HttpContext), ct);
+    }
+
+    /// <summary>Os avisos que o operador precisa ver em todas as clínicas: críticos da Meta ainda não lidos
+    /// e conexões que receberam mensagem só com LID (decisões do Muse no bloco 3).</summary>
+    [HttpGet("whatsapp/alertas")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingConfig.PolAdmin)]
+    public async Task<ActionResult<AlertasWhatsappDto>> AlertasWhatsapp(
+        [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave,
+        [FromServices] CareIn.Infra.Servicos.AlertasWhatsappDoOperador alertas, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(opcoes.ChaveAdministracao)) return NotFound();
+        if (!ChaveAdmin.Confere(chave, opcoes.ChaveAdministracao)) return Recusada();
+        return await alertas.LerAsync(ct);
     }
 
     /// <summary>Recusa sem eco: nem a chave recebida nem a esperada aparecem no log ou na resposta.</summary>

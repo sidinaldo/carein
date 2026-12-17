@@ -151,6 +151,16 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("limite_envio");
 
+                    b.Property<DateTime?>("MensagemSoLidEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("mensagem_so_lid_em");
+
+                    b.Property<int>("MensagensSoLid")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("mensagens_so_lid");
+
                     b.Property<string>("MotivoRestricao")
                         .HasColumnType("text")
                         .HasColumnName("motivo_restricao");

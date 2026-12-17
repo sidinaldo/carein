@@ -103,6 +103,12 @@ public class Conexao : IPertenceAClinica
     public DateTime? ConectadoEm { get; set; }
     public DateTime? DesconectadoEm { get; set; }
 
+    /// <summary>Quantas mensagens chegaram pela Evolution só com o LID do remetente, sem o telefone,
+    /// e foram ignoradas (decisão do Muse, Fase 1: ignorar com log e CONTAR, para revisitar se aparecer
+    /// em clínica real). O operador vê o número; a última ocorrência fica em `MensagemSoLidEm`.</summary>
+    public int MensagensSoLid { get; set; }
+    public DateTime? MensagemSoLidEm { get; set; }
+
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
 }

@@ -32,6 +32,10 @@ public sealed class FiltroRegraDeNegocio(ILogger<FiltroRegraDeNegocio> log) : IE
                 Responder(ctx, StatusCodes.Status502BadGateway, ex.Message);
                 break;
 
+            case RecursoNaoLiberadoException ex:
+                Responder(ctx, StatusCodes.Status403Forbidden, ex.Message);
+                break;
+
             case NaoEncontradoException ex:
                 Responder(ctx, StatusCodes.Status404NotFound, ex.Message);
                 break;

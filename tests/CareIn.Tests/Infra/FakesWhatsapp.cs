@@ -63,19 +63,56 @@ public sealed class CloudApiDeTeste : IClienteCloudApi
     public Task<string> EstadoAsync(string phoneNumberId, string token, CancellationToken ct) => Task.FromResult("open");
     public Task MarcarComoLidaAsync(string phoneNumberId, string token, string waMessageId, CancellationToken ct) => Task.CompletedTask;
 
-    public Task<NumeroCloud> LerNumeroAsync(string phoneNumberId, string token, CancellationToken ct) => throw new NotSupportedException();
-    public Task<bool> NumeroEstaNaWabaAsync(string wabaId, string phoneNumberId, string token, CancellationToken ct) => throw new NotSupportedException();
-    public Task AssinarWebhooksAsync(string wabaId, string token, CancellationToken ct) => throw new NotSupportedException();
+    /// <summary>As chamadas de conferência e onboarding, em ordem (sem o token).</summary>
+    public List<string> Chamadas { get; } = [];
+    public bool NumeroNaWaba { get; set; } = true;
+    public string Plataforma { get; set; } = "NOT_APPLICABLE";
+
+    public Task<NumeroCloud> LerNumeroAsync(string phoneNumberId, string token, CancellationToken ct)
+    {
+        Chamadas.Add("ler:" + phoneNumberId);
+        return Task.FromResult(new NumeroCloud("15550001111", "Clínica de Teste", "GREEN", null, null, Plataforma));
+    }
+
+    public Task<bool> NumeroEstaNaWabaAsync(string wabaId, string phoneNumberId, string token, CancellationToken ct)
+    {
+        Chamadas.Add("na-waba:" + wabaId);
+        return Task.FromResult(NumeroNaWaba);
+    }
+
+    public Task AssinarWebhooksAsync(string wabaId, string token, CancellationToken ct)
+    {
+        Chamadas.Add("assinar:" + wabaId);
+        return Task.CompletedTask;
+    }
+
     public Task<MidiaRecebida> BaixarMidiaAsync(string mediaId, string token, CancellationToken ct) => throw new NotSupportedException();
     public Task<ModeloNaMeta> CriarModeloAsync(string wabaId, string token, string nome, string categoria, string idioma,
         string corpo, IReadOnlyList<string> exemplos, CancellationToken ct) => throw new NotSupportedException();
     public Task<ModeloNaMeta> LerModeloAsync(string idMeta, string token, CancellationToken ct) => throw new NotSupportedException();
     public Task<bool> ApagarModeloAsync(string wabaId, string token, string nome, string idMeta, CancellationToken ct) => throw new NotSupportedException();
-    public Task<string> TrocarCodigoAsync(string appId, string appSecret, string codigo, CancellationToken ct) => throw new NotSupportedException();
-    public Task RegistrarNumeroAsync(string phoneNumberId, string pin, string token, CancellationToken ct) => throw new NotSupportedException();
+
+    public Task<string> TrocarCodigoAsync(string appId, string appSecret, string codigo, CancellationToken ct)
+    {
+        Chamadas.Add("trocar-codigo");
+        return Task.FromResult("token-da-meta");
+    }
+
+    public Task RegistrarNumeroAsync(string phoneNumberId, string pin, string token, CancellationToken ct)
+    {
+        Chamadas.Add("registrar:" + phoneNumberId);
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyList<NumeroDaWaba>> NumerosDaWabaAsync(string wabaId, string token, CancellationToken ct) => throw new NotSupportedException();
-    public Task PedirSincronizacaoAsync(string phoneNumberId, string tipo, string token, CancellationToken ct) => throw new NotSupportedException();
-    public Task<string?> DonoDaWabaAsync(string wabaId, string token, CancellationToken ct) => throw new NotSupportedException();
+
+    public Task PedirSincronizacaoAsync(string phoneNumberId, string tipo, string token, CancellationToken ct)
+    {
+        Chamadas.Add("sincronizar:" + tipo);
+        return Task.CompletedTask;
+    }
+
+    public Task<string?> DonoDaWabaAsync(string wabaId, string token, CancellationToken ct) => Task.FromResult<string?>("portfolio-teste");
 }
 
 public static class CifraDeTeste

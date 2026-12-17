@@ -161,10 +161,18 @@ public class ProcessadorEventoEvolution(
             return;
         }
 
-        // O JID com LID (`...@lid`) não é telefone: sem o número, não há conversa para ligar.
+        // O JID com LID (`...@lid`) não é telefone: sem o número, não há conversa para ligar. Decisão do
+        // Muse (Fase 1): ignorar com log e CONTAR na conexão, para revisitar se aparecer em clínica real.
         if (key.RemoteJid.EndsWith("@lid", StringComparison.OrdinalIgnoreCase))
         {
-            log.LogInformation("Mensagem {Id} chegou só com o LID do remetente — ignorada.", key.Id);
+            log.LogWarning("Mensagem da conexão {Conexao} (clínica {Clinica}) chegou só com o LID do remetente — ignorada.",
+                conexao.Id, conexao.ClinicaId);
+            var agora = relogio.GetUtcNow().UtcDateTime;
+            await db.Conexoes.IgnoreQueryFilters()
+                .Where(c => c.Id == conexao.Id && c.ClinicaId == conexao.ClinicaId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(c => c.MensagensSoLid, c => c.MensagensSoLid + 1)
+                    .SetProperty(c => c.MensagemSoLidEm, agora), ct);
             return;
         }
 

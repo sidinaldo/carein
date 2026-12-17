@@ -1,0 +1,83 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using CareIn.Tests.Infra;
+
+namespace CareIn.Tests.Http;
+
+/// <summary>A tela de conexões pela API: só o dono mexe no número; o oficial sem a chave do
+/// operador é 403 com o motivo; a conexão de outra clínica é 404; os alertas do operador só com a
+/// chave dele.</summary>
+[Collection("banco")]
+public sealed class ConexoesHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
+{
+    [Fact]
+    public async Task SO_O_DONO_MEXE_NAS_CONEXOES()
+    {
+        var a = await Semente.ClinicaAsync("HttpConDono");
+        var recepcao = await api.ComoAsync(a.Recepcionista.Email);
+        Assert.Equal(HttpStatusCode.Forbidden, (await recepcao.GetAsync("/api/conexoes")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await recepcao.PostAsJsonAsync("/api/conexoes", new { nome = "Recepção" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.CreateClient().GetAsync("/api/conexoes")).StatusCode);
+
+        var dono = await api.ComoAsync(a.Dono.Email);
+        var criada = await dono.PostAsJsonAsync("/api/conexoes", new { nome = "Recepção" });
+        Assert.Equal(HttpStatusCode.Created, criada.StatusCode);
+
+        var lista = await dono.GetFromJsonAsync<JsonElement>("/api/conexoes");
+        var item = Assert.Single(lista.GetProperty("itens").EnumerateArray());
+        Assert.Equal("evolution", item.GetProperty("canal").GetString());
+        Assert.False(lista.GetProperty("oficialLiberado").GetBoolean());
+        Assert.False(lista.GetProperty("templatesVisiveis").GetBoolean());
+    }
+
+    [Fact]
+    public async Task OFICIAL_SEM_A_CHAVE_DO_OPERADOR_E_403_COM_O_MOTIVO()
+    {
+        var a = await Semente.ClinicaAsync("HttpConOfi");
+        var dono = await api.ComoAsync(a.Dono.Email);
+
+        var resp = await dono.PostAsJsonAsync("/api/conexoes", new
+        {
+            nome = "Oficial", canal = "cloud_api", phoneNumberId = "111", wabaId = "222",
+            accessToken = "token-que-nao-pode-voltar", appSecret = "segredo-que-nao-pode-voltar"
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, resp.StatusCode);
+        var corpo = await resp.Content.ReadAsStringAsync();
+        Assert.Contains("\"erro\"", corpo);
+        Assert.DoesNotContain("token-que-nao-pode-voltar", corpo);
+    }
+
+    [Fact]
+    public async Task CONEXAO_DE_OUTRA_CLINICA_E_404()
+    {
+        var a = await Semente.ClinicaAsync("HttpConIsoA");
+        var b = await Semente.ClinicaAsync("HttpConIsoB");
+        var donoA = await api.ComoAsync(a.Dono.Email);
+        var criada = await donoA.PostAsJsonAsync("/api/conexoes", new { nome = "Da A" });
+        var id = (await criada.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt64();
+
+        var donoB = await api.ComoAsync(b.Dono.Email);
+        Assert.Equal(HttpStatusCode.NotFound, (await donoB.GetAsync($"/api/conexoes/{id}/status")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await donoB.DeleteAsync($"/api/conexoes/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await donoB.PutAsJsonAsync($"/api/conexoes/{id}", new { nome = "Minha" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task ALERTAS_DO_OPERADOR_SO_COM_A_CHAVE()
+    {
+        var a = await Semente.ClinicaAsync("HttpConAlerta");
+        var dono = await api.ComoAsync(a.Dono.Email);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await dono.GetAsync("/api/admin/whatsapp/alertas")).StatusCode);
+
+        var pedido = new HttpRequestMessage(HttpMethod.Get, "/api/admin/whatsapp/alertas");
+        pedido.Headers.Add("X-Chave-Admin", ApiDeTeste.ChaveAdmin);
+        var resp = await api.CreateClient().SendAsync(pedido);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        var corpo = await resp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Array, corpo.GetProperty("criticos").ValueKind);
+        Assert.Equal(JsonValueKind.Array, corpo.GetProperty("soLid").ValueKind);
+    }
+}
