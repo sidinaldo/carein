@@ -3,6 +3,7 @@ using CareIn.Core;
 using CareIn.Core.Entidades;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace CareIn.Infra.Persistencia;
 
@@ -32,6 +33,13 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<Clinica> Clinicas => Set<Clinica>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<EventoAcesso> EventosAcesso => Set<EventoAcesso>();
+
+    // Canal WhatsApp (Fase 1).
+    public DbSet<Conexao> Conexoes => Set<Conexao>();
+    public DbSet<EventoConexao> EventosConexao => Set<EventoConexao>();
+    public DbSet<ModeloMensagem> ModelosMensagem => Set<ModeloMensagem>();
+    public DbSet<WebhookMetaRecebido> WebhooksMetaRecebidos => Set<WebhookMetaRecebido>();
+    public DbSet<NumeroListaNegra> NumerosListaNegra => Set<NumeroListaNegra>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder cfg)
     {
@@ -124,8 +132,245 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 .HasConstraintName("fk_eventos_acesso_usuario").OnDelete(DeleteBehavior.Restrict);
         });
 
+        MapearCanalWhatsapp(mb);
+
         AplicarFiltroDeClinica(mb);
     }
+
+    /// <summary>===================== O CANAL WHATSAPP (FASE 1) =====================
+    ///
+    /// Copiado do Nexora com três trocas: empresa → clínica; enum do Postgres → texto minúsculo com
+    /// CHECK; e TODA filha aponta para `(id, clinica_id)` da conexão, para o banco recusar referência
+    /// cruzada entre clínicas (no Nexora a fila do webhook tinha FK simples).
+    /// ==================================================================================</summary>
+    private static void MapearCanalWhatsapp(ModelBuilder mb)
+    {
+        // ==================================================================== conexoes
+        mb.Entity<Conexao>(e =>
+        {
+            e.ToTable("conexoes", t =>
+            {
+                t.HasCheckConstraint("ck_conexoes_canal", TextosWhatsapp.Canal.Check("canal"));
+                t.HasCheckConstraint("ck_conexoes_status", TextosWhatsapp.Status.Check("status"));
+                t.HasCheckConstraint("ck_conexoes_qualidade", TextosWhatsapp.Qualidade.Check("qualidade"));
+                t.HasCheckConstraint("ck_conexoes_status_waba", TextosWhatsapp.StatusWaba.Check("status_waba"));
+
+                // Conexão Cloud API sem um dos quatro campos não envia nem recebe. A trava é do banco
+                // porque o canal nunca muda depois de criado: não há estado intermediário legítimo.
+                // A feita pelo botão da Meta (`via_meta`) não tem app secret PRÓPRIO: a assinatura do
+                // webhook dela é conferida com o segredo do app do CareIn. E só a Cloud API tem botão.
+                t.HasCheckConstraint("ck_conexoes_cloud_api",
+                    "(canal = 'evolution' AND NOT via_meta) OR (canal = 'cloud_api' AND phone_number_id IS NOT NULL"
+                  + " AND waba_id IS NOT NULL AND access_token_cifrado IS NOT NULL"
+                  + " AND (app_secret_cifrado IS NOT NULL OR via_meta))");
+                // Coexistência só pelo botão da Meta: o fluxo do app não existe no modo avançado nem na Evolution.
+                t.HasCheckConstraint("ck_conexoes_coexistencia",
+                    "NOT coexistencia OR (canal = 'cloud_api' AND via_meta)");
+                t.HasCheckConstraint("ck_conexoes_historico_progresso",
+                    "historico_progresso IS NULL OR historico_progresso BETWEEN 0 AND 100");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.Nome).HasColumnName("nome").IsRequired().HasMaxLength(60);
+            e.Property(x => x.InstanceName).HasColumnName("instance_name").IsRequired().HasMaxLength(100);
+            e.Property(x => x.Canal).HasColumnName("canal").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosWhatsapp.Canal));
+            e.Property(x => x.ViaMeta).HasColumnName("via_meta");
+            e.Property(x => x.Coexistencia).HasColumnName("coexistencia");
+            e.Property(x => x.ImportacaoPedidaEm).HasColumnName("importacao_pedida_em");
+            e.Property(x => x.HistoricoProgresso).HasColumnName("historico_progresso");
+            e.Property(x => x.ParceiroRemovidoEm).HasColumnName("parceiro_removido_em");
+            e.Property(x => x.PhoneNumberId).HasColumnName("phone_number_id").HasMaxLength(64);
+            e.Property(x => x.WabaId).HasColumnName("waba_id").HasMaxLength(64);
+            e.Property(x => x.AccessTokenCifrado).HasColumnName("access_token_cifrado");
+            e.Property(x => x.AppSecretCifrado).HasColumnName("app_secret_cifrado");
+            e.Property(x => x.VerifyToken).HasColumnName("verify_token").HasMaxLength(128);
+            e.Property(x => x.WebhookVerificadoEm).HasColumnName("webhook_verificado_em");
+            e.Property(x => x.Qualidade).HasColumnName("qualidade").HasMaxLength(20)
+                .HasConversion(Texto(TextosWhatsapp.Qualidade));
+            e.Property(x => x.LimiteEnvio).HasColumnName("limite_envio").HasMaxLength(40);
+            e.Property(x => x.StatusWaba).HasColumnName("status_waba").HasMaxLength(20)
+                .HasConversion(Texto(TextosWhatsapp.StatusWaba));
+            e.Property(x => x.SinalizadoEm).HasColumnName("sinalizado_em");
+            e.Property(x => x.MotivoRestricao).HasColumnName("motivo_restricao");
+            e.Property(x => x.QualidadeAtualizadaEm).HasColumnName("qualidade_atualizada_em");
+            e.Property(x => x.CriticoAvisadoEm).HasColumnName("critico_avisado_em");
+            e.Property(x => x.Numero).HasColumnName("numero").HasMaxLength(20);
+            e.Property(x => x.NumeroAnterior).HasColumnName("numero_anterior").HasMaxLength(20);
+            e.Property(x => x.PerfilNome).HasColumnName("perfil_nome").HasMaxLength(120);
+            e.Property(x => x.PerfilFotoUrl).HasColumnName("perfil_foto_url");
+            e.Property(x => x.Status).HasColumnName("status").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosWhatsapp.Status));
+            e.Property(x => x.StatusEm).HasColumnName("status_em");
+            e.Property(x => x.ConectadoEm).HasColumnName("conectado_em");
+            e.Property(x => x.DesconectadoEm).HasColumnName("desconectado_em");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
+
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_conexoes_clinica").OnDelete(DeleteBehavior.Restrict);
+
+            // A chave em que as filhas apontam: um evento ou template nunca cita o número de outra clínica.
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_conexoes_id_clinica");
+
+            // ÚNICOS GLOBALMENTE, não por clínica: os webhooks chegam sem clínica no contexto e é por
+            // eles que ela é achada. O mesmo valor em duas clínicas tornaria a clínica ambígua.
+            e.HasIndex(x => x.InstanceName).IsUnique().HasDatabaseName("uq_conexoes_instance");
+            e.HasIndex(x => x.PhoneNumberId).IsUnique().HasDatabaseName("uq_conexoes_phone_number_id")
+                .HasFilter("phone_number_id IS NOT NULL");
+            e.HasIndex(x => x.VerifyToken).IsUnique().HasDatabaseName("uq_conexoes_verify_token")
+                .HasFilter("verify_token IS NOT NULL");
+
+            // Nome único DENTRO da clínica: duas linhas "Recepção" tornam impossível saber qual é qual.
+            e.HasIndex(x => new { x.ClinicaId, x.Nome }).IsUnique().HasDatabaseName("uq_conexoes_clinica_nome");
+        });
+
+        // ==================================================================== eventos_conexao
+        mb.Entity<EventoConexao>(e =>
+        {
+            e.ToTable("eventos_conexao", t =>
+            {
+                t.HasCheckConstraint("ck_eventos_conexao_tipo", TextosWhatsapp.TipoEvento.Check("tipo"));
+                t.HasCheckConstraint("ck_eventos_conexao_severidade", TextosWhatsapp.Severidade.Check("severidade"));
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.ConexaoId).HasColumnName("conexao_id");
+            e.Property(x => x.Tipo).HasColumnName("tipo").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosWhatsapp.TipoEvento));
+            e.Property(x => x.Severidade).HasColumnName("severidade").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosWhatsapp.Severidade));
+            e.Property(x => x.Titulo).HasColumnName("titulo").IsRequired();
+            e.Property(x => x.Detalhe).HasColumnName("detalhe");
+            e.Property(x => x.PayloadBruto).HasColumnName("payload_bruto").HasColumnType("jsonb").IsRequired();
+            e.Property(x => x.LidoEm).HasColumnName("lido_em");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+
+            e.HasOne<Conexao>().WithMany()
+                .HasForeignKey(x => new { x.ConexaoId, x.ClinicaId })
+                .HasPrincipalKey(c => new { c.Id, c.ClinicaId })
+                .HasConstraintName("fk_eventos_conexao_conexao")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // A lista da tela: os mais recentes da conexão.
+            e.HasIndex(x => new { x.ClinicaId, x.ConexaoId, x.CriadoEm })
+                .IsDescending(false, false, true)
+                .HasDatabaseName("ix_eventos_conexao_recentes");
+        });
+
+        // ==================================================================== modelos_mensagem
+        mb.Entity<ModeloMensagem>(e =>
+        {
+            e.ToTable("modelos_mensagem", t =>
+            {
+                t.HasCheckConstraint("ck_modelos_mensagem_categoria", TextosWhatsapp.Categoria.Check("categoria"));
+                t.HasCheckConstraint("ck_modelos_mensagem_status", TextosWhatsapp.StatusModelo.Check("status"));
+                t.HasCheckConstraint("ck_modelos_mensagem_qualidade", TextosWhatsapp.Qualidade.Check("qualidade"));
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.ConexaoId).HasColumnName("conexao_id");
+            e.Property(x => x.WabaId).HasColumnName("waba_id").IsRequired().HasMaxLength(64);
+            e.Property(x => x.Nome).HasColumnName("nome").IsRequired().HasMaxLength(512);
+            e.Property(x => x.Categoria).HasColumnName("categoria").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosWhatsapp.Categoria));
+            e.Property(x => x.Idioma).HasColumnName("idioma").IsRequired().HasMaxLength(10);
+            e.Property(x => x.Corpo).HasColumnName("corpo").IsRequired().HasMaxLength(1024);
+            e.Property(x => x.Variaveis).HasColumnName("variaveis").HasColumnType("text[]");
+            e.Property(x => x.Status).HasColumnName("status").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosWhatsapp.StatusModelo));
+            e.Property(x => x.MotivoRejeicao).HasColumnName("motivo_rejeicao");
+            e.Property(x => x.IdMeta).HasColumnName("id_meta").HasMaxLength(64);
+            e.Property(x => x.Qualidade).HasColumnName("qualidade").HasMaxLength(20)
+                .HasConversion(Texto(TextosWhatsapp.Qualidade));
+            e.Property(x => x.QualidadeAtualizadaEm).HasColumnName("qualidade_atualizada_em");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
+
+            e.HasOne(x => x.Conexao).WithMany()
+                .HasForeignKey(x => new { x.ConexaoId, x.ClinicaId })
+                .HasPrincipalKey(c => new { c.Id, c.ClinicaId })
+                .HasConstraintName("fk_modelos_mensagem_conexao")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_modelos_mensagem_id_clinica");
+
+            // A Meta identifica o template por nome + idioma DENTRO DA CONTA: dois iguais seriam
+            // recusados por ela. Aqui a recusa vem antes, e com o nome do problema.
+            e.HasIndex(x => new { x.ClinicaId, x.WabaId, x.Nome, x.Idioma }).IsUnique()
+                .HasDatabaseName("uq_modelos_mensagem_conta_nome_idioma");
+
+            // O webhook e o verificador acham o template pelo id da Meta.
+            e.HasIndex(x => x.IdMeta).HasDatabaseName("ix_modelos_mensagem_id_meta")
+                .HasFilter("id_meta IS NOT NULL");
+        });
+
+        // ==================================================================== webhooks_meta_recebidos
+        mb.Entity<WebhookMetaRecebido>(e =>
+        {
+            e.ToTable("webhooks_meta_recebidos", t =>
+            {
+                t.HasCheckConstraint("ck_webhooks_meta_tentativas", "tentativas >= 0");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.ConexaoId).HasColumnName("conexao_id");
+            e.Property(x => x.Campo).HasColumnName("campo").IsRequired().HasMaxLength(60);
+            e.Property(x => x.Payload).HasColumnName("payload").HasColumnType("jsonb").IsRequired();
+            e.Property(x => x.RecebidoEm).HasColumnName("recebido_em").HasDefaultValueSql("now()");
+            e.Property(x => x.ProcessandoDesde).HasColumnName("processando_desde");
+            e.Property(x => x.ProcessadoEm).HasColumnName("processado_em");
+            e.Property(x => x.Tentativas).HasColumnName("tentativas");
+            e.Property(x => x.Erro).HasColumnName("erro");
+
+            e.HasOne<Conexao>().WithMany()
+                .HasForeignKey(x => new { x.ConexaoId, x.ClinicaId })
+                .HasPrincipalKey(c => new { c.Id, c.ClinicaId })
+                .HasConstraintName("fk_webhooks_meta_conexao")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // O que a rodada procura: o que ainda não foi processado, na ordem de chegada.
+            e.HasIndex(x => x.Id).HasDatabaseName("ix_webhooks_meta_pendentes")
+                .HasFilter("processado_em IS NULL");
+        });
+
+        // ==================================================================== numeros_lista_negra
+        mb.Entity<NumeroListaNegra>(e =>
+        {
+            e.ToTable("numeros_lista_negra", t =>
+            {
+                t.HasCheckConstraint("ck_numeros_lista_negra_chave", "telefone_chave ~ '^[0-9]{8,15}$'");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.TelefoneChave).HasColumnName("telefone_chave").IsRequired().HasMaxLength(20);
+            e.Property(x => x.Telefone).HasColumnName("telefone").IsRequired().HasMaxLength(20);
+            e.Property(x => x.Motivo).HasColumnName("motivo").HasMaxLength(200);
+            e.Property(x => x.IncluidoPor).HasColumnName("incluido_por");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_numeros_lista_negra_clinica").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Usuario>().WithMany()
+                .HasForeignKey(x => new { x.IncluidoPor, x.ClinicaId })
+                .HasPrincipalKey(u => new { u.Id, u.ClinicaId })
+                .HasConstraintName("fk_numeros_lista_negra_usuario").OnDelete(DeleteBehavior.Restrict);
+
+            // Um número, uma linha por clínica — e é por esta chave que o envio automático confere.
+            e.HasIndex(x => new { x.ClinicaId, x.TelefoneChave }).IsUnique()
+                .HasDatabaseName("uq_numeros_lista_negra_clinica_chave");
+        });
+    }
+
+    /// <summary>Enum ↔ texto minúsculo, servindo também à coluna anulável (o EF aplica o conversor ao
+    /// tipo de base e deixa o nulo passar).</summary>
+    private static ValueConverter<T, string> Texto<T>(MapaDeTexto<T> mapa) where T : struct, Enum =>
+        new(v => mapa.Texto(v), s => mapa.DoTexto(s)!.Value);
 
     /// <summary>O filtro global em TODA entidade de tenant, por convenção.</summary>
     private void AplicarFiltroDeClinica(ModelBuilder mb)

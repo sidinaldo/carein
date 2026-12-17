@@ -1,0 +1,165 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using CareIn.Core.Servicos;
+using CareIn.Core.Texto;
+
+namespace CareIn.Core.Whatsapp;
+
+/// <summary>Os valores de um template no momento do envio.
+///
+/// `Horario` é o da consulta JÁ NO FUSO DA CLÍNICA (`HorarioDaClinica`), não UTC: o paciente lê a hora
+/// do relógio dele. `NomeProfissional` nulo vale o nome da clínica — a mensagem ainda fala em nome de
+/// alguém.</summary>
+public sealed record DadosDoModelo(
+    string? NomePaciente, string NomeClinica, string? NomeProfissional, DateTime? Horario);
+
+/// <summary>===================== AS VARIÁVEIS DE UM TEMPLATE =====================
+///
+/// Quem escreve o template usa NOMES (`{{nome}}`, `{{clinica}}`, `{{profissional}}`, `{{data}}`,
+/// `{{hora}}`); a Meta só entende NÚMEROS (`{{1}}`, `{{2}}`), na ordem em que aparecem. Esta classe faz
+/// a ponte nos dois sentidos — e é o único lugar que sabe disso. Copiada do Nexora, com as variáveis
+/// da clínica no lugar das do CRM.
+///
+/// ⚠️ LISTA FECHADA, E SEM DADO CLÍNICO. Não existe variável de diagnóstico, motivo, exame ou
+/// especialidade: o template sai por WhatsApp e pode ser lido por qualquer um com o celular na mão.
+/// Variável livre também deixaria o template pedir um dado que o envio não tem, e a Meta recusa
+/// parâmetro vazio (132000).
+///
+/// ⚠️ NÃO PODE COMEÇAR NEM TERMINAR COM VARIÁVEL: é regra da Meta, e ela rejeita o template na
+/// revisão, dias depois. Recusar aqui poupa a espera.
+/// ===================================================================================</summary>
+public static class PreenchedorModelo
+{
+    public static readonly IReadOnlyList<string> Permitidas = ["nome", "clinica", "profissional", "data", "hora"];
+
+    /// <summary>O teto da Meta para o corpo de um template.</summary>
+    public const int TetoCorpo = 1024;
+
+    private const string ListaParaTela = "{{nome}}, {{clinica}}, {{profissional}}, {{data}} ou {{hora}}";
+
+    private static readonly CultureInfo Br = CultureInfo.GetCultureInfo("pt-BR");
+
+    private static readonly Regex Variavel = new(@"\{\{\s*([^{}]*?)\s*\}\}", RegexOptions.Compiled);
+
+    /// <summary>As variáveis do corpo, na ordem da primeira aparição. LANÇA
+    /// `RegraDeNegocioException` com o que corrigir.</summary>
+    public static IReadOnlyList<string> VariaveisDe(string corpo)
+    {
+        if (string.IsNullOrWhiteSpace(corpo))
+            throw new RegraDeNegocioException("Escreva o texto do template.");
+        if (corpo.Length > TetoCorpo)
+            throw new RegraDeNegocioException($"O texto do template passa de {TetoCorpo} caracteres.");
+
+        var ordem = new List<string>();
+        foreach (Match m in Variavel.Matches(corpo))
+        {
+            var nome = m.Groups[1].Value.ToLowerInvariant();
+            if (!Permitidas.Contains(nome))
+                throw new RegraDeNegocioException(
+                    $"A variável {{{{{m.Groups[1].Value}}}}} não existe. Use {ListaParaTela}.");
+            if (!ordem.Contains(nome)) ordem.Add(nome);
+        }
+
+        var aparado = corpo.Trim();
+        if (aparado.StartsWith("{{", StringComparison.Ordinal) || aparado.EndsWith("}}", StringComparison.Ordinal))
+            throw new RegraDeNegocioException(
+                "A Meta não aceita template que começa ou termina com variável. Escreva um texto antes e depois.");
+
+        return ordem;
+    }
+
+    /// <summary>As variáveis do texto que NÃO estão na lista, na ordem em que aparecem — e só isso.
+    /// Serve a quem escreve TEXTO LIVRE com as mesmas variáveis: lá não há revisão da Meta, então o
+    /// teto e o "não começar com variável" não valem. A lista fechada continua obrigatória.</summary>
+    public static IReadOnlyList<string> Desconhecidas(string texto) =>
+        Variavel.Matches(texto)
+            .Select(m => m.Groups[1].Value)
+            .Where(nome => !Permitidas.Contains(nome.ToLowerInvariant()))
+            .Distinct()
+            .ToList();
+
+    /// <summary>O corpo como a Meta quer: cada nome trocado pelo número da sua posição.</summary>
+    public static string ParaMeta(string corpo, IReadOnlyList<string> variaveis) =>
+        Variavel.Replace(corpo, m =>
+        {
+            var indice = IndiceDe(variaveis, m.Groups[1].Value);
+            return "{{" + (indice + 1).ToString(CultureInfo.InvariantCulture) + "}}";
+        });
+
+    /// <summary>Os parâmetros do envio, na ordem das variáveis.</summary>
+    public static IReadOnlyList<string> Valores(IReadOnlyList<string> variaveis, DadosDoModelo dados) =>
+        variaveis.Select(v => Valor(v, dados)).ToList();
+
+    /// <summary>O texto que o paciente vai ler — o que fica na conversa.</summary>
+    public static string Preencher(string corpo, DadosDoModelo dados) =>
+        Variavel.Replace(corpo, m => Valor(m.Groups[1].Value.ToLowerInvariant(), dados));
+
+    /// <summary>Exemplos para a revisão da Meta: ela exige um valor por variável ao criar.</summary>
+    public static IReadOnlyList<string> Exemplos(IReadOnlyList<string> variaveis) =>
+        Valores(variaveis, new DadosDoModelo(
+            "Maria", "Clínica Exemplo", "Dra. Ana Souza", new DateTime(2026, 3, 18, 14, 30, 0)));
+
+    /// <summary>O nome do template na Meta: minúsculas, números e `_`. "Lembrete da consulta" vira
+    /// `lembrete_da_consulta`.</summary>
+    public static string NomeParaMeta(string nome)
+    {
+        var semAcento = new StringBuilder();
+        foreach (var c in (nome ?? "").Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
+            semAcento.Append(c);
+        }
+
+        var saida = new StringBuilder();
+        foreach (var c in semAcento.ToString().ToLowerInvariant())
+        {
+            if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) saida.Append(c);
+            else if (saida.Length > 0 && saida[^1] != '_') saida.Append('_');
+        }
+
+        var final = saida.ToString().Trim('_');
+        if (final.Length == 0)
+            throw new RegraDeNegocioException("Dê um nome ao template, com letras ou números.");
+        if (final.Length > 512) final = final[..512].TrimEnd('_');
+        return final;
+    }
+
+    private static string Valor(string variavel, DadosDoModelo dados)
+    {
+        switch (variavel)
+        {
+            case "nome":
+                // Sem nome de verdade (só o telefone), "paciente" — a Meta recusa parâmetro vazio.
+                return NomeDePessoa.Primeiro(dados.NomePaciente) ?? "paciente";
+
+            case "profissional":
+                // O nome como está no cadastro ("Dra. Ana Souza"): o primeiro pedaço seria o título.
+                return string.IsNullOrWhiteSpace(dados.NomeProfissional)
+                    ? dados.NomeClinica
+                    : dados.NomeProfissional.Trim();
+
+            case "data":
+                // ⚠️ Sem consulta, FALHA ALTO: um lembrete com a data errada ou vazia é pior que nenhum.
+                return HorarioOuFalha(dados).ToString("dd/MM/yyyy", Br);
+
+            case "hora":
+                return HorarioOuFalha(dados).ToString("HH:mm", Br);
+
+            default:
+                return dados.NomeClinica;
+        }
+    }
+
+    private static DateTime HorarioOuFalha(DadosDoModelo dados) =>
+        dados.Horario ?? throw new RegraDeNegocioException(
+            "Este template usa {{data}} ou {{hora}}, e este envio não tem consulta marcada.");
+
+    private static int IndiceDe(IReadOnlyList<string> variaveis, string nome)
+    {
+        var chave = nome.Trim().ToLowerInvariant();
+        for (var i = 0; i < variaveis.Count; i++)
+            if (variaveis[i] == chave) return i;
+        throw new RegraDeNegocioException($"A variável {{{{{nome}}}}} não está na lista do template.");
+    }
+}
