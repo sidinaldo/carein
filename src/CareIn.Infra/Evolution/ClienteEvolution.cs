@@ -16,7 +16,7 @@ public class OpcoesEvolution
     /// <summary>Header `apikey`. E a AUTHENTICATION_API_KEY do container.</summary>
     public string ApiKey { get; set; } = "";
 
-    /// <summary>O segredo que a Evolution manda no webhook (cabeçalho), conferido antes de qualquer
+    /// <summary>O segredo que a Evolution manda no webhook (cabeçalho `X-CareIn-Segredo`, ou `?token=`), conferido antes de qualquer
     /// leitura. Sem ele, quem soubesse a URL forjaria mensagem de paciente.</summary>
     public string SegredoWebhook { get; set; } = "";
 

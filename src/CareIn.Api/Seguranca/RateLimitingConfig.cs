@@ -18,6 +18,13 @@ public sealed class OpcoesRateLimit
     public int GeralPorMinuto { get; set; } = 100;   // autenticadas, por usuário
     public int LoginPorMinuto { get; set; } = 5;     // POST /api/auth/login, por IP
     public int CadastroPorHora { get; set; } = 3;    // criação de clínica, por IP
+    public int AdminPorHora { get; set; } = 20;      // rotas do operador (X-Chave-Admin) que não criam clínica, por IP
+    public int WebhookPorMinuto { get; set; } = 300; // webhooks sem o segredo da Evolution (a Meta), por IP
+
+    /// <summary>A NOSSA Evolution, com o segredo certo: um balde só dela, alto. Ela chama de um IP só,
+    /// por TODAS as clínicas — no balde por IP, 300 por minuto seriam estourados por uma tarde cheia, e
+    /// cada recusa vira reentrega (bug medido no Nexora).</summary>
+    public int WebhookEvolutionPorMinuto { get; set; } = 20_000;
 }
 
 /// <summary>Rate limiter nativo, EM MEMÓRIA: a API é instância única. Duas instâncias exigiriam
@@ -29,6 +36,8 @@ public static class RateLimitingConfig
 {
     public const string PolLogin = "login";
     public const string PolCadastro = "cadastro";
+    public const string PolWebhook = "webhook";
+    public const string PolAdmin = "admin";
 
     public static IServiceCollection AdicionarRateLimit(this IServiceCollection services, OpcoesRateLimit op)
     {
@@ -51,6 +60,18 @@ public static class RateLimitingConfig
 
             // Criação de clínica: manual, uma por reunião. Se a chave vazar, o estrago é 3/h.
             o.AddPolicy(PolCadastro, ctx => Fixa($"cadastro:{Ip(ctx)}", op.CadastroPorHora, TimeSpan.FromHours(1)));
+
+            // Operador (X-Chave-Admin): balde próprio por IP, toda tentativa conta. Separado do cadastro
+            // para ligar/desligar o oficial não gastar as 3 criações da hora — e vice-versa.
+            o.AddPolicy(PolAdmin, ctx => Fixa($"admin:{Ip(ctx)}", op.AdminPorHora, TimeSpan.FromHours(1)));
+
+            // Webhook: só anti-flood. Apertar faria a Evolution e a Meta reentregarem em laço — uma
+            // conversa movimentada gera vários eventos por segundo (mensagem + status).
+            o.AddPolicy(PolWebhook, ctx =>
+                EhANossaEvolution(ctx.Request,
+                        ctx.RequestServices.GetService<CareIn.Infra.Evolution.OpcoesEvolution>()?.SegredoWebhook)
+                    ? Fixa("webhook:evolution", op.WebhookEvolutionPorMinuto, TimeSpan.FromMinutes(1))
+                    : Fixa($"webhook:{Ip(ctx)}", op.WebhookPorMinuto, TimeSpan.FromMinutes(1)));
 
             o.OnRejected = async (ctx, ct) =>
             {
@@ -88,6 +109,25 @@ public static class RateLimitingConfig
         {
             PermitLimit = limite, Window = janela, SegmentsPerWindow = 6, QueueLimit = 0
         });
+
+    /// <summary>O webhook da Evolution com o segredo certo, comparado em tempo constante.</summary>
+    public static bool EhANossaEvolution(HttpRequest req, string? segredo) =>
+        req.Path.StartsWithSegments("/api/webhook/evolution", StringComparison.OrdinalIgnoreCase)
+        && SegredoConfere(SegredoDoWebhook(req), segredo);
+
+    /// <summary>O cabeçalho que a Evolution manda configurado no webhook. A query `?token=` também
+    /// vale, para a versão que não manda cabeçalho — mas aparece em log de proxy; prefira o cabeçalho.</summary>
+    public const string CabecalhoSegredo = "X-CareIn-Segredo";
+
+    public static string? SegredoDoWebhook(HttpRequest req) =>
+        req.Headers[CabecalhoSegredo].FirstOrDefault() is { Length: > 0 } h ? h : req.Query["token"].FirstOrDefault();
+
+    /// <summary>Segredo vazio NUNCA confere (seria webhook aberto), e a comparação é em tempo
+    /// constante: `!=` deixaria descobri-lo de fora, caractere por caractere, pelo tempo de resposta.</summary>
+    public static bool SegredoConfere(string? recebido, string? esperado) =>
+        !string.IsNullOrEmpty(esperado) && recebido != null
+        && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+            System.Text.Encoding.UTF8.GetBytes(recebido), System.Text.Encoding.UTF8.GetBytes(esperado));
 
     /// <summary>IP real. Atrás do proxy já vem corrigido pelo ForwardedHeaders (só quando
     /// ConfiarProxyReverso = true); em dev é o do socket.</summary>

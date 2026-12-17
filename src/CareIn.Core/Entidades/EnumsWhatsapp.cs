@@ -148,10 +148,33 @@ public static class TextosWhatsapp
         (SeveridadeEvento.Info, "info"), (SeveridadeEvento.Atencao, "atencao"),
         (SeveridadeEvento.Critico, "critico"));
 
+    public static readonly MapaDeTexto<DirecaoMensagem> Direcao = new(
+        (DirecaoMensagem.Entrada, "entrada"), (DirecaoMensagem.Saida, "saida"));
+
+    public static readonly MapaDeTexto<TipoMidia> TipoMidia = new(
+        (Entidades.TipoMidia.Nenhum, "nenhum"), (Entidades.TipoMidia.Imagem, "imagem"),
+        (Entidades.TipoMidia.Audio, "audio"), (Entidades.TipoMidia.Video, "video"),
+        (Entidades.TipoMidia.Documento, "documento"));
+
     /// <summary>O rótulo que sai na API: `evolution` | `cloud_api`.</summary>
     public static string ParaApi(this CanalWhatsapp canal) => Canal.Texto(canal);
 
     /// <summary>O rótulo que sai na API: `nao_criada`, `conectado`… (não `ToString().ToLower()`,
     /// que daria "naocriada").</summary>
     public static string ParaApi(this StatusConexao status) => Status.Texto(status);
+}
+
+public enum DirecaoMensagem
+{
+    Entrada,
+    Saida
+}
+
+public enum TipoMidia
+{
+    Nenhum,
+    Imagem,
+    Audio,
+    Video,
+    Documento
 }

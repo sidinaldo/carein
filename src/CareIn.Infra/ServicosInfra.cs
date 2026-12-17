@@ -66,6 +66,13 @@ public static class ServicosInfra
         services.AddScoped<IRecepcaoWebhookMeta, RecepcaoWebhookMeta>();
         services.AddScoped<SincronizadorModelos>();
         services.AddScoped<ServicoEstadoMeta>();
+
+        // Os webhooks (bloco 3): a Evolution processa na hora; a Meta passa pela fila persistida.
+        services.AddScoped<IProcessadorWebhookEvolution, ProcessadorEventoEvolution>();
+        services.AddScoped<EventosDaConta>();
+        services.AddScoped<IProcessadorWebhookMeta, ProcessadorWebhookCloudApi>();
+        services.AddScoped<MotorWebhooksMeta>();
+        services.AddScoped<ImportacaoDoApp>();
         return services;
     }
 }

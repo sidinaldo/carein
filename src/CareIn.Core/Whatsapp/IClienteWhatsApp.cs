@@ -91,3 +91,11 @@ public record DetalhesInstancia(string? OwnerJid, string? PerfilNome, string? Pe
 /// <summary>QR devolvido pela Evolution. Base64 = a imagem (data:image/png;base64,...);
 /// PairingCode = codigo alternativo de pareamento por numero.</summary>
 public record RespostaQr(string? Base64, string? Codigo, string? PairingCode, string Estado);
+
+/// <summary>Quem recebe o webhook da Evolution: o corpo cru vai inteiro para a Infra, que é o único
+/// lugar que conhece o formato dela. Lança só o que vale a Evolution reenviar (banco fora, tempo
+/// esgotado); payload inútil é descartado com log.</summary>
+public interface IProcessadorWebhookEvolution
+{
+    Task ProcessarAsync(string payloadJson, CancellationToken ct);
+}

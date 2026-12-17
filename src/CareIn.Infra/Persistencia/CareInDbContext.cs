@@ -40,6 +40,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<ModeloMensagem> ModelosMensagem => Set<ModeloMensagem>();
     public DbSet<WebhookMetaRecebido> WebhooksMetaRecebidos => Set<WebhookMetaRecebido>();
     public DbSet<NumeroListaNegra> NumerosListaNegra => Set<NumeroListaNegra>();
+    public DbSet<Conversa> Conversas => Set<Conversa>();
+    public DbSet<Mensagem> Mensagens => Set<Mensagem>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder cfg)
     {
@@ -365,6 +367,108 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             // Um número, uma linha por clínica — e é por esta chave que o envio automático confere.
             e.HasIndex(x => new { x.ClinicaId, x.TelefoneChave }).IsUnique()
                 .HasDatabaseName("uq_numeros_lista_negra_clinica_chave");
+        });
+
+        // ==================================================================== conversas
+        mb.Entity<Conversa>(e =>
+        {
+            e.ToTable("conversas", t =>
+            {
+                t.HasCheckConstraint("ck_conversas_chave", "telefone_chave ~ '^[0-9]{8,15}$'");
+                t.HasCheckConstraint("ck_conversas_nao_lidas", "nao_lidas >= 0");
+                t.HasCheckConstraint("ck_conversas_ultima_direcao", TextosWhatsapp.Direcao.Check("ultima_mensagem_direcao"));
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.ConexaoId).HasColumnName("conexao_id");
+            e.Property(x => x.TelefoneChave).HasColumnName("telefone_chave").IsRequired().HasMaxLength(20);
+            e.Property(x => x.Telefone).HasColumnName("telefone").IsRequired().HasMaxLength(20);
+            e.Property(x => x.WaId).HasColumnName("wa_id").HasMaxLength(20);
+            e.Property(x => x.Lid).HasColumnName("lid").HasMaxLength(40);
+            e.Property(x => x.NomePerfil).HasColumnName("nome_perfil").HasMaxLength(120);
+            e.Property(x => x.UltimaEntradaEm).HasColumnName("ultima_entrada_em");
+            e.Property(x => x.UltimaMensagemEm).HasColumnName("ultima_mensagem_em");
+            e.Property(x => x.UltimaMensagemDirecao).HasColumnName("ultima_mensagem_direcao").HasMaxLength(10)
+                .HasConversion(Texto(TextosWhatsapp.Direcao));
+            e.Property(x => x.UltimaMensagemPrevia).HasColumnName("ultima_mensagem_previa").HasMaxLength(200);
+            e.Property(x => x.NaoLidas).HasColumnName("nao_lidas");
+            e.Property(x => x.AguardandoDesde).HasColumnName("aguardando_desde");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+
+            // RESTRICT: conversa é registro do atendimento; remover o número não a apaga.
+            e.HasOne<Conexao>().WithMany()
+                .HasForeignKey(x => new { x.ConexaoId, x.ClinicaId })
+                .HasPrincipalKey(c => new { c.Id, c.ClinicaId })
+                .HasConstraintName("fk_conversas_conexao")
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_conversas_id_clinica");
+
+            // Uma conversa por número do paciente em cada número da clínica — e é por aqui que a
+            // mensagem recebida a acha. Corrida de duas primeiras mensagens: o índice barra a segunda.
+            e.HasIndex(x => new { x.ClinicaId, x.ConexaoId, x.TelefoneChave }).IsUnique()
+                .HasDatabaseName("uq_conversas_conexao_telefone");
+
+            // A lista da recepção: as mais recentes da clínica.
+            e.HasIndex(x => new { x.ClinicaId, x.UltimaMensagemEm })
+                .IsDescending(false, true)
+                .HasDatabaseName("ix_conversas_recentes");
+        });
+
+        // ==================================================================== mensagens
+        mb.Entity<Mensagem>(e =>
+        {
+            e.ToTable("mensagens", t =>
+            {
+                t.HasCheckConstraint("ck_mensagens_direcao", TextosWhatsapp.Direcao.Check("direcao"));
+                t.HasCheckConstraint("ck_mensagens_tipo_midia", TextosWhatsapp.TipoMidia.Check("tipo_midia"));
+                t.HasCheckConstraint("ck_mensagens_ack", "ack IS NULL OR ack BETWEEN 0 AND 4");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.ConversaId).HasColumnName("conversa_id");
+            e.Property(x => x.ConexaoId).HasColumnName("conexao_id");
+            e.Property(x => x.InstanceName).HasColumnName("instance_name").IsRequired().HasMaxLength(100);
+            e.Property(x => x.Direcao).HasColumnName("direcao").IsRequired().HasMaxLength(10)
+                .HasConversion(Texto(TextosWhatsapp.Direcao));
+            e.Property(x => x.WaMessageId).HasColumnName("wa_message_id").HasMaxLength(200);
+            e.Property(x => x.Texto).HasColumnName("texto");
+            e.Property(x => x.TipoMidia).HasColumnName("tipo_midia").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosWhatsapp.TipoMidia));
+            e.Property(x => x.MidiaMime).HasColumnName("midia_mime").HasMaxLength(120);
+            e.Property(x => x.MidiaNome).HasColumnName("midia_nome").HasMaxLength(255);
+            e.Property(x => x.CitadaWaId).HasColumnName("citada_wa_id").HasMaxLength(200);
+            e.Property(x => x.Ack).HasColumnName("ack");
+            e.Property(x => x.AckEm).HasColumnName("ack_em");
+            e.Property(x => x.Historico).HasColumnName("historico");
+            e.Property(x => x.EditadaEm).HasColumnName("editada_em");
+            e.Property(x => x.TextoOriginal).HasColumnName("texto_original");
+            e.Property(x => x.Erro).HasColumnName("erro");
+            e.Property(x => x.PayloadRaw).HasColumnName("payload_raw").HasColumnType("jsonb");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em");
+            e.Property(x => x.GravadaEm).HasColumnName("gravada_em").HasDefaultValueSql("now()");
+
+            e.HasOne<Conversa>().WithMany()
+                .HasForeignKey(x => new { x.ConversaId, x.ClinicaId })
+                .HasPrincipalKey(c => new { c.Id, c.ClinicaId })
+                .HasConstraintName("fk_mensagens_conversa")
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Conexao>().WithMany()
+                .HasForeignKey(x => new { x.ConexaoId, x.ClinicaId })
+                .HasPrincipalKey(c => new { c.Id, c.ClinicaId })
+                .HasConstraintName("fk_mensagens_conexao")
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A DEDUPLICAÇÃO: o mesmo id do WhatsApp na mesma instância é a mesma mensagem.
+            e.HasIndex(x => new { x.InstanceName, x.WaMessageId }).IsUnique()
+                .HasDatabaseName("uq_mensagens_wa_id")
+                .HasFilter("wa_message_id IS NOT NULL");
+
+            // A conversa aberta, em ordem.
+            e.HasIndex(x => new { x.ClinicaId, x.ConversaId, x.CriadoEm })
+                .HasDatabaseName("ix_mensagens_conversa");
         });
     }
 

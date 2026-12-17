@@ -113,6 +113,7 @@ builder.Services.AddSingleton(cfg.GetSection("Cadastro").Get<OpcoesCadastro>() ?
 builder.Services.AddSingleton<FilaSegundoPlano>();
 builder.Services.AddSingleton<IFilaSegundoPlano>(sp => sp.GetRequiredService<FilaSegundoPlano>());
 builder.Services.AddHostedService<ProcessadorSegundoPlano>();
+builder.Services.AddHostedService<CareIn.Api.Servicos.AgendadorWebhooksMeta>();
 
 builder.Services.AdicionarRateLimit(rateLimit);
 builder.Services.AddHealthChecks().AddDbContextCheck<CareInDbContext>("banco");

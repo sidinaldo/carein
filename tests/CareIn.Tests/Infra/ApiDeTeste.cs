@@ -17,6 +17,7 @@ namespace CareIn.Tests.Infra;
 public class ApiDeTeste : WebApplicationFactory<Program>
 {
     public const string ChaveAdmin = "chave-de-administracao-de-teste-0123456789";
+    public const string SegredoEvolution = "segredo-do-webhook-da-evolution-de-teste";
     public static readonly string ChaveJwt = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
     private readonly Dictionary<string, string?> extras;
@@ -42,6 +43,9 @@ public class ApiDeTeste : WebApplicationFactory<Program>
             ["RateLimit:GeralPorMinuto"] = "1000000",
             ["RateLimit:LoginPorMinuto"] = "1000000",
             ["RateLimit:CadastroPorHora"] = "1000000",
+            ["RateLimit:AdminPorHora"] = "1000000",
+            ["RateLimit:WebhookPorMinuto"] = "1000000",
+            ["Evolution:SegredoWebhook"] = SegredoEvolution,
             ["Logging:LogLevel:Default"] = "Warning",
             ["Logging:LogLevel:Microsoft"] = "Critical",
         };
