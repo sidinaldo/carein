@@ -1,0 +1,29 @@
+.casca { display: flex; min-height: 100vh; }
+.lateral {
+  width: 220px; flex-shrink: 0; display: flex; flex-direction: column;
+  position: sticky; top: 0; height: 100vh; box-sizing: border-box;
+  background: var(--cor-lateral); color: var(--cor-sobre-lateral); padding: 20px 12px;
+}
+.marca { display: flex; flex-direction: column; gap: 2px; padding: 0 8px 20px; }
+.marca strong { font-size: 20px; letter-spacing: -.02em; }
+.marca small { opacity: .75; font-size: 12px; }
+.lateral ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.lateral a {
+  display: block; padding: 8px 10px; border-radius: 8px; font-size: 14px;
+  color: var(--cor-sobre-lateral); text-decoration: none; opacity: .85;
+}
+.lateral a:hover { opacity: 1; background: color-mix(in srgb, var(--cor-sobre-lateral) 10%, transparent); }
+.lateral a.ativo { opacity: 1; background: color-mix(in srgb, var(--cor-sobre-lateral) 16%, transparent); font-weight: 600; }
+.rodape { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding: 0 8px; font-size: 13px; }
+.sair {
+  align-self: flex-start; background: none; border: 0; padding: 0; cursor: pointer;
+  color: var(--cor-sobre-lateral); opacity: .75; text-decoration: underline; font: inherit;
+}
+.conteudo { flex: 1; min-width: 0; }
+@media (max-width: 720px) {
+  .casca { flex-direction: column; }
+  .lateral { position: static; height: auto; width: auto; flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px; }
+  .marca { padding: 0; }
+  .lateral ul { flex-direction: row; }
+  .rodape { margin: 0 0 0 auto; flex-direction: row; align-items: center; }
+}

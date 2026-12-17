@@ -1,0 +1,456 @@
+<div class="pagina formulario">
+  <div class="topo">
+    <h1>WhatsApp da clínica</h1>
+    <p class="sub fraco">Os números por onde a clínica conversa com os pacientes.</p>
+  </div>
+
+  @if (erro()) { <div class="erro">{{ erro() }}</div> }
+
+  <!-- As duas regras do plano, à vista o tempo todo (e não escondidas num "saiba mais"). -->
+  <ul class="regras" aria-label="Regras dos números">
+    <li><strong>O canal escolhido na criação não troca depois.</strong> Para mudar de QR Code para o
+      oficial (ou o contrário), crie outro número.</li>
+    <li><strong>No QR Code, o histórico do celular não vem para o CareIn.</strong> Só as mensagens a
+      partir da conexão aparecem aqui.</li>
+  </ul>
+
+  @if (avisoOficial(); as aviso) {
+    <div class="aviso-oficial-desligado" role="status">{{ aviso }}</div>
+  }
+
+  @if (carregando()) {
+    <div class="cartao"><div class="carregando">Carregando…</div></div>
+  } @else {
+
+    <!-- ---------------------------------------------------- a lista -->
+    <section class="cartao bloco">
+      <div class="cartao-topo">
+        <h2>Números da clínica</h2>
+        <span class="fraco contagem">{{ lista().length }} {{ lista().length === 1 ? 'número' : 'números' }}</span>
+      </div>
+
+      @if (lista().length === 0) {
+        <p class="cartao-corpo fraco vazio-lista">Nenhum número ainda. Crie o primeiro logo abaixo.</p>
+      }
+
+      <ul class="conexoes">
+        @for (c of lista(); track c.id) {
+          <li [class.aberta]="abertaId() === c.id">
+            @if (editandoId() === c.id) {
+              <div class="edicao">
+                <div class="campo cresce">
+                  <input [ngModel]="eNome()" (ngModelChange)="eNome.set($event)" maxlength="40"
+                         [attr.aria-label]="'Nome de ' + c.nome" />
+                </div>
+                <button class="btn primario" (click)="salvarEdicao(c)">Salvar</button>
+                <button class="btn" (click)="cancelarEdicao()">Cancelar</button>
+              </div>
+            } @else {
+              <div class="linha">
+                @if (c.perfilFotoUrl) {
+                  <img [src]="c.perfilFotoUrl" alt="" class="avatar" />
+                } @else {
+                  <div class="avatar sem-foto">{{ c.numero ? '#' : '?' }}</div>
+                }
+
+                <div class="identidade">
+                  <span class="nome">
+                    {{ c.nome }}
+                    <span class="selo" [class.selo-ok]="estaConectada(c)"
+                          [class.selo-perigo]="!estaConectada(c) && c.numero">
+                      {{ rotuloDoStatus(c.status) }}
+                    </span>
+                    <span class="selo selo-canal" [class.oficial]="ehOficial(c)"
+                          [title]="ehOficial(c) ? 'API oficial da Meta' : 'Conectado pelo QR Code'">
+                      {{ ehOficial(c) ? 'Oficial' : 'QR Code' }}
+                    </span>
+                    @if (c.meta; as s) {
+                      <span [class]="'urgencia qualidade-' + s.qualidadeTom"
+                            [title]="'Qualidade na Meta: ' + s.qualidade"></span>
+                    }
+                    @if (c.soRecebe) {
+                      <span class="selo selo-atencao" title="O WhatsApp oficial não está liberado para a clínica.">Só recebe</span>
+                    }
+                    @if (c.coexistencia) {
+                      <span class="selo" title="O número continua funcionando no app WhatsApp Business do celular.">Também no app</span>
+                    }
+                  </span>
+                  <span class="meta fraco">
+                    @if (c.numero) {
+                      <span class="mono">{{ c.numero }}</span>
+                      @if (c.perfilNome) { · {{ c.perfilNome }} }
+                    } @else {
+                      Nenhum celular conectado ainda
+                    }
+                    · {{ c.conversas }} {{ c.conversas === 1 ? 'conversa' : 'conversas' }}
+                    @if (c.importacao) { · {{ c.importacao }} }
+                  </span>
+                </div>
+
+                <div class="linha-acoes">
+                  <button class="btn" (click)="abrir(c)">
+                    {{ abertaId() === c.id ? 'Fechar' : (estaConectada(c) || ehOficial(c) ? 'Detalhes' : 'Conectar') }}
+                  </button>
+                  <button class="btn" (click)="editar(c)">Renomear</button>
+                  <button class="btn perigo" (click)="pedirRemocao(c)" [disabled]="!c.podeRemover"
+                          [title]="c.motivoNaoRemove ?? 'Apagar este número'">Apagar</button>
+                </div>
+              </div>
+
+              @if (c.numeroAnterior) {
+                <div class="troca">
+                  O número conectado mudou (antes: <strong class="mono">{{ c.numeroAnterior }}</strong>).
+                  As conversas antigas continuam no CareIn.
+                  <button type="button" class="btn btn-pequeno" (click)="reconhecerTroca(c)">Entendi</button>
+                </div>
+              }
+
+              @if (c.meta?.alerta; as alerta) {
+                <div class="alerta-meta" role="alert">
+                  <span><strong>Aviso da Meta:</strong> {{ alerta }}</span>
+                  <button type="button" class="btn btn-pequeno" (click)="entendi(c)">Entendi</button>
+                </div>
+              }
+            }
+          </li>
+        }
+      </ul>
+    </section>
+
+    <!-- ---------------------------------------------------- painel da conexão aberta -->
+    @if (aberta(); as a) {
+      <section class="cartao bloco">
+        <div class="cartao-topo">
+          <h2>{{ a.nome }}</h2>
+          <span class="selo" [class.selo-ok]="conectado()" [class.selo-perigo]="!conectado()">{{ rotuloEstado() }}</span>
+        </div>
+
+        @if (ehOficial(a)) {
+          <div class="cartao-corpo">
+            <div class="perfil">
+              <div class="avatar grande sem-foto">#</div>
+              <div>
+                <strong>{{ a.perfilNome ?? 'Sem nome verificado' }}</strong><br />
+                <span class="mono">{{ a.numero }}</span><br />
+                <small class="fraco">API oficial da Meta · Phone Number ID <span class="mono">{{ a.phoneNumberId }}</span></small>
+              </div>
+            </div>
+            @if (a.soRecebe) {
+              <p class="dica">Este número recebe as mensagens dos pacientes, mas não envia enquanto o
+                WhatsApp oficial não for liberado para a clínica.</p>
+            }
+            <div class="linha-acoes">
+              <button type="button" class="btn" (click)="testar(a.id)" [disabled]="testando()">
+                {{ testando() ? 'Testando…' : 'Testar conexão' }}
+              </button>
+              @if (a.viaMeta && cadastroMeta()) {
+                <button type="button" class="btn" (click)="reconectarPelaMeta(a)"
+                        [disabled]="reconectando() || !meta.pronto()">
+                  {{ reconectando() ? 'Reconectando…' : 'Reconectar com a Meta' }}
+                </button>
+              }
+            </div>
+            @if (cToken().trim() || cAppSecret().trim()) {
+              <p class="dica fraco">O teste usa as credenciais guardadas. Salve as novas para testar com elas.</p>
+            }
+            @if (teste(); as t) {
+              @if (t.ok) {
+                <p class="teste-ok">Tudo certo: a Meta respondeu pelo número e o webhook está confirmado.</p>
+              } @else {
+                <ul class="problemas">@for (p of t.problemas; track p) { <li>{{ p }}</li> }</ul>
+              }
+            }
+          </div>
+
+          @if (a.meta; as s) {
+            <div class="cartao-corpo">
+              <h3>Situação na Meta</h3>
+              <div class="situacao-meta">
+                <div><span class="rotulo fraco">Qualidade</span>
+                  <span><span [class]="'urgencia qualidade-' + s.qualidadeTom"></span> {{ s.qualidade }}</span></div>
+                <div><span class="rotulo fraco">Limite de envio</span><span>{{ s.limite }}</span></div>
+                <div><span class="rotulo fraco">Conta</span><span><span [class]="'selo selo-' + s.contaTom">{{ s.conta }}</span></span></div>
+              </div>
+              @if (s.motivo) { <p class="dica">{{ s.motivo }}</p> }
+              @if (s.atualizadaEm) {
+                <small class="fraco">Lida em {{ s.atualizadaEm | date:'dd/MM/yyyy HH:mm' }}.</small>
+              }
+
+              <h4>Avisos da Meta</h4>
+              @if (eventos(); as lista) {
+                @if (lista.length) {
+                  <ul class="eventos-meta">
+                    @for (e of lista; track e.id) {
+                      <li [class.nao-lido]="!e.lido">
+                        <span [class]="'selo selo-' + e.tom">{{ e.severidade }}</span>
+                        <span class="fraco">{{ e.em | date:'dd/MM/yyyy HH:mm' }}</span>
+                        <span class="titulo">{{ e.titulo }}</span>
+                        @if (e.detalhe) { <small class="fraco detalhe">{{ e.detalhe }}</small> }
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="fraco">Nenhum aviso da Meta sobre este número ainda.</p>
+                }
+              } @else {
+                <p class="fraco">Carregando…</p>
+              }
+            </div>
+          }
+
+          <!-- Conexão pelo botão usa o app da Meta do CareIn: webhook e credenciais não são da clínica. -->
+          @if (!a.viaMeta) {
+            <div class="cartao-corpo">
+              <h3>Webhook</h3>
+              <p class="explica fraco">No app da Meta, em <strong>WhatsApp → Configuração</strong>, cadastre
+                estes dois valores. Sem isso, as mensagens dos pacientes não chegam aqui.</p>
+              <div class="copiar">
+                <span class="rotulo">URL de retorno</span>
+                <code class="mono">{{ urlWebhook }}</code>
+                <button type="button" class="btn btn-pequeno" (click)="copiar(urlWebhook)">Copiar</button>
+              </div>
+              <div class="copiar">
+                <span class="rotulo">Verify token</span>
+                <code class="mono">{{ a.verifyToken }}</code>
+                <button type="button" class="btn btn-pequeno" (click)="copiar(a.verifyToken)">Copiar</button>
+              </div>
+              <small class="fraco">
+                @if (a.webhookVerificadoEm) { Confirmado pela Meta em {{ a.webhookVerificadoEm | date:'dd/MM/yyyy HH:mm' }}. }
+                @else { Ainda não confirmado pela Meta. }
+              </small>
+            </div>
+
+            <div class="cartao-corpo">
+              <h3>Credenciais</h3>
+              <div class="campo">
+                <label for="ctoken">Token de acesso @if (a.tokenConfigurado) { <span class="selo selo-ok">guardado</span> }</label>
+                <input id="ctoken" type="password" autocomplete="new-password"
+                       [placeholder]="a.tokenConfigurado ? 'Cole um token novo só para substituir' : 'Token de acesso'"
+                       [ngModel]="cToken()" (ngModelChange)="cToken.set($event)" />
+              </div>
+              <div class="campo">
+                <label for="csecret">App secret @if (a.appSecretConfigurado) { <span class="selo selo-ok">guardado</span> }</label>
+                <input id="csecret" type="password" autocomplete="new-password"
+                       [placeholder]="a.appSecretConfigurado ? 'Cole um novo só para substituir' : 'App secret'"
+                       [ngModel]="cAppSecret()" (ngModelChange)="cAppSecret.set($event)" />
+              </div>
+              <button type="button" class="btn" (click)="salvarCredenciais(a)"
+                      [disabled]="!cToken().trim() && !cAppSecret().trim()">Salvar credenciais</button>
+              <p class="dica fraco">O token e o app secret nunca voltam para esta tela: só dá para
+                substituir. O token novo é conferido na Meta antes de entrar no lugar do antigo.</p>
+            </div>
+          }
+
+          @if (templatesVisiveis()) {
+            <div class="cartao-corpo">
+              <h3>Templates</h3>
+              <p class="explica fraco">Os templates são da conta da Meta: todo número oficial dela usa os mesmos.</p>
+              <a routerLink="/modelos" class="btn btn-neutro">Templates desta conta →</a>
+            </div>
+          }
+        } @else {
+          <div class="cartao-corpo">
+            @if (conectado() || estaConectada(a)) {
+              <div class="perfil">
+                @if (a.perfilFotoUrl) { <img [src]="a.perfilFotoUrl" alt="" class="avatar grande" /> }
+                @else { <div class="avatar grande sem-foto">?</div> }
+                <div>
+                  <strong>{{ a.perfilNome ?? 'Sem nome de perfil' }}</strong><br />
+                  <span class="mono">{{ a.numero }}</span><br />
+                  @if (a.conectadoEm) {
+                    <small class="fraco">Conectado desde {{ a.conectadoEm | date:'dd/MM/yyyy HH:mm' }}</small>
+                  }
+                </div>
+              </div>
+              <button type="button" class="btn-perigo btn" (click)="desconectar(a)">Desconectar</button>
+            } @else {
+              <p class="explica fraco">Enquanto este número não estiver conectado, nenhuma mensagem dele entra ou sai.
+                Ao conectar, só as mensagens novas aparecem no CareIn: as conversas antigas ficam no celular.</p>
+              <div class="linha-acoes">
+                <button type="button" class="btn" (click)="gerarQr(a.id)" [disabled]="gerandoQr()">
+                  {{ gerandoQr() ? 'Gerando…' : (a.numero ? 'Reconectar com QR Code' : 'Conectar com QR Code') }}
+                </button>
+                <button type="button" class="btn-neutro btn" (click)="modoPareamento.set(!modoPareamento())">Usar código</button>
+              </div>
+
+              @if (modoPareamento()) {
+                <div class="campo pareamento">
+                  <label for="num">Número com DDD</label>
+                  <input id="num" name="num" placeholder="(84) 99999-0000"
+                         [ngModel]="numeroPareamento()" (ngModelChange)="numeroPareamento.set($event)" />
+                  <button type="button" class="btn btn-pequeno" (click)="parear(a.id)"
+                          [disabled]="gerandoQr() || !numeroPareamento()">Gerar código</button>
+                </div>
+              }
+            }
+          </div>
+
+          @if (!conectado() && qr()) {
+            <div class="cartao-corpo qr-area">
+              @if (qr()?.pairingCode) {
+                <p class="fraco">Digite este código no WhatsApp do celular da clínica:</p>
+                <div class="codigo mono">{{ qr()!.pairingCode }}</div>
+              } @else if (qr()?.base64) {
+                <img [src]="qr()!.base64" alt="QR Code para conectar o WhatsApp" class="qr" />
+                <ol class="passos fraco">
+                  <li>Abra o WhatsApp no celular da clínica</li>
+                  <li>Toque em <strong>Aparelhos conectados</strong></li>
+                  <li>Toque em <strong>Conectar aparelho</strong> e aponte para o código</li>
+                </ol>
+              } @else {
+                <p class="fraco">Não foi possível gerar o código. Tente de novo.</p>
+              }
+            </div>
+          }
+        }
+      </section>
+    }
+
+    <!-- ---------------------------------------------------- confirmação de remoção -->
+    @if (removendo(); as alvo) {
+      <section class="cartao bloco confirmar">
+        <div class="cartao-topo"><h2>Apagar "{{ alvo.nome }}"</h2></div>
+        <div class="cartao-corpo">
+          @if (ehOficial(alvo)) {
+            <p class="explica">Isto apaga o número do CareIn. Ele continua na conta da Meta da clínica.</p>
+          } @else {
+            <p class="explica">Isto apaga o número do CareIn <strong>e a conexão dele no WhatsApp</strong>.
+              Não dá para desfazer: para usar este celular de novo, será preciso conectar outra vez.</p>
+          }
+          <p class="dica fraco"><strong>Apagar não é o mesmo que desconectar.</strong> Número com conversa
+            não se apaga: desconecte em vez de apagar, e o histórico continua no CareIn.</p>
+          <div class="acoes-confirmar">
+            <button class="btn perigo" (click)="confirmarRemocao()">Apagar "{{ alvo.nome }}"</button>
+            <button class="btn" (click)="cancelarRemocao()">Cancelar</button>
+          </div>
+        </div>
+      </section>
+    }
+
+    <!-- ---------------------------------------------------- novo número -->
+    <section class="cartao bloco">
+      <div class="cartao-topo"><h2>Novo número</h2></div>
+      <div class="cartao-corpo">
+        <!-- O canal é escolhido aqui e nunca muda depois. Sem a chave do operador, não há o que
+             escolher: o número novo é pelo QR Code. -->
+        @if (oficialLiberado()) {
+          <div class="canais" role="radiogroup" aria-label="Como conectar">
+            <label class="canal" [class.escolhido]="fCanal() === 'evolution'">
+              <input type="radio" name="canal" [checked]="fCanal() === 'evolution'" (change)="escolherCanal('evolution')" />
+              <strong>QR Code</strong>
+              <small class="fraco">O número continua no celular da clínica. Conecta em um minuto.</small>
+            </label>
+            <label class="canal" [class.escolhido]="fCanal() === 'cloud_api'">
+              <input type="radio" name="canal" [checked]="fCanal() === 'cloud_api'" (change)="escolherCanal('cloud_api')" />
+              <strong>Oficial · API da Meta</strong>
+              <small class="fraco">Exige conta no WhatsApp Business da Meta e templates aprovados.</small>
+            </label>
+          </div>
+        } @else {
+          <p class="explica fraco">O número novo é conectado pelo QR Code. O WhatsApp oficial é liberado
+            pela equipe do CareIn.</p>
+        }
+
+        <div class="novo">
+          <div class="campo cresce">
+            <label for="nome">Nome</label>
+            <input id="nome" [ngModel]="fNome()" (ngModelChange)="fNome.set($event)" maxlength="40"
+                   placeholder="Ex.: Recepção, Agendamentos" />
+          </div>
+          @if (fCanal() === 'evolution') {
+            <button class="btn primario" (click)="criar()" [disabled]="criando()">{{ criando() ? 'Criando…' : 'Criar' }}</button>
+          }
+        </div>
+
+        @if (fCanal() === 'cloud_api') {
+          @let botaoDaMeta = cadastroMeta() !== null && !modoAvancado();
+          @if (!botaoDaMeta) {
+            <!-- `new-password` nos segredos: com `off` o navegador colava o e-mail salvo no WABA ID. -->
+            <div class="oficial-campos">
+              <div class="campo"><label for="pnid">Phone Number ID</label>
+                <input id="pnid" class="mono" inputmode="numeric" autocomplete="off"
+                       [ngModel]="fPhoneNumberId()" (ngModelChange)="fPhoneNumberId.set($event)" /></div>
+              <div class="campo"><label for="waba">WABA ID</label>
+                <input id="waba" class="mono" inputmode="numeric" autocomplete="off"
+                       [ngModel]="fWabaId()" (ngModelChange)="fWabaId.set($event)" /></div>
+              <div class="campo"><label for="token">Token de acesso</label>
+                <input id="token" type="password" autocomplete="new-password"
+                       [ngModel]="fToken()" (ngModelChange)="fToken.set($event)" /></div>
+              <div class="campo"><label for="secret">App secret</label>
+                <input id="secret" type="password" autocomplete="new-password"
+                       [ngModel]="fAppSecret()" (ngModelChange)="fAppSecret.set($event)" /></div>
+            </div>
+          }
+
+          @if (botaoDaMeta) {
+            <div class="modos-meta" role="radiogroup" aria-label="Que número vai conectar">
+              <label class="marcador">
+                <input type="radio" name="modo-meta" [checked]="!fCoexistencia()" (change)="escolherModoMeta(false)" />
+                <span><strong>Usar um número novo</strong>
+                  <small class="fraco">O número será usado só pelo CareIn. Se ele estiver no WhatsApp do celular, deixará de funcionar lá.</small></span>
+              </label>
+              <label class="marcador" [class.travado]="cadastroMeta()?.coexistencia !== true">
+                <input type="radio" name="modo-meta" [checked]="fCoexistencia()"
+                       [disabled]="cadastroMeta()?.coexistencia !== true" (change)="escolherModoMeta(true)" />
+                <span><strong>Conectar o WhatsApp Business atual da clínica
+                    @if (cadastroMeta()?.coexistencia !== true) { <span class="selo">Em breve</span> }</strong>
+                  <small class="fraco">Continue usando o app no celular e atenda também pelo CareIn.</small></span>
+              </label>
+            </div>
+          }
+
+          <div class="aviso-oficial">
+            @if (botaoDaMeta && fCoexistencia()) {
+              <strong>Antes de continuar:</strong> o número <strong>continua no app WhatsApp Business</strong>
+              e passa a funcionar também no CareIn. Abra o app no celular ao menos a cada 14 dias.
+              <label class="ciente">
+                <input type="checkbox" [checked]="fCiente()" (change)="fCiente.set(!fCiente())" />
+                Entendi, quero usar este número no app e no CareIn.
+              </label>
+            } @else {
+              <strong>Antes de continuar:</strong> na API oficial, este número <strong>sai do aplicativo
+              do WhatsApp</strong> (celular e WhatsApp Web param de funcionar com ele) e o histórico de
+              conversas do aparelho <strong>não é migrado</strong>. Fora das 24h depois da última
+              mensagem do paciente, só sai template aprovado pela Meta.
+              <label class="ciente">
+                <input type="checkbox" [checked]="fCiente()" (change)="fCiente.set(!fCiente())" />
+                Entendi, quero usar este número pela API oficial.
+              </label>
+            }
+          </div>
+
+          @if (botaoDaMeta) {
+            @if (cadastroMeta()?.podeConectar === false) {
+              <p class="aviso-em-breve" role="status">A conexão pela Meta estará disponível em breve para a clínica.</p>
+            }
+            <button class="btn primario" (click)="conectarPelaMeta()" [disabled]="criando() || !podeConectarMeta()">
+              {{ criando() ? 'Conectando…' : 'Conectar com a Meta' }}
+            </button>
+            <p class="dica fraco">
+              @if (meta.falhou()) {
+                A janela da Meta não carregou: um bloqueador de anúncios pode estar impedindo. Libere este
+                site ou use o modo avançado.
+              } @else {
+                Abre a janela da Meta: entre com o Facebook da clínica e escolha o número. O CareIn faz o resto.
+              }
+            </p>
+            <button type="button" class="link-editar" (click)="modoAvancado.set(true)">Tenho as credenciais do meu app (modo avançado)</button>
+          } @else {
+            <button class="btn primario" (click)="criar()" [disabled]="criando() || !oficialCompleto()">
+              {{ criando() ? 'Conferindo na Meta…' : 'Criar conexão oficial' }}
+            </button>
+            <p class="dica fraco">O CareIn confere na Meta que o token lê o número antes de criar. O token e
+              o app secret ficam cifrados e nunca voltam para a tela.</p>
+            @if (cadastroMeta()) {
+              <button type="button" class="link-editar" (click)="modoAvancado.set(false)">Voltar para o botão da Meta</button>
+            }
+          }
+        } @else {
+          <p class="dica fraco">Depois de criar, conecte o celular da clínica pelo QR Code.</p>
+        }
+
+        @if (erroNovo()) { <div class="erro">{{ erroNovo() }}</div> }
+      </div>
+    </section>
+  }
+</div>

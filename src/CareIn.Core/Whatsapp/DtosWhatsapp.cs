@@ -26,7 +26,9 @@ public sealed record ConexoesDto(
     IReadOnlyList<ConexaoDto> Itens, bool OficialLiberado, bool TemplatesVisiveis,
     CadastroMetaDto? CadastroMeta, string? AvisoOficial);
 
-public sealed record CadastroMetaDto(string AppId, string ConfigId, string Versao);
+/// <summary>`PodeConectar`/`Coexistencia`: o que a política do app da Meta libera para ESTA clínica
+/// (app ainda em desenvolvimento = só as clínicas liberadas). A tela só desenha; a rota confere de novo.</summary>
+public sealed record CadastroMetaDto(string AppId, string ConfigId, string Versao, bool PodeConectar, bool Coexistencia);
 
 /// <summary>Nova conexão. Canal `evolution` (QR) ou `cloud_api` (modo avançado, com as credenciais).
 /// O canal escolhido aqui NUNCA troca depois.</summary>

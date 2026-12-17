@@ -1,0 +1,516 @@
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { API } from '../../nucleo/api-base';
+import { ConexaoServico } from '../../nucleo/servicos/conexao.servico';
+import { ToastServico } from '../../nucleo/toast/toast.servico';
+import { CadastroMetaServico } from '../../nucleo/meta/cadastro-meta';
+import {
+  CadastroMeta, CanalWhatsapp, Conexao as ConexaoModel, Conexoes, EventoConexao, NovaConexao, QrCode,
+  TesteConexao
+} from '../../nucleo/modelos';
+import { erroAo } from '../../nucleo/erros';
+
+/** OS NÚMEROS DE WHATSAPP DA CLÍNICA (Fase 1, bloco 4).
+ *
+ *  Tela reaproveitada do painel do Nexora, só com o fluxo de conexão: criar, mostrar o QR,
+ *  acompanhar o status, reconectar, desconectar e apagar; conectar com a Meta (cadastro
+ *  incorporado, com ou sem o app do celular) e o modo avançado com as credenciais da clínica.
+ *  O que era CRM (atendente, menu de triagem, canal padrão, limite do plano) ficou de fora.
+ *
+ *  Quem decide é o servidor: se o oficial é oferecido (`oficialLiberado`, a chave do operador),
+ *  se o botão da Meta existe (`cadastroMeta`), se um número pode ser apagado (`podeRemover`), se o
+ *  número oficial só recebe (`soRecebe`) e se a tela de templates existe (`templatesVisiveis`).
+ *  A tela só desenha.
+ *
+ *  O polling de status existe só enquanto o QR de UMA conexão está na frente da pessoa: é assim
+ *  que a tela descobre que o pareamento deu certo. */
+@Component({
+  selector: 'app-conexao',
+  imports: [FormsModule, DatePipe, RouterLink],
+  templateUrl: './conexao.html',
+  styleUrl: './conexao.css'
+})
+export class Conexao implements OnInit, OnDestroy {
+  private servico = inject(ConexaoServico);
+  private toast = inject(ToastServico);
+  /** A janela da Meta do botão "Conectar com a Meta". */
+  readonly meta = inject(CadastroMetaServico);
+
+  lista = signal<ConexaoModel[]>([]);
+  carregando = signal(true);
+  erro = signal('');
+
+  /** A chave do operador. Falsa: número novo só pelo QR Code. */
+  oficialLiberado = signal(false);
+  templatesVisiveis = signal(false);
+  /** A frase do servidor quando há número oficial que só recebe. */
+  avisoOficial = signal<string | null>(null);
+  /** O que o botão da Meta precisa. Nulo = o CareIn não tem o app da Meta configurado. */
+  cadastroMeta = signal<CadastroMeta | null>(null);
+
+  /** A conexão com o painel aberto. Uma por vez: duas áreas de QR levariam a escanear a errada. */
+  abertaId = signal<number | null>(null);
+  aberta = computed<ConexaoModel | null>(() => this.lista().find(c => c.id === this.abertaId()) ?? null);
+
+  eventos = signal<EventoConexao[] | null>(null);
+  qr = signal<QrCode | null>(null);
+  /** Estado cru do provedor para a conexão aberta. `offline` = o serviço de WhatsApp não respondeu. */
+  estado = signal('');
+  conectado = signal(false);
+  gerandoQr = signal(false);
+  numeroPareamento = signal('');
+  modoPareamento = signal(false);
+
+  // ---- novo número
+  fNome = signal('');
+  fCanal = signal<CanalWhatsapp>('evolution');
+  fPhoneNumberId = signal('');
+  fWabaId = signal('');
+  fToken = signal('');
+  fAppSecret = signal('');
+  /** O aviso do oficial é CONFIRMADO, e não só mostrado: o número sai do aplicativo do celular e o
+   *  histórico do aparelho não vem junto. */
+  fCiente = signal(false);
+  /** Número do app WhatsApp Business do celular (coexistência) em vez de um número novo. */
+  fCoexistencia = signal(false);
+  criando = signal(false);
+  erroNovo = signal('');
+  modoAvancado = signal(false);
+
+  oficialCompleto = computed(() =>
+    this.fNome().trim().length >= 2
+    && this.fPhoneNumberId().trim() !== ''
+    && this.fWabaId().trim() !== ''
+    && this.fToken().trim() !== ''
+    && this.fAppSecret().trim() !== ''
+    && this.fCiente());
+
+  podeConectarMeta = computed(() =>
+    this.cadastroMeta()?.podeConectar === true
+    && this.fNome().trim().length >= 2
+    && this.fCiente()
+    && this.meta.pronto());
+
+  // ---- oficial aberto
+  teste = signal<TesteConexao | null>(null);
+  testando = signal(false);
+  reconectando = signal(false);
+  cToken = signal('');
+  cAppSecret = signal('');
+  /** Onde a Meta entrega as mensagens: é esta URL que a clínica cadastra no app dela (modo avançado). */
+  readonly urlWebhook = `${API}/webhook/meta`;
+
+  editandoId = signal<number | null>(null);
+  eNome = signal('');
+  /** A conexão cuja remoção está sendo confirmada. */
+  removendo = signal<ConexaoModel | null>(null);
+
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private destruido = false;
+
+  /** Mostra a lista do banco (rápida) e pede UMA conferência ao servidor, que pergunta ao provedor
+   *  e corrige o status gravado. Uma vez, e não em polling. */
+  ngOnInit() { this.carregar(true); }
+
+  ngOnDestroy() {
+    this.destruido = true;
+    this.pararPolling();
+  }
+
+  // ---------------------------------------------------------------- lista
+  carregar(conferir = false) {
+    this.servico.listar().subscribe({
+      next: r => {
+        this.aplicar(r);
+        if (conferir) this.servico.conferir().subscribe({ next: c => this.aplicarEAlinhar(c), error: () => { } });
+      },
+      error: e => {
+        this.erro.set(erroAo(e, 'carregar os números'));
+        this.carregando.set(false);
+      }
+    });
+  }
+
+  private aplicarEAlinhar(r: Conexoes) {
+    this.aplicar(r);
+    const a = this.aberta();
+    if (a && !this.qr()) this.conectado.set(a.status === 'conectado');
+  }
+
+  private aplicar(r: Conexoes) {
+    this.lista.set(r.itens);
+    this.oficialLiberado.set(r.oficialLiberado);
+    this.templatesVisiveis.set(r.templatesVisiveis);
+    this.avisoOficial.set(r.avisoOficial);
+    this.cadastroMeta.set(r.cadastroMeta);
+    if (!r.oficialLiberado) this.fCanal.set('evolution');
+    this.carregando.set(false);
+    this.erro.set('');
+    if (this.fCanal() === 'cloud_api' || r.itens.some(c => c.viaMeta)) this.prepararMeta();
+    if (this.abertaId() !== null && !r.itens.some(c => c.id === this.abertaId())) this.fechar();
+  }
+
+  abrir(c: ConexaoModel) {
+    if (this.abertaId() === c.id) { this.fechar(); return; }
+    this.pararPolling();
+    this.abertaId.set(c.id);
+    this.qr.set(null);
+    this.modoPareamento.set(false);
+    this.estado.set('');
+    this.conectado.set(c.status === 'conectado');
+    this.teste.set(null);
+    this.cToken.set('');
+    this.cAppSecret.set('');
+    if (c.viaMeta) this.prepararMeta();
+    this.eventos.set(null);
+    if (c.meta) this.carregarEventos(c.id);
+  }
+
+  private carregarEventos(id: number) {
+    this.servico.eventos(id).subscribe({
+      next: e => { if (this.abertaId() === id) this.eventos.set(e); },
+      error: () => { }
+    });
+  }
+
+  entendi(c: ConexaoModel) {
+    this.servico.marcarEventosLidos(c.id).subscribe({
+      next: () => {
+        this.carregar();
+        if (this.abertaId() === c.id) this.carregarEventos(c.id);
+      },
+      error: e => this.toast.erro(erroAo(e, 'marcar os avisos como lidos'))
+    });
+  }
+
+  fechar() {
+    this.pararPolling();
+    this.abertaId.set(null);
+    this.qr.set(null);
+    this.eventos.set(null);
+    this.estado.set('');
+  }
+
+  // ---------------------------------------------------------------- pareamento (QR)
+  gerarQr(id: number) {
+    this.gerandoQr.set(true);
+    this.erro.set('');
+    this.modoPareamento.set(false);
+    this.servico.conectar(id).subscribe({
+      next: q => {
+        this.qr.set(q);
+        this.gerandoQr.set(false);
+        if (q.conectado) this.toast.info('Este número já está conectado.');
+        else this.comecarPolling(id);
+      },
+      error: e => {
+        this.erro.set(erroAo(e, 'gerar o QR Code'));
+        this.gerandoQr.set(false);
+      }
+    });
+  }
+
+  parear(id: number) {
+    this.gerandoQr.set(true);
+    this.erro.set('');
+    this.servico.parear(id, this.numeroPareamento()).subscribe({
+      next: q => {
+        this.qr.set(q);
+        this.gerandoQr.set(false);
+        this.comecarPolling(id);
+        if (!q.pairingCode) this.toast.info('Não deu para gerar o código agora. Conecte pelo QR Code.');
+      },
+      error: e => {
+        this.erro.set(erroAo(e, 'gerar o código'));
+        this.gerandoQr.set(false);
+      }
+    });
+  }
+
+  desconectar(c: ConexaoModel) {
+    if (!confirm(`Desconectar "${c.nome}"?\n\n`
+      + 'As mensagens desse número param de entrar e sair. O histórico fica no CareIn.')) return;
+    this.servico.desconectar(c.id).subscribe({
+      next: () => {
+        this.pararPolling();
+        this.conectado.set(false);
+        this.qr.set(null);
+        this.carregar();
+      },
+      error: e => this.erro.set(erroAo(e, 'desconectar o número'))
+    });
+  }
+
+  reconhecerTroca(c: ConexaoModel) {
+    this.servico.reconhecerTroca(c.id).subscribe({
+      next: () => this.carregar(),
+      error: e => this.toast.erro(erroAo(e, 'confirmar a troca de número'))
+    });
+  }
+
+  private comecarPolling(id: number) {
+    this.pararPolling();
+    if (this.destruido) return;
+    this.timer = setInterval(() => this.verificarStatus(id), 3000);
+    this.verificarStatus(id);
+  }
+
+  private pararPolling() {
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+  }
+
+  private verificarStatus(id: number) {
+    this.servico.status(id).subscribe({
+      next: s => {
+        const acabouDeConectar = s.conectado && !this.conectado();
+        this.estado.set(s.estado);
+        this.conectado.set(s.conectado);
+        if (acabouDeConectar) {
+          this.pararPolling();
+          this.qr.set(null);
+          this.toast.sucesso('WhatsApp conectado.');
+          this.carregar();
+        }
+      },
+      error: () => { }
+    });
+  }
+
+  // ---------------------------------------------------------------- criar
+  escolherCanal(canal: CanalWhatsapp) {
+    if (canal === 'cloud_api' && !this.oficialLiberado()) return;
+    this.fCanal.set(canal);
+    this.fCiente.set(false);
+    this.erroNovo.set('');
+    if (canal === 'cloud_api') this.prepararMeta();
+  }
+
+  escolherModoMeta(coexistencia: boolean) {
+    if (this.fCoexistencia() === coexistencia) return;
+    if (coexistencia && this.cadastroMeta()?.coexistencia !== true) return;
+    this.fCoexistencia.set(coexistencia);
+    this.fCiente.set(false);
+  }
+
+  criar() {
+    const nome = this.fNome().trim();
+    if (nome.length < 2) { this.erroNovo.set('Dê um nome ao número.'); return; }
+
+    const oficial = this.fCanal() === 'cloud_api';
+    const nova: NovaConexao = { nome, canal: this.fCanal() };
+    if (oficial) {
+      if (!this.oficialCompleto()) {
+        this.erroNovo.set('Preencha o Phone Number ID, o WABA ID, o token e o app secret, e confirme o aviso.');
+        return;
+      }
+      nova.phoneNumberId = this.fPhoneNumberId().trim();
+      nova.wabaId = this.fWabaId().trim();
+      nova.accessToken = this.fToken().trim();
+      nova.appSecret = this.fAppSecret().trim();
+    }
+
+    this.criando.set(true);
+    this.erroNovo.set('');
+    this.servico.criar(nova).subscribe({
+      next: r => {
+        this.criando.set(false);
+        this.fNome.set('');
+        this.limparOficial();
+        this.toast.sucesso(oficial
+          ? `"${nome}" conectado pela API oficial. Falta cadastrar o webhook no app da Meta.`
+          : `"${nome}" criado. Agora conecte o celular da clínica.`);
+        this.recarregarEAbrir(r.id);
+      },
+      error: e => {
+        this.criando.set(false);
+        this.erroNovo.set(erroAo(e, 'criar o número'));
+      }
+    });
+  }
+
+  private recarregarEAbrir(id: number) {
+    this.servico.listar().subscribe(l => {
+      this.aplicar(l);
+      const nova = l.itens.find(c => c.id === id);
+      if (nova) this.abrir(nova);
+    });
+  }
+
+  // ---------------------------------------------------------------- botão da Meta
+  private prepararMeta() {
+    const cfg = this.cadastroMeta();
+    if (cfg && !this.destruido) this.meta.carregar(cfg);
+  }
+
+  /** ⚠️ CHAMADO DIRETO NO CLIQUE: a janela da Meta só abre no mesmo gesto. O código vai para o
+   *  servidor NA HORA e nunca é repetido sozinho. Em erro, a lista é recarregada: o servidor pode
+   *  ter criado a conexão antes de falhar no fim. */
+  conectarPelaMeta(): Promise<void> {
+    const cfg = this.cadastroMeta();
+    const nome = this.fNome().trim();
+    if (!cfg || this.criando()) return Promise.resolve();
+    if (nome.length < 2) { this.erroNovo.set('Dê um nome ao número.'); return Promise.resolve(); }
+    if (!this.fCiente()) { this.erroNovo.set('Confirme que entendeu o aviso.'); return Promise.resolve(); }
+
+    this.erroNovo.set('');
+    return this.meta.conectar(cfg.configId, { coexistencia: this.fCoexistencia() }).then(r => {
+      if (this.destruido || r.tipo === 'cancelado') return;
+      if (r.tipo === 'sem_numero') { this.erroNovo.set('Na janela da Meta, escolha um número para continuar.'); return; }
+      if (r.tipo === 'erro') { this.erroNovo.set(r.mensagem); return; }
+
+      this.criando.set(true);
+      this.servico.conectarPelaMeta({
+        nome, codigo: r.codigo, wabaId: r.wabaId, phoneNumberId: r.phoneNumberId, coexistencia: r.coexistencia
+      }).subscribe({
+        next: novo => {
+          this.criando.set(false);
+          this.fNome.set('');
+          this.fCiente.set(false);
+          this.fCoexistencia.set(false);
+          this.toast.sucesso(`"${nome}" conectado pela Meta.`);
+          this.recarregarEAbrir(novo.id);
+        },
+        error: e => {
+          this.criando.set(false);
+          this.erroNovo.set(erroAo(e, 'conectar com a Meta'));
+          this.carregar();
+        }
+      });
+    });
+  }
+
+  reconectarPelaMeta(c: ConexaoModel): Promise<void> {
+    const cfg = this.cadastroMeta();
+    if (!cfg || this.reconectando()) return Promise.resolve();
+    return this.meta.conectar(cfg.configId, { coexistencia: c.coexistencia }).then(r => {
+      if (this.destruido || r.tipo === 'cancelado') return;
+      if (r.tipo === 'sem_numero') { this.toast.erro('Na janela da Meta, escolha o número desta conexão.'); return; }
+      if (r.tipo === 'erro') { this.toast.erro(r.mensagem); return; }
+
+      this.reconectando.set(true);
+      this.servico.reconectarPelaMeta(c.id, { codigo: r.codigo, wabaId: r.wabaId, phoneNumberId: r.phoneNumberId })
+        .subscribe({
+          next: () => {
+            this.reconectando.set(false);
+            this.toast.sucesso('Acesso renovado.');
+            this.testar(c.id);
+          },
+          error: e => {
+            this.reconectando.set(false);
+            this.toast.erro(erroAo(e, 'reconectar com a Meta'));
+          }
+        });
+    });
+  }
+
+  /** Os segredos saem do formulário assim que viram conexão. */
+  private limparOficial() {
+    this.fPhoneNumberId.set('');
+    this.fWabaId.set('');
+    this.fToken.set('');
+    this.fAppSecret.set('');
+    this.fCiente.set(false);
+  }
+
+  // ---------------------------------------------------------------- oficial aberto
+  testar(id: number) {
+    this.testando.set(true);
+    this.teste.set(null);
+    this.servico.testar(id).subscribe({
+      next: t => {
+        this.teste.set(t);
+        this.testando.set(false);
+        this.servico.listar().subscribe({ next: r => this.aplicarEAlinhar(r), error: () => { } });
+      },
+      error: e => {
+        this.testando.set(false);
+        this.toast.erro(erroAo(e, 'testar a conexão'));
+      }
+    });
+  }
+
+  salvarCredenciais(c: ConexaoModel) {
+    const token = this.cToken().trim() || null;
+    const segredo = this.cAppSecret().trim() || null;
+    if (token === null && segredo === null) return;
+    this.servico.atualizarCredenciais(c.id, token, segredo).subscribe({
+      next: () => {
+        this.cToken.set('');
+        this.cAppSecret.set('');
+        this.toast.sucesso('Credenciais atualizadas.');
+        this.testar(c.id);
+      },
+      error: e => this.toast.erro(erroAo(e, 'salvar as credenciais'))
+    });
+  }
+
+  copiar(texto: string | null) {
+    if (!texto) return;
+    navigator.clipboard?.writeText(texto).then(
+      () => this.toast.sucesso('Copiado.'),
+      () => this.toast.erro('Não foi possível copiar. Selecione e copie à mão.'));
+  }
+
+  // ---------------------------------------------------------------- renomear / apagar
+  editar(c: ConexaoModel) { this.editandoId.set(c.id); this.eNome.set(c.nome); }
+  cancelarEdicao() { this.editandoId.set(null); }
+
+  salvarEdicao(c: ConexaoModel) {
+    this.servico.renomear(c.id, this.eNome().trim()).subscribe({
+      next: () => {
+        this.editandoId.set(null);
+        this.toast.sucesso('Nome atualizado.');
+        this.carregar();
+      },
+      error: e => this.toast.erro(erroAo(e, 'renomear o número'))
+    });
+  }
+
+  pedirRemocao(c: ConexaoModel) { this.removendo.set(c); }
+  cancelarRemocao() { this.removendo.set(null); }
+
+  confirmarRemocao() {
+    const alvo = this.removendo();
+    if (alvo === null) return;
+    this.servico.remover(alvo.id).subscribe({
+      next: () => {
+        this.removendo.set(null);
+        if (this.abertaId() === alvo.id) this.fechar();
+        this.toast.sucesso(`"${alvo.nome}" apagado.`);
+        this.carregar();
+      },
+      error: e => this.toast.erro(erroAo(e, 'apagar o número'))
+    });
+  }
+
+  // ---------------------------------------------------------------- rótulos
+  ehOficial(c: ConexaoModel): boolean { return c.canal === 'cloud_api'; }
+  estaConectada(c: ConexaoModel): boolean { return c.status === 'conectado'; }
+
+  rotuloEstado(): string {
+    const cru = this.estado();
+    if (cru) {
+      switch (cru) {
+        case 'open': return 'Conectado';
+        case 'connecting': return 'Esperando a leitura do QR Code';
+        case 'close': return 'Desconectado';
+        case 'nao_criada': return 'Ainda não conectado';
+        case 'offline': return 'Serviço de WhatsApp indisponível';
+      }
+    }
+    return this.rotuloDoStatus(this.aberta()?.status ?? '');
+  }
+
+  rotuloDoStatus(status: string): string {
+    switch (status) {
+      case 'conectado': return 'Conectado';
+      case 'conectando': return 'Conectando';
+      case 'desconectado': return 'Desconectado';
+      case 'nao_criada': return 'Ainda não conectado';
+      case 'offline': return 'Serviço indisponível';
+      default: return '—';
+    }
+  }
+}

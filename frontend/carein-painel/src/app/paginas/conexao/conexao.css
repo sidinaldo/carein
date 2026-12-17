@@ -1,0 +1,184 @@
+.erro { margin-bottom: 14px; }
+
+/* ---------------------------------------------------------------- lista */
+/* Mesmo desenho de linha de /etapas: avatar + identidade + ações à direita. Duas telas de
+   configuração que listam coisas do dono não têm por que parecer sistemas diferentes. */
+.conexoes { list-style: none; margin: 0; padding: 0; }
+.conexoes li { border-bottom: 1px solid var(--cor-borda); padding: 10px 16px; }
+.conexoes li:last-child { border-bottom: none; }
+.conexoes li.aberta { background: var(--cor-primaria-suave); }
+
+.linha { display: flex; align-items: center; gap: 12px; }
+
+.identidade { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.identidade .nome { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+.identidade .meta { font-size: 12px; }
+.selo { font-size: 10px; padding: 1px 7px; font-weight: 500; }
+
+/* A foto do perfil do WhatsApp: mesma geometria do `.avatar` global, mas recortando a imagem. */
+.avatar { object-fit: cover; }
+.sem-foto { color: var(--cor-texto-suave); }
+
+.btn.perigo { color: var(--cor-erro); border-color: var(--cor-erro); background: var(--cor-superficie); }
+.btn.perigo:disabled { opacity: .4; }
+
+/* O aviso de troca de chip fica NA LINHA da conexão que trocou. Com N números, um aviso solto no
+   topo da tela não diria qual deles mudou. */
+.troca {
+  margin: 8px 0 2px; padding: 8px 11px;
+  border: 1px solid var(--cor-aviso-borda); border-radius: 8px;
+  background: var(--cor-aviso-area);
+  font-size: 12px; line-height: 1.5;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.troca .btn { margin-left: auto; }
+
+/* Quem atende este número (CONV-XX): logo abaixo da linha, em cada número. */
+.atende { margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.atende select { width: auto; max-width: 100%; }
+
+/* ---------------------------------------------------------------- a situação na Meta (INT-XX) */
+/* A cor sai do TOM que o servidor manda: ok, atencao, perigo, neutro. */
+.qualidade-ok      { background: var(--cor-sucesso); }
+.qualidade-atencao { background: var(--cor-aviso); }
+.qualidade-perigo  { background: var(--cor-erro); }
+.qualidade-neutro  { background: var(--cor-borda); }
+
+/* O aviso crítico não lido: a mesma forma do aviso de troca de número, em vermelho. */
+.alerta-meta {
+  margin: 8px 0 2px; padding: 8px 11px;
+  border: 1px solid var(--cor-erro-borda); border-radius: 8px;
+  background: var(--cor-erro-fundo); color: var(--cor-erro);
+  font-size: 12px; line-height: 1.5;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.alerta-meta .btn { margin-left: auto; }
+
+.situacao-meta {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px; margin-bottom: 10px;
+}
+.situacao-meta > div { display: flex; flex-direction: column; gap: 4px; }
+.situacao-meta .rotulo { font-size: 12px; }
+
+.eventos-meta { list-style: none; margin: 0; padding: 0; }
+.eventos-meta li {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+  padding: 8px 0; border-top: 1px solid var(--cor-borda); font-size: 13px;
+}
+.eventos-meta li:first-child { border-top: none; }
+.eventos-meta .detalhe { flex-basis: 100%; }
+.eventos-meta li.nao-lido .titulo { font-weight: 600; }
+
+/* ---------------------------------------------------------------- edição e criação */
+.edicao, .novo { display: flex; gap: 10px; align-items: flex-end; }
+.edicao .campo, .novo .campo { margin-bottom: 0; }
+.edicao .cresce, .novo .cresce { flex: 1; }
+
+/* ---------------------------------------------------------------- pareamento */
+.perfil { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+.perfil .avatar { width: 52px; height: 52px; flex-basis: 52px; font-size: 20px; }
+
+.pareamento { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+
+.qr-area { text-align: center; border-top: 1px solid var(--cor-borda); }
+.qr { width: 100%; max-width: 260px; image-rendering: pixelated; }
+.codigo {
+  font-size: 30px; letter-spacing: .18em; font-weight: 700;
+  color: var(--cor-primaria); padding: 14px 0;
+}
+.passos { text-align: left; margin: 12px 0 0; padding-left: 20px; font-size: 13px; }
+
+/* ---------------------------------------------------------------- confirmação */
+/* Painel na PÁGINA, não `confirm()`: apagar leva a instância junto na Evolution e não desfaz.
+   Caixa nativa do navegador não comporta a explicação de que desconectar é a outra opção. */
+.confirmar { border-color: var(--cor-erro); }
+.acoes-confirmar { display: flex; gap: 8px; margin-top: 14px; }
+
+/* ---------------------------------------------------------------- envio */
+/* A GEOMETRIA vem de `.grade-4` (global). Aqui fica só o que é desta tela. */
+.numeros { text-align: center; border-top: 1px solid var(--cor-borda); }
+.numeros strong { display: block; font-size: 22px; color: var(--cor-primaria); font-variant-numeric: tabular-nums; }
+.numeros small { font-size: 11px; color: var(--cor-texto-suave); }
+.numeros .destaque strong { color: var(--cor-erro); }
+
+.aviso-expirada { border-top: 1px solid var(--cor-borda); color: var(--cor-erro); font-size: 13px; }
+
+/* CELULAR. A quebra dos contadores vem de `.grade-4` (980px → 2 colunas, 620px → 1).
+   O que sobra é o CÓDIGO de pareamento: com 30px e espaçamento de letra ele transborda a 380px,
+   e isso não tem nada a ver com grade. */
+@media (max-width: 720px) {
+  .linha { flex-wrap: wrap; }
+  .edicao, .novo { flex-direction: column; align-items: stretch; }
+}
+
+@media (max-width: 520px) {
+  .codigo { font-size: 24px; letter-spacing: .12em; word-break: break-all; }
+}
+
+/* ---------------------------------------------------------------- API oficial (INT-XX) */
+/* O selo do canal: neutro nos dois. "Oficial" nao e melhor nem pior — e outro jeito de conectar,
+   com outras regras, e verde ali leria como "este e o certo". */
+.selo-canal.oficial { color: var(--cor-primaria); border-color: var(--cor-primaria); }
+
+.canais { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.canal {
+  display: flex; flex-direction: column; gap: 2px; cursor: pointer;
+  border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: 10px 12px 10px 34px;
+  position: relative; font-size: 13px;
+}
+.canal input { position: absolute; left: 11px; top: 12px; }
+/* A regra global de `input` (largura cheia, borda, sombra no foco) e de campo de texto. No radio e
+   na caixinha do aviso ela esticava a bolinha pelo cartao inteiro e desenhava uma faixa no foco. */
+.canal input, .ciente input {
+  width: auto; padding: 0; margin: 0; border: none; box-shadow: none; flex: none;
+}
+.canal.escolhido { border-color: var(--cor-primaria); background: var(--cor-fundo); }
+.canal small { font-size: 12px; }
+
+.oficial-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin-top: 12px; }
+
+.aviso-oficial {
+  margin: 4px 0 12px; padding: 10px 12px; font-size: 13px; line-height: 1.5;
+  border: 1px solid var(--cor-erro-borda); border-radius: 8px; background: var(--cor-erro-area);
+}
+.aviso-oficial .ciente { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-weight: 600; }
+
+.copiar { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
+.copiar .rotulo { width: 110px; flex: 0 0 auto; color: var(--cor-texto-suave); }
+.copiar code { flex: 1; min-width: 0; overflow-wrap: anywhere; background: var(--cor-fundo); padding: 3px 6px; border-radius: 6px; }
+
+.problemas { margin: 10px 0 4px; padding-left: 18px; color: var(--cor-erro); font-size: 13px; line-height: 1.5; }
+.teste-ok { margin: 10px 0 4px; color: var(--cor-sucesso); font-size: 13px; }
+
+.padrao { margin-top: 14px; font-size: 12px; }
+.padrao .ativo { color: var(--cor-primaria); font-weight: 700; text-decoration: underline; }
+
+h3 { font-size: 13px; margin: 0 0 6px; }
+
+@media (max-width: 720px) {
+  .canais, .oficial-campos { grid-template-columns: 1fr; }
+  .copiar { flex-wrap: wrap; }
+  .copiar .rotulo { width: auto; }
+}
+
+/* COEX-XX: as duas portas da janela da Meta — número novo ou o do app WhatsApp Business. */
+.modos-meta { display: grid; gap: 8px; margin: 10px 0; }
+/* LIB-XX: a opção ainda não liberada fica à vista, apagada, com o selo "Em breve". */
+.modos-meta .travado { opacity: .6; cursor: not-allowed; }
+/* O `.marcador span` global vira coluna: o selo dentro do título volta a ser só um selo. */
+.modos-meta strong .selo { display: inline-block; margin-left: 6px; vertical-align: middle; }
+.aviso-em-breve { margin: 10px 0; font-size: 13px; color: var(--cor-aviso); }
+
+/* ---- CareIn: as regras do plano, sempre à vista, e o aviso do oficial desligado ---- */
+.regras {
+  margin: 0 0 16px; padding: 12px 16px 12px 32px; border-radius: 10px;
+  background: var(--cor-info-fundo, var(--cor-primaria-suave)); color: var(--cor-texto);
+  font-size: 14px; line-height: 1.5;
+}
+.aviso-oficial-desligado {
+  margin: 0 0 16px; padding: 12px 16px; border-radius: 10px;
+  background: var(--cor-aviso-fundo); color: var(--cor-texto); border: 1px solid var(--cor-aviso);
+  font-size: 14px;
+}
+.vazio-lista { margin: 0; }

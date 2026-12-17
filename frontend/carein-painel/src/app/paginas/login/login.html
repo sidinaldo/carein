@@ -1,0 +1,26 @@
+<div class="tela-centro">
+  <form class="cartao caixa" (ngSubmit)="entrar()">
+    <div class="cartao-corpo">
+      <h1 class="logo">CareIn</h1>
+      <p class="fraco sub">Entre para cuidar da agenda da clínica.</p>
+
+      @if (erro()) { <div class="erro">{{ erro() }}</div> }
+
+      <div class="campo">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" name="email" autocomplete="username" required
+               [ngModel]="email()" (ngModelChange)="email.set($event)" />
+      </div>
+
+      <div class="campo">
+        <label for="senha">Senha</label>
+        <input id="senha" type="password" name="senha" autocomplete="current-password" required
+               [ngModel]="senha()" (ngModelChange)="senha.set($event)" />
+      </div>
+
+      <button type="submit" class="btn largo" [disabled]="ocupado() || !email() || !senha()">
+        {{ ocupado() ? 'Entrando…' : 'Entrar' }}
+      </button>
+    </div>
+  </form>
+</div>

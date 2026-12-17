@@ -1,0 +1,23 @@
+<div class="casca">
+  <nav class="lateral" aria-label="Menu">
+    <div class="marca">
+      <strong>CareIn</strong>
+      <small>{{ auth.usuario()?.clinica?.nome }}</small>
+    </div>
+    <ul>
+      <li><a routerLink="/inicio" routerLinkActive="ativo">Início</a></li>
+      @if (auth.ehDono()) {
+        <li><a routerLink="/conexoes" routerLinkActive="ativo">WhatsApp</a></li>
+        @if (conexoes.templatesVisiveis()) {
+          <li><a routerLink="/modelos" routerLinkActive="ativo">Templates</a></li>
+        }
+      }
+    </ul>
+    <div class="rodape">
+      <span>{{ auth.usuario()?.nome }}</span>
+      <button type="button" class="sair" (click)="auth.sair()">Sair</button>
+    </div>
+  </nav>
+  <main class="conteudo"><router-outlet /></main>
+</div>
+<app-toast />

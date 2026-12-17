@@ -98,7 +98,11 @@ public class ServicoConexoes(
 
     /// <summary>O botão "Conectar com a Meta" aparece quando o servidor tem o app da Meta DO CAREIN.</summary>
     private CadastroMetaDto? CadastroMetaDe() =>
-        meta is { Disponivel: true } app ? new CadastroMetaDto(app.AppId, app.ConfigId, ClienteCloudApi.Versao) : null;
+        meta is { Disponivel: true } app
+            ? new CadastroMetaDto(app.AppId, app.ConfigId, ClienteCloudApi.Versao,
+                politicaMeta?.CanConnect(contexto.ClinicaId) ?? true,
+                politicaMeta?.CanUseCoexistence(contexto.ClinicaId) ?? true)
+            : null;
 
     // ==================================================================== criar
     public async Task<long> CriarAsync(NovaConexao nova, CancellationToken ct)

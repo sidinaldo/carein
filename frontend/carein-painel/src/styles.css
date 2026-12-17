@@ -1,0 +1,880 @@
+/* ============================================================================
+   CareIn — identidade visual (base copiada do painel do CareIn, bloco 4 da Fase 1)
+
+   DOIS GRUPOS DE TOKEN:
+   • TEMA — as cores de marca. Por ora fixas; a clínica não troca tema.
+     NENHUMA cor de marca fica escrita em componente: quem precisa de um tom usa
+     `color-mix` sobre o token.
+   • SIGNIFICADO — sucesso, erro, aviso, info. Não mudam com o tema.
+   ============================================================================ */
+:root {
+  /* ---- tema: o padrão CareIn (fixo por ora; quando houver tema, o servidor manda os valores
+     na paleta "carein") ---- */
+  --cor-primaria: #182347;         /* botão, item ativo, título, foco */
+  --cor-primaria-hover: #2B3A6E;   /* hover e link */
+  --cor-primaria-suave: #DDE2F0;   /* fundo leve: nota, avatar, linha selecionada, shimmer */
+  --cor-sobre-primaria: #FFFFFF;   /* texto e ícone em cima da primária */
+  --cor-destaque: #E4A028;         /* detalhe de marca e série única de gráfico */
+  --cor-fundo: #F4F5F7;            /* fundo da página */
+  --cor-superficie: #FFFFFF;       /* cartão, modal, campo */
+  --cor-borda: #D7DAE3;
+  --cor-texto: #1B2340;
+  --cor-texto-suave: #4C5470;
+  /* O menu é da primária nas paletas claras e da superfície na escura: uma barra inteira da
+     primária clara da paleta escura viraria um painel aceso ao lado do conteúdo. */
+  --cor-lateral: #182347;
+  --cor-sobre-lateral: #FFFFFF;
+  /* O destaque sobre o menu, com 3:1 garantido pelo servidor (`DerivacaoTema.DestaqueSobreLateral`).
+     Na CareIn é o próprio destaque; nas paletas em que ele some no menu, vem ajustado.
+     ⚠️ `var(--cor-destaque)` E NÃO O NÚMERO: o painel sobe no Cloudflare a cada merge, e a API só no
+     deploy. Uma API sem este token deixava o âmbar da CareIn fixo no menu de toda paleta; assim ele
+     segue o destaque da empresa até a API mandar o ajustado. */
+  --cor-destaque-lateral: var(--cor-destaque);
+  /* O número dos contadores do menu, que têm o destaque de fundo (`DerivacaoTema.TextoSobre`). */
+  --cor-sobre-destaque-lateral: #1B2622;
+  /* Base de sombra e do véu do modal: a primária nas claras, preto na escura. */
+  --cor-sombra: #182347;
+  /* Falha e "lido" DENTRO do balão de saída, que é da primária. Dois conjuntos fixos (para
+     primária escura e para primária clara); o servidor escolhe qual. */
+  --cor-erro-sobre-primaria: #F0B49B;
+  --cor-aviso-sobre-primaria: #E8C77A;
+
+  /* ---- significado: fixos, iguais em todas as paletas ---- */
+  --cor-sucesso: #2E7A56;
+  --cor-sucesso-fundo: #E7F1EB;
+  --cor-sucesso-borda: #C9E0D4;
+  --cor-erro: #B4552F;
+  --cor-erro-fundo: #FBEDE6;
+  --cor-erro-borda: #EFD3C5;
+  --cor-aviso: #A97A22;
+  --cor-aviso-fundo: #FAF0DC;
+  --cor-aviso-borda: #EFDFB8;
+  --cor-info: #2F6FA8;
+  /* O fundo de um BLOCO com texto comum dentro — o aviso, a coluna de ganho do quadro. Nas
+     paletas claras é o mesmo `-fundo`; na escura o servidor manda um tom escurecido da mesma
+     cor, porque texto claro sobre o fundo pastel sumiria. A cor de significado em si não muda. */
+  --cor-sucesso-area: #E7F1EB;
+  --cor-erro-area: #FBEDE6;
+  --cor-aviso-area: #FAF0DC;
+  --cor-sobre-erro: #FFFFFF;       /* texto na faixa cheia de erro (WhatsApp desconectado) */
+  --cor-sobre-aviso: #2A1D05;      /* número no contador âmbar */
+
+  /* ---- semáforo de urgência: o ponto da caixa (ver `nucleo/semaforo.ts`) ---- */
+  --semaforo-verde: #2E7A56;
+  --semaforo-amarelo: #A97A22;
+  --semaforo-vermelho: #B4552F;
+
+  --raio: 10px;
+  --sombra: 0 1px 2px color-mix(in srgb, var(--cor-sombra) 6%, transparent),
+            0 4px 12px color-mix(in srgb, var(--cor-sombra) 4%, transparent);
+}
+
+/* A paleta escura avisa o navegador: barras de rolagem, seletor de data e o resto do que é
+   desenhado pelo sistema passam a vir no modo escuro. */
+:root[data-tema="escuro"] { color-scheme: dark; }
+::placeholder { color: var(--cor-texto-suave); opacity: .8; }
+
+* { box-sizing: border-box; }
+
+/* ===================== A PÁGINA NÃO ROLA =====================
+   Quem rola é a ÁREA DE CONTEÚDO, dentro do shell. Rolando a janela, a barra lateral saía da
+   tela junto e o usuário perdia a navegação no meio da lista.
+
+   `overflow: hidden` aqui é o que garante que não exista uma segunda barra de rolagem: sem ele,
+   qualquer filho que estoure a altura cria a barra do documento por cima da barra interna.
+
+   As telas PÚBLICAS (login, convite, redefinir) não têm shell e precisam rolar em tela baixa —
+   elas usam `.tela-centro`, que tem rolagem própria.
+   ============================================================== */
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===================== O CONTAINER, DEFINIDO NUMA PÁGINA SÓ =====================
+   O DES-1 tornou `.pagina` global mas deixou cada tela declarar o próprio teto — 1180 no
+   dashboard, 760 nas configurações, 900 nas etapas. O resultado ficou inconsistente do jeito
+   que a captura mostrou: `/contatos` usando quase toda a largura e `/configuracoes` numa coluna
+   estreita CENTRALIZADA, com faixa morta simétrica dos dois lados.
+
+   Agora há UMA largura e UM recuo, e nenhuma página define os seus. O que varia é só o tipo de
+   conteúdo, e são dois:
+
+     .pagina            → todas as telas. MESMA largura, MESMO recuo.
+     .pagina.formulario → marca as telas de formulário: o CARTÃO acompanha a largura padrão,
+                          e só o miolo de leitura é limitado.
+
+   ===== POR QUE O CARTÃO NÃO ENCOLHE =====
+   A primeira tentativa limitou o cartão inteiro a 860px, alinhado à esquerda. Medindo, estava
+   "certo": mesmo recuo, sem centralização. Na tela, errado — num monitor de 1900px o cartão
+   terminava em ~1190 e sobravam ~700px de creme até a borda. Isso não lê como respiro, lê como
+   página que não terminou de carregar. E ao lado de `/contatos`, que usa a largura toda, a tela
+   parecia quebrada.
+
+   O que precisa de medida de leitura é o TEXTO e o CAMPO, não o cartão. Uma lista de etapas com
+   nome à esquerda e botões à direita usa a largura bem — é tabela, não parágrafo. Então o cartão
+   segue o padrão, e o limite desce para onde o problema realmente existe.
+   ================================================================================= */
+.pagina {
+  width: 100%;
+  max-width: 1520px;
+  margin-inline: auto;
+  padding: 22px 28px 28px;
+}
+
+/* ===================== O TEXTO NÃO É MAIS LIMITADO =====================
+   Havia um teto de 860px em `.sub`, `.explica`, `.dica` e `.nota` nas telas de formulário, pela
+   razão tipográfica de sempre: linha de ~180 caracteres é cansativa de ler, e a medida confortável
+   fica entre 60 e 80.
+
+   Removido A PEDIDO. O efeito na tela era o parágrafo terminar a 860px dentro de um cartão de
+   1460px — a linha curta no meio de um bloco largo lê como texto quebrado, não como respiro. Foi
+   apontado duas vezes, e quem olha a tela decide.
+
+   Fica registrado o que se perdeu, para não ser redescoberto como novidade: os parágrafos de
+   apoio agora correm a largura inteira do cartão. Se em algum momento incomodar a leitura, a
+   solução NÃO é voltar o teto no texto — é o cartão do formulário deixar de ser largo.
+   ======================================================================= */
+
+/* Campo de formulário: 1500px de input não ajuda ninguém a preencher, e o olho perde a relação
+   entre o rótulo e a caixa. Isto NÃO é medida de leitura — é alvo de digitação, e continua. */
+.pagina.formulario .campo > input,
+.pagina.formulario .campo > select,
+.pagina.formulario .campo > textarea,
+.pagina.formulario .campo > .com-sufixo { max-width: 620px; }
+
+/* Telas que PREENCHEM a altura em vez de rolar: a caixa de entrada e o quadro do funil. Elas
+   têm rolagem interna própria em cada painel, e a página em volta não pode rolar junto — seria
+   a barra dupla que este bloco existe para eliminar. */
+.pagina-cheia {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ===================== TELAS PÚBLICAS =====================
+   Login, "esqueci minha senha", aceite de convite e redefinição. Não têm shell, então precisam
+   da própria rolagem — o `body` não rola mais.
+
+   A centralização é por `margin: auto` no filho, e NÃO por `align-items: center`. A diferença
+   aparece quando o cartão fica mais alto que a janela (celular deitado, fonte aumentada, erro de
+   validação empurrando o formulário): com `align-items: center` o topo do cartão sai para cima
+   da área visível e fica INALCANÇÁVEL, porque não há como rolar para trás do início. Com
+   `margin: auto` o navegador para de centralizar quando falta espaço.
+
+   Estava duplicado nos quatro arquivos, com `100vh` — que no celular corta o rodapé.
+   ========================================================== */
+.tela-centro {
+  height: 100dvh;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  padding: 20px;
+  background: var(--cor-fundo);
+}
+.tela-centro > * { margin-block: auto; }
+
+@media (max-width: 720px) {
+  .pagina { padding: 16px 14px 22px; }
+}
+
+h1, h2, h3 { margin: 0; color: var(--cor-primaria); font-weight: 600; letter-spacing: -.01em; }
+h1 { font-size: 22px; }
+h2 { font-size: 17px; }
+a { color: var(--cor-primaria-hover); }
+
+/* ============================================================================
+   PRIMITIVAS DE TELA
+
+   ===================== POR QUE ISTO EXISTE =====================
+   Estas classes estavam definidas DENTRO de cada componente, repetidas. O Angular encapsula CSS
+   de componente, então nada vazava e nada estava quebrado — mas as cópias divergiram sozinhas:
+
+     .sub     15 definições,  3 corpos diferentes
+     .topo    11 definições,  5 corpos diferentes
+     .acoes    8 definições,  6 corpos diferentes
+     .avatar   6 definições,  4 corpos diferentes
+     .aba      3 definições,  3 corpos diferentes  ← nenhuma igual
+
+   Ninguém decidiu que a pílula de aba do /caixa seria diferente da do /contatos: foi acontecendo,
+   uma tela por vez. Isso é o custo real da duplicação — não o byte a mais, e sim a identidade do
+   produto se dissolvendo sem que ninguém aprove a mudança.
+
+   O que sobra no componente é o DESVIO, e com nome que diz que é desvio.
+   =============================================================== */
+
+/* ---- cabeçalho de tela ---- */
+/* `align-items: flex-start` importa quando o topo é `.linha` (flex) com um botão à direita: sem
+   ele o título estica e o botão centraliza na altura errada. Inofensivo quando não é flex. */
+.topo { margin-bottom: 16px; align-items: flex-start; }
+.sub { margin: 4px 0 0; font-size: 14px; }
+
+/* Nas telas PÚBLICAS o subtítulo é seguido direto pelo formulário, sem cartão no meio — precisa
+   do respiro embaixo. Escopo pelo container em vez de classe nova no template. */
+.tela-centro .sub { margin-bottom: 18px; }
+
+/* ---- blocos de conteúdo ---- */
+.bloco { margin-bottom: 14px; }
+.explica { font-size: 13px; margin: 0 0 14px; }
+.contagem { font-size: 12px; }
+/* "Nada aqui" DENTRO de um cartão que tem outras coisas — diferente de `.vazio`, que é o estado
+   vazio da tela inteira. */
+.sem-nada { margin: 0; font-size: 13px; }
+
+.nota {
+  margin-top: 18px; padding: 11px 14px;
+  border: 1px solid var(--cor-borda); border-radius: 8px;
+  background: var(--cor-primaria-suave); color: var(--cor-texto-suave); font-size: 13px; line-height: 1.55;
+}
+
+/* DES-XX · o conteúdo projetado no ⓘ ("Como encontrar", `app-ajuda`) e no "Saiba mais"
+   (`app-saiba-mais`). Fica aqui porque o estilo encapsulado do componente não alcança o que vem de
+   fora. */
+.ajuda-balao ol, .ajuda-balao ul { margin: 0; padding-left: 18px; }
+.ajuda-balao p, .saiba-mais-corpo p { margin: 0 0 8px; }
+.ajuda-balao p:last-child, .saiba-mais-corpo p:last-child { margin-bottom: 0; }
+
+/* ============================================================================
+   GRADE
+
+   Uma classe por número de colunas, no global. Antes cada tela declarava a sua: três grades de
+   duas colunas (`.dois`, `.secundarios`, `.colunas`) e duas de quatro (`.numeros` no dashboard e
+   na conexão), todas com a mesma geometria escrita de novo.
+
+   ===== SÓ EXISTE .grade-2, .grade-3 E .grade-4, E É DE PROPÓSITO =====
+   Nada no projeto usa 5 ou 6 colunas. Criar `.grade-6` "para o futuro" seria CSS morto — e CSS
+   morto é o que faz ninguém confiar no arquivo: no dia em que alguém precisar de seis colunas,
+   ele não vai saber se a classe está em uso ou se é lixo de alguém.
+
+   A regra escrita aqui era "quando aparecer a terceira coluna, a classe entra junto com o uso".
+   Foi o que aconteceu no NAV-1: o resumo de Captação compara três números (total, formulário,
+   QR). `.grade-3` nasceu com esse uso, não antes dele.
+
+   ===== O PONTO DE QUEBRA É MODIFICADOR, NÃO PADRÃO ÚNICO =====
+   Duas colunas de CAMPO aguentam até ~620px: um input de 300px continua preenchível.
+   Duas colunas de BLOCO — gráfico, rosca, lista densa — já ficam ilegíveis a 490px.
+
+   Mesma geometria, exigência diferente. `.blocos` é o que torna isso explícito, em vez de virar
+   dois pedaços de CSS parecidos em arquivos diferentes.
+   ============================================================================ */
+.grade-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.grade-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.grade-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+/* ---- um item ocupando mais de uma coluna ----
+   Um bloco que não cabe numa coluna só: os sete botões de dia da semana são ~300px, e numa
+   coluna de 1/4 eles quebram em duas linhas.
+
+   ===== POR QUE ISTO NÃO É SÓ `grid-column: span N` SOLTO =====
+   Quando a grade colapsa, o span PRECISA colapsar junto. Um `span 3` dentro de uma grade que
+   virou de 1 coluna não é ignorado pelo CSS: o item cria colunas IMPLÍCITAS e passa a ocupar 3
+   trilhas, deixando aquela linha mais larga que as outras — o layout quebra exatamente na tela
+   pequena, que é onde ninguém olha.
+
+   `1 / -1` é "da primeira até a última linha de grade", qualquer que seja o número de colunas —
+   é o que faz o colapso funcionar sem saber quantas colunas restaram. */
+.grade-2 > .span-2, .grade-3 > .span-2, .grade-4 > .span-2 { grid-column: span 2; }
+.grade-3 > .span-3, .grade-4 > .span-3 { grid-column: span 3; }
+.grade-2 > .span-tudo, .grade-3 > .span-tudo, .grade-4 > .span-tudo { grid-column: 1 / -1; }
+
+@media (max-width: 980px) {
+  /* Quatro colunas viram duas antes de virar uma: o passo intermediário mantém a leitura de
+     comparação (dois KPIs lado a lado ainda se comparam; empilhados, não).
+
+     TRÊS colunas NÃO ganham esse passo: com três itens, duas colunas deixam um órfão sozinho na
+     segunda linha — e um card isolado lê como "este é diferente", que é exatamente o que um
+     resumo comparativo não pode sugerir. Três vira um de uma vez, mais abaixo. */
+  .grade-4 { grid-template-columns: repeat(2, 1fr); }
+  .grade-2.blocos { grid-template-columns: 1fr; }
+
+  /* Sobraram 2 colunas: `span 3` não cabe e vira linha inteira. `span 2` já é a linha inteira. */
+  .grade-4 > .span-3 { grid-column: 1 / -1; }
+  .grade-2.blocos > .span-2 { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) {
+  .grade-3 { grid-template-columns: 1fr; }
+  .grade-3 > .span-2, .grade-3 > .span-3, .grade-3 > .span-tudo { grid-column: 1 / -1; }
+}
+@media (max-width: 620px) {
+  .grade-2, .grade-4 { grid-template-columns: 1fr; }
+
+  /* Uma coluna só: qualquer span é a linha inteira. Sem isto o item criaria colunas implícitas
+     e a linha dele ficaria mais larga que as vizinhas. */
+  .grade-2 > .span-2, .grade-2 > .span-tudo,
+  .grade-4 > .span-2, .grade-4 > .span-3, .grade-4 > .span-tudo { grid-column: 1 / -1; }
+}
+
+/* NÃO viraram grade, e o motivo importa:
+     • `.grade` da conexão — `auto-fit minmax(320px, 1fr)`: o número de colunas é decidido pelo
+       espaço, não declarado. Não há "N" para nomear.
+     • `.campos` do detalhe do contato — `120px 1fr`: rótulo e valor, colunas ASSIMÉTRICAS.
+   Nenhuma das duas é "N colunas iguais", que é a única coisa que `.grade-N` sabe fazer.
+   (Eram três: `.faixa-linha` do funil saiu no FUN-1, quando o painel deixou de desenhar faixas.) */
+
+/* ---- AÇÕES: um nome fazia quatro trabalhos ----
+   `.acoes` era célula de tabela em /contatos, linha de botões em /etapas, rodapé de formulário em
+   /configuracoes e uma `<ul>` no /meu-dia. Fundir os quatro daria uma regra que não serve a
+   nenhum; o que a duplicação escondia era que faltavam três nomes. */
+.linha-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rodape-acoes { margin-top: 16px; }
+.celula-acoes { white-space: nowrap; }
+
+/* A lista de ações do Meu Dia. `list-style` e os zeros NÃO são decoração: sem eles o `<ul>` volta
+   ao padrão do navegador — `padding-inline-start: 40px` e `margin-block: 1em` —, e o resultado é
+   um vão de 40px antes do horário e um espaço extra em cima e embaixo do cartão.
+   Foi exatamente isso que aconteceu quando esta regra ficou órfã na consolidação. */
+.lista-acoes { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+
+/* ---- avatar ---- */
+/* O tamanho é o único desvio legítimo entre telas: 34px na lista da caixa, 30px no feed do
+   dashboard. Vira MODIFICADOR, para a diferença ser escolhida e não herdada por acidente. */
+.avatar {
+  width: 32px; height: 32px; flex: 0 0 32px; border-radius: 50%;
+  background: var(--cor-primaria-suave); color: var(--cor-primaria);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600;
+}
+.avatar.grande { width: 34px; height: 34px; flex-basis: 34px; }
+.avatar.pequeno { width: 30px; height: 30px; flex-basis: 30px; font-size: 11px; }
+
+/* Nome + contato numa linha, com o avatar à esquerda. */
+.pessoa { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+
+/* ---- abas em pílula ---- */
+/* As três versões eram diferentes em padding, borda e transição. A do /formularios tinha borda e
+   fundo branco; as outras, nenhum dos dois. Uma só, com a borda — ela dá alvo de clique visível
+   antes do hover, que é o que faltava nas outras duas. */
+.abas { display: flex; gap: 6px; flex-wrap: wrap; }
+.aba {
+  padding: 5px 12px; border-radius: 999px;
+  border: 1px solid var(--cor-borda); background: var(--cor-superficie);
+  color: var(--cor-texto-suave); font: inherit; font-size: 12px;
+  cursor: pointer; white-space: nowrap;
+  transition: background .12s, color .12s, border-color .12s;
+}
+.aba:hover { border-color: var(--cor-primaria); color: var(--cor-primaria); }
+.aba.ativa { background: var(--cor-primaria); border-color: var(--cor-primaria); color: var(--cor-sobre-primaria); }
+
+/* A CONTAGEM DENTRO DA PILULA, e ela mora aqui e nao em `contatos.css` pelo mesmo motivo que
+   `.aba`: aba e primitiva do produto, e uma tela inventar a sua propria versao do numero e como
+   as tres `.aba` diferentes nasceram antes. Quem puser abas com contagem noutra tela herda esta.
+
+   `tabular-nums` para o numero nao dancar de largura ao paginar. */
+.aba .conta { margin-left: 6px; font-variant-numeric: tabular-nums; opacity: .7; }
+
+/* ============================================================================
+   MARCADOR — a linha de caixinha com titulo e explicacao embaixo
+
+   ⚠️ ERA COPIA DECLARADA. Ele nasceu em `integracoes.css` e a tela de importar fez a dela
+   (`.aviso-integracao`), com um comentario admitindo que era "o mesmo desenho do `.marcador` da
+   tela Integracoes". Duas copias e o inicio de tres: o painel de anuncios (INT-4) seria a
+   terceira, e a partir daqui toda tela com uma escolha explicada herda esta.
+
+   Estilo de componente ganha desta por especificidade (o Angular escopa com atributo), entao
+   promover nao muda nenhuma tela que tenha a propria versao.
+   ============================================================================ */
+.marcador {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 8px 10px; border-radius: 8px; cursor: pointer;
+  font-weight: 400; margin-bottom: 0;
+}
+.marcador:hover { background: var(--cor-fundo); }
+.marcador input { width: auto; flex: 0 0 auto; margin-top: 2px; }
+.marcador span { display: flex; flex-direction: column; gap: 2px; }
+.marcador small { font-size: 12px; line-height: 1.45; }
+
+/* ===================== O INTERRUPTOR (CFG-XX) =====================
+   Um botão com `role="switch"` e `aria-checked`, sem biblioteca. Nasceu no menu de triagem ("Ativo /
+   Inativo") e veio para cá quando a aba Atendimento trocou as caixas de marcar por ele. O texto ao
+   lado do trilho é opcional: na linha de uma chave, o rótulo é o da linha (`aria-labelledby`).
+   ================================================================== */
+.interruptor {
+  display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px; border: 0; background: none;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--cor-texto-suave); cursor: pointer;
+  border-radius: 8px; flex: none;
+}
+.interruptor[aria-checked="true"] { color: var(--cor-primaria); }
+.interruptor:disabled { cursor: default; opacity: .6; }
+.trilho {
+  position: relative; width: 36px; height: 20px; border-radius: 999px;
+  background: var(--cor-borda); transition: background .15s;
+}
+.bolinha {
+  position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--cor-superficie); box-shadow: 0 1px 2px rgba(0, 0, 0, .2); transition: transform .15s;
+}
+.interruptor[aria-checked="true"] .trilho { background: var(--cor-primaria); }
+.interruptor[aria-checked="true"] .bolinha { transform: translateX(16px); }
+.interruptor:focus-visible { outline: 2px solid var(--cor-primaria); outline-offset: 2px; }
+
+/* A linha de uma chave: o rótulo e a explicação à esquerda, o interruptor à direita (CFG-XX). O
+   campo que só existe com a chave ligada (`.dependente`) fica preso a ela por um fio à esquerda. */
+.linha-chave { display: flex; align-items: flex-start; gap: 14px; padding: 4px 0; }
+.linha-chave + .linha-chave { margin-top: 10px; }
+.linha-chave .texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.linha-chave small { font-size: 12.5px; line-height: 1.45; }
+.dependente { margin-top: 10px; padding-left: 14px; border-left: 2px solid var(--cor-borda); display: flex; flex-direction: column; gap: 4px; }
+.dependente label { margin: 0; }
+.aviso-chave { display: block; margin-top: 8px; color: var(--cor-aviso); }
+
+/* ===================== A BARRA "ALTERAÇÕES NÃO SALVAS" (CFG-XX) =====================
+   Só existe enquanto há alteração. Fica no FLUXO, no fim da página, e presa ao pé da tela enquanto
+   se rola (`sticky`) — é exceção declarada em `paginas.celular.spec.ts`. */
+.barra-salvar {
+  position: sticky; bottom: 12px; z-index: 5;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin-top: 6px; padding: 10px 12px 10px 16px; border-radius: 12px;
+  background: var(--cor-superficie); border: 1px solid var(--cor-borda);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--cor-sombra) 20%, transparent);
+}
+.ponto-alterado { width: 8px; height: 8px; border-radius: 50%; background: var(--cor-aviso); flex: none; }
+
+/* A escolha que MERECE moldura: privacidade, consentimento, aviso a terceiro. */
+.marcador.destaque {
+  border: 1px solid var(--cor-borda); background: var(--cor-superficie); margin-top: 12px;
+}
+.aba:hover .conta { color: var(--cor-primaria); }
+.aba.ativa .conta,
+.aba.ativa:hover .conta { color: var(--cor-sobre-primaria); opacity: .85; }
+/* ===================== ABAS QUE ROLAM (MOB-5) =====================
+   Numa lista estreita — a caixa de entrada, o indicador de etapas do funil — as abas rolam em vez
+   de quebrar linha. Medido em 390px na caixa: as cinco somam 540px de conteúdo em 390 de largura,
+   ou seja 150px fora da tela.
+
+   ===== O QUE ESTAVA ERRADO, MEDIDO =====
+   `overflow-x: auto` sozinho tinha dois efeitos que ninguém pediu:
+
+   1. `overflow-y` DEIXA DE SER `visible`. É regra do CSS: com um eixo em `auto`, o outro sai de
+      `visible` e vira `auto` também. A faixa virava container de rolagem nos DOIS eixos, e
+      qualquer crescimento vertical — anel de foco, uma pílula mais alta — passaria a ser cortado
+      ou a criar uma segunda barra.
+
+   2. A barra de rolagem HORIZONTAL comia 15px de altura por dentro. Com `padding-bottom: 0` na
+      caixa, ela encostava na base das pílulas: a faixa media 68px de caixa para 53px de conteúdo,
+      e o que sobrava era um risco cinza entre as abas e o campo de busca.
+
+   ===== E O QUE FALTAVA =====
+   Item cortado sem indicação parece defeito; com indicação é convite a rolar. As sombras nas
+   bordas aparecem SOZINHAS quando há conteúdo fora e somem quando não há — `background-attachment`
+   faz isso sem uma linha de JavaScript:
+
+     • as duas primeiras camadas (`local`) rolam JUNTO com o conteúdo e são da cor do fundo;
+     • as duas últimas (`scroll`) ficam PARADAS na borda.
+
+   Encostado no início, a camada opaca cobre a sombra da esquerda; rolando, ela sai e a sombra
+   aparece. É o mesmo mecanismo dos dois lados.
+
+   `--fundo-abas` existe porque a faixa vive sobre superfícies diferentes: branco na caixa, creme
+   no funil. A cor precisa ser a do fundo, senão a camada opaca vira uma mancha.
+   ================================================================== */
+.abas.rolam {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  /* EXPLÍCITO: sem isto ele vira `auto` por arrasto da regra do CSS, e a faixa passa a cortar
+     na vertical. Aqui não há o que rolar para cima ou para baixo. */
+  overflow-y: hidden;
+
+  --fundo-abas: var(--cor-superficie);
+  background:
+    linear-gradient(to right, var(--fundo-abas) 40%, transparent) left center / 28px 100% no-repeat local,
+    linear-gradient(to left, var(--fundo-abas) 40%, transparent) right center / 28px 100% no-repeat local,
+    linear-gradient(to right, color-mix(in srgb, var(--cor-sombra) 13%, transparent), transparent) left center / 14px 100% no-repeat scroll,
+    linear-gradient(to left, color-mix(in srgb, var(--cor-sombra) 13%, transparent), transparent) right center / 14px 100% no-repeat scroll;
+}
+/* ===================== A BARRA SÓ SOME NO DEDO =====================
+   No celular ela cobrava 15px de altura por dentro da faixa — 15px que saem direto da lista de
+   conversas — e não servia de nada: em toque a rolagem se faz arrastando, e a barra do sistema é
+   fina e transitória. Quem indica que há mais são as sombras.
+
+   ⚠️ NO MOUSE ELA FICA. Ali a barra é a única alça: sem ela, quem não tem roda horizontal nem
+   trackpad de dois dedos fica sem como chegar nas abas escondidas. `pointer: coarse` separa os
+   dois casos sem olhar largura.
+
+   ⚠️ ESTE PARÁGRAFO CITAVA A CAIXA DE ENTRADA, E ELA SAIU DAQUI (issue #5). Dizia que a caixa
+   tinha a mesma faixa no desktop — 340px de coluna para 540 de abas — e que esconder a barra lá
+   seria trocar um defeito por outro. A conclusão certa era outra: o defeito era a rolagem, não a
+   barra. "Os filtros estão escondidos com scroll / precisa ficar visível". A caixa passou a usar
+   `.abas` puro, que quebra linha; quem sobrou aqui é o indicador de etapas do funil, onde a faixa
+   é um MAPA do quadro e quebrar linha desfaria a leitura da esquerda para a direita. */
+@media (pointer: coarse) {
+  .abas.rolam { scrollbar-width: none; }
+  .abas.rolam::-webkit-scrollbar { display: none; }
+}
+
+/* ---------------------------------------------------------------- cartao */
+.cartao {
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+}
+.cartao-corpo { padding: 18px 20px; }
+.cartao-topo {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--cor-borda);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+
+/* ---------------------------------------------------------------- botoes */
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 15px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--cor-primaria);
+  color: var(--cor-sobre-primaria);
+  font: inherit; font-weight: 500;
+  cursor: pointer;
+  transition: background .12s, border-color .12s;
+}
+.btn:hover:not(:disabled) { background: var(--cor-primaria-hover); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.btn-neutro { background: var(--cor-superficie); color: var(--cor-primaria); border-color: var(--cor-borda); }
+.btn-neutro:hover:not(:disabled) { background: var(--cor-fundo); border-color: var(--cor-primaria); }
+
+.btn-perigo { background: var(--cor-superficie); color: var(--cor-erro); border-color: var(--cor-borda); }
+.btn-perigo:hover:not(:disabled) { background: var(--cor-erro-fundo); border-color: var(--cor-erro); }
+
+.btn-pequeno { padding: 5px 10px; font-size: 13px; }
+
+/* "Carregar mais / anteriores" — botão sutil, largura total. */
+.carregar-mais {
+  display: block; width: 100%; margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--cor-borda); border-radius: 8px;
+  background: var(--cor-superficie); color: var(--cor-texto-suave);
+  font: inherit; font-size: 13px; cursor: pointer;
+  transition: background .12s, border-color .12s, color .12s;
+}
+.carregar-mais:hover:not(:disabled) { background: var(--cor-fundo); border-color: var(--cor-primaria); color: var(--cor-primaria); }
+.carregar-mais:disabled { opacity: .6; cursor: default; }
+
+.link-editar {
+  background: none; border: none; padding: 0 4px;
+  color: var(--cor-primaria-hover); font: inherit; font-size: 12px; cursor: pointer;
+}
+.link-editar:hover { color: var(--cor-primaria); text-decoration: underline; }
+
+/* ---------------------------------------------------------------- form */
+label { display: block; font-size: 13px; font-weight: 500; color: var(--cor-texto-suave); margin-bottom: 5px; }
+input, select, textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 8px;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--cor-primaria);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor-primaria) 8%, transparent);
+}
+textarea { resize: vertical; min-height: 90px; font-family: inherit; }
+.campo { margin-bottom: 14px; }
+.dica { font-size: 12px; color: var(--cor-texto-suave); margin-top: 5px; }
+
+/* ---------------------------------------------------------------- tabela */
+.tabela { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tabela th {
+  text-align: left;
+  padding: 11px 20px;
+  font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--cor-texto-suave);
+  border-bottom: 1px solid var(--cor-borda);
+  white-space: nowrap;
+}
+.tabela td { padding: 13px 20px; border-bottom: 1px solid var(--cor-borda); }
+.tabela tbody tr:last-child td { border-bottom: none; }
+.tabela tbody tr:hover { background: var(--cor-fundo); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.center { text-align: center; font-variant-numeric: tabular-nums; }
+/* Dentro de .tabela, o seletor ".tabela th" (classe + elemento) tem especificidade MAIOR que a
+   classe sozinha e venceria o .num/.center nos CABEÇALHOS. Reforçamos aqui p/ as classes valerem
+   também no <th> (senão o text-align:left do .tabela th empurra tudo pra esquerda). */
+.tabela th.num { text-align: right; }
+.tabela th.center { text-align: center; }
+
+/* ===================== A ALTURA É DO CONTAINER, NÃO DAS LINHAS =====================
+   O rodapé de paginação não pode pular entre uma página cheia e a última incompleta — quem está
+   clicando em "próxima" repetidamente erra o clique quando o botão sobe.
+
+   A primeira versão resolvia preenchendo a última página com linhas VAZIAS até 20. Funcionava e
+   estava errado: dez faixas em branco com borda são indistinguíveis de dez registros que não
+   carregaram. O usuário não tem como saber que aquilo não é dado.
+
+   Agora quem reserva a altura é o container. A tabela renderiza SÓ o que existe; o espaço que
+   sobra abaixo da última linha é do container — sem borda, sem listra, sem parecer registro.
+   =================================================================================== */
+.tabela-area { min-height: var(--altura-tabela, 0); }
+
+/* Tabela larga no CELULAR: a rolagem horizontal é do container, nunca da página. Sem isto a
+   tabela empurra o body e a tela inteira anda de lado. */
+.tabela-rolagem { width: 100%; overflow-x: auto; }
+.tabela-rolagem > .tabela { min-width: 640px; }
+
+/* ---------------------------------------------------------------- selo */
+/* ===================== O CHIP DE ETIQUETA =====================
+   Nasceu dentro de `/etiquetas` e subiu para cá quando passou a aparecer em quatro telas: a
+   lista da caixa, o detalhe do contato, o card do funil e o seletor.
+
+   ⚠️ NÃO É O `.selo`. O selo é do PRODUTO — a etapa do funil, "venda", "Via {campanha}" — e usa a
+   paleta fixa. O chip carrega uma cor que o CLIENTE escolheu, e é por isso que ele não declara
+   `background` nem `color`: os dois vêm por `[style]`, e a cor do texto sai de `nucleo/cor.ts`,
+   calculada por luminância para o rótulo não sumir num fundo claro.
+
+   ⚠️ DUAS ESCALAS, e a menor não é opcional. A `.linha3` da caixa roda a 11px com selos de 10px,
+   e o card do funil idem; 13px ali estoura a linha e empurra o resto do card.
+   ============================================================== */
+.chip {
+  display: inline-block; padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px; font-weight: 600;
+  border: 1px solid rgba(0, 0, 0, .12);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chip-pequeno { padding: 1px 8px; font-size: 10.5px; font-weight: 600; }
+
+/* ===================== A ETIQUETA QUE VEM DO OUTRO LADO (BUG-XX) =====================
+   Na caixa, a da NEGOCIAÇÃO; no card, a da PESSOA. A mesma cor da
+   etiqueta, clara, com a borda na cor: o que é deste lugar fica cheio, o que vem do outro, claro.
+   `--cor` vem da etiqueta, posta pela tela (`[style.--cor]`). */
+.chip-clara {
+  background: color-mix(in srgb, var(--cor) 16%, var(--cor-superficie));
+  border-color: color-mix(in srgb, var(--cor) 55%, var(--cor-superficie));
+  color: color-mix(in srgb, var(--cor) 70%, var(--cor-texto));
+}
+.chips-separador { width: 1px; height: 14px; background: var(--cor-borda); align-self: center; flex: none; margin: 0 2px; }
+.icone-pessoa { width: 12px; height: 12px; color: var(--cor-texto-suave); align-self: center; flex: none; }
+
+/* A faixa de chips de uma linha só: o card do funil e a linha da caixa não podem crescer sem
+   limite porque alguém marcou oito etiquetas. O que não couber fica cortado — a tela de contato
+   é onde se vê a lista inteira. */
+.chips-linha {
+  display: flex; gap: 4px; overflow: hidden; white-space: nowrap;
+}
+
+.selo {
+  display: inline-block; padding: 3px 9px;
+  border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: var(--cor-fundo); color: var(--cor-texto-suave); border: 1px solid var(--cor-borda);
+  white-space: nowrap;
+}
+/* ⚠️ TRACEJADO E PARA AUSENCIA, nao para mais um estado. "Sem funil" e "sem negocio" nao sao
+   etapas ao lado de "Novo Lead" e "Proposta" — sao a falta de uma, e tracejado e como se desenha
+   lacuna. Sem `background` nem `color` proprios: a diferenca fica so na borda.
+
+   ⚠️ NASCEU EM `caixa.css` COMO `.selo-neutro` E SUBIU PARA CA. Dois nomes para a mesma ideia em
+   dois arquivos e exatamente como `.chip` acabou duplicado — e como o `RESPONDEM_ARRAY` acabou em
+   quatro copias, duas erradas. */
+.selo-tracejado { border-style: dashed; }
+.selo-ok      { background: var(--cor-sucesso-fundo); color: var(--cor-sucesso); border-color: var(--cor-sucesso-borda); }
+.selo-atencao { background: var(--cor-aviso-fundo); color: var(--cor-aviso); border-color: var(--cor-aviso-borda); }
+.selo-perigo  { background: var(--cor-erro-fundo); color: var(--cor-erro); border-color: var(--cor-erro-borda); }
+/* CAM-XX · o que está ANDANDO sem nada de errado ("Enviando", "Entregue"): nem o verde de concluído,
+   nem o âmbar de atenção. Aqui, e não na tela, porque o tom vem do servidor e cai em três telas. O
+   `neutro` não tem classe: é o `.selo` puro. */
+.selo-info    {
+  background: color-mix(in srgb, var(--cor-info) 10%, var(--cor-superficie)); color: var(--cor-info);
+  border-color: color-mix(in srgb, var(--cor-info) 30%, var(--cor-superficie));
+}
+
+/* ===================== O PLANO NA TELA (DES-XX · PR3) =====================
+   Moram aqui, e não no `shell.css`, porque aquele arquivo está no teto de 8 kB do orçamento por
+   componente. Os dois são do shell.
+
+   A cota perto do fim usa a MESMA faixa `.banner-aviso` do shell; a esgotada ganha o vermelho claro
+   (o fundo de erro, e não o vermelho cheio da queda do número: nada parou de funcionar ainda). */
+.aviso-cota a { color: inherit; font-weight: 600; margin-left: 6px; }
+.aviso-cota.esgotada {
+  background: var(--cor-erro-fundo); color: var(--cor-erro); border-bottom-color: var(--cor-erro-borda);
+}
+
+/* O selo do plano no item da lateral ("Plus"): o recurso existe, noutro plano. À direita, como o
+   `.badge`, e sem a cor de aviso — não é pendência, é informação. Fora da lateral (o "Mais"), o selo
+   é o `.selo .selo-info` comum. */
+.lateral .selo-plano {
+  margin-left: auto; padding: 0 7px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--cor-sobre-lateral) 45%, transparent);
+  color: color-mix(in srgb, var(--cor-sobre-lateral) 85%, transparent);
+  font-size: 10.5px; font-weight: 600; line-height: 17px;
+}
+
+/* ---------------------------------------------------------------- semáforo */
+/* Ponto de urgência na lista da caixa. A COR é decidida no CLIENTE a partir do
+   timestamp (ver nucleo/semaforo.ts): ela envelhece sozinha entre requisições. */
+.urgencia { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
+.urgencia-baixa { background: var(--semaforo-verde); }
+.urgencia-media { background: var(--semaforo-amarelo); }
+.urgencia-alta  { background: var(--semaforo-vermelho); }
+/* Fora do expediente o semáforo não acende: cinza neutro, sem chamar atenção. */
+.urgencia-fora  { background: var(--cor-borda); }
+
+/* ---------------------------------------------------------------- estados */
+.vazio { padding: 44px 20px; text-align: center; color: var(--cor-texto-suave); }
+.erro {
+  padding: 10px 13px; border-radius: 8px; font-size: 14px;
+  background: var(--cor-erro-fundo); color: var(--cor-erro); border: 1px solid var(--cor-erro-borda);
+}
+
+/* ===================== ERRO DE CAMPO, QUE NÃO É A MESMA COISA QUE `.erro` =====================
+   `.erro` é caixa de alerta de BLOCO: ela fala da tela ou do formulário inteiro ("não foi possível
+   carregar"), e por isso tem fundo, borda e respiro. Até o DES-XX era o único formato que existia,
+   e o efeito era que "já existe uma etiqueta chamada VIP" aparecia numa faixa no rodapé do cartão,
+   longe do campo onde VIP tinha sido digitado.
+
+   Este é o outro caso: a mensagem fala de UM campo, e mora colada nele. Sem fundo e sem borda de
+   propósito — uma caixa embaixo de cada input empurraria o formulário para baixo a cada tecla e
+   pesaria mais que o próprio campo. A cor já é o sinal.
+
+   Vive no global, e não em `etiquetas.css`, para o segundo formulário que precisar disso nascer
+   igual em vez de inventar o seu. É exatamente o tipo de divergência que o `design-system.spec.ts`
+   passa o tempo todo perseguindo.
+   ============================================================================================ */
+.campo-erro { display: block; font-size: 12px; color: var(--cor-erro); }
+.campo-erro:empty { display: none; }
+
+.carregando { padding: 32px; text-align: center; color: var(--cor-texto-suave); }
+
+/* skeleton (shimmer) — placeholder de carregamento por bloco */
+.skel {
+  background: linear-gradient(90deg, var(--cor-borda) 25%, var(--cor-primaria-suave) 50%, var(--cor-borda) 75%);
+  background-size: 200% 100%; border-radius: var(--raio); animation: skel 1.3s ease-in-out infinite;
+}
+@keyframes skel { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+/* ---------------------------------------------------------------- modal */
+/* ===================== O MODAL PRECISA CABER NA JANELA (MOB-2) =====================
+   O overlay centralizava com `align-items: center` e o modal não tinha teto de altura nem rolagem
+   própria. Modal mais alto que a janela perdia o TOPO e o rodapé, e não havia como chegar neles —
+   não é que ficasse feio: o botão de confirmar deixava de existir para o usuário.
+
+   No celular esse é o caso COMUM, não o extremo: com o teclado virtual aberto a área útil cai
+   para ~350px de altura, e o cadastro de contato tem seis campos.
+
+   ⚠️ A CORREÇÃO JÁ ESTAVA ESCRITA NESTE ARQUIVO, no `.tela-centro`, e os modais não a receberam.
+   É a mesma: centralizar por `margin: auto` no FILHO, e não por `align-items` no pai. A diferença
+   aparece exatamente quando falta espaço — com `align-items: center` o topo sai para cima da área
+   visível e fica inalcançável, porque não há como rolar para trás do início; com `margin: auto` o
+   navegador simplesmente para de centralizar.
+
+   `100dvh` e não `100vh`: no celular o `vh` mede a janela com a barra do navegador escondida, e o
+   rodapé do modal — onde ficam Cancelar e Confirmar — é o que sairia da tela.
+   =================================================================================== */
+.overlay {
+  position: fixed; inset: 0; z-index: 50; background: color-mix(in srgb, var(--cor-sombra) 35%, transparent);
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 20px; overflow-y: auto;
+}
+.modal {
+  width: 100%; max-width: 460px; background: var(--cor-superficie); border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .3); overflow: hidden;
+  margin-block: auto;
+  max-height: calc(100dvh - 40px);          /* 40px = o padding do overlay, dos dois lados */
+  display: flex; flex-direction: column;
+}
+/* Quem rola é o CORPO, não o modal: cabeçalho e rodapé de ação ficam parados, que é o que faz o
+   botão de confirmar continuar alcançável numa lista longa. `min-height: 0` é obrigatório — sem
+   ele um filho flex não encolhe abaixo do próprio conteúdo e a rolagem interna não acontece. */
+.modal-corpo { padding: 18px 20px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+
+.linha { display: flex; align-items: center; gap: 10px; }
+.espaco { flex: 1; }
+.fraco { color: var(--cor-texto-suave); }
+.mono { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    transition-duration: .001ms !important;
+  }
+}
+
+/* ============================================================================
+   CELULAR — O CAMPO NÃO PODE DAR ZOOM, E O ALVO NÃO PODE SER PEQUENO (MOB-2)
+
+   Duas correções de design system que valem para as 21 telas de uma vez.
+   ============================================================================ */
+
+/* ===================== 16px NO CAMPO, OU O iPHONE DÁ ZOOM =====================
+   O corpo do painel é 15px e os campos herdam (`font: inherit`). O Safari do iPhone aplica ZOOM
+   AUTOMÁTICO em qualquer campo com fonte menor que 16px, e depois do zoom a página fica
+   deslocada: quem digita precisa dar pinça para voltar a enxergar o botão de salvar. Acontece em
+   toda tela com campo — entrar, buscar, cadastrar contato, responder mensagem.
+
+   É um limiar do sistema operacional, não uma preferência: 15px dá zoom, 16px não.
+
+   ⚠️ SÓ ABAIXO DO PONTO DE QUEBRA. No desktop os 15px são a medida que o design system calibrou e
+   não causam problema nenhum — subir lá dentro mexeria no alinhamento de barras de filtro e do
+   compositor da thread para resolver um problema que não existe naquela largura.
+
+   `.busca` e `.aba` entram por nome porque declaram tamanho PRÓPRIO, menor que o herdado.
+   ============================================================================== */
+@media (max-width: 860px) {
+  input, select, textarea { font-size: 16px; }
+  .busca { font-size: 16px; }
+  .aba { font-size: 14px; }
+}
+
+/* ===================== ALVO DE TOQUE: 44px DE VERDADE =====================
+   A recomendação de plataforma é ~44px de lado. Medidos, os controles do produto iam de 18px
+   (`.link-editar`) a 42px (`.btn`).
+
+   ===== A PRIMEIRA TENTATIVA FOI PSEUDO-ELEMENTO, E ELA NÃO FECHA =====
+   A ideia era esticar a área de toque sem engordar o visual: `::after` absoluto com recuo
+   negativo. Funciona isolado e falha em conjunto, e o teste mostrou por quê — a área ampliada de
+   um controle passa POR CIMA da do vizinho, e quem vem depois no DOM leva o toque. Em `/contatos`
+   o "Limpar" ficava com 37px porque a pílula de filtro 12px abaixo comia o resto.
+
+   Não é detalhe de implementação: dois alvos de 44px precisam de 44px de espaço CADA. Empilhados
+   a 12px de distância, não existe truque que dê 44 aos dois — um deles está mentindo.
+
+   ===== ENTÃO O ALVO CRESCE DE VERDADE =====
+   `min-height: 44px` com o conteúdo centralizado: o TEXTO não muda de tamanho nem de posição, o
+   que cresce é a caixa clicável. A linha fica mais alta no dedo e idêntica no mouse — que é a
+   troca certa, e a mesma que o `pointer: coarse` do menu lateral já fazia desde o DES-3.
+
+   `inline-flex` no `.link-editar` porque ele nasce `inline`: sem caixa própria, `min-height` não
+   tem efeito nenhum.
+   ========================================================================== */
+@media (pointer: coarse) {
+  .aba, .btn, .btn-pequeno {
+    min-height: 44px;
+  }
+
+  .link-editar {
+    display: inline-flex; align-items: center;
+    min-height: 44px; padding-inline: 6px;
+  }
+}
+
+/* ===================== A BARRA SAI ENQUANTO SE ESCREVE (MOB-3) =====================
+   Com o compositor da thread em foco, o teclado virtual sobe e a barra de navegação passa a
+   atrapalhar por dois motivos:
+
+     • ela come 58px de uma tela que já perdeu metade da altura para o teclado, e o que sobra é a
+       conversa — que é o que a pessoa está lendo enquanto responde;
+     • no Safari do iPhone o viewport de LAYOUT não encolhe quando o teclado abre (só o visual),
+       então a barra fica atrás do teclado: continua ocupando altura e não dá para tocar nela.
+
+   E navegar não é o que se faz digitando. Some enquanto o campo tem foco, volta ao sair dele.
+
+   ⚠️ MORA NO GLOBAL, e não no `shell.css`, de propósito: o `.responder` é de OUTRO componente
+   (`nucleo/thread`), e o CSS de componente do Angular é encapsulado — a regra não alcançaria de
+   lá. Aqui não há encapsulamento, e o seletor atravessa.
+
+   `:has()` em vez de um sinal de foco no componente: é estado puramente visual, e levá-lo da
+   thread até o shell exigiria um serviço para dizer o que o CSS já enxerga sozinho.
+   ================================================================================== */
+@media (max-width: 860px) {
+  .app:has(.responder textarea:focus) .barra-inferior { display: none; }
+}
