@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API } from '../api-base';
-import { CobrancaPlano, PlanoDaClinica, CancelamentoPlano, Periodicidade, OpcaoUpgrade } from '../modelos';
+import { CobrancaPlano, PlanoDaClinica, CancelamentoPlano, Periodicidade, OpcaoUpgrade, OpcaoDowngrade } from '../modelos';
 
 /** O plano da clínica (só o dono). O valor de qualquer cobrança vem do servidor: daqui nunca sai preço. */
 @Injectable({ providedIn: 'root' })
@@ -20,10 +20,16 @@ export class PlanoServico {
   cancelar(): Observable<CancelamentoPlano> { return this.http.post<CancelamentoPlano>(`${API}/plano/cancelamento`, null); }
   /** Anual: não renovar ao fim do ano em curso (o ano pago continua valendo). */
   cancelarRenovacao(): Observable<PlanoDaClinica> { return this.http.delete<PlanoDaClinica>(`${API}/plano/renovacao`); }
-  /** Anual → mensal, a partir do dia seguinte ao fim do ano em curso. */
-  passarParaMensal(): Observable<PlanoDaClinica> { return this.http.put<PlanoDaClinica>(`${API}/plano/periodicidade`, { periodicidade: 'mensal' }); }
+  /** Troca a forma de pagamento: anual → mensal no fim do ano; mensal → anual no próximo vencimento. */
+  trocarPeriodicidade(periodicidade: Periodicidade): Observable<PlanoDaClinica> {
+    return this.http.put<PlanoDaClinica>(`${API}/plano/periodicidade`, { periodicidade });
+  }
+  passarParaMensal(): Observable<PlanoDaClinica> { return this.trocarPeriodicidade('mensal'); }
+  downgrades(): Observable<OpcaoDowngrade[]> { return this.http.get<OpcaoDowngrade[]>(`${API}/plano/downgrades`); }
+  /** Desfaz o plano menor agendado. */
+  desfazerTroca(): Observable<PlanoDaClinica> { return this.http.delete<PlanoDaClinica>(`${API}/plano/troca`); }
   upgrades(): Observable<OpcaoUpgrade[]> { return this.http.get<OpcaoUpgrade[]>(`${API}/plano/upgrades`); }
-  /** Upgrade: vale na hora; a diferença dos meses que faltam vem numa cobrança à parte. */
+  /** Plano maior: vale na hora, com a diferença dos meses que faltam numa cobrança à parte. Plano menor: fica agendado para o fim do período pago. */
   trocarPlano(planoId: number): Observable<PlanoDaClinica> { return this.http.put<PlanoDaClinica>(`${API}/plano/troca`, { planoId }); }
 }
 

@@ -76,6 +76,61 @@
             }
           </div>
         }
+        @if (p.periodicidade === 'mensal' && p.proximaPeriodicidade && p.trocaDePeriodicidadeEm) {
+          <div class="anual">
+            <p>A partir de <strong>{{ dia(p.trocaDePeriodicidadeEm) }}</strong> a clínica passa para o {{ nomePeriodicidade(p.proximaPeriodicidade) }}:
+              <strong>{{ valor(p.proximoValorCentavos ?? null) }}</strong> {{ porForma(p.proximaPeriodicidade) }}.</p>
+          </div>
+        } @else if (p.periodicidade === 'mensal' && p.valorParcelaAnualCentavos !== null) {
+          <div class="anual">
+            @if (paraAnual(); as forma) {
+              <div class="aviso-plano">
+                <div class="periodos" role="radiogroup" aria-label="Forma do anual">
+                  <label class="em-linha"><input type="radio" name="paraAnual" value="anual_12x" [checked]="forma === 'anual_12x'" (change)="paraAnual.set('anual_12x')" />
+                    Anual em 12x de {{ valor(p.valorParcelaAnualCentavos) }}</label>
+                  <label class="em-linha"><input type="radio" name="paraAnual" value="anual_a_vista" [checked]="forma === 'anual_a_vista'" (change)="paraAnual.set('anual_a_vista')" />
+                    Anual à vista: {{ valor(p.valorAnualAVistaCentavos) }}</label>
+                </div>
+                <p>Começa no próximo vencimento, depois de {{ dia(p.resumo.venceEm) }}. O mês já pago segue até o fim; não há cobrança proporcional.</p>
+                <button type="button" class="btn" [disabled]="ocupado()" (click)="passarParaAnual()">Confirmar</button>
+                <button type="button" class="btn btn-neutro" (click)="paraAnual.set(null)">Voltar</button>
+              </div>
+            } @else {
+              <button type="button" class="btn btn-neutro btn-pequeno" (click)="paraAnual.set('anual_12x')">Passar para o anual</button>
+            }
+          </div>
+        }
+        @if (p.planoAgendado && p.planoAgendadoEm) {
+          <div class="anual">
+            <p>Plano <strong>{{ p.planoAgendado }}</strong> agendado para <strong>{{ dia(p.planoAgendadoEm) }}</strong>@if (p.planoAgendadoValorCentavos) {: {{ valor(p.planoAgendadoValorCentavos) }} {{ porForma(p.proximaPeriodicidade ?? p.periodicidade) }}}. Até lá nada muda.</p>
+            <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="ocupado()" (click)="desfazerDowngrade()">Desfazer a troca</button>
+          </div>
+        } @else if (!p.renovacaoCancelada) {
+          @if (downgrades(); as menores) {
+            <div class="upgrades">
+              @if (!menores.length) { <p class="fraco">Não há plano menor disponível.</p> }
+              @for (o of menores; track o.id) {
+                <div class="opcao" [class.escolhida]="menorEscolhido()?.id === o.id">
+                  <p><strong>{{ o.nome }}</strong> · {{ valor(o.valorCentavos) }} {{ porForma(o.forma) }}
+                    <span class="fraco"> · até {{ o.limiteConexoes }} número(s){{ o.whatsappOficial ? ', WhatsApp oficial' : '' }}{{ o.limiteProfissionais !== null ? ', até ' + o.limiteProfissionais + ' profissionais' : '' }}</span></p>
+                  @if (!o.cabe) {
+                    <p class="fraco">{{ o.motivo }}</p>
+                  } @else if (menorEscolhido()?.id === o.id) {
+                    <div class="aviso-plano">
+                      <p>Vale a partir de <strong>{{ dia(o.valeEm) }}</strong>, no fim do período já pago: {{ valor(o.valorCentavos) }} {{ porForma(o.forma) }}. Até lá nada muda, sem cobrança nem devolução, e dá para desfazer.</p>
+                      <button type="button" class="btn" [disabled]="ocupado()" (click)="agendarDowngrade()">Agendar troca</button>
+                      <button type="button" class="btn btn-neutro" (click)="menorEscolhido.set(null)">Voltar</button>
+                    </div>
+                  } @else {
+                    <button type="button" class="btn btn-pequeno" (click)="menorEscolhido.set(o)">Agendar {{ o.nome }}</button>
+                  }
+                </div>
+              }
+            </div>
+          } @else {
+            <button type="button" class="btn btn-neutro btn-pequeno" (click)="verDowngrades()">Mudar para um plano menor</button>
+          }
+        }
         @if (upgrades(); as lista) {
           <div class="upgrades">
             @if (!lista.length) { <p class="fraco">Não há plano maior disponível agora.</p> }
@@ -94,7 +149,6 @@
                 }
               </div>
             }
-            <p class="fraco">Para um plano menor, a troca vale no fim do período pago: fale com o CareIn.</p>
           </div>
         } @else {
           <button type="button" class="btn btn-neutro btn-pequeno" (click)="verUpgrades()">Mudar para um plano maior</button>

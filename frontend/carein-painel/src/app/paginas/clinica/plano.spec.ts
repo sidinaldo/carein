@@ -172,4 +172,50 @@ describe('Plano da clínica', () => {
     await fixture.whenStable(); fixture.detectChanges();
     expect(el.textContent).toContain('Mudar para um plano maior');
   });
+  const mensalAssinado: PlanoDaClinica = { ...anualVista, periodicidade: 'mensal', cicloFim: null, valorContratadoCentavos: 24900,
+    resumo: { ...anualVista.resumo, venceEm: '2027-01-16' } };
+
+  it('mensal: passar para o anual mostra os dois valores e começa no próximo vencimento, sem proporcional', async () => {
+    const el = await abrir(mensalAssinado);
+    botao(el, 'Passar para o anual').click();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(el.textContent).toMatch(/Anual em 12x de R\$\s?212,00/);
+    expect(el.textContent).toMatch(/Anual à vista: R\$\s?2\.544,00/);
+    expect(el.textContent).toContain('não há cobrança proporcional');
+    (el.querySelector('input[name=paraAnual][value=anual_a_vista]') as HTMLInputElement).click();
+    await fixture.whenStable(); fixture.detectChanges();
+    botao(el, 'Confirmar').click();
+    const r = http.expectOne(r => r.method === 'PUT' && r.url === `${API}/plano/periodicidade`);
+    expect(r.request.body).toEqual({ periodicidade: 'anual_a_vista' });
+    r.flush({ ...mensalAssinado, proximaPeriodicidade: 'anual_a_vista', trocaDePeriodicidadeEm: '2027-01-17', proximoValorCentavos: 254400 });
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(el.textContent).toMatch(/A partir de 17\/01\/2027 a clínica passa para o anual à vista: R\$\s?2\.544,00 à vista, pelo ano/);
+  });
+
+  it('downgrade: mostra preço e data, recusa o que não cabe com o motivo e agenda só depois de confirmar', async () => {
+    const el = await abrir(mensalAssinado);
+    botao(el, 'Mudar para um plano menor').click();
+    http.expectOne(`${API}/plano/downgrades`).flush([
+      { id: 1, nome: 'Consultório', descricao: null, valorCentavos: 14900, forma: 'mensal', valeEm: '2027-01-17', cabe: true, motivo: null,
+        whatsappOficial: false, limiteConexoes: 1, limiteProfissionais: 2 },
+      { id: 3, nome: 'Mini', descricao: null, valorCentavos: 9900, forma: 'mensal', valeEm: '2027-01-17', cabe: false,
+        motivo: 'O plano Mini vai até 1 profissionais ativos; hoje são 2.', whatsappOficial: false, limiteConexoes: 1, limiteProfissionais: 1 }]);
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(el.textContent).toContain('hoje são 2');
+    expect(botao(el, 'Agendar Mini')).toBeUndefined();
+    botao(el, 'Agendar Consultório').click();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(el.textContent).toMatch(/Vale a partir de 17\/01\/2027.*R\$\s?149,00 por mês.*dá para desfazer/);
+    http.expectNone(`${API}/plano/troca`);
+    botao(el, 'Agendar troca').click();
+    const r = http.expectOne(r => r.method === 'PUT' && r.url === `${API}/plano/troca`);
+    expect(r.request.body).toEqual({ planoId: 1 });
+    r.flush({ ...mensalAssinado, planoAgendado: 'Consultório', planoAgendadoEm: '2027-01-17', planoAgendadoValorCentavos: 14900 });
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(el.textContent).toMatch(/Plano Consultório agendado para 17\/01\/2027: R\$\s?149,00 por mês/);
+    botao(el, 'Desfazer a troca').click();
+    http.expectOne(r => r.method === 'DELETE' && r.url === `${API}/plano/troca`).flush(mensalAssinado);
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(el.textContent).toContain('Mudar para um plano menor');
+  });
 });

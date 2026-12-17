@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { concat, last } from 'rxjs';
 import { PlanoServico, ESTADOS_PLANO, diaBr, reais } from '../../nucleo/servicos/plano.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
-import { CancelamentoPlano, CobrancaPlano, OpcaoUpgrade, Periodicidade, PlanoDaClinica } from '../../nucleo/modelos';
+import { CancelamentoPlano, CobrancaPlano, OpcaoDowngrade, OpcaoUpgrade, Periodicidade, PlanoDaClinica } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { dataBr } from '../lgpd/lgpd';
 
@@ -29,6 +29,10 @@ export class PlanoClinica implements OnInit {
   upgrades = signal<OpcaoUpgrade[] | null>(null);
   escolhido = signal<OpcaoUpgrade | null>(null);
   ocupado = signal(false);
+  downgrades = signal<OpcaoDowngrade[] | null>(null);
+  menorEscolhido = signal<OpcaoDowngrade | null>(null);
+  /** Mensal → anual: forma escolhida, esperando confirmação. */
+  paraAnual = signal<Periodicidade | null>(null);
 
   ngOnInit() { this.carregar(); }
   carregar() {
@@ -106,6 +110,46 @@ export class PlanoClinica implements OnInit {
       error: e => { this.ocupado.set(false); this.toast.erro(erroAo(e, 'trocar de plano')); }
     });
   }
+
+  verDowngrades() {
+    this.servico.downgrades().subscribe({
+      next: l => { this.downgrades.set(l); this.menorEscolhido.set(null); },
+      error: e => this.toast.erro(erroAo(e, 'listar os planos'))
+    });
+  }
+
+  agendarDowngrade() {
+    const o = this.menorEscolhido();
+    if (!o) return;
+    this.ocupado.set(true);
+    this.servico.trocarPlano(o.id).subscribe({
+      next: p => {
+        this.ocupado.set(false); this.menorEscolhido.set(null); this.downgrades.set(null); this.plano.set(p);
+        this.toast.sucesso(`Plano ${o.nome} agendado para ${this.dia(o.valeEm)}.`);
+      },
+      error: e => { this.ocupado.set(false); this.toast.erro(erroAo(e, 'agendar a troca de plano')); }
+    });
+  }
+
+  desfazerDowngrade() {
+    this.ocupado.set(true);
+    this.servico.desfazerTroca().subscribe({
+      next: p => { this.ocupado.set(false); this.plano.set(p); this.toast.sucesso('Troca de plano desfeita.'); },
+      error: e => { this.ocupado.set(false); this.toast.erro(erroAo(e, 'desfazer a troca de plano')); }
+    });
+  }
+
+  passarParaAnual() {
+    const forma = this.paraAnual();
+    if (!forma) return;
+    this.ocupado.set(true);
+    this.servico.trocarPeriodicidade(forma).subscribe({
+      next: p => { this.ocupado.set(false); this.paraAnual.set(null); this.plano.set(p); this.toast.sucesso('Anual agendado para o próximo vencimento.'); },
+      error: e => { this.ocupado.set(false); this.toast.erro(erroAo(e, 'passar para o anual')); }
+    });
+  }
+
+  porForma(f: Periodicidade) { return f === 'anual_12x' ? 'por parcela, em 12x' : f === 'anual_a_vista' ? 'à vista, pelo ano' : 'por mês'; }
 
   nomePeriodicidade(p: Periodicidade) { return p === 'anual_12x' ? 'anual em 12x' : p === 'anual_a_vista' ? 'anual à vista' : 'mensal'; }
 

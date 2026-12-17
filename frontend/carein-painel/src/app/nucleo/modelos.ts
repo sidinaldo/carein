@@ -514,6 +514,14 @@ export interface PlanoDaClinica {
   periodicidade: Periodicidade;
   /** Anual: último dia do ano em curso; se a renovação foi cancelada; dia em que passa ao mensal; crédito a abater. */
   planoId?: number; cicloFim?: string | null; renovacaoCancelada?: boolean; trocaParaMensalEm?: string | null; creditoCentavos?: number;
+  /** Troca de forma de pagamento agendada (a forma nova, quando começa e o valor) e downgrade agendado. */
+  proximaPeriodicidade?: Periodicidade | null; trocaDePeriodicidadeEm?: string | null; proximoValorCentavos?: number | null;
+  planoAgendado?: string | null; planoAgendadoEm?: string | null; planoAgendadoValorCentavos?: number | null;
+}
+/** Plano menor para agendar o downgrade: valor na forma de pagamento que valerá, a partir de `valeEm`. */
+export interface OpcaoDowngrade {
+  id: number; nome: string; descricao: string | null; valorCentavos: number; forma: Periodicidade; valeEm: string;
+  cabe: boolean; motivo: string | null; whatsappOficial: boolean; limiteConexoes: number; limiteProfissionais: number | null;
 }
 /** Plano maior para o upgrade: valor por mês (ou parcela) e a diferença cobrada agora pelos meses que faltam. */
 export interface OpcaoUpgrade {
