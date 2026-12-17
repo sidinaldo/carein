@@ -17,6 +17,7 @@ public sealed class OpcoesRateLimit
 
     public int GeralPorMinuto { get; set; } = 100;   // autenticadas, por usuário
     public int LoginPorMinuto { get; set; } = 5;     // POST /api/auth/login, por IP
+    public int ConvitePorMinuto { get; set; } = 10;  // api/convite (consultar + aceitar), por IP, balde próprio
     public int CadastroPorHora { get; set; } = 3;    // criação de clínica, por IP
     public int AdminPorHora { get; set; } = 20;      // rotas do operador (X-Chave-Admin) que não criam clínica, por IP
     public int WebhookPorMinuto { get; set; } = 300; // webhooks sem o segredo da Evolution (a Meta), por IP
@@ -36,6 +37,9 @@ public static class RateLimitingConfig
 {
     public const string PolLogin = "login";
     public const string PolCadastro = "cadastro";
+    /// <summary>O link do convite, num balde SEPARADO do login: a clínica atrás de um IP só não pode
+    /// ter o aceite barrado porque a equipe acabou de entrar (nem o contrário).</summary>
+    public const string PolConvite = "convite";
     public const string PolWebhook = "webhook";
     public const string PolAdmin = "admin";
 
@@ -59,6 +63,7 @@ public static class RateLimitingConfig
             o.AddPolicy(PolLogin, ctx => Janela($"login:{Ip(ctx)}", op.LoginPorMinuto, TimeSpan.FromMinutes(1)));
 
             // Criação de clínica: manual, uma por reunião. Se a chave vazar, o estrago é 3/h.
+            o.AddPolicy(PolConvite, ctx => Janela($"convite:{Ip(ctx)}", op.ConvitePorMinuto, TimeSpan.FromMinutes(1)));
             o.AddPolicy(PolCadastro, ctx => Fixa($"cadastro:{Ip(ctx)}", op.CadastroPorHora, TimeSpan.FromHours(1)));
 
             // Operador (X-Chave-Admin): balde próprio por IP, toda tentativa conta. Separado do cadastro

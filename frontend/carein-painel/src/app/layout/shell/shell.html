@@ -9,11 +9,17 @@
       @if (auth.atende()) {
         <li><a routerLink="/conversas" routerLinkActive="ativo">Conversas</a></li>
       }
-      @if (auth.ehDono()) {
+      @if (auth.pode('gerenciar_conexoes')) {
         <li><a routerLink="/conexoes" routerLinkActive="ativo">WhatsApp</a></li>
-        @if (conexoes.templatesVisiveis()) {
-          <li><a routerLink="/modelos" routerLinkActive="ativo">Templates</a></li>
-        }
+      }
+      @if (auth.pode('gerenciar_modelos') && conexoes.templatesVisiveis()) {
+        <li><a routerLink="/modelos" routerLinkActive="ativo">Templates</a></li>
+      }
+      @if (auth.pode('gerenciar_equipe')) {
+        <li><a routerLink="/equipe" routerLinkActive="ativo">Equipe</a></li>
+      }
+      @if (auth.pode('configurar_clinica')) {
+        <li><a routerLink="/clinica" routerLinkActive="ativo">Clínica</a></li>
       }
     </ul>
     <div class="rodape">

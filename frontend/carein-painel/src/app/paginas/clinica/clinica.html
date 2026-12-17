@@ -1,0 +1,58 @@
+<div class="pagina">
+  <div class="topo">
+    <h1>Clínica</h1>
+    <p class="sub fraco">Os dados da clínica e o fuso em que a agenda mostra os horários.</p>
+  </div>
+
+  @if (passos(); as p) {
+    @if (!p.concluido) {
+      <div class="cartao bloco">
+        <div class="cartao-topo"><strong>Primeiros passos</strong></div>
+        <div class="cartao-corpo">
+          <ul class="gestos">
+            @for (s of p.passos; track s.codigo) {
+              <li><span>{{ s.titulo }}</span><span class="selo" [class.selo-ok]="s.feito" [class.selo-atencao]="!s.feito">{{ s.feito ? 'Feito' : 'Falta' }}</span></li>
+            }
+          </ul>
+        </div>
+      </div>
+    }
+  }
+
+  @if (erro()) { <p class="erro">{{ erro() }}</p> }
+  @if (dados(); as d) {
+    <div class="cartao">
+      <form class="cartao-corpo formulario" (ngSubmit)="salvar()">
+        <div class="campo">
+          <label for="knome">Nome</label>
+          <input id="knome" name="nome" [ngModel]="d.nome" (ngModelChange)="campo('nome', $event)" maxlength="120" required />
+        </div>
+        <div class="campo">
+          <label for="kfuso">Fuso horário</label>
+          <select id="kfuso" name="fuso" [ngModel]="d.fusoHorario" (ngModelChange)="campo('fusoHorario', $event)">
+            @if (!fusos.includes(d.fusoHorario)) { <option [value]="d.fusoHorario">{{ d.fusoHorario }}</option> }
+            @for (f of fusos; track f) { <option [value]="f">{{ f }}</option> }
+          </select>
+          <div class="dica">Todo horário da agenda é mostrado neste fuso.</div>
+        </div>
+        <div class="campo">
+          <label for="ktel">Telefone</label>
+          <input id="ktel" name="telefone" [ngModel]="d.telefone" (ngModelChange)="campo('telefone', $event)" maxlength="30" />
+        </div>
+        <div class="campo">
+          <label for="kemail">E-mail de contato</label>
+          <input id="kemail" name="email" type="email" [ngModel]="d.emailContato" (ngModelChange)="campo('emailContato', $event)" maxlength="200" />
+        </div>
+        <div class="campo">
+          <label for="kend">Endereço</label>
+          <input id="kend" name="endereco" [ngModel]="d.endereco" (ngModelChange)="campo('endereco', $event)" maxlength="300" />
+        </div>
+        <div class="campo">
+          <label>Endereço do portal</label>
+          <p class="fraco">/agendar/{{ d.slug }} <small>(muda só pelo suporte do CareIn)</small></p>
+        </div>
+        <button type="submit" class="btn" [disabled]="salvando()">Salvar</button>
+      </form>
+    </div>
+  }
+</div>

@@ -1,0 +1,112 @@
+<div class="pagina">
+  <div class="topo linha-topo">
+    <div>
+      <h1>Equipe</h1>
+      <p class="sub fraco">Quem usa o CareIn na clínica. O papel define o que cada pessoa faz; ajustes por pessoa ficam em Permissões.</p>
+    </div>
+    @if (!convidando()) { <button type="button" class="btn" (click)="convidando.set(true)">Convidar pessoa</button> }
+  </div>
+
+  @if (link(); as l) {
+    <div class="cartao bloco aviso-link">
+      <div class="cartao-corpo">
+        <strong>Link do convite de {{ l.nome }}</strong>
+        <p class="fraco pequeno">Mande este link para a pessoa (WhatsApp, por exemplo). Ela escolhe a própria senha. Vale até {{ l.expiraEm | date:'dd/MM HH:mm' }} e só pode ser usado uma vez. Ele não aparece de novo: se perder, gere outro.</p>
+        <div class="linha-link">
+          <input readonly [value]="l.url" aria-label="Link do convite" (focus)="$any($event.target).select()" />
+          <button type="button" class="btn" (click)="copiar()">Copiar</button>
+          <button type="button" class="btn btn-neutro" (click)="link.set(null)">Fechar</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (convidando()) {
+    <div class="cartao bloco">
+      <form class="cartao-corpo formulario" (ngSubmit)="convidar()">
+        <div class="campo">
+          <label for="cnome">Nome</label>
+          <input id="cnome" name="nome" [ngModel]="nome()" (ngModelChange)="nome.set($event)" maxlength="120" required />
+        </div>
+        <div class="campo">
+          <label for="cemail">E-mail</label>
+          <input id="cemail" name="email" type="email" [ngModel]="email()" (ngModelChange)="email.set($event)" maxlength="200" required />
+          <div class="dica">É o login da pessoa.</div>
+        </div>
+        <div class="campo">
+          <label for="cpapel">Papel</label>
+          <select id="cpapel" name="papel" [ngModel]="papel()" (ngModelChange)="papel.set($event)">
+            <option value="recepcionista">Recepção</option>
+            <option value="medico">Médico</option>
+            <option value="dono">Dono</option>
+          </select>
+        </div>
+        <div class="linha-acoes">
+          <button type="submit" class="btn" [disabled]="enviando()">Gerar convite</button>
+          <button type="button" class="btn btn-neutro" (click)="convidando.set(false)">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  }
+
+  @if (carregando()) {
+    <p class="fraco">Carregando…</p>
+  } @else if (erro()) {
+    <p class="erro">{{ erro() }}</p>
+  } @else {
+    <div class="cartao tabela-rolagem">
+      <table class="tabela">
+        <thead><tr><th>Pessoa</th><th>Papel</th><th>Situação</th><th></th></tr></thead>
+        <tbody>
+          @for (m of membros(); track m.id) {
+            <tr>
+              <td><strong>{{ m.nome }}</strong>@if (ehVoce(m)) { <span class="fraco"> (você)</span> }<br /><small class="fraco">{{ m.email }}</small></td>
+              <td>
+                <select class="papel" [attr.aria-label]="'Papel de ' + m.nome" [ngModel]="m.papel" (ngModelChange)="mudarPapel(m, $event)" [disabled]="ocupadoId() === m.id">
+                  <option value="recepcionista">Recepção</option>
+                  <option value="medico">Médico</option>
+                  <option value="dono">Dono</option>
+                </select>
+              </td>
+              <td><span class="selo" [class]="'selo ' + selo(m).classe">{{ selo(m).texto }}</span></td>
+              <td class="acoes">
+                @if (m.situacao === 'convite_pendente' || m.situacao === 'convite_expirado') {
+                  <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="renovar(m)">Novo link</button>
+                }
+                @if (m.papel !== 'dono') {
+                  <button type="button" class="btn btn-neutro btn-pequeno" (click)="abrirPermissoes(m)">Permissões</button>
+                }
+                @if (!ehVoce(m)) {
+                  <button type="button" class="btn btn-pequeno" [class.btn-perigo]="m.ativo" [class.btn-neutro]="!m.ativo" [disabled]="ocupadoId() === m.id" (click)="alternarAtivo(m)">{{ m.ativo ? 'Desativar' : 'Reativar' }}</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (permissoes(); as p) {
+    <div class="cartao bloco">
+      <div class="cartao-topo"><strong>Permissões de {{ nomeDasPermissoes() }}</strong>
+        <button type="button" class="btn btn-neutro btn-pequeno" (click)="fecharPermissoes()">Fechar</button></div>
+      <div class="cartao-corpo">
+        <p class="fraco pequeno">"Padrão" segue o papel ({{ papeis[p.papel] || p.papel }}). Configurar a clínica e gerenciar a equipe são só do dono e não se entregam por pessoa.</p>
+        <ul class="gestos">
+          @for (g of p.gestos; track g.permissao) {
+            <li>
+              <span class="nome-gesto">{{ gestos[g.permissao] || g.permissao }}
+                <small class="fraco">{{ g.efetiva ? 'pode' : 'não pode' }}</small></span>
+              <select [attr.aria-label]="gestos[g.permissao]" [ngModel]="escolha(g.excecao)" (ngModelChange)="alterarPermissao(g.permissao, $event)">
+                <option value="papel">Padrão ({{ g.doPapel ? 'pode' : 'não pode' }})</option>
+                <option value="sim">Liberado</option>
+                <option value="nao">Bloqueado</option>
+              </select>
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
+  }
+</div>

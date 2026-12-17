@@ -1,0 +1,136 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { DatePipe } from '@angular/common';
+import { EquipeServico, NOMES_GESTOS, NOMES_PAPEIS } from '../../nucleo/servicos/equipe.servico';
+import { AuthServico } from '../../nucleo/servicos/auth.servico';
+import { ToastServico } from '../../nucleo/toast/toast.servico';
+import { MembroEquipe, PermissoesDoMembro } from '../../nucleo/modelos';
+import { erroAo } from '../../nucleo/erros';
+
+/** A EQUIPE DA CLÍNICA (Fase 2, bloco 1). Só o dono abre.
+ *
+ *  Convite sem senha: o servidor devolve o link UMA vez, e o dono o entrega à pessoa (o CareIn ainda
+ *  não manda e-mail). As permissões por pessoa mostram só os gestos que se entregam; o que o servidor
+ *  não deixa (dono, gesto do dono) nem aparece como opção. */
+@Component({
+  selector: 'app-equipe',
+  imports: [FormsModule, DatePipe],
+  templateUrl: './equipe.html',
+  styleUrl: './equipe.css'
+})
+export class Equipe implements OnInit {
+  private servico = inject(EquipeServico);
+  private toast = inject(ToastServico);
+  auth = inject(AuthServico);
+
+  readonly gestos = NOMES_GESTOS;
+  readonly papeis = NOMES_PAPEIS;
+
+  membros = signal<MembroEquipe[]>([]);
+  carregando = signal(true);
+  erro = signal('');
+  ocupadoId = signal<number | null>(null);
+
+  convidando = signal(false);
+  nome = signal('');
+  email = signal('');
+  papel = signal('recepcionista');
+  enviando = signal(false);
+  /** O link do último convite gerado: aparece uma vez, para copiar. */
+  link = signal<{ nome: string; url: string; expiraEm: string } | null>(null);
+
+  permissoes = signal<PermissoesDoMembro | null>(null);
+  nomeDasPermissoes = signal('');
+
+  ngOnInit() { this.carregar(); }
+
+  carregar() {
+    this.servico.listar().subscribe({
+      next: m => { this.membros.set(m); this.erro.set(''); this.carregando.set(false); },
+      error: e => { this.erro.set(erroAo(e, 'carregar a equipe')); this.carregando.set(false); }
+    });
+  }
+
+  convidar() {
+    this.enviando.set(true);
+    const nome = this.nome();
+    this.servico.convidar(nome, this.email(), this.papel()).subscribe({
+      next: c => {
+        this.mostrarLink(nome, c.token, c.expiraEm);
+        this.nome.set(''); this.email.set(''); this.convidando.set(false); this.enviando.set(false);
+        this.carregar();
+      },
+      error: e => { this.toast.erro(erroAo(e, 'convidar')); this.enviando.set(false); }
+    });
+  }
+
+  renovar(m: MembroEquipe) {
+    this.ocupadoId.set(m.id);
+    this.servico.renovarConvite(m.id).subscribe({
+      next: c => { this.mostrarLink(m.nome, c.token, c.expiraEm); this.ocupadoId.set(null); this.carregar(); },
+      error: e => { this.toast.erro(erroAo(e, 'gerar um novo link')); this.ocupadoId.set(null); }
+    });
+  }
+
+  private mostrarLink(nome: string, token: string, expiraEm: string) {
+    this.link.set({ nome, url: `${location.origin}/convite#${token}`, expiraEm });
+  }
+
+  copiar() {
+    const l = this.link();
+    if (!l) return;
+    navigator.clipboard?.writeText(l.url).then(
+      () => this.toast.sucesso('Link copiado.'),
+      () => this.toast.erro('Não deu para copiar. Selecione o link e copie à mão.'));
+  }
+
+  mudarPapel(m: MembroEquipe, papel: string) {
+    this.ocupadoId.set(m.id);
+    this.servico.mudarPapel(m.id, papel).subscribe({
+      next: () => { this.ocupadoId.set(null); this.toast.sucesso('Papel alterado.'); this.carregar(); this.fecharPermissoes(); },
+      error: e => { this.toast.erro(erroAo(e, 'mudar o papel')); this.ocupadoId.set(null); this.carregar(); }
+    });
+  }
+
+  alternarAtivo(m: MembroEquipe) {
+    this.ocupadoId.set(m.id);
+    this.servico.alterarAtivo(m.id, !m.ativo).subscribe({
+      next: () => { this.ocupadoId.set(null); this.carregar(); },
+      error: e => { this.toast.erro(erroAo(e, m.ativo ? 'desativar' : 'reativar')); this.ocupadoId.set(null); }
+    });
+  }
+
+  abrirPermissoes(m: MembroEquipe) {
+    this.nomeDasPermissoes.set(m.nome);
+    this.servico.permissoes(m.id).subscribe({
+      next: p => this.permissoes.set(p),
+      error: e => this.toast.erro(erroAo(e, 'carregar as permissões'))
+    });
+  }
+
+  fecharPermissoes() { this.permissoes.set(null); }
+
+  /** 'papel' = sem exceção; 'sim'/'nao' = exceção. */
+  escolha(excecao: boolean | null): string { return excecao === null ? 'papel' : excecao ? 'sim' : 'nao'; }
+
+  alterarPermissao(gesto: string, valor: string) {
+    const p = this.permissoes();
+    if (!p) return;
+    const concedida = valor === 'papel' ? null : valor === 'sim';
+    this.servico.alterarPermissao(p.usuarioId, gesto, concedida).subscribe({
+      next: novo => this.permissoes.set(novo),
+      error: e => this.toast.erro(erroAo(e, 'alterar a permissão'))
+    });
+  }
+
+  selo(m: MembroEquipe): { texto: string; classe: string } {
+    switch (m.situacao) {
+      case 'ativo': return { texto: 'Ativo', classe: 'selo-ok' };
+      case 'inativo': return { texto: 'Desativado', classe: 'selo-perigo' };
+      case 'convite_pendente': return { texto: 'Convite enviado', classe: 'selo-info' };
+      default: return { texto: 'Convite vencido', classe: 'selo-atencao' };
+    }
+  }
+
+  ehVoce(m: MembroEquipe) { return m.id === this.auth.usuario()?.id; }
+}

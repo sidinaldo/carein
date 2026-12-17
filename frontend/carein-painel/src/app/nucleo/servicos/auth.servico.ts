@@ -3,13 +3,14 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { API } from '../api-base';
-import { RespostaToken, UsuarioLogado } from '../modelos';
+import { Gesto, RespostaToken, UsuarioLogado } from '../modelos';
 
 export const CHAVE_TOKEN = 'carein.token';
 export const CHAVE_USUARIO = 'carein.usuario';
 
 /** A sessão do painel: o token e quem entrou. Quem pode o quê é decidido pela API em cada rota;
- *  o papel aqui só escolhe o que DESENHAR (o menu do dono), nunca libera ação. */
+ *  aqui a lista de gestos que o SERVIDOR mandou (`permissoes`) só escolhe o que DESENHAR. A tela
+ *  pergunta "posso agendar?", nunca "sou dono?" — e sem a lista, não pode nada (sem fallback). */
 @Injectable({ providedIn: 'root' })
 export class AuthServico {
   private http = inject(HttpClient);
@@ -17,9 +18,11 @@ export class AuthServico {
 
   readonly usuario = signal<UsuarioLogado | null>(this.usuarioSalvo());
   readonly autenticado = computed(() => this.usuario() !== null);
-  readonly ehDono = computed(() => this.usuario()?.papel === 'dono');
-  /** Dono e recepcionista: quem vê a caixa de conversas. */
-  readonly atende = computed(() => ['dono', 'recepcionista'].includes(this.usuario()?.papel ?? ''));
+  private readonly gestos = computed(() => new Set(this.usuario()?.permissoes ?? []));
+  pode(gesto: Gesto): boolean { return this.gestos().has(gesto); }
+
+  /** Quem vê a caixa de conversas. */
+  readonly atende = computed(() => this.gestos().has('atender_conversas'));
 
   entrar(email: string, senha: string): Observable<RespostaToken> {
     return this.http.post<RespostaToken>(`${API}/auth/login`, { email, senha }).pipe(

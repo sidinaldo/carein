@@ -21,6 +21,6 @@ export class Shell implements OnInit {
     // Confere a sessão (e o estado do oficial, que o operador muda sem novo login) e, para o dono,
     // se o item Templates existe. Falhas aqui não derrubam o menu.
     this.auth.atualizar().subscribe({ error: () => { } });
-    if (this.auth.ehDono()) this.conexoes.listar().subscribe({ error: () => { } });
+    if (this.auth.pode('gerenciar_conexoes') || this.auth.pode('gerenciar_modelos')) this.conexoes.listar().subscribe({ error: () => { } });
   }
 }

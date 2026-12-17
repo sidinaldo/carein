@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Net;
 using CareIn.Tests.Infra;
 
@@ -23,5 +24,25 @@ public sealed class RateLimitHttpTests(ApiComLimiteDeLogin api) : IClassFixture<
         Assert.Equal(HttpStatusCode.TooManyRequests, resp.StatusCode);
         Assert.True(resp.Headers.Contains("Retry-After"));
         Assert.Contains("Muitas tentativas", await resp.Content.ReadAsStringAsync());
+    }
+}
+
+public sealed class ApiComLimiteDeConvite() : ApiDeTeste(new() { ["RateLimit:ConvitePorMinuto"] = "3" });
+
+/// <summary>O link do convite tem balde próprio: esgota sozinho, e não come o login.</summary>
+[Collection("banco")]
+public sealed class RateLimitConviteHttpTests(ApiComLimiteDeConvite api) : IClassFixture<ApiComLimiteDeConvite>
+{
+    [Fact]
+    public async Task CONVITE_ESGOTA_NO_PROPRIO_BALDE_SEM_BARRAR_O_LOGIN()
+    {
+        var c = await Semente.ClinicaAsync("LimiteConvite");
+        var anonimo = api.CreateClient();
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(HttpStatusCode.NotFound,
+                (await anonimo.PostAsJsonAsync("/api/convite/consultar", new { token = "inexistente" })).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests,
+            (await anonimo.PostAsJsonAsync("/api/convite/consultar", new { token = "inexistente" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.LoginAsync(c.Dono.Email, Semente.SenhaPadrao)).StatusCode);
     }
 }

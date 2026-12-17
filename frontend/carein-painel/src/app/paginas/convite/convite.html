@@ -1,0 +1,39 @@
+<div class="tela-centro">
+  <div class="cartao caixa">
+    <div class="cartao-corpo">
+      <h1 class="logo">CareIn</h1>
+      @if (carregando()) {
+        <p class="fraco">Abrindo o convite…</p>
+      } @else if (pronto()) {
+        <p>Senha criada. Agora é só entrar com o seu e-mail.</p>
+        <a class="btn largo" routerLink="/entrar">Entrar</a>
+      } @else if (convite(); as c) {
+        <p class="fraco sub">{{ c.nome }}, você foi convidada(o) para a equipe da <strong>{{ c.clinica }}</strong> como {{ papeis[c.papel] || c.papel }}.</p>
+        @if (erro()) { <div class="erro">{{ erro() }}</div> }
+        <form (ngSubmit)="aceitar()">
+          <div class="campo">
+            <label for="email">E-mail (seu login)</label>
+            <input id="email" type="email" name="email" autocomplete="username" [value]="c.email" readonly />
+          </div>
+          <div class="campo">
+            <label for="senha">Crie uma senha</label>
+            <input id="senha" type="password" name="senha" autocomplete="new-password" minlength="10" required
+                   [ngModel]="senha()" (ngModelChange)="senha.set($event)" />
+            <div class="dica">Pelo menos 10 caracteres.</div>
+          </div>
+          <div class="campo">
+            <label for="repetir">Repita a senha</label>
+            <input id="repetir" type="password" name="repetir" autocomplete="new-password" required
+                   [ngModel]="repetir()" (ngModelChange)="repetir.set($event)" />
+          </div>
+          <button type="submit" class="btn largo" [disabled]="ocupado() || !senha() || !repetir()">
+            {{ ocupado() ? 'Criando…' : 'Criar senha' }}
+          </button>
+        </form>
+      } @else {
+        <div class="erro">{{ erro() }}</div>
+        <a class="btn btn-neutro largo" routerLink="/entrar">Ir para o login</a>
+      }
+    </div>
+  </div>
+</div>

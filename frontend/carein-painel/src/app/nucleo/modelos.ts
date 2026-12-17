@@ -17,7 +17,39 @@ export interface UsuarioLogado {
   email: string;
   papel: Papel | string;
   clinica: ClinicaResumo;
+  /** Os gestos que a pessoa pode (papel + exceções), decididos pelo servidor. */
+  permissoes?: string[];
 }
+
+// ---------------------------------------------------------------- equipe e clínica
+export type Gesto =
+  | 'configurar_clinica' | 'gerenciar_equipe' | 'ver_trilha' | 'gerenciar_conexoes' | 'gerenciar_modelos'
+  | 'atender_conversas' | 'gerenciar_cadastros' | 'gerenciar_grade' | 'ver_agenda' | 'agendar'
+  | 'forcar_encaixe' | 'ver_pacientes' | 'gerenciar_pacientes';
+
+export interface MembroEquipe {
+  id: number;
+  nome: string;
+  email: string;
+  papel: string;
+  ativo: boolean;
+  ultimoAcessoEm: string | null;
+  situacao: 'ativo' | 'inativo' | 'convite_pendente' | 'convite_expirado';
+  conviteExpiraEm: string | null;
+}
+
+export interface ConviteGerado { usuarioId: number; token: string; expiraEm: string; }
+export interface ConviteParaAceitar { nome: string; email: string; clinica: string; papel: string; }
+
+export interface GestoDaPessoa { permissao: Gesto | string; doPapel: boolean; efetiva: boolean; excecao: boolean | null; }
+export interface PermissoesDoMembro { usuarioId: number; papel: string; editavel: boolean; gestos: GestoDaPessoa[]; }
+
+export interface DadosClinica {
+  id: number; nome: string; slug: string; fusoHorario: string;
+  telefone: string | null; emailContato: string | null; endereco: string | null;
+}
+export interface PassoOnboarding { codigo: string; titulo: string; feito: boolean; }
+export interface Onboarding { passos: PassoOnboarding[]; concluido: boolean; }
 
 export interface RespostaToken {
   token: string;

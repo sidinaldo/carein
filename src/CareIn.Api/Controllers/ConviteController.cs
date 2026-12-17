@@ -6,12 +6,12 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace CareIn.Api.Controllers;
 
-/// <summary>O link do convite: ANÔNIMO (a pessoa ainda não tem senha), com o rate limit do login.
+/// <summary>O link do convite: ANÔNIMO (a pessoa ainda não tem senha), com rate limit próprio.
 /// O token vai no CORPO, não na URL da API, para não parar em log de acesso.</summary>
 [ApiController]
 [Route("api/convite")]
 [AllowAnonymous]
-[EnableRateLimiting(RateLimitingConfig.PolLogin)]
+[EnableRateLimiting(RateLimitingConfig.PolConvite)]
 public sealed class ConviteController(IServicoConvite convites) : ControllerBase
 {
     public sealed record TokenConvite(string Token);

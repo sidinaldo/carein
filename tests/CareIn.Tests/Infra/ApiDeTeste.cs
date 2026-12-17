@@ -45,6 +45,7 @@ public class ApiDeTeste : WebApplicationFactory<Program>
             // O limite de verdade tem a sua classe (`RateLimitHttpTests`); aqui ele atrapalharia.
             ["RateLimit:GeralPorMinuto"] = "1000000",
             ["RateLimit:LoginPorMinuto"] = "1000000",
+            ["RateLimit:ConvitePorMinuto"] = "1000000",
             ["RateLimit:CadastroPorHora"] = "1000000",
             ["RateLimit:AdminPorHora"] = "1000000",
             ["RateLimit:WebhookPorMinuto"] = "1000000",

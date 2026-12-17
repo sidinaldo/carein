@@ -1,8 +1,10 @@
 import { Routes } from '@angular/router';
-import { guardaAutenticado, guardaDono, guardaRecepcao, guardaTemplates } from './nucleo/seguranca/guardas';
+import { guardaAutenticado, guardaDono, guardaGesto, guardaRecepcao, guardaTemplates } from './nucleo/seguranca/guardas';
 
 export const routes: Routes = [
   { path: 'entrar', loadComponent: () => import('./paginas/login/login').then(m => m.Login) },
+  // O link do convite: público, o token vem no FRAGMENTO (#...), que o navegador nunca manda a servidor.
+  { path: 'convite', loadComponent: () => import('./paginas/convite/convite').then(m => m.AceitarConvite) },
   {
     path: '',
     canActivate: [guardaAutenticado],
@@ -19,7 +21,15 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/conexao/conexao').then(m => m.Conexao)
       },
       {
-        path: 'modelos', canActivate: [guardaDono, guardaTemplates],
+        path: 'equipe', canActivate: [guardaGesto('gerenciar_equipe')],
+        loadComponent: () => import('./paginas/equipe/equipe').then(m => m.Equipe)
+      },
+      {
+        path: 'clinica', canActivate: [guardaGesto('configurar_clinica')],
+        loadComponent: () => import('./paginas/clinica/clinica').then(m => m.ClinicaPagina)
+      },
+      {
+        path: 'modelos', canActivate: [guardaGesto('gerenciar_modelos'), guardaTemplates],
         loadComponent: () => import('./paginas/modelos/modelos').then(m => m.Modelos)
       }
     ]
