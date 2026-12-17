@@ -4,7 +4,7 @@ import { KeyValuePipe } from '@angular/common';
 import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
 import { DIAS_SEMANA, GradeServico, RECORRENCIAS, TIPOS_BLOQUEIO } from '../../nucleo/servicos/grade.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
-import { Bloqueio, DisponibilidadeDoDia, ExcecaoGrade, Feriado, Horario, NovoBloqueio, OfertaDeHorarios, Profissional, TipoConsulta } from '../../nucleo/modelos';
+import { Bloqueio, ConsultaAfetada, DisponibilidadeDoDia, ExcecaoGrade, Feriado, Horario, NovoBloqueio, OfertaDeHorarios, Profissional, TipoConsulta } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 
 type Aba = 'semana' | 'excecoes' | 'bloqueios' | 'feriados';
@@ -31,6 +31,8 @@ export class GradePagina implements OnInit {
   profissionais = signal<Profissional[]>([]);
   profissionalId = signal<number | null>(null);
   salvando = signal(false);
+  /** Consultas que a última mudança deixou fora do horário. Só aviso: nada foi cancelado. */
+  afetadas = signal<ConsultaAfetada[]>([]);
 
   /** Turnos por dia da semana (0 = domingo). */
   semana = signal<Horario[][]>([[], [], [], [], [], [], []]);
@@ -101,7 +103,7 @@ export class GradePagina implements OnInit {
     const turnos = this.semana().flatMap((d, dia) => d.map(t => ({ diaSemana: dia, inicio: t.inicio, fim: t.fim })));
     this.salvando.set(true);
     this.servico.salvarGrade(prof, turnos).subscribe({
-      next: () => { this.toast.sucesso('Grade salva.'); this.salvando.set(false); this.escolher(prof); },
+      next: g => { this.toast.sucesso('Grade salva.'); this.avisar(g.consultasAfetadas); this.salvando.set(false); this.escolher(prof); },
       error: e => { this.toast.erro(erroAo(e, 'salvar a grade')); this.salvando.set(false); }
     });
   }
@@ -133,8 +135,9 @@ export class GradePagina implements OnInit {
     const prof = this.profissionalId();
     if (prof === null) return;
     this.servico.definirExcecao(prof, this.excData(), this.excMotivo() || null, this.excTurnos()).subscribe({
-      next: () => {
+      next: x => {
         this.toast.sucesso('Exceção salva.');
+        this.avisar(x.consultasAfetadas);
         this.excData.set(''); this.excMotivo.set(''); this.excTurnos.set([]);
         this.carregarExcecoes();
       },
@@ -163,7 +166,7 @@ export class GradePagina implements OnInit {
       motivo: b.motivo || null, recorrenteAte: b.recorrencia === 'nenhuma' ? null : (b.recorrenteAte || null)
     };
     this.servico.criarBloqueio(pedido).subscribe({
-      next: () => { this.toast.sucesso('Bloqueio criado.'); this.novoBloq.set(this.bloqueioVazio()); this.carregarBloqueios(); },
+      next: b => { this.toast.sucesso('Bloqueio criado.'); this.avisar(b.consultasAfetadas); this.novoBloq.set(this.bloqueioVazio()); this.carregarBloqueios(); },
       error: e => this.toast.erro(erroAo(e, 'criar o bloqueio'))
     });
   }
@@ -179,13 +182,13 @@ export class GradePagina implements OnInit {
   mudarAno(delta: number) { this.ano.set(this.ano() + delta); this.carregarFeriados(); }
   importar() {
     this.servico.importarFeriados(this.ano()).subscribe({
-      next: n => { this.toast.sucesso(n.length ? `${n.length} feriados importados.` : 'Nada novo para importar.'); this.carregarFeriados(); },
+      next: n => { this.toast.sucesso(n.length ? `${n.length} feriados importados.` : 'Nada novo para importar.'); this.avisar(n.flatMap(f => f.consultasAfetadas ?? [])); this.carregarFeriados(); },
       error: e => this.toast.erro(erroAo(e, 'importar os feriados'))
     });
   }
   criarFeriado() {
     this.servico.criarFeriado(this.ferData(), this.ferNome()).subscribe({
-      next: () => { this.ferData.set(''); this.ferNome.set(''); this.carregarFeriados(); },
+      next: f => { this.avisar(f.consultasAfetadas); this.ferData.set(''); this.ferNome.set(''); this.carregarFeriados(); },
       error: e => this.toast.erro(erroAo(e, 'criar o feriado'))
     });
   }
@@ -195,6 +198,8 @@ export class GradePagina implements OnInit {
       error: e => this.toast.erro(erroAo(e, 'remover o feriado'))
     });
   }
+
+  private avisar(lista: ConsultaAfetada[] | null | undefined) { this.afetadas.set(lista ?? []); }
 
   // ==================================================================== exibição
   /** "2030-03-04" → "04/03/2030"; "2030-03-04T10:00" → "04/03/2030 10:00". */

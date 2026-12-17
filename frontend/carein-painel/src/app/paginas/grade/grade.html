@@ -4,6 +4,21 @@
     <p class="sub fraco">Quando cada profissional atende, os dias fora do padrão, os bloqueios e os feriados. Todas as horas são no fuso da clínica.</p>
   </div>
 
+  @if (afetadas().length) {
+    <div class="aviso-afetadas" role="alert">
+      <div class="aviso-topo">
+        <strong>{{ afetadas().length === 1 ? '1 consulta ficou' : afetadas().length + ' consultas ficaram' }} fora do horário</strong>
+        <button type="button" class="fechar" aria-label="Fechar aviso" (click)="afetadas.set([])">×</button>
+      </div>
+      <p class="pequeno">A mudança foi salva e nenhuma consulta foi cancelada. Remarque estas com o paciente:</p>
+      <ul>
+        @for (a of afetadas(); track a.id) {
+          <li><strong>{{ br(a.inicio) }}</strong> · {{ a.pacienteNome }} · {{ a.profissionalNome }} <span class="fraco">({{ a.motivo }})</span></li>
+        }
+      </ul>
+    </div>
+  }
+
   <div class="abas" role="tablist">
     <button type="button" role="tab" [class.ativa]="aba() === 'semana'" (click)="aba.set('semana')">Grade semanal</button>
     <button type="button" role="tab" [class.ativa]="aba() === 'excecoes'" (click)="aba.set('excecoes')">Exceções de um dia</button>

@@ -1,0 +1,337 @@
+using System.Globalization;
+using CareIn.Core;
+using CareIn.Core.Agenda;
+using CareIn.Core.Entidades;
+using CareIn.Core.Seguranca;
+using CareIn.Core.Servicos;
+using CareIn.Core.Tempo;
+using CareIn.Core.Whatsapp;
+using CareIn.Infra.Persistencia;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace CareIn.Infra.Servicos;
+
+/// <summary>===================== A RESERVA (ANTI-DUPLO) =====================
+///
+/// Duas camadas. A primeira é a conferência de sempre (`MotorDeSlots.Conflitos`), que explica o
+/// motivo à recepção. A segunda é a que GARANTE: a exclusion constraint `ex_consultas_sem_sobreposicao`
+/// no banco. Dois cliques no mesmo horário passam juntos pela conferência; no INSERT, o segundo espera
+/// o primeiro e é recusado (23P01), e aqui vira 409 "o horário acabou de ser ocupado". Sem lock na
+/// aplicação, sem janela de corrida.
+///
+/// Encaixe forçado: só com o gesto `forcar_encaixe`, só quando há conflito, nunca no passado, e vai
+/// para a trilha com quem forçou e por cima de quê. Mudança de estado usa `xmin` (concorrência
+/// otimista): dois atendentes mexendo na mesma consulta, o segundo recebe 409 em vez de sobrescrever.
+///
+/// A recepção marca sem a antecedência mínima (ela é para o autoagendamento do paciente, Fase 3).
+/// ======================================================================</summary>
+public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contexto, TimeProvider relogio, LeitorDeAgenda leitor)
+    : IServicoConsultas
+{
+    public const int MaxDiasNaLista = 42;
+    public const int MaxObservacao = 500;
+    public const int MaxMotivo = 200;
+    public const int MaxPrazoRetorno = 730;
+
+    // ==================================================================== leitura
+    public async Task<IReadOnlyList<ConsultaDto>> ListarAsync(string de, string? ate, long? profissionalId, CancellationToken ct)
+    {
+        var fuso = await leitor.FusoAsync(ct);
+        var inicio = Data(de);
+        var fim = ate is null ? inicio : Data(ate);
+        if (fim < inicio) throw new RegraDeNegocioException("O fim do período vem antes do início.");
+        if (fim.DayNumber - inicio.DayNumber >= MaxDiasNaLista)
+            throw new RegraDeNegocioException($"No máximo {MaxDiasNaLista} dias por consulta.");
+        var inicioUtc = HorarioDaClinica.ParaUtc(inicio.ToDateTime(TimeOnly.MinValue), fuso);
+        var fimUtc = HorarioDaClinica.ParaUtc(fim.AddDays(1).ToDateTime(TimeOnly.MinValue), fuso);
+
+        var consultas = await db.Consultas.AsNoTracking()
+            .Where(c => c.Inicio < fimUtc && c.Fim > inicioUtc && (profissionalId == null || c.ProfissionalId == profissionalId))
+            .OrderBy(c => c.Inicio).ThenBy(c => c.Id).ToListAsync(ct);
+        return await DtosAsync(consultas, fuso, ct);
+    }
+
+    public async Task<ConsultaDetalhe> ObterAsync(long id, CancellationToken ct)
+    {
+        var fuso = await leitor.FusoAsync(ct);
+        var c = await db.Consultas.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NaoEncontradoException();
+        var eventos = await db.ConsultasEventos.AsNoTracking().Where(e => e.ConsultaId == id)
+            .OrderBy(e => e.Quando).ThenBy(e => e.Id).ToListAsync(ct);
+        var usuarios = eventos.Where(e => e.UsuarioId != null).Select(e => e.UsuarioId!.Value).Distinct().ToList();
+        var nomes = await db.Usuarios.AsNoTracking().Where(u => usuarios.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Nome, ct);
+        return new ConsultaDetalhe((await DtosAsync([c], fuso, ct))[0], eventos.Select(e => new EventoConsultaDto(
+            e.De is { } d ? EstadosDaConsulta.Nome(d) : null, EstadosDaConsulta.Nome(e.Para), e.Motivo,
+            e.UsuarioId is { } u && nomes.TryGetValue(u, out var n) ? n : null,
+            HoraLocal(e.Quando, fuso))).ToList());
+    }
+
+    // ==================================================================== marcar
+    public async Task<ConsultaDto> MarcarAsync(NovaConsulta n, CancellationToken ct)
+    {
+        var observacao = Opcional(n.Observacao, MaxObservacao, "A observação");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        long? pacienteId = n.PacienteId;
+        if (n.RetornoDeId is { } origemRetorno)
+        {
+            var original = await db.Consultas.AsNoTracking().Where(c => c.Id == origemRetorno)
+                .Select(c => new { c.PacienteId }).FirstOrDefaultAsync(ct)
+                ?? throw new NaoEncontradoException("Consulta de origem do retorno não encontrada.");
+            if (pacienteId is { } p && p != original.PacienteId)
+                throw new RegraDeNegocioException("O retorno é do mesmo paciente da consulta de origem.");
+            pacienteId = original.PacienteId;
+        }
+
+        var paciente = await PacienteAsync(pacienteId, n.Paciente, ct);
+        var nova = await ReservarAsync(n.ProfissionalId, n.TipoConsultaId, n.Inicio, n.ForcarEncaixe, null, ct, c =>
+        {
+            c.PacienteId = paciente.Id;
+            c.Observacao = observacao;
+            c.RetornoDeId = n.RetornoDeId;
+        });
+        db.ConsultasEventos.Add(Evento(nova.Id, null, EstadoConsulta.Agendada, n.RetornoDeId is { } r ? $"retorno da consulta #{r}" : null));
+        Trilha(AcoesTrilha.ConsultaMarcada, $"consulta:{nova.Id}");
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return (await DtosAsync([nova], await leitor.FusoAsync(ct), ct))[0];
+    }
+
+    // ==================================================================== remarcar
+    /// <summary>Não edita: a original vira `remarcada` e nasce a nova, ligada a ela (`OrigemId`). Na
+    /// MESMA transação — a original libera o lugar dela antes da nova ocupar, então remarcar para
+    /// meia hora depois no mesmo profissional não conflita com ela própria.</summary>
+    public async Task<ConsultaDto> RemarcarAsync(long id, Remarcacao r, CancellationToken ct)
+    {
+        var motivo = Opcional(r.Motivo, MaxMotivo, "O motivo");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var antiga = await db.Consultas.FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw new NaoEncontradoException();
+        var agora = Agora();
+        if (EstadosDaConsulta.Recusa(antiga.Estado, EstadoConsulta.Remarcada, antiga.Inicio, agora) is { } recusa)
+            throw new RegraDeNegocioException(recusa, conflito: true);
+
+        var de = antiga.Estado;
+        antiga.Estado = EstadoConsulta.Remarcada;
+        antiga.AtualizadoEm = agora;
+        db.ConsultasEventos.Add(Evento(antiga.Id, de, EstadoConsulta.Remarcada, motivo));
+        await SalvarConcorrenteAsync(ct);
+
+        var nova = await ReservarAsync(r.ProfissionalId ?? antiga.ProfissionalId,
+            r.ProfissionalId is null || r.ProfissionalId == antiga.ProfissionalId ? r.TipoConsultaId ?? antiga.TipoConsultaId : r.TipoConsultaId,
+            r.Inicio, r.ForcarEncaixe, antiga.Id, ct, c =>
+            {
+                c.PacienteId = antiga.PacienteId;
+                c.Observacao = antiga.Observacao;
+                c.OrigemId = antiga.Id;
+                c.RetornoDeId = antiga.RetornoDeId;
+                c.RetornoAte = antiga.RetornoAte;
+            });
+        db.ConsultasEventos.Add(Evento(nova.Id, null, EstadoConsulta.Agendada, $"remarcada da consulta #{antiga.Id}"));
+        Trilha(AcoesTrilha.ConsultaRemarcada, $"consulta:{antiga.Id}->{nova.Id}");
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return (await DtosAsync([nova], await leitor.FusoAsync(ct), ct))[0];
+    }
+
+    // ==================================================================== estado
+    public async Task<ConsultaDto> MudarEstadoAsync(long id, MudancaDeEstado m, CancellationToken ct)
+    {
+        var para = TextosConsulta.Estado.DoTexto(m.Estado?.Trim().ToLowerInvariant())
+                   ?? throw new RegraDeNegocioException("Estado desconhecido. Use confirmada, cancelada, faltou ou atendida.");
+        if (para == EstadoConsulta.Remarcada)
+            throw new RegraDeNegocioException("Para remarcar, use remarcar: ele cria a consulta nova no horário escolhido.");
+        if (para == EstadoConsulta.Agendada)
+            throw new RegraDeNegocioException("Uma consulta não volta a agendada.");
+        var motivo = Opcional(m.Motivo, MaxMotivo, "O motivo");
+
+        var c = await db.Consultas.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NaoEncontradoException();
+        var agora = Agora();
+        if (EstadosDaConsulta.Recusa(c.Estado, para, c.Inicio, agora) is { } recusa)
+            throw new RegraDeNegocioException(recusa, conflito: true);
+
+        var de = c.Estado;
+        c.Estado = para;
+        c.AtualizadoEm = agora;
+        db.ConsultasEventos.Add(Evento(c.Id, de, para, motivo));
+        Trilha(AcoesTrilha.ConsultaEstadoAlterado, $"consulta:{c.Id}:{EstadosDaConsulta.Nome(para)}");
+        await SalvarConcorrenteAsync(ct);
+        return (await DtosAsync([c], await leitor.FusoAsync(ct), ct))[0];
+    }
+
+    // ==================================================================== retorno
+    /// <summary>Quem agenda, ou o PRÓPRIO profissional da consulta (o médico ligado a ela pelo login).
+    /// Médico de outra agenda, não.</summary>
+    public async Task<ConsultaDto> IndicarRetornoAsync(long id, IndicacaoDeRetorno i, CancellationToken ct)
+    {
+        if (i.PrazoDias is < 1 or > MaxPrazoRetorno)
+            throw new RegraDeNegocioException($"O prazo do retorno vai de 1 a {MaxPrazoRetorno} dias.");
+        var c = await db.Consultas.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NaoEncontradoException();
+        if (!contexto.Pode(Permissao.Agendar))
+        {
+            var dono = await db.Profissionais.AsNoTracking().Where(p => p.Id == c.ProfissionalId).Select(p => p.UsuarioId).FirstOrDefaultAsync(ct);
+            if (dono is null || dono != contexto.UsuarioId)
+                throw new RecursoNaoLiberadoException("Só quem agenda ou o profissional da consulta indica o retorno.");
+        }
+        if (c.Estado is EstadoConsulta.Cancelada or EstadoConsulta.Remarcada or EstadoConsulta.Faltou)
+            throw new RegraDeNegocioException($"Consulta {EstadosDaConsulta.Nome(c.Estado)} não tem retorno.", conflito: true);
+
+        var fuso = await leitor.FusoAsync(ct);
+        c.RetornoAte = DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(c.Inicio, fuso)).AddDays(i.PrazoDias);
+        c.AtualizadoEm = Agora();
+        Trilha(AcoesTrilha.RetornoIndicado, $"consulta:{c.Id}:{i.PrazoDias}d");
+        await SalvarConcorrenteAsync(ct);
+        return (await DtosAsync([c], fuso, ct))[0];
+    }
+
+    // ==================================================================== o coração: reservar
+    /// <summary>Confere, e INSERE. Conflito sem encaixe = 409 com os motivos; passado = 400 sempre; e
+    /// o banco tem a última palavra (23P01 = alguém ocupou entre a conferência e o INSERT).</summary>
+    private async Task<Consulta> ReservarAsync(long profissionalId, long? tipoConsultaId, string inicioTexto, bool forcar,
+        long? excetoId, CancellationToken ct, Action<Consulta> preencher)
+    {
+        var (duracao, _, fuso) = await ServicoHorarios.ParametrosAsync(db, profissionalId, tipoConsultaId, ct);
+        var comeco = DataHora(inicioTexto);
+        var pedido = new IntervaloLocal(comeco, comeco.AddMinutes(duracao));
+        var dia = DateOnly.FromDateTime(comeco);
+        var d = (await leitor.DiasAsync(profissionalId, dia, dia, fuso, ct))[0];
+        var ocupados = await leitor.OcupadosAsync(profissionalId, dia, dia, fuso, excetoId, ct);
+        var agoraLocal = HorarioDaClinica.ParaLocal(Agora(), fuso);
+        var conflitos = MotorDeSlots.Conflitos(pedido, d.Turnos, d.Feriado is not null, d.Bloqueios, ocupados, agoraLocal, 0);
+
+        if (conflitos.Any(c => c.Motivo == MotivoConflito.Passado))
+            throw new RegraDeNegocioException("O horário já passou. Não se marca consulta no passado, nem por encaixe.");
+        var encaixe = false;
+        if (conflitos.Count > 0)
+        {
+            var dtos = conflitos.Select(c => new ConflitoDto(ServicoHorarios.Nome(c.Motivo), ServicoHorarios.Descricao(c.Motivo, d.Feriado),
+                c.Com is { } i ? ServicoHorarios.Horario(i) : null)).ToList();
+            if (!forcar)
+                throw new ConflitoDeAgendaException("O horário tem conflito. " + string.Join(" ", dtos.Select(x => x.Descricao).Distinct()), dtos);
+            contexto.Exigir(Permissao.ForcarEncaixe, "Só quem pode forçar encaixe marca por cima de um conflito.");
+            encaixe = true;
+        }
+
+        var agora = Agora();
+        var nova = new Consulta
+        {
+            ProfissionalId = profissionalId, TipoConsultaId = tipoConsultaId,
+            Inicio = HorarioDaClinica.ParaUtc(pedido.Inicio, fuso), Fim = HorarioDaClinica.ParaUtc(pedido.Fim, fuso),
+            Estado = EstadoConsulta.Agendada, Encaixe = encaixe, CriadoEm = agora, AtualizadoEm = agora, CriadoPor = contexto.UsuarioId
+        };
+        preencher(nova);
+        db.Consultas.Add(nova);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation })
+        {
+            throw new ConflitoDeAgendaException("O horário acabou de ser ocupado por outra marcação. Escolha outro.",
+                [new ConflitoDto("ocupado", "Já há consulta nesse horário.", null)]);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
+                                          && pg.ConstraintName == "uq_consultas_origem")
+        {
+            throw new RegraDeNegocioException("Esta consulta já foi remarcada.", conflito: true);
+        }
+
+        if (encaixe)
+            Trilha(AcoesTrilha.EncaixeForcado,
+                $"consulta:{nova.Id}:" + string.Join(",", conflitos.Select(c => ServicoHorarios.Nome(c.Motivo)).Distinct()));
+        return nova;
+    }
+
+    // ==================================================================== paciente
+    private async Task<Paciente> PacienteAsync(long? pacienteId, NovoPacienteMinimo? novo, CancellationToken ct)
+    {
+        if (pacienteId is { } id)
+        {
+            if (novo is not null) throw new RegraDeNegocioException("Informe o paciente OU os dados de um paciente novo, não os dois.");
+            return await db.Pacientes.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct)
+                   ?? throw new NaoEncontradoException("Paciente não encontrado.");
+        }
+        if (novo is null) throw new RegraDeNegocioException("Informe o paciente.");
+        contexto.Exigir(Permissao.GerenciarPacientes, "Só quem cadastra pacientes cria paciente novo na marcação.");
+
+        var nome = Validacao.Nome(novo.Nome, "nome do paciente");
+        if (nome.Length > 120) throw new RegraDeNegocioException("O nome do paciente passa de 120 caracteres.");
+        string? telefone = null;
+        if (!string.IsNullOrWhiteSpace(novo.Telefone))
+        {
+            if (!CanonicalizadorTelefone.EhValido(novo.Telefone))
+                throw new RegraDeNegocioException("Telefone inválido. Use DDD e número, como (84) 98888-7777.");
+            telefone = CanonicalizadorTelefone.Chave(novo.Telefone);
+        }
+        var p = new Paciente { Nome = nome, Telefone = telefone, CriadoEm = Agora() };
+        db.Pacientes.Add(p);
+        await db.SaveChangesAsync(ct);
+        Trilha(AcoesTrilha.PacienteCriado, $"paciente:{p.Id}");
+        return p;
+    }
+
+    // ==================================================================== apoio
+    private async Task SalvarConcorrenteAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new RegraDeNegocioException("A consulta mudou enquanto você editava. Recarregue e tente de novo.", conflito: true);
+        }
+    }
+
+    private async Task<IReadOnlyList<ConsultaDto>> DtosAsync(IReadOnlyList<Consulta> consultas, string fuso, CancellationToken ct)
+    {
+        if (consultas.Count == 0) return [];
+        var ids = consultas.Select(c => c.Id).ToList();
+        var profIds = consultas.Select(c => c.ProfissionalId).Distinct().ToList();
+        var pacIds = consultas.Select(c => c.PacienteId).Distinct().ToList();
+        var tipoIds = consultas.Where(c => c.TipoConsultaId != null).Select(c => c.TipoConsultaId!.Value).Distinct().ToList();
+
+        var profs = await db.Profissionais.AsNoTracking().Where(p => profIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => new { p.Nome, p.Cor }, ct);
+        var pacs = await db.Pacientes.AsNoTracking().Where(p => pacIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => new { p.Nome, p.Telefone }, ct);
+        var tipos = await db.TiposConsulta.AsNoTracking().Where(t => tipoIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Nome, ct);
+        var remarcadas = await db.Consultas.AsNoTracking().Where(c => c.OrigemId != null && ids.Contains(c.OrigemId.Value))
+            .ToDictionaryAsync(c => c.OrigemId!.Value, c => c.Id, ct);
+
+        return consultas.Select(c => new ConsultaDto(c.Id, c.ProfissionalId, profs[c.ProfissionalId].Nome, profs[c.ProfissionalId].Cor,
+            c.PacienteId, pacs[c.PacienteId].Nome, pacs[c.PacienteId].Telefone is { } t ? CanonicalizadorTelefone.Formatar(t) : null,
+            c.TipoConsultaId, c.TipoConsultaId is { } tid ? tipos[tid] : null,
+            HoraLocal(c.Inicio, fuso), HoraLocal(c.Fim, fuso), EstadosDaConsulta.Nome(c.Estado), c.Encaixe, c.Observacao,
+            c.OrigemId, remarcadas.TryGetValue(c.Id, out var para) ? para : null, c.RetornoDeId,
+            c.RetornoAte?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))).ToList();
+    }
+
+    private ConsultaEvento Evento(long consultaId, EstadoConsulta? de, EstadoConsulta para, string? motivo) => new()
+    {
+        ConsultaId = consultaId, De = de, Para = para, Motivo = motivo, UsuarioId = contexto.UsuarioId, Quando = Agora()
+    };
+
+    private void Trilha(string acao, string alvo) =>
+        ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, acao, alvo);
+
+    private DateTime Agora() => relogio.GetUtcNow().UtcDateTime;
+
+    private static string HoraLocal(DateTime utc, string fuso) =>
+        HorarioDaClinica.ParaLocal(utc, fuso).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
+
+    private static DateTime DataHora(string? texto) =>
+        DateTime.TryParseExact(texto?.Trim(), "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+            ? d : throw new RegraDeNegocioException("Início inválido. Use AAAA-MM-DDTHH:mm.");
+
+    private static DateOnly Data(string? texto) =>
+        DateOnly.TryParseExact(texto?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+            ? d : throw new RegraDeNegocioException("Data inválida. Use AAAA-MM-DD.");
+
+    private static string? Opcional(string? texto, int max, string campo)
+    {
+        var limpo = texto?.Trim();
+        if (string.IsNullOrEmpty(limpo)) return null;
+        if (limpo.Length > max) throw new RegraDeNegocioException($"{campo} passa de {max} caracteres.");
+        return limpo;
+    }
+}

@@ -20,6 +20,12 @@ public sealed class FiltroRegraDeNegocio(ILogger<FiltroRegraDeNegocio> log) : IE
     {
         switch (ctx.Exception)
         {
+            case ConflitoDeAgendaException ex:
+                log.LogInformation("Conflito de agenda: {Mensagem}", ex.Message);
+                ctx.Result = new ObjectResult(new { erro = ex.Message, conflitos = ex.Conflitos }) { StatusCode = StatusCodes.Status409Conflict };
+                ctx.ExceptionHandled = true;
+                break;
+
             case RegraDeNegocioException ex:
                 log.LogInformation("Regra de negócio: {Mensagem}", ex.Message);
                 Responder(ctx, ex.Conflito ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest, ex.Message);

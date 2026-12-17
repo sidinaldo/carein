@@ -15,7 +15,8 @@ namespace CareIn.Infra.Servicos;
 /// sai em hora LOCAL da clínica; bloqueio vira instante UTC aqui, com o fuso dela. A conta de "o que
 /// sobra no dia" é das funções puras de `Core.Tempo` — este serviço só carrega e entrega.
 /// ======================================================================</summary>
-public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, TimeProvider relogio, LeitorDeAgenda leitor) : IServicoGrade
+public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, TimeProvider relogio, LeitorDeAgenda leitor,
+    VerificadorDeConflitos verificador) : IServicoGrade
 {
     private const int MaxTurnosPorDia = 6;
 
@@ -48,7 +49,10 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
             $"profissional:{profissionalId}");
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return await GradeAsync(profissionalId, ct);
+        return await GradeAsync(profissionalId, ct) with
+        {
+            ConsultasAfetadas = await verificador.AfetadasAsync(profissionalId, await HojeAsync(ct), null, ct)
+        };
     }
 
     // ==================================================================== exceções de um dia
@@ -83,7 +87,7 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
             $"profissional:{profissionalId}:{Texto(dia)}");
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return Dto(excecao);
+        return Dto(excecao) with { ConsultasAfetadas = await verificador.AfetadasAsync(profissionalId, dia, dia, ct) };
     }
 
     public async Task RemoverExcecaoAsync(long profissionalId, string data, CancellationToken ct)
@@ -151,7 +155,10 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
         await db.SaveChangesAsync(ct);
         ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.BloqueioCriado, $"bloqueio:{b.Id}");
         await db.SaveChangesAsync(ct);
-        return Dto(b, fuso, await NomesAsync([b], ct));
+        // Nada se cancela: a lista volta para a recepção remarcar. Recorrente = até o horizonte.
+        var afetadas = await verificador.AfetadasAsync(b.ProfissionalId, DateOnly.FromDateTime(inicio),
+            recorrencia == RecorrenciaBloqueio.Nenhuma ? DateOnly.FromDateTime(fim) : null, ct);
+        return Dto(b, fuso, await NomesAsync([b], ct)) with { ConsultasAfetadas = afetadas };
     }
 
     public async Task RemoverBloqueioAsync(long id, CancellationToken ct)
@@ -188,7 +195,7 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
         }
         ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.FeriadoCriado, $"feriado:{Texto(dia)}");
         await db.SaveChangesAsync(ct);
-        return new FeriadoDto(f.Id, Texto(f.Data), f.Nome);
+        return new FeriadoDto(f.Id, Texto(f.Data), f.Nome, await verificador.AfetadasAsync(null, dia, dia, ct));
     }
 
     /// <summary>Os nacionais do ano que a clínica ainda não tem. O que ela já cadastrou no dia fica.</summary>
@@ -204,7 +211,10 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
         db.Feriados.AddRange(novos);
         ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.FeriadoCriado, $"feriados:nacionais:{ano}");
         await db.SaveChangesAsync(ct);
-        return novos.Select(f => new FeriadoDto(f.Id, Texto(f.Data), f.Nome)).ToList();
+        var lista = new List<FeriadoDto>();
+        foreach (var f in novos)
+            lista.Add(new FeriadoDto(f.Id, Texto(f.Data), f.Nome, await verificador.AfetadasAsync(null, f.Data, f.Data, ct)));
+        return lista;
     }
 
     public async Task RemoverFeriadoAsync(long id, CancellationToken ct)

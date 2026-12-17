@@ -22,6 +22,22 @@ public sealed class LeitorDeAgenda(CareInDbContext db)
         await db.Clinicas.AsNoTracking().Select(c => c.FusoHorario).FirstOrDefaultAsync(ct)
         ?? throw new Core.Servicos.NaoEncontradoException();
 
+    /// <summary>As consultas que ocupam a agenda do profissional no período (encaixes inclusive), em
+    /// hora local. `excetoId`: a consulta que está sendo remarcada não ocupa o lugar dela mesma.</summary>
+    public async Task<IReadOnlyList<IntervaloLocal>> OcupadosAsync(long profissionalId, DateOnly de, DateOnly ate, string fuso,
+        long? excetoId, CancellationToken ct)
+    {
+        var inicioUtc = HorarioDaClinica.ParaUtc(de.ToDateTime(TimeOnly.MinValue), fuso);
+        var fimUtc = HorarioDaClinica.ParaUtc(ate.AddDays(1).ToDateTime(TimeOnly.MinValue), fuso);
+        var ocupam = TextosConsulta.Ocupam;
+        var lista = await db.Consultas.AsNoTracking()
+            .Where(c => c.ProfissionalId == profissionalId && c.Inicio < fimUtc && c.Fim > inicioUtc
+                        && ocupam.Contains(c.Estado) && c.Id != (excetoId ?? 0))
+            .Select(c => new { c.Inicio, c.Fim }).ToListAsync(ct);
+        return lista.Select(c => new IntervaloLocal(HorarioDaClinica.ParaLocal(c.Inicio, fuso), HorarioDaClinica.ParaLocal(c.Fim, fuso)))
+            .ToList();
+    }
+
     public async Task<IReadOnlyList<DiaCarregado>> DiasAsync(long profissionalId, DateOnly de, DateOnly ate, string fuso, CancellationToken ct)
     {
         var grade = (await db.GradeTurnos.AsNoTracking().Where(g => g.ProfissionalId == profissionalId)

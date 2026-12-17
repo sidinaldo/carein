@@ -54,6 +54,31 @@ describe('Grade', () => {
     expect(req.request.body.profissionalId).toBeNull();
   });
 
+  it('bloqueio sobre consultas marcadas mostra quem remarcar e não cancela nada', () => {
+    const f = TestBed.createComponent(GradePagina);
+    f.detectChanges();
+    http.expectOne(r => r.url === `${API}/profissionais`).flush([]);
+    http.expectOne(r => r.url === `${API}/tipos-consulta`).flush([]);
+    http.expectOne(`${API}/bloqueios`).flush([]);
+    http.expectOne(r => r.url === `${API}/feriados`).flush([]);
+    const c = f.componentInstance;
+    c.campoBloq('inicio', '2030-03-04T08:00');
+    c.campoBloq('fim', '2030-03-04T12:00');
+    c.criarBloqueio();
+    http.expectOne(r => r.url === `${API}/bloqueios` && r.method === 'POST').flush({
+      id: 9, profissionalId: null, profissionalNome: null, tipo: 'sala', inicio: '2030-03-04T08:00', fim: '2030-03-04T12:00',
+      motivo: null, recorrencia: 'nenhuma', recorrenteAte: null,
+      consultasAfetadas: [{ id: 5, profissionalNome: 'Dra. A', pacienteNome: 'Ana', inicio: '2030-03-04T09:00', motivo: 'Cai num bloqueio.' }]
+    });
+    http.expectOne(`${API}/bloqueios`).flush([]);
+    f.detectChanges();
+    const aviso: HTMLElement = f.nativeElement.querySelector('.aviso-afetadas');
+    expect(aviso.textContent).toContain('1 consulta ficou fora do horário');
+    expect(aviso.textContent).toContain('nenhuma consulta foi cancelada');
+    expect(aviso.textContent).toContain('04/03/2030 09:00');
+    expect(aviso.textContent).toContain('Ana');
+  });
+
   it('mostra datas no formato brasileiro', () => {
     const c = abrir();
     expect(c.br('2030-03-04T10:00')).toBe('04/03/2030 10:00');

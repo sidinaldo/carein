@@ -11,7 +11,7 @@ namespace CareIn.Infra.Servicos;
 ///
 /// Carrega (via `LeitorDeAgenda`) e entrega ao motor puro. "Agora" vem do relógio, convertido para a
 /// hora da clínica; antecedência vem da clínica; duração vem do tipo de consulta (ou a padrão do
-/// profissional). As consultas que já ocupam o profissional entram com a reserva (bloco 5).
+/// profissional). As consultas que ocupam a agenda entram como "ocupado".
 /// ======================================================================</summary>
 public sealed class ServicoHorarios(CareInDbContext db, LeitorDeAgenda leitor, TimeProvider relogio) : IServicoHorarios
 {
@@ -27,7 +27,7 @@ public sealed class ServicoHorarios(CareInDbContext db, LeitorDeAgenda leitor, T
 
         var agora = HorarioDaClinica.ParaLocal(relogio.GetUtcNow().UtcDateTime, fuso);
         var dias = await leitor.DiasAsync(profissionalId, inicio, fim, fuso, ct);
-        var ocupados = await OcupadosAsync(profissionalId, inicio, fim, fuso, ct);
+        var ocupados = await leitor.OcupadosAsync(profissionalId, inicio, fim, fuso, null, ct);
         return new OfertaDeHorarios(profissionalId, duracao, antecedencia, dias.Select(d => new HorariosDoDia(
                 Texto(d.Data),
                 MotorDeSlots.Horarios(d.Livre, ocupados, duracao, agora, antecedencia).Select(Horario).ToList()))
@@ -44,17 +44,18 @@ public sealed class ServicoHorarios(CareInDbContext db, LeitorDeAgenda leitor, T
         var d = (await leitor.DiasAsync(profissionalId, dia, dia, fuso, ct))[0];
         var agora = HorarioDaClinica.ParaLocal(relogio.GetUtcNow().UtcDateTime, fuso);
         var conflitos = MotorDeSlots.Conflitos(pedido, d.Turnos, d.Feriado is not null, d.Bloqueios,
-            await OcupadosAsync(profissionalId, dia, dia, fuso, ct), agora, antecedencia);
+            await leitor.OcupadosAsync(profissionalId, dia, dia, fuso, null, ct), agora, antecedencia);
         return new ConferenciaDeHorario(conflitos.Count == 0,
             conflitos.Select(c => new ConflitoDto(Nome(c.Motivo), Descricao(c.Motivo, d.Feriado), c.Com is { } i ? Horario(i) : null)).ToList());
     }
 
-    /// <summary>As consultas que ocupam o profissional. Ainda não há consulta (a reserva é o bloco 5):
-    /// por ora, nada ocupa.</summary>
-    private static Task<IReadOnlyList<IntervaloLocal>> OcupadosAsync(long profissionalId, DateOnly de, DateOnly ate, string fuso, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<IntervaloLocal>>([]);
+    private Task<(int Duracao, int Antecedencia, string Fuso)> ParametrosAsync(long profissionalId, long? tipoConsultaId, CancellationToken ct) =>
+        ParametrosAsync(db, profissionalId, tipoConsultaId, ct);
 
-    private async Task<(int Duracao, int Antecedencia, string Fuso)> ParametrosAsync(long profissionalId, long? tipoConsultaId, CancellationToken ct)
+    /// <summary>Duração (do tipo, ou a padrão do profissional), antecedência e fuso. Profissional ou
+    /// tipo desativado não recebe marcação (409).</summary>
+    internal static async Task<(int Duracao, int Antecedencia, string Fuso)> ParametrosAsync(CareInDbContext db,
+        long profissionalId, long? tipoConsultaId, CancellationToken ct)
     {
         var prof = await db.Profissionais.AsNoTracking().Where(p => p.Id == profissionalId)
             .Select(p => new { p.DuracaoPadraoMinutos, p.Ativo }).FirstOrDefaultAsync(ct)
@@ -74,13 +75,13 @@ public sealed class ServicoHorarios(CareInDbContext db, LeitorDeAgenda leitor, T
         return (duracao, clinica.AntecedenciaMinimaMinutos, clinica.FusoHorario);
     }
 
-    private static string Nome(MotivoConflito m) => m switch
+    internal static string Nome(MotivoConflito m) => m switch
     {
         MotivoConflito.ForaDaGrade => "fora_da_grade", MotivoConflito.Bloqueado => "bloqueado", MotivoConflito.Feriado => "feriado",
         MotivoConflito.Ocupado => "ocupado", MotivoConflito.Passado => "passado", _ => "antecedencia"
     };
 
-    private static string Descricao(MotivoConflito m, string? feriado) => m switch
+    internal static string Descricao(MotivoConflito m, string? feriado) => m switch
     {
         MotivoConflito.ForaDaGrade => "Fora do horário de atendimento do profissional.",
         MotivoConflito.Bloqueado => "Cai num bloqueio.",
@@ -95,6 +96,6 @@ public sealed class ServicoHorarios(CareInDbContext db, LeitorDeAgenda leitor, T
             ? d : throw new RegraDeNegocioException("Data inválida. Use AAAA-MM-DD.");
 
     private static string Texto(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    private static Horario Horario(IntervaloLocal i) =>
+    internal static Horario Horario(IntervaloLocal i) =>
         new(i.Inicio.ToString("HH:mm", CultureInfo.InvariantCulture), i.Fim.ToString("HH:mm", CultureInfo.InvariantCulture));
 }

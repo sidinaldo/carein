@@ -286,17 +286,21 @@ export interface TipoConsulta { id: number; nome: string; duracaoMinutos: number
 
 // ===================== Grade e bloqueios (Fase 2, bloco 3) — horas locais da clínica =====================
 export interface TurnoSemanal { diaSemana: number; inicio: string; fim: string; }
-export interface Grade { profissionalId: number; turnos: TurnoSemanal[]; }
+/** Consulta marcada que uma mudança de grade, exceção, bloqueio ou feriado deixou fora do horário.
+ *  NADA é cancelado sozinho: a lista é para a recepção remarcar. */
+export interface ConsultaAfetada { id: number; profissionalNome: string; pacienteNome: string; inicio: string; motivo: string; }
+export interface Grade { profissionalId: number; turnos: TurnoSemanal[]; consultasAfetadas?: ConsultaAfetada[] | null; }
 export interface Horario { inicio: string; fim: string; }
-export interface ExcecaoGrade { data: string; motivo: string | null; turnos: Horario[]; }
+export interface ExcecaoGrade { data: string; motivo: string | null; turnos: Horario[]; consultasAfetadas?: ConsultaAfetada[] | null; }
 export interface Bloqueio {
   id: number; profissionalId: number | null; profissionalNome: string | null; tipo: string;
   inicio: string; fim: string; motivo: string | null; recorrencia: string; recorrenteAte: string | null;
+  consultasAfetadas?: ConsultaAfetada[] | null;
 }
 export interface NovoBloqueio {
   profissionalId: number | null; tipo: string; inicio: string; fim: string; motivo: string | null;
   recorrencia: string; recorrenteAte: string | null;
 }
 export interface OfertaDeHorarios { profissionalId: number; duracaoMinutos: number; antecedenciaMinimaMinutos: number; dias: { data: string; horarios: Horario[] }[]; }
-export interface Feriado { id: number; data: string; nome: string; }
+export interface Feriado { id: number; data: string; nome: string; consultasAfetadas?: ConsultaAfetada[] | null; }
 export interface DisponibilidadeDoDia { data: string; feriado: boolean; nomeFeriado: string | null; excecao: boolean; turnos: Horario[]; livre: Horario[]; }

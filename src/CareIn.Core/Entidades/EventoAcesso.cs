@@ -62,4 +62,10 @@ public static class AcoesTrilha
     public const string BloqueioRemovido = "bloqueio_removido";
     public const string FeriadoCriado = "feriado_criado";
     public const string FeriadoRemovido = "feriado_removido";
+    public const string ConsultaMarcada = "consulta_marcada";
+    public const string EncaixeForcado = "encaixe_forcado";
+    public const string ConsultaRemarcada = "consulta_remarcada";
+    public const string ConsultaEstadoAlterado = "consulta_estado_alterado";
+    public const string RetornoIndicado = "retorno_indicado";
+    public const string PacienteCriado = "paciente_criado";
 }

@@ -111,3 +111,15 @@ public interface IServicoHorarios
     /// <summary>`inicio` em hora local (AAAA-MM-DDTHH:mm).</summary>
     Task<ConferenciaDeHorario> ConferirAsync(long profissionalId, long? tipoConsultaId, string inicio, CancellationToken ct);
 }
+
+/// <summary>Reserva e ciclo de vida da consulta (Fase 2, bloco 5). Ler é `VerAgenda`; marcar, remarcar
+/// e mudar estado é `Agendar`; forçar encaixe pede também `ForcarEncaixe`.</summary>
+public interface IServicoConsultas
+{
+    Task<IReadOnlyList<ConsultaDto>> ListarAsync(string de, string? ate, long? profissionalId, CancellationToken ct);
+    Task<ConsultaDetalhe> ObterAsync(long id, CancellationToken ct);
+    Task<ConsultaDto> MarcarAsync(NovaConsulta nova, CancellationToken ct);
+    Task<ConsultaDto> RemarcarAsync(long id, Remarcacao remarcacao, CancellationToken ct);
+    Task<ConsultaDto> MudarEstadoAsync(long id, MudancaDeEstado mudanca, CancellationToken ct);
+    Task<ConsultaDto> IndicarRetornoAsync(long id, IndicacaoDeRetorno indicacao, CancellationToken ct);
+}

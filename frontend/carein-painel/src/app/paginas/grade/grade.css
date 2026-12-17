@@ -27,3 +27,9 @@ td strong + .pequeno { margin-left: 8px; }
 .horarios { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .etiqueta { display: inline-block; font-size: 12.5px; padding: 3px 9px; border-radius: 999px; background: var(--cor-fundo); border: 1px solid var(--cor-borda); }
 .linha select { width: auto; }
+
+.aviso-afetadas { border: 1px solid #f59e0b; background: #fffbeb; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
+.aviso-afetadas .aviso-topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.aviso-afetadas ul { margin: 8px 0 0; padding-left: 18px; }
+.aviso-afetadas li { margin: 2px 0; }
+.aviso-afetadas .fechar { background: none; border: 0; font-size: 20px; line-height: 1; cursor: pointer; color: inherit; }

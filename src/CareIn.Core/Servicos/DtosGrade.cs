@@ -5,21 +5,25 @@ namespace CareIn.Core.Servicos;
 // "2027-03-01T14:00". O banco guarda instante; a conversão é do servidor, nunca da tela.
 
 public sealed record TurnoSemanal(int DiaSemana, string Inicio, string Fim);
-public sealed record GradeDto(long ProfissionalId, IReadOnlyList<TurnoSemanal> Turnos);
+/// <summary>`ConsultasAfetadas` só vem na resposta de uma alteração: o que ficou fora do horário.</summary>
+public sealed record GradeDto(long ProfissionalId, IReadOnlyList<TurnoSemanal> Turnos,
+    IReadOnlyList<ConsultaAfetada>? ConsultasAfetadas = null);
 public sealed record AlteracaoGrade(IReadOnlyList<TurnoSemanal>? Turnos);
 
 public sealed record Horario(string Inicio, string Fim);
-public sealed record ExcecaoDto(string Data, string? Motivo, IReadOnlyList<Horario> Turnos);
+public sealed record ExcecaoDto(string Data, string? Motivo, IReadOnlyList<Horario> Turnos,
+    IReadOnlyList<ConsultaAfetada>? ConsultasAfetadas = null);
 /// <summary>`Turnos` vazio ou nulo = o profissional não atende no dia.</summary>
 public sealed record DefinicaoExcecao(string? Motivo, IReadOnlyList<Horario>? Turnos);
 
 public sealed record BloqueioDto(long Id, long? ProfissionalId, string? ProfissionalNome, string Tipo,
-    string Inicio, string Fim, string? Motivo, string Recorrencia, string? RecorrenteAte);
+    string Inicio, string Fim, string? Motivo, string Recorrencia, string? RecorrenteAte,
+    IReadOnlyList<ConsultaAfetada>? ConsultasAfetadas = null);
 /// <summary>`ProfissionalId` nulo = a clínica inteira. `Recorrencia`: nenhuma (padrão), semanal ou anual.</summary>
 public sealed record NovoBloqueio(long? ProfissionalId, string Tipo, string Inicio, string Fim, string? Motivo,
     string? Recorrencia, string? RecorrenteAte);
 
-public sealed record FeriadoDto(long Id, string Data, string Nome);
+public sealed record FeriadoDto(long Id, string Data, string Nome, IReadOnlyList<ConsultaAfetada>? ConsultasAfetadas = null);
 public sealed record NovoFeriado(string Data, string Nome);
 public sealed record ImportacaoFeriados(int Ano);
 

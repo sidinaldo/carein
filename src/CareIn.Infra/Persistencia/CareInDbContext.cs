@@ -56,6 +56,9 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<ExcecaoGradeTurno> ExcecoesGradeTurnos => Set<ExcecaoGradeTurno>();
     public DbSet<Bloqueio> Bloqueios => Set<Bloqueio>();
     public DbSet<Feriado> Feriados => Set<Feriado>();
+    public DbSet<Paciente> Pacientes => Set<Paciente>();
+    public DbSet<Consulta> Consultas => Set<Consulta>();
+    public DbSet<ConsultaEvento> ConsultasEventos => Set<ConsultaEvento>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder cfg)
     {
@@ -601,6 +604,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
 
         ConfigurarNucleoClinico(mb);
         ConfigurarGrade(mb);
+        ConfigurarConsultas(mb);
     }
 
     /// <summary>===================== NÚCLEO CLÍNICO (FASE 2) =====================
@@ -836,6 +840,112 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
         });
     }
 
+    /// <summary>===================== PACIENTES E CONSULTAS (FASE 2, BLOCO 5) =====================
+    ///
+    /// ⚠️ A GARANTIA ANTI-DUPLO MORA NA MIGRATION `ReservaAntiDuplo`, não aqui: o EF não modela
+    /// exclusion constraint. `ex_consultas_sem_sobreposicao` (btree_gist) recusa dois intervalos
+    /// sobrepostos do mesmo profissional enquanto ocupam a agenda (agendada, confirmada, faltou,
+    /// atendida) e não são encaixe forçado. Dois cliques ao mesmo tempo: um grava, o outro recebe
+    /// 23P01 e vira 409 com frase.
+    /// ======================================================================</summary>
+    private static void ConfigurarConsultas(ModelBuilder mb)
+    {
+        mb.HasPostgresExtension("btree_gist");
+
+        // ==================================================================== pacientes
+        mb.Entity<Paciente>(e =>
+        {
+            e.ToTable("pacientes", t => t.HasCheckConstraint("ck_pacientes_telefone", "telefone IS NULL OR telefone ~ '^55[0-9]{10,11}$'"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.Nome).HasColumnName("nome").IsRequired().HasMaxLength(120);
+            e.Property(x => x.Telefone).HasColumnName("telefone").HasMaxLength(13);
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_pacientes_id_clinica");
+            e.HasIndex(x => new { x.ClinicaId, x.Telefone }).HasDatabaseName("ix_pacientes_telefone");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_pacientes_clinica").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ==================================================================== consultas
+        mb.Entity<Consulta>(e =>
+        {
+            e.ToTable("consultas", t =>
+            {
+                t.HasCheckConstraint("ck_consultas_estado", TextosConsulta.Estado.Check("estado"));
+                t.HasCheckConstraint("ck_consultas_periodo", "inicio < fim");
+                t.HasCheckConstraint("ck_consultas_origem", "origem_id IS NULL OR origem_id <> id");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.ProfissionalId).HasColumnName("profissional_id");
+            e.Property(x => x.PacienteId).HasColumnName("paciente_id");
+            e.Property(x => x.TipoConsultaId).HasColumnName("tipo_consulta_id");
+            e.Property(x => x.Inicio).HasColumnName("inicio");
+            e.Property(x => x.Fim).HasColumnName("fim");
+            e.Property(x => x.Estado).HasColumnName("estado").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosConsulta.Estado));
+            e.Property(x => x.Encaixe).HasColumnName("encaixe");
+            e.Property(x => x.Observacao).HasColumnName("observacao").HasMaxLength(500);
+            e.Property(x => x.OrigemId).HasColumnName("origem_id");
+            e.Property(x => x.RetornoDeId).HasColumnName("retorno_de_id");
+            e.Property(x => x.RetornoAte).HasColumnName("retorno_ate");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.CriadoPor).HasColumnName("criado_por");
+            e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
+            // Concorrência otimista: duas pessoas mudando o estado ao mesmo tempo → uma recebe 409.
+            e.Property<uint>("xmin").HasColumnName("xmin").HasColumnType("xid").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
+
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_consultas_id_clinica");
+            e.HasIndex(x => new { x.ProfissionalId, x.Inicio }).HasDatabaseName("ix_consultas_profissional_inicio");
+            e.HasIndex(x => new { x.ClinicaId, x.Inicio }).HasDatabaseName("ix_consultas_clinica_inicio");
+            e.HasIndex(x => x.PacienteId).HasDatabaseName("ix_consultas_paciente");
+            // Uma consulta só é remarcada UMA vez: a origem aparece em no máximo uma consulta nova.
+            e.HasIndex(x => x.OrigemId).IsUnique().HasDatabaseName("uq_consultas_origem").HasFilter("origem_id IS NOT NULL");
+
+            e.HasOne<Profissional>().WithMany().HasForeignKey(x => new { x.ProfissionalId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_consultas_profissional").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Paciente>().WithMany().HasForeignKey(x => new { x.PacienteId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_consultas_paciente").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<TipoConsulta>().WithMany().HasForeignKey(x => new { x.TipoConsultaId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_consultas_tipo").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Consulta>().WithMany().HasForeignKey(x => new { x.OrigemId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_consultas_origem").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Consulta>().WithMany().HasForeignKey(x => new { x.RetornoDeId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_consultas_retorno_de").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ==================================================================== consultas_eventos
+        mb.Entity<ConsultaEvento>(e =>
+        {
+            e.ToTable("consultas_eventos", t =>
+            {
+                t.HasCheckConstraint("ck_consultas_eventos_de", TextosConsulta.Estado.Check("de"));
+                t.HasCheckConstraint("ck_consultas_eventos_para", TextosConsulta.Estado.Check("para"));
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.ConsultaId).HasColumnName("consulta_id");
+            e.Property(x => x.De).HasColumnName("de").HasMaxLength(20).HasConversion(Texto(TextosConsulta.Estado));
+            e.Property(x => x.Para).HasColumnName("para").IsRequired().HasMaxLength(20).HasConversion(Texto(TextosConsulta.Estado));
+            e.Property(x => x.Motivo).HasColumnName("motivo").HasMaxLength(300);
+            e.Property(x => x.UsuarioId).HasColumnName("usuario_id");
+            e.Property(x => x.Quando).HasColumnName("quando").HasDefaultValueSql("now()");
+            e.HasIndex(x => x.ConsultaId).HasDatabaseName("ix_consultas_eventos_consulta");
+            e.HasOne<Consulta>().WithMany().HasForeignKey(x => new { x.ConsultaId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_consultas_eventos_consulta").OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
     /// <summary>Enum ↔ texto minúsculo, servindo também à coluna anulável (o EF aplica o conversor ao
     /// tipo de base e deixa o nulo passar).</summary>
     private static ValueConverter<T, string> Texto<T>(MapaDeTexto<T> mapa) where T : struct, Enum =>
@@ -913,7 +1023,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                     if (clinica != 0 && original != clinica)
                         throw new IsolamentoVioladoException(
                             $"{entrada.Metadata.ClrType.Name} de outra clínica não pode ser alterada.");
-                    if (entrada.Entity is EventoAcesso)
+                    if (entrada.Entity is EventoAcesso or ConsultaEvento)
                         throw new IsolamentoVioladoException("A trilha de acesso só recebe inclusões.");
                     break;
             }
