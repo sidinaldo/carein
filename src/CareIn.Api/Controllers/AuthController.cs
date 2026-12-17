@@ -32,5 +32,6 @@ public sealed class AuthController(IServicoAutenticacao auth, GeradorToken gerad
     }
 
     [HttpGet("eu")]
+    [SemAceiteLegal]
     public Task<UsuarioLogado> Eu(CancellationToken ct) => auth.EuAsync(ct);
 }

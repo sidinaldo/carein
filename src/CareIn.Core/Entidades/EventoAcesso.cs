@@ -82,6 +82,12 @@ public static class AcoesTrilha
     public const string AtendimentoFinalizado = "consulta_atendimento_finalizado";
     public const string PainelTvCriado = "painel_tv_criado";
     public const string PainelTvRevogado = "painel_tv_revogado";
+    public const string DocumentoLegalAceito = "documento_legal_aceito";
+    public const string SolicitacaoTitularRegistrada = "solicitacao_titular_registrada";
+    public const string SolicitacaoTitularConcluida = "solicitacao_titular_concluida";
+    public const string PacienteExportado = "paciente_exportado";
+    public const string PacienteAnonimizado = "paciente_anonimizado";
+    public const string EncarregadoAlterado = "encarregado_alterado";
     public const string PacienteCriado = "paciente_criado";
     public const string PacienteAlterado = "paciente_alterado";
 }

@@ -75,6 +75,20 @@ public sealed class AdminController(
         return await alertas.LerAsync(ct);
     }
 
+    /// <summary>Publica a versão nova de um documento legal (Fase 4, LGPD). SÓ O OPERADOR: o texto é da
+    /// SoftIO. Quem ainda não aceitou a versão nova passa a ver o aceite ao entrar.</summary>
+    [HttpPost("documentos-legais")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingConfig.PolAdmin)]
+    public async Task<ActionResult<DocumentoLegalDto>> PublicarDocumentoLegal(
+        NovoDocumentoLegal novo, [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave, [FromServices] IServicoLegal legal,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(opcoes.ChaveAdministracao)) return NotFound();
+        if (!ChaveAdmin.Confere(chave, opcoes.ChaveAdministracao)) return Recusada();
+        return StatusCode(StatusCodes.Status201Created, await legal.PublicarAsync(novo, ct));
+    }
+
     /// <summary>Recusa sem eco: nem a chave recebida nem a esperada aparecem no log ou na resposta.</summary>
     private UnauthorizedObjectResult Recusada()
     {

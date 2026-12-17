@@ -24,6 +24,50 @@ namespace CareIn.Infra.Persistencia.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("CareIn.Core.Entidades.AceiteLegal", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AceitoEm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aceito_em")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<long>("ClinicaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<long>("DocumentoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("documento_id");
+
+                    b.Property<string>("Ip")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ip");
+
+                    b.Property<long>("UsuarioId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicaId")
+                        .HasDatabaseName("ix_aceites_legais_clinica");
+
+                    b.HasIndex("UsuarioId", "DocumentoId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_aceites_legais_usuario_documento");
+
+                    b.ToTable("aceites_legais", (string)null);
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.ArquivoMidia", b =>
                 {
                     b.Property<long>("Id")
@@ -229,6 +273,16 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("email_contato");
+
+                    b.Property<string>("EncarregadoContato")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("encarregado_contato");
+
+                    b.Property<string>("EncarregadoNome")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("encarregado_nome");
 
                     b.Property<string>("Endereco")
                         .HasMaxLength(300)
@@ -603,6 +657,57 @@ namespace CareIn.Infra.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CareIn.Core.Entidades.ConsentimentoMensagem", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Acao")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("acao");
+
+                    b.Property<long>("ClinicaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("motivo");
+
+                    b.Property<DateTime>("Quando")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("quando")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("TelefoneChave")
+                        .IsRequired()
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)")
+                        .HasColumnName("telefone_chave");
+
+                    b.Property<long?>("UsuarioId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicaId", "TelefoneChave")
+                        .HasDatabaseName("ix_consentimentos_mensagem_telefone");
+
+                    b.ToTable("consentimentos_mensagem", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_consentimentos_mensagem_acao", "acao IN ('nao_quer_mensagem', 'voltou_a_receber')");
+                        });
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.Consulta", b =>
                 {
                     b.Property<long>("Id")
@@ -894,6 +999,56 @@ namespace CareIn.Infra.Persistencia.Migrations
                             t.HasCheckConstraint("ck_conversas_nao_lidas", "nao_lidas >= 0");
 
                             t.HasCheckConstraint("ck_conversas_ultima_direcao", "ultima_mensagem_direcao IN ('entrada', 'saida')");
+                        });
+                });
+
+            modelBuilder.Entity("CareIn.Core.Entidades.DocumentoLegal", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Conteudo")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("conteudo");
+
+                    b.Property<DateTime>("PublicadoEm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("publicado_em")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("titulo");
+
+                    b.Property<string>("Versao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("versao");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Tipo", "Versao")
+                        .IsUnique()
+                        .HasDatabaseName("uq_documentos_legais_versao");
+
+                    b.ToTable("documentos_legais", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_documentos_legais_tipo", "tipo IN ('termos_uso', 'politica_privacidade', 'contrato_operador', 'registro_operacoes')");
                         });
                 });
 
@@ -2187,6 +2342,89 @@ namespace CareIn.Infra.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CareIn.Core.Entidades.SolicitacaoTitular", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ClinicaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<DateTime?>("ConcluidaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("concluida_em");
+
+                    b.Property<long?>("ConcluidaPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("concluida_por");
+
+                    b.Property<string>("Contato")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("contato");
+
+                    b.Property<string>("Detalhe")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("detalhe");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nome");
+
+                    b.Property<long?>("PacienteId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("paciente_id");
+
+                    b.Property<DateTime>("PrazoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("prazo_em");
+
+                    b.Property<DateTime>("RecebidaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recebida_em");
+
+                    b.Property<long?>("RegistradaPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("registrada_por");
+
+                    b.Property<string>("Resposta")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("resposta");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicaId", "Estado")
+                        .HasDatabaseName("ix_solicitacoes_titular_estado");
+
+                    b.ToTable("solicitacoes_titular", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_solicitacoes_titular_estado", "estado IN ('aberta', 'atendida', 'recusada')");
+
+                            t.HasCheckConstraint("ck_solicitacoes_titular_tipo", "tipo IN ('acesso', 'correcao', 'exclusao', 'oposicao', 'informacao')");
+                        });
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.TipoConsulta", b =>
                 {
                     b.Property<long>("Id")
@@ -2542,6 +2780,24 @@ namespace CareIn.Infra.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CareIn.Core.Entidades.AceiteLegal", b =>
+                {
+                    b.HasOne("CareIn.Core.Entidades.DocumentoLegal", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_aceites_legais_documento");
+
+                    b.HasOne("CareIn.Core.Entidades.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_aceites_legais_usuario");
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.ArquivoMidia", b =>
                 {
                     b.HasOne("CareIn.Core.Entidades.Mensagem", null)
@@ -2633,6 +2889,16 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasPrincipalKey("Id", "ClinicaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_configuracoes_lista_espera_modelo");
+                });
+
+            modelBuilder.Entity("CareIn.Core.Entidades.ConsentimentoMensagem", b =>
+                {
+                    b.HasOne("CareIn.Core.Entidades.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_consentimentos_mensagem_clinica");
                 });
 
             modelBuilder.Entity("CareIn.Core.Entidades.Consulta", b =>
@@ -3022,6 +3288,23 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasPrincipalKey("Id", "ClinicaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_respostas_paciente_oferta");
+                });
+
+            modelBuilder.Entity("CareIn.Core.Entidades.SolicitacaoTitular", b =>
+                {
+                    b.HasOne("CareIn.Core.Entidades.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_solicitacoes_titular_clinica");
+
+                    b.HasOne("CareIn.Core.Entidades.Paciente", null)
+                        .WithMany()
+                        .HasForeignKey("PacienteId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_solicitacoes_titular_paciente");
                 });
 
             modelBuilder.Entity("CareIn.Core.Entidades.TipoConsulta", b =>

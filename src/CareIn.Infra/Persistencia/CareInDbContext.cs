@@ -64,6 +64,10 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<RespostaPaciente> RespostasPaciente => Set<RespostaPaciente>();
     public DbSet<LinkRemarcacao> LinksRemarcacao => Set<LinkRemarcacao>();
     public DbSet<PainelTv> PaineisTv => Set<PainelTv>();
+    public DbSet<DocumentoLegal> DocumentosLegais => Set<DocumentoLegal>();
+    public DbSet<AceiteLegal> AceitesLegais => Set<AceiteLegal>();
+    public DbSet<ConsentimentoMensagem> ConsentimentosMensagem => Set<ConsentimentoMensagem>();
+    public DbSet<SolicitacaoTitular> SolicitacoesTitular => Set<SolicitacaoTitular>();
     public DbSet<EntradaListaEspera> ListaEspera => Set<EntradaListaEspera>();
     public DbSet<Vaga> Vagas => Set<Vaga>();
     public DbSet<OfertaVaga> OfertasVaga => Set<OfertaVaga>();
@@ -101,6 +105,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.Telefone).HasColumnName("telefone").HasMaxLength(30);
             e.Property(x => x.EmailContato).HasColumnName("email_contato").HasMaxLength(200);
             e.Property(x => x.Endereco).HasColumnName("endereco").HasMaxLength(300);
+            e.Property(x => x.EncarregadoNome).HasColumnName("encarregado_nome").HasMaxLength(120);
+            e.Property(x => x.EncarregadoContato).HasColumnName("encarregado_contato").HasMaxLength(200);
             e.Property(x => x.AntecedenciaMinimaMinutos).HasColumnName("antecedencia_minima_minutos").HasDefaultValue(0);
             e.Property(x => x.WhatsappOficialLiberado).HasColumnName("whatsapp_oficial_liberado");
             e.Property(x => x.LimiteConexoes).HasColumnName("limite_conexoes")
@@ -1121,6 +1127,83 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.HasIndex(x => x.ClinicaId).HasDatabaseName("ix_paineis_tv_clinica");
             e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
                 .HasConstraintName("fk_paineis_tv_clinica").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ==================================================================== LGPD (Fase 4, bloco 4)
+        // Documento legal é da SoftIO, não de clínica: sem clinica_id e sem filtro.
+        mb.Entity<DocumentoLegal>(e =>
+        {
+            e.ToTable("documentos_legais", t => t.HasCheckConstraint("ck_documentos_legais_tipo", TextosLgpd.Documento.Check("tipo")));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.Tipo).HasColumnName("tipo").IsRequired().HasMaxLength(30).HasConversion(Texto(TextosLgpd.Documento));
+            e.Property(x => x.Versao).HasColumnName("versao").IsRequired().HasMaxLength(DocumentoLegal.MaxVersao);
+            e.Property(x => x.Titulo).HasColumnName("titulo").IsRequired().HasMaxLength(DocumentoLegal.MaxTitulo);
+            e.Property(x => x.Conteudo).HasColumnName("conteudo").IsRequired();
+            e.Property(x => x.PublicadoEm).HasColumnName("publicado_em").HasDefaultValueSql("now()");
+            e.HasIndex(x => new { x.Tipo, x.Versao }).IsUnique().HasDatabaseName("uq_documentos_legais_versao");
+        });
+        mb.Entity<AceiteLegal>(e =>
+        {
+            e.ToTable("aceites_legais");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.UsuarioId).HasColumnName("usuario_id");
+            e.Property(x => x.DocumentoId).HasColumnName("documento_id");
+            e.Property(x => x.AceitoEm).HasColumnName("aceito_em").HasDefaultValueSql("now()");
+            e.Property(x => x.Ip).HasColumnName("ip").HasMaxLength(64);
+            e.HasIndex(x => new { x.UsuarioId, x.DocumentoId }).IsUnique().HasDatabaseName("uq_aceites_legais_usuario_documento");
+            e.HasIndex(x => x.ClinicaId).HasDatabaseName("ix_aceites_legais_clinica");
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => new { x.UsuarioId, x.ClinicaId })
+                .HasPrincipalKey(u => new { u.Id, u.ClinicaId })
+                .HasConstraintName("fk_aceites_legais_usuario").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<DocumentoLegal>().WithMany().HasForeignKey(x => x.DocumentoId)
+                .HasConstraintName("fk_aceites_legais_documento").OnDelete(DeleteBehavior.Restrict);
+        });
+        mb.Entity<ConsentimentoMensagem>(e =>
+        {
+            e.ToTable("consentimentos_mensagem", t => t.HasCheckConstraint("ck_consentimentos_mensagem_acao", TextosLgpd.Consentimento.Check("acao")));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.TelefoneChave).HasColumnName("telefone_chave").IsRequired().HasMaxLength(13);
+            e.Property(x => x.Acao).HasColumnName("acao").IsRequired().HasMaxLength(30).HasConversion(Texto(TextosLgpd.Consentimento));
+            e.Property(x => x.Motivo).HasColumnName("motivo").HasMaxLength(200);
+            e.Property(x => x.UsuarioId).HasColumnName("usuario_id");
+            e.Property(x => x.Quando).HasColumnName("quando").HasDefaultValueSql("now()");
+            e.HasIndex(x => new { x.ClinicaId, x.TelefoneChave }).HasDatabaseName("ix_consentimentos_mensagem_telefone");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_consentimentos_mensagem_clinica").OnDelete(DeleteBehavior.Restrict);
+        });
+        mb.Entity<SolicitacaoTitular>(e =>
+        {
+            e.ToTable("solicitacoes_titular", t =>
+            {
+                t.HasCheckConstraint("ck_solicitacoes_titular_tipo", TextosLgpd.TipoSolicitacao.Check("tipo"));
+                t.HasCheckConstraint("ck_solicitacoes_titular_estado", TextosLgpd.EstadoSolicitacao.Check("estado"));
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.PacienteId).HasColumnName("paciente_id");
+            e.Property(x => x.Nome).HasColumnName("nome").IsRequired().HasMaxLength(Paciente.MaxNome);
+            e.Property(x => x.Contato).HasColumnName("contato").HasMaxLength(200);
+            e.Property(x => x.Tipo).HasColumnName("tipo").IsRequired().HasMaxLength(20).HasConversion(Texto(TextosLgpd.TipoSolicitacao));
+            e.Property(x => x.Estado).HasColumnName("estado").IsRequired().HasMaxLength(20).HasConversion(Texto(TextosLgpd.EstadoSolicitacao));
+            e.Property(x => x.Detalhe).HasColumnName("detalhe").HasMaxLength(SolicitacaoTitular.MaxTexto);
+            e.Property(x => x.Resposta).HasColumnName("resposta").HasMaxLength(SolicitacaoTitular.MaxTexto);
+            e.Property(x => x.RecebidaEm).HasColumnName("recebida_em");
+            e.Property(x => x.PrazoEm).HasColumnName("prazo_em");
+            e.Property(x => x.ConcluidaEm).HasColumnName("concluida_em");
+            e.Property(x => x.RegistradaPor).HasColumnName("registrada_por");
+            e.Property(x => x.ConcluidaPor).HasColumnName("concluida_por");
+            e.HasIndex(x => new { x.ClinicaId, x.Estado }).HasDatabaseName("ix_solicitacoes_titular_estado");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_solicitacoes_titular_clinica").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Paciente>().WithMany().HasForeignKey(x => new { x.PacienteId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_solicitacoes_titular_paciente").OnDelete(DeleteBehavior.Restrict);
         });
 
         // ==================================================================== lista de espera (Fase 3, bloco 4)

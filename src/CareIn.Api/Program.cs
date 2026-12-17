@@ -52,7 +52,12 @@ var cifra = new CifraSegredos(cfg.GetSection("Segredos").Get<OpcoesCifra>() ?? n
 var rateLimit = cfg.GetSection("RateLimit").Get<OpcoesRateLimit>() ?? new OpcoesRateLimit();
 
 // ===================== API =====================
-builder.Services.AddControllers(o => o.Filters.Add<FiltroRegraDeNegocio>())
+builder.Services.AddControllers(o =>
+    {
+        o.Filters.Add<FiltroRegraDeNegocio>();
+        // LGPD (Fase 4): sem o aceite da versão vigente, só se lê e se aceita.
+        o.Filters.Add<CareIn.Api.Seguranca.FiltroAceiteLegal>();
+    })
     .AddJsonOptions(o =>
     {
         o.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;

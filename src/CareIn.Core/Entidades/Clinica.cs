@@ -17,6 +17,10 @@ public class Clinica
 
     public bool Ativa { get; set; } = true;
 
+    /// <summary>LGPD (Fase 4): o encarregado indicado pela CLÍNICA (a controladora) e como falar com ele.</summary>
+    public string? EncarregadoNome { get; set; }
+    public string? EncarregadoContato { get; set; }
+
     /// <summary>Contato da clínica (Fase 2). Opcionais: o onboarding pede, não exige.</summary>
     public string? Telefone { get; set; }
     public string? EmailContato { get; set; }

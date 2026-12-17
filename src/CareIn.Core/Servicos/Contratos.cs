@@ -196,3 +196,26 @@ public interface IServicoTv
 {
     Task<TelaTvDto> ChamadasAsync(string? token, CancellationToken ct);
 }
+
+/// <summary>Documentos legais (Fase 4, bloco 4): o operador publica; cada pessoa aceita o que lhe cabe.</summary>
+public interface IServicoLegal
+{
+    Task<DocumentoLegalDto> PublicarAsync(NovoDocumentoLegal novo, CancellationToken ct);
+    Task<DocumentoLegalDto> AtualAsync(string tipo, CancellationToken ct);
+    Task<PendenciasLegais> PendenciasAsync(CancellationToken ct);
+    Task AceitarAsync(AceiteDeDocumentos aceite, string? ip, CancellationToken ct);
+    Task<IReadOnlyList<AceiteLegalDto>> AceitesDaClinicaAsync(CancellationToken ct);
+}
+
+/// <summary>Os direitos do titular e o consentimento para mensagem, do lado da clínica.</summary>
+public interface IServicoPrivacidade
+{
+    Task<PrivacidadePaciente> PacienteAsync(long pacienteId, CancellationToken ct);
+    Task<ExportacaoPaciente> ExportarAsync(long pacienteId, CancellationToken ct);
+    Task AnonimizarAsync(long pacienteId, CancellationToken ct);
+    Task<IReadOnlyList<SolicitacaoTitularDto>> SolicitacoesAsync(string? estado, CancellationToken ct);
+    Task<SolicitacaoTitularDto> RegistrarAsync(NovaSolicitacaoTitular nova, CancellationToken ct);
+    Task<SolicitacaoTitularDto> ConcluirAsync(long id, ConclusaoSolicitacao conclusao, CancellationToken ct);
+    Task<EncarregadoDto> EncarregadoAsync(CancellationToken ct);
+    Task<EncarregadoDto> AlterarEncarregadoAsync(EncarregadoDto encarregado, CancellationToken ct);
+}

@@ -308,6 +308,12 @@ public class ServicoConversas(
             });
             ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId,
                 AcoesTrilha.OptOutIncluido, $"conversa:{c.Id}");
+            // LGPD: o histórico do consentimento nunca se apaga, mesmo quando o opt-out sai.
+            db.ConsentimentosMensagem.Add(new ConsentimentoMensagem
+            {
+                ClinicaId = contexto.ClinicaId, TelefoneChave = c.TelefoneChave, Acao = AcaoConsentimento.NaoQuerMensagem,
+                Motivo = motivo, UsuarioId = contexto.UsuarioId, Quando = relogio.GetUtcNow().UtcDateTime
+            });
         }
         else
         {
@@ -315,6 +321,12 @@ public class ServicoConversas(
             db.NumerosListaNegra.Remove(atual);
             ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId,
                 AcoesTrilha.OptOutRemovido, $"conversa:{c.Id}");
+            db.ConsentimentosMensagem.Add(new ConsentimentoMensagem
+            {
+                ClinicaId = contexto.ClinicaId, TelefoneChave = c.TelefoneChave, Acao = AcaoConsentimento.VoltouAReceber,
+                Motivo = string.IsNullOrWhiteSpace(alteracao.Motivo) ? null : alteracao.Motivo.Trim()[..Math.Min(200, alteracao.Motivo.Trim().Length)],
+                UsuarioId = contexto.UsuarioId, Quando = relogio.GetUtcNow().UtcDateTime
+            });
         }
 
         await db.SaveChangesAsync(ct);

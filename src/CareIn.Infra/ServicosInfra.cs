@@ -134,6 +134,9 @@ public static class ServicosInfra
         // Painel de TV (Fase 4, bloco 2).
         services.AddScoped<IServicoPaineisTv, ServicoPaineisTv>();
         services.AddScoped<IServicoTv, ServicoTv>();
+        // LGPD mínima (Fase 4, bloco 4).
+        services.AddScoped<IServicoLegal, ServicoLegal>();
+        services.AddScoped<IServicoPrivacidade, ServicoPrivacidade>();
         return services;
     }
 }

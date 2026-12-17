@@ -1,0 +1,40 @@
+namespace CareIn.Core.Servicos;
+
+// ===================== LGPD MÍNIMA (FASE 4, BLOCO 4) =====================
+
+/// <summary>O operador publica uma versão nova (rota de administração). O texto é dele.</summary>
+public sealed record NovoDocumentoLegal(string? Tipo, string? Versao, string? Titulo, string? Conteudo);
+
+public sealed record DocumentoLegalDto(long Id, string Tipo, string Versao, string Titulo, string Conteudo, string PublicadoEm);
+
+/// <summary>O que falta a pessoa aceitar para usar o sistema. Vazio = nada.</summary>
+public sealed record PendenciasLegais(IReadOnlyList<DocumentoLegalDto> Pendentes);
+
+public sealed record AceiteDeDocumentos(IReadOnlyList<long>? DocumentoIds);
+
+public sealed record AceiteLegalDto(string Usuario, string Papel, string Tipo, string Versao, string AceitoEm);
+
+public sealed record ConsentimentoDto(string Acao, string? Motivo, string? Usuario, string Quando);
+
+public sealed record SolicitacaoTitularDto(long Id, long? PacienteId, string Nome, string? Contato, string Tipo, string Estado,
+    string? Detalhe, string? Resposta, string RecebidaEm, string PrazoEm, bool Vencida, string? ConcluidaEm);
+
+public sealed record NovaSolicitacaoTitular(long? PacienteId, string? Nome, string? Contato, string? Tipo, string? Detalhe);
+
+public sealed record ConclusaoSolicitacao(bool Atendida, string? Resposta);
+
+/// <summary>A privacidade de um paciente, para a recepção: o consentimento para mensagem (estado e
+/// histórico) e os pedidos dele. `PodeAnonimizar` e o motivo vêm decididos do servidor.</summary>
+public sealed record PrivacidadePaciente(bool NaoQuerMensagem, IReadOnlyList<ConsentimentoDto> Historico,
+    IReadOnlyList<SolicitacaoTitularDto> Solicitacoes, bool PodeAnonimizar, string? MotivoNaoAnonimiza);
+
+public sealed record EncarregadoDto(string? Nome, string? Contato);
+
+// ----- exportação (direito de acesso): o que a clínica guarda do paciente, em JSON
+public sealed record ExportacaoPaciente(string GeradaEm, string Clinica, ExportCadastro Cadastro, IReadOnlyList<ExportConsulta> Consultas,
+    IReadOnlyList<ConsentimentoDto> Consentimentos, IReadOnlyList<ExportListaEspera> ListaDeEspera,
+    IReadOnlyList<ExportMensagem> Mensagens, IReadOnlyList<SolicitacaoTitularDto> Solicitacoes);
+public sealed record ExportCadastro(string Nome, string? Telefone, string? Email, string? DataNascimento, string? Cpf, string? Observacao, string CriadoEm);
+public sealed record ExportConsulta(string Inicio, string Profissional, string? Tipo, string Estado, string Canal);
+public sealed record ExportListaEspera(string Estado, string CriadoEm);
+public sealed record ExportMensagem(string Quando, string Direcao, string? Texto, string? Midia);
