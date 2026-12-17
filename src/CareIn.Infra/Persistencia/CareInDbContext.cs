@@ -1155,6 +1155,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                     + " and (profissionais_incluidos is null or profissionais_incluidos >= 1)");
                 t.HasCheckConstraint("ck_planos_anual",
                     "preco_anual_parcela_centavos is null or (not gratuito and preco_anual_parcela_centavos > 0)");
+                t.HasCheckConstraint("ck_planos_adicional_anual",
+                    "preco_anual_profissional_adicional_centavos is null or (preco_anual_profissional_adicional_centavos > 0 and preco_anual_parcela_centavos is not null and profissionais_incluidos is not null)");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -1169,6 +1171,9 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.ProfissionaisIncluidos).HasColumnName("profissionais_incluidos");
             e.Property(x => x.PrecoProfissionalAdicionalCentavos).HasColumnName("preco_profissional_adicional_centavos");
             e.Property(x => x.PrecoAnualParcelaCentavos).HasColumnName("preco_anual_parcela_centavos");
+            e.Property(x => x.PrecoAnualProfissionalAdicionalCentavos).HasColumnName("preco_anual_profissional_adicional_centavos");
+            e.Ignore(x => x.AdicionalAnualCentavos);
+            e.Ignore(x => x.AdicionalMensalCentavos);
             e.Property(x => x.Ativo).HasColumnName("ativo");
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
@@ -1190,6 +1195,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             {
                 t.HasCheckConstraint("ck_assinaturas_clinica_situacao", TextosPlanos.SituacaoAssinatura.Check("situacao"));
                 t.HasCheckConstraint("ck_assinaturas_clinica_documento", "documento_cobranca ~ '^([0-9]{11}|[0-9]{14})$'");
+                t.HasCheckConstraint("ck_assinaturas_clinica_periodicidade", TextosPlanos.Periodicidade.Check("periodicidade"));
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -1203,6 +1209,12 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.ClienteNoGateway).HasColumnName("cliente_no_gateway").HasMaxLength(64);
             e.Property(x => x.AssinaturaNoGateway).HasColumnName("assinatura_no_gateway").HasMaxLength(64);
             e.Property(x => x.ValorContratadoCentavos).HasColumnName("valor_contratado_centavos");
+            e.Property(x => x.Periodicidade).HasColumnName("periodicidade").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosPlanos.Periodicidade)).HasDefaultValue(Periodicidade.Mensal);
+            e.Property(x => x.CicloInicio).HasColumnName("ciclo_inicio");
+            e.Property(x => x.Ciclo).HasColumnName("ciclo").HasDefaultValue(0);
+            e.Property(x => x.AdicionaisContratados).HasColumnName("adicionais_contratados").HasDefaultValue(0);
+            e.Property(x => x.AdicionaisPagosNoCiclo).HasColumnName("adicionais_pagos_no_ciclo").HasDefaultValue(0);
             e.HasIndex(x => x.AssinaturaNoGateway).IsUnique().HasDatabaseName("uq_assinaturas_clinica_gateway");
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
@@ -1221,6 +1233,9 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 t.HasCheckConstraint("ck_cobrancas_situacao", TextosPlanos.SituacaoCobranca.Check("situacao"));
                 t.HasCheckConstraint("ck_cobrancas_valor", "valor_centavos > 0");
                 t.HasCheckConstraint("ck_cobrancas_paga", "(situacao = 'paga') = (paga_em is not null)");
+                t.HasCheckConstraint("ck_cobrancas_tipo", TextosPlanos.TipoCobranca.Check("tipo"));
+                t.HasCheckConstraint("ck_cobrancas_estorno", "estornado_centavos between 0 and valor_centavos");
+                t.HasCheckConstraint("ck_cobrancas_mes", "mes_do_ciclo is null or mes_do_ciclo between 1 and 12");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -1236,6 +1251,13 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.VenceEm).HasColumnName("vence_em");
             e.Property(x => x.CriadaEm).HasColumnName("criada_em");
             e.Property(x => x.PagaEm).HasColumnName("paga_em");
+            e.Property(x => x.Tipo).HasColumnName("tipo").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosPlanos.TipoCobranca)).HasDefaultValue(TipoCobranca.Mensalidade);
+            e.Property(x => x.MesDoCiclo).HasColumnName("mes_do_ciclo");
+            e.Property(x => x.Ciclo).HasColumnName("ciclo");
+            e.Property(x => x.Meses).HasColumnName("meses").HasDefaultValue(1);
+            e.Property(x => x.Adicionais).HasColumnName("adicionais").HasDefaultValue(0);
+            e.Property(x => x.EstornadoCentavos).HasColumnName("estornado_centavos").HasDefaultValue(0);
             e.HasIndex(x => x.Referencia).IsUnique().HasDatabaseName("uq_cobrancas_referencia");
             e.HasIndex(x => new { x.ClinicaId, x.CriadaEm }).HasDatabaseName("ix_cobrancas_clinica");
             e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)

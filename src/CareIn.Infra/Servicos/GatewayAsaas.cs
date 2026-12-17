@@ -40,7 +40,7 @@ public sealed class GatewayAsaas(HttpClient http, ILogger<GatewayAsaas> log) : I
     private sealed record Lista(List<PagamentoAsaas>? Data);
 
     public async Task<AssinaturaNoGateway> AssinarAsync(ClienteDeCobranca cliente, string referencia, int valorCentavos,
-        string descricao, DateOnly primeiroVencimento, CancellationToken ct)
+        string descricao, DateOnly primeiroVencimento, CancellationToken ct, bool anual = false)
     {
         var idCliente = cliente.IdNoGateway;
         if (string.IsNullOrEmpty(idCliente))
@@ -51,7 +51,7 @@ public sealed class GatewayAsaas(HttpClient http, ILogger<GatewayAsaas> log) : I
         }
 
         var a = await EnviarAsync<Criado>(HttpMethod.Post, "subscriptions", new AssinaturaAsaas(idCliente, "UNDEFINED",
-            valorCentavos / 100m, primeiroVencimento.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "MONTHLY",
+            valorCentavos / 100m, primeiroVencimento.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), anual ? "YEARLY" : "MONTHLY",
             descricao, referencia), ct);
         var idAssinatura = a?.Id ?? throw Recusa("assinatura sem id");
 
@@ -68,6 +68,22 @@ public sealed class GatewayAsaas(HttpClient http, ILogger<GatewayAsaas> log) : I
     }
 
     private sealed record NovoValor(decimal Value, bool UpdatePendingPayments);
+    private sealed record Avulso(string Customer, string BillingType, decimal Value, string DueDate, string Description, string ExternalReference);
+    private sealed record Estorno(decimal Value);
+
+    /// <summary>`POST payments` (Pix, boleto ou cartão, à escolha na página do Asaas).</summary>
+    public async Task<MensalidadeNoGateway> CobrarAvulsoAsync(string idCliente, string referencia, int valorCentavos,
+        string descricao, DateOnly vencimento, CancellationToken ct)
+    {
+        var p = await EnviarAsync<PagamentoAsaas>(HttpMethod.Post, "payments", new Avulso(idCliente, "UNDEFINED", valorCentavos / 100m,
+            vencimento.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), descricao, referencia), ct);
+        return (p is null ? null : Mensalidade(p)) ?? throw Recusa("cobrança avulsa sem id");
+    }
+
+    /// <summary>`POST payments/{id}/refund` com o valor a devolver.</summary>
+    public async Task EstornarAsync(string idPagamento, int valorCentavos, CancellationToken ct) =>
+        await EnviarAsync<Criado>(HttpMethod.Post, $"payments/{Uri.EscapeDataString(idPagamento)}/refund",
+            new Estorno(valorCentavos / 100m), ct);
 
     /// <summary>`POST subscriptions/{id}` com o valor novo, atualizando as mensalidades em aberto.</summary>
     public async Task AlterarValorAsync(string idAssinatura, int valorCentavos, CancellationToken ct) =>

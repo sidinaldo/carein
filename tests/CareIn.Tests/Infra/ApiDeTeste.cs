@@ -118,9 +118,10 @@ public sealed class GatewayDeTeste : CareIn.Core.Planos.IGatewayCobranca
     public readonly System.Collections.Concurrent.ConcurrentBag<string> Canceladas = [];
 
     public Task<CareIn.Core.Planos.AssinaturaNoGateway> AssinarAsync(CareIn.Core.Planos.ClienteDeCobranca cliente, string referencia,
-        int valorCentavos, string descricao, DateOnly primeiroVencimento, CancellationToken ct)
+        int valorCentavos, string descricao, DateOnly primeiroVencimento, CancellationToken ct, bool anual = false)
     {
         Assinaturas.Add((cliente.ClinicaId, valorCentavos, cliente.Documento));
+        if (anual) Anuais.Add(cliente.ClinicaId);
         var id = $"sub_{cliente.ClinicaId}_{Guid.NewGuid():N}";
         return Task.FromResult(new CareIn.Core.Planos.AssinaturaNoGateway(id, cliente.IdNoGateway ?? $"cus_{cliente.ClinicaId}",
             new CareIn.Core.Planos.MensalidadeNoGateway($"pay_{id}_1", valorCentavos, primeiroVencimento, $"https://sandbox.asaas.com/i/{id}")));
@@ -131,4 +132,18 @@ public sealed class GatewayDeTeste : CareIn.Core.Planos.IGatewayCobranca
     public readonly System.Collections.Concurrent.ConcurrentQueue<(string IdAssinatura, int Valor)> ValoresAlterados = new();
     public Task AlterarValorAsync(string idAssinatura, int valorCentavos, CancellationToken ct)
     { ValoresAlterados.Enqueue((idAssinatura, valorCentavos)); return Task.CompletedTask; }
+
+    public readonly System.Collections.Concurrent.ConcurrentBag<long> Anuais = [];
+    public readonly System.Collections.Concurrent.ConcurrentQueue<(string IdCliente, int Valor, string Descricao, string IdPagamento)> Avulsas = new();
+    public Task<CareIn.Core.Planos.MensalidadeNoGateway> CobrarAvulsoAsync(string idCliente, string referencia, int valorCentavos,
+        string descricao, DateOnly vencimento, CancellationToken ct)
+    {
+        var id = $"pay_avulso_{Guid.NewGuid():N}";
+        Avulsas.Enqueue((idCliente, valorCentavos, descricao, id));
+        return Task.FromResult(new CareIn.Core.Planos.MensalidadeNoGateway(id, valorCentavos, vencimento, $"https://sandbox.asaas.com/i/{id}"));
+    }
+
+    public readonly System.Collections.Concurrent.ConcurrentQueue<(string IdPagamento, int Valor)> Estornos = new();
+    public Task EstornarAsync(string idPagamento, int valorCentavos, CancellationToken ct)
+    { Estornos.Enqueue((idPagamento, valorCentavos)); return Task.CompletedTask; }
 }

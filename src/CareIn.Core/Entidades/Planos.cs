@@ -57,6 +57,22 @@ public class Plano
     /// <summary>Plano anual: o valor de CADA uma das 12 parcelas, em centavos. Nulo = sem anual.</summary>
     public int? PrecoAnualParcelaCentavos { get; set; }
 
+    /// <summary>No anual, o profissional adicional por mês (Clínica: R$ 25 contra R$ 29 no mensal).
+    /// Nulo = o adicional do anual é o do mensal.</summary>
+    public int? PrecoAnualProfissionalAdicionalCentavos { get; set; }
+
+    /// <summary>Profissionais além dos incluídos (os que pagam adicional).</summary>
+    public int Adicionais(int ativos) =>
+        ProfissionaisIncluidos is { } inc && PrecoProfissionalAdicionalCentavos is not null ? Math.Max(0, ativos - inc) : 0;
+
+    /// <summary>Uma parcela do anual (1/12 do ano) para `ativos` profissionais. Nulo = sem anual.</summary>
+    public int? ValorParcelaAnualCentavos(int ativos) =>
+        PrecoAnualParcelaCentavos is not { } parcela ? null
+        : parcela + Adicionais(ativos) * (PrecoAnualProfissionalAdicionalCentavos ?? PrecoProfissionalAdicionalCentavos ?? 0);
+
+    public int AdicionalAnualCentavos => PrecoAnualProfissionalAdicionalCentavos ?? PrecoProfissionalAdicionalCentavos ?? 0;
+    public int AdicionalMensalCentavos => PrecoProfissionalAdicionalCentavos ?? 0;
+
     /// <summary>A mensalidade para `ativos` profissionais ativos: preço + adicionais. Nulo = sem preço.
     /// Calculada SÓ no servidor.</summary>
     public int? ValorMensalCentavos(int ativos) =>
@@ -74,6 +90,14 @@ public class Plano
 }
 
 public enum SituacaoAssinatura { Piloto, Ativa, Cancelada }
+
+/// <summary>Mensal; anual em 12 parcelas mensais (preço do anual); anual pago à vista (12 parcelas de uma vez).</summary>
+public enum Periodicidade { Mensal, AnualParcelado, AnualAVista }
+
+/// <summary>O que uma cobrança paga. `Mensalidade` (mensal), `ParcelaAnual` (1 mês do anual em 12x),
+/// `Anuidade` (o ano à vista), `AdicionalAnual` (profissional que entrou no meio do ano à vista,
+/// proporcional aos meses que faltam), `AcertoDesconto` (cancelou o anual antes de 12 meses: perde o desconto).</summary>
+public enum TipoCobranca { Mensalidade, ParcelaAnual, Anuidade, AdicionalAnual, AcertoDesconto }
 
 /// <summary>UMA por clínica: em qual plano ela está e até quando vale.
 ///
@@ -106,6 +130,20 @@ public class AssinaturaClinica : IPertenceAClinica
     /// webhook só libera mensalidade deste valor.</summary>
     public int? ValorContratadoCentavos { get; set; }
 
+    public Periodicidade Periodicidade { get; set; } = Periodicidade.Mensal;
+
+    /// <summary>Anual: início (UTC) do ano contratado em curso. Nulo = ainda não pagou o primeiro mês/ano.</summary>
+    public DateTime? CicloInicio { get; set; }
+
+    /// <summary>Anual: o número do ano contratado em curso (1, 2, …). As cobranças pagas guardam o seu.</summary>
+    public int Ciclo { get; set; }
+
+    /// <summary>Quantos profissionais adicionais o valor da assinatura no gateway cobre hoje.</summary>
+    public int AdicionaisContratados { get; set; }
+
+    /// <summary>Anual à vista: quantos adicionais já estão pagos no ano em curso (anuidade + proporcionais).</summary>
+    public int AdicionaisPagosNoCiclo { get; set; }
+
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
 }
@@ -130,6 +168,18 @@ public class Cobranca : IPertenceAClinica
     public DateOnly? VenceEm { get; set; }
     public DateTime CriadaEm { get; set; }
     public DateTime? PagaEm { get; set; }
+
+    public TipoCobranca Tipo { get; set; } = TipoCobranca.Mensalidade;
+    /// <summary>Anual: o mês do ano contratado em que esta cobrança começa a valer (1 a 12).</summary>
+    public int? MesDoCiclo { get; set; }
+    /// <summary>Anual: o número do ano contratado a que esta cobrança pertence.</summary>
+    public int? Ciclo { get; set; }
+    /// <summary>Quantos meses ela cobre (parcela/mensalidade 1, anuidade 12, adicional proporcional os que faltam).</summary>
+    public int Meses { get; set; } = 1;
+    /// <summary>Quantos profissionais adicionais estão no valor.</summary>
+    public int Adicionais { get; set; }
+    /// <summary>Quanto já foi devolvido desta cobrança (cancelamento do anual à vista).</summary>
+    public int EstornadoCentavos { get; set; }
 }
 
 public static class TextosPlanos
@@ -141,4 +191,13 @@ public static class TextosPlanos
     public static readonly MapaDeTexto<SituacaoCobranca> SituacaoCobranca = new(
         (Entidades.SituacaoCobranca.Pendente, "pendente"), (Entidades.SituacaoCobranca.Paga, "paga"),
         (Entidades.SituacaoCobranca.Cancelada, "cancelada"));
+
+    public static readonly MapaDeTexto<Periodicidade> Periodicidade = new(
+        (Entidades.Periodicidade.Mensal, "mensal"), (Entidades.Periodicidade.AnualParcelado, "anual_12x"),
+        (Entidades.Periodicidade.AnualAVista, "anual_a_vista"));
+
+    public static readonly MapaDeTexto<TipoCobranca> TipoCobranca = new(
+        (Entidades.TipoCobranca.Mensalidade, "mensalidade"), (Entidades.TipoCobranca.ParcelaAnual, "parcela_anual"),
+        (Entidades.TipoCobranca.Anuidade, "anuidade"), (Entidades.TipoCobranca.AdicionalAnual, "adicional_anual"),
+        (Entidades.TipoCobranca.AcertoDesconto, "acerto_desconto"));
 }

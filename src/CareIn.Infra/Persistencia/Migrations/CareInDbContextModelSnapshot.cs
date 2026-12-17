@@ -178,6 +178,18 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
 
+                    b.Property<int>("AdicionaisContratados")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("adicionais_contratados");
+
+                    b.Property<int>("AdicionaisPagosNoCiclo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("adicionais_pagos_no_ciclo");
+
                     b.Property<string>("AssinaturaNoGateway")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -188,6 +200,16 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizado_em")
                         .HasDefaultValueSql("now()");
+
+                    b.Property<int>("Ciclo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("ciclo");
+
+                    b.Property<DateTime?>("CicloInicio")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ciclo_inicio");
 
                     b.Property<string>("ClienteNoGateway")
                         .HasMaxLength(64)
@@ -212,6 +234,14 @@ namespace CareIn.Infra.Persistencia.Migrations
                     b.Property<DateTime?>("PagoAte")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pago_ate");
+
+                    b.Property<string>("Periodicidade")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("mensal")
+                        .HasColumnName("periodicidade");
 
                     b.Property<DateTime?>("PilotoAte")
                         .HasColumnType("timestamp with time zone")
@@ -250,6 +280,8 @@ namespace CareIn.Infra.Persistencia.Migrations
                     b.ToTable("assinaturas_clinica", null, t =>
                         {
                             t.HasCheckConstraint("ck_assinaturas_clinica_documento", "documento_cobranca ~ '^([0-9]{11}|[0-9]{14})$'");
+
+                            t.HasCheckConstraint("ck_assinaturas_clinica_periodicidade", "periodicidade IN ('mensal', 'anual_12x', 'anual_a_vista')");
 
                             t.HasCheckConstraint("ck_assinaturas_clinica_situacao", "situacao IN ('piloto', 'ativa', 'cancelada')");
                         });
@@ -501,9 +533,19 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
 
+                    b.Property<int>("Adicionais")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("adicionais");
+
                     b.Property<long>("AssinaturaId")
                         .HasColumnType("bigint")
                         .HasColumnName("assinatura_id");
+
+                    b.Property<int?>("Ciclo")
+                        .HasColumnType("integer")
+                        .HasColumnName("ciclo");
 
                     b.Property<long>("ClinicaId")
                         .HasColumnType("bigint")
@@ -513,10 +555,26 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criada_em");
 
+                    b.Property<int>("EstornadoCentavos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("estornado_centavos");
+
                     b.Property<string>("IdNoGateway")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
                         .HasColumnName("id_no_gateway");
+
+                    b.Property<int?>("MesDoCiclo")
+                        .HasColumnType("integer")
+                        .HasColumnName("mes_do_ciclo");
+
+                    b.Property<int>("Meses")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("meses");
 
                     b.Property<DateTime?>("PagaEm")
                         .HasColumnType("timestamp with time zone")
@@ -537,6 +595,14 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("situacao");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("mensalidade")
+                        .HasColumnName("tipo");
 
                     b.Property<string>("UrlPagamento")
                         .HasMaxLength(500)
@@ -562,9 +628,15 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     b.ToTable("cobrancas", null, t =>
                         {
+                            t.HasCheckConstraint("ck_cobrancas_estorno", "estornado_centavos between 0 and valor_centavos");
+
+                            t.HasCheckConstraint("ck_cobrancas_mes", "mes_do_ciclo is null or mes_do_ciclo between 1 and 12");
+
                             t.HasCheckConstraint("ck_cobrancas_paga", "(situacao = 'paga') = (paga_em is not null)");
 
                             t.HasCheckConstraint("ck_cobrancas_situacao", "situacao IN ('pendente', 'paga', 'cancelada')");
+
+                            t.HasCheckConstraint("ck_cobrancas_tipo", "tipo IN ('mensalidade', 'parcela_anual', 'anuidade', 'adicional_anual', 'acerto_desconto')");
 
                             t.HasCheckConstraint("ck_cobrancas_valor", "valor_centavos > 0");
                         });
@@ -2558,6 +2630,10 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("preco_anual_parcela_centavos");
 
+                    b.Property<int?>("PrecoAnualProfissionalAdicionalCentavos")
+                        .HasColumnType("integer")
+                        .HasColumnName("preco_anual_profissional_adicional_centavos");
+
                     b.Property<int?>("PrecoMensalCentavos")
                         .HasColumnType("integer")
                         .HasColumnName("preco_mensal_centavos");
@@ -2583,6 +2659,8 @@ namespace CareIn.Infra.Persistencia.Migrations
                     b.ToTable("planos", null, t =>
                         {
                             t.HasCheckConstraint("ck_planos_adicional", "(preco_profissional_adicional_centavos is null or (preco_profissional_adicional_centavos > 0 and profissionais_incluidos is not null)) and (profissionais_incluidos is null or profissionais_incluidos >= 1)");
+
+                            t.HasCheckConstraint("ck_planos_adicional_anual", "preco_anual_profissional_adicional_centavos is null or (preco_anual_profissional_adicional_centavos > 0 and preco_anual_parcela_centavos is not null and profissionais_incluidos is not null)");
 
                             t.HasCheckConstraint("ck_planos_anual", "preco_anual_parcela_centavos is null or (not gratuito and preco_anual_parcela_centavos > 0)");
 

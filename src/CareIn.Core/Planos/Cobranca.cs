@@ -52,8 +52,16 @@ public sealed record AssinaturaNoGateway(string IdAssinatura, string IdCliente, 
 /// =============================================================================</summary>
 public interface IGatewayCobranca
 {
+    /// <summary>Assinatura recorrente: `anual` = um pagamento por ano (anual à vista); senão mensal.</summary>
     Task<AssinaturaNoGateway> AssinarAsync(ClienteDeCobranca cliente, string referencia, int valorCentavos,
-        string descricao, DateOnly primeiroVencimento, CancellationToken ct);
+        string descricao, DateOnly primeiroVencimento, CancellationToken ct, bool anual = false);
+
+    /// <summary>Cobrança avulsa ao cliente já criado (adicional proporcional do anual, acerto do desconto).</summary>
+    Task<MensalidadeNoGateway> CobrarAvulsoAsync(string idCliente, string referencia, int valorCentavos, string descricao,
+        DateOnly vencimento, CancellationToken ct);
+
+    /// <summary>Devolve parte (ou todo) de um pagamento recebido.</summary>
+    Task EstornarAsync(string idPagamento, int valorCentavos, CancellationToken ct);
 
     Task CancelarAssinaturaAsync(string idAssinatura, CancellationToken ct);
 

@@ -28,6 +28,7 @@ public class GatewayAsaasTests
                 "/v3/customers" => """{"id":"cus_1"}""",
                 "/v3/subscriptions" when StatusAssinatura != HttpStatusCode.OK => """{"errors":[{"description":"cpfCnpj inválido"}]}""",
                 "/v3/subscriptions" => """{"id":"sub_1"}""",
+                "/v3/payments" => """{"id":"pay_9","value":348.0,"dueDate":"2027-02-01","invoiceUrl":"https://sandbox.asaas.com/i/pay_9"}""",
                 "/v3/subscriptions/sub_1/payments" =>
                     "{\"data\":[{\"id\":\"pay_1\",\"value\":199.9,\"dueDate\":\"2027-01-05\",\"invoiceUrl\":\"" + UrlFatura + "\",\"subscription\":\"sub_1\"}]}",
                 _ => """{"deleted":true,"id":"sub_1"}"""
@@ -118,4 +119,25 @@ public class GatewayAsaasTests
     [InlineData("{\"event\":\"SUBSCRIPTION_CREATED\",\"subscription\":{\"id\":\"sub_1\"}}")]
     public void WEBHOOK_SEM_MENSALIDADE_E_IGNORADO(string corpo) =>
         Assert.Null(WebhookAsaas.Traduzir(Encoding.UTF8.GetBytes(corpo)));
+
+    [Fact]
+    public async Task ANUAL_A_VISTA_E_YEARLY_AVULSA_E_ESTORNO_TEM_A_FORMA_DO_ASAAS()
+    {
+        var (g, falso) = Novo();
+        await g.AssinarAsync(Cliente with { IdNoGateway = "cus_9" }, "ref", 254400, "d", new DateOnly(2027, 1, 5), default, anual: true);
+        Assert.Equal("YEARLY", falso.Pedidos[0].Corpo!.Value.GetProperty("cycle").GetString());
+        Assert.Equal(2544.00m, falso.Pedidos[0].Corpo!.Value.GetProperty("value").GetDecimal());
+
+        var m = await g.CobrarAvulsoAsync("cus_9", "adicional-7-x", 34800, "adicional", new DateOnly(2027, 2, 1), default);
+        Assert.Equal(new MensalidadeNoGateway("pay_9", 34800, new DateOnly(2027, 2, 1), "https://sandbox.asaas.com/i/pay_9"), m);
+        var av = falso.Pedidos[^1];
+        Assert.Equal((HttpMethod.Post, "/v3/payments"), (av.Metodo, av.Caminho));
+        Assert.Equal(("cus_9", "UNDEFINED", 348.00m, "adicional-7-x"), (av.Corpo!.Value.GetProperty("customer").GetString(),
+            av.Corpo!.Value.GetProperty("billingType").GetString(), av.Corpo!.Value.GetProperty("value").GetDecimal(),
+            av.Corpo!.Value.GetProperty("externalReference").GetString()));
+
+        await g.EstornarAsync("pay_9", 12345, default);
+        var est = falso.Pedidos[^1];
+        Assert.Equal((HttpMethod.Post, "/v3/payments/pay_9/refund", 123.45m), (est.Metodo, est.Caminho, est.Corpo!.Value.GetProperty("value").GetDecimal()));
+    }
 }

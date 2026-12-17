@@ -9,12 +9,14 @@ namespace CareIn.Core.Servicos;
 public sealed record PlanoDto(
     long Id, string Codigo, string Nome, string? Descricao, bool Gratuito, int? PrecoMensalCentavos,
     bool WhatsappOficial, int LimiteConexoes, bool Ativo, int Clinicas, int? LimiteProfissionais = null,
-    int? ProfissionaisIncluidos = null, int? PrecoProfissionalAdicionalCentavos = null, int? PrecoAnualParcelaCentavos = null);
+    int? ProfissionaisIncluidos = null, int? PrecoProfissionalAdicionalCentavos = null, int? PrecoAnualParcelaCentavos = null,
+    int? PrecoAnualProfissionalAdicionalCentavos = null);
 
 public sealed record DadosPlano(
     string? Codigo, string? Nome, string? Descricao, bool Gratuito, int? PrecoMensalCentavos,
     bool WhatsappOficial, int LimiteConexoes, bool Ativo = true, int? LimiteProfissionais = null,
-    int? ProfissionaisIncluidos = null, int? PrecoProfissionalAdicionalCentavos = null, int? PrecoAnualParcelaCentavos = null);
+    int? ProfissionaisIncluidos = null, int? PrecoProfissionalAdicionalCentavos = null, int? PrecoAnualParcelaCentavos = null,
+    int? PrecoAnualProfissionalAdicionalCentavos = null);
 
 /// <summary>O plano de uma clínica, resumido (lista do operador e tela da clínica).
 /// `VenceEm` é a data local da clínica ("aaaa-mm-dd"); nula = sem prazo definido.</summary>
@@ -34,7 +36,15 @@ public sealed record PlanoDaClinicaDto(
     bool PodePagar, string? Aviso, IReadOnlyList<CobrancaDto> Cobrancas, string? DocumentoCobranca = null, bool Assinado = false,
     int? LimiteProfissionais = null, int ProfissionaisAtivos = 0, int? ProfissionaisIncluidos = null,
     int? PrecoProfissionalAdicionalCentavos = null, int? PrecoAnualParcelaCentavos = null, int? ValorMensalCentavos = null,
-    int? ValorContratadoCentavos = null);
+    int? ValorContratadoCentavos = null, int? PrecoAnualProfissionalAdicionalCentavos = null, int? ValorParcelaAnualCentavos = null,
+    string Periodicidade = "mensal", int? ValorAnualAVistaCentavos = null);
+
+/// <summary>O que o dono escolhe ao assinar: "mensal", "anual_12x" ou "anual_a_vista".</summary>
+public sealed record PedidoAssinatura(string? Periodicidade);
+
+/// <summary>O cancelamento (simulado ou feito). Valores em centavos; `UsaAte` = último dia local que vale.</summary>
+public sealed record CancelamentoDto(string Periodicidade, int MesesUsados, int ValorCheioCentavos, int ValorPagoCentavos,
+    int CobrarCentavos, int DevolverCentavos, string? UsaAte, bool Cancelado);
 
 /// <summary>O CPF ou CNPJ de quem paga, que o Asaas exige.</summary>
 public sealed record DocumentoDeCobranca(string? Documento);
@@ -53,7 +63,9 @@ public interface IServicoPlanos
     // ---- clínica (dono)
     Task<PlanoDaClinicaDto> DaClinicaAsync(CancellationToken ct);
     /// <summary>Assina o plano pago no gateway; devolve a mensalidade em aberto, se já houver.</summary>
-    Task<CobrancaDto?> AssinarAsync(string? ip, CancellationToken ct);
+    Task<CobrancaDto?> AssinarAsync(string? ip, CancellationToken ct, string? periodicidade = null);
+    Task<CancelamentoDto> SimularCancelamentoAsync(CancellationToken ct);
+    Task<CancelamentoDto> CancelarAsync(string? ip, CancellationToken ct);
 
     /// <summary>Profissional ativo entrou ou saiu: se a clínica já assinou um plano com profissional
     /// adicional, a assinatura no gateway passa a cobrar o valor novo (e as mensalidades em aberto).</summary>

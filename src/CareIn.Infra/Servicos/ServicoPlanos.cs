@@ -102,6 +102,9 @@ public sealed class ServicoPlanos(
         plano.ProfissionaisIncluidos = d.ProfissionaisIncluidos;
         plano.PrecoProfissionalAdicionalCentavos = d.PrecoProfissionalAdicionalCentavos;
         plano.PrecoAnualParcelaCentavos = d.PrecoAnualParcelaCentavos;
+        if (d.PrecoAnualProfissionalAdicionalCentavos is { } aa && (aa <= 0 || d.PrecoAnualParcelaCentavos is null || d.ProfissionaisIncluidos is null))
+            throw new RegraDeNegocioException("O adicional do anual é maior que zero e precisa do anual e dos profissionais incluídos.");
+        plano.PrecoAnualProfissionalAdicionalCentavos = d.PrecoAnualProfissionalAdicionalCentavos;
         plano.Ativo = d.Ativo;
         plano.AtualizadoEm = Agora;
     }
@@ -116,7 +119,7 @@ public sealed class ServicoPlanos(
 
     private static PlanoDto Dto(Plano p, int clinicas) =>
         new(p.Id, p.Codigo, p.Nome, p.Descricao, p.Gratuito, p.PrecoMensalCentavos, p.WhatsappOficial, p.LimiteConexoes, p.Ativo, clinicas, p.LimiteProfissionais,
-            p.ProfissionaisIncluidos, p.PrecoProfissionalAdicionalCentavos, p.PrecoAnualParcelaCentavos);
+            p.ProfissionaisIncluidos, p.PrecoProfissionalAdicionalCentavos, p.PrecoAnualParcelaCentavos, p.PrecoAnualProfissionalAdicionalCentavos);
 
     // ==================================================================== plano da clínica (operador)
     public async Task<PlanoDaClinicaResumo> DefinirPlanoDaClinicaAsync(
@@ -156,6 +159,8 @@ public sealed class ServicoPlanos(
             await gateway.CancelarAssinaturaAsync(antiga, ct);
             assinatura.AssinaturaNoGateway = null;
             assinatura.ValorContratadoCentavos = null;
+            assinatura.Periodicidade = Periodicidade.Mensal;
+            assinatura.CicloInicio = null;
             // As mensalidades em aberto da assinatura encerrada saem junto (o gateway também as remove).
             var abertas = await db.Cobrancas.IgnoreQueryFilters()
                 .Where(c => c.ClinicaId == clinicaId && c.Situacao == SituacaoCobranca.Pendente).ToListAsync(ct);
@@ -224,7 +229,8 @@ public sealed class ServicoPlanos(
             assinatura.DocumentoCobranca is { } doc ? DocumentoFiscal.Formatar(doc) : null,
             assinatura.AssinaturaNoGateway is not null, plano.LimiteProfissionais, ativos, plano.ProfissionaisIncluidos,
             plano.PrecoProfissionalAdicionalCentavos, plano.PrecoAnualParcelaCentavos, plano.ValorMensalCentavos(ativos),
-            assinatura.ValorContratadoCentavos);
+            assinatura.ValorContratadoCentavos, plano.PrecoAnualProfissionalAdicionalCentavos, plano.ValorParcelaAnualCentavos(ativos),
+            TextosPlanos.Periodicidade.Texto(assinatura.Periodicidade), 12 * plano.ValorParcelaAnualCentavos(ativos));
     }
 
     public const string SemDocumento = "Informe o CNPJ ou CPF de quem paga antes de assinar.";
@@ -260,14 +266,20 @@ public sealed class ServicoPlanos(
     private static string? DataBr(string? iso) =>
         iso is { Length: 10 } ? $"{iso[8..10]}/{iso[5..7]}/{iso[..4]}" : iso;
 
-    /// <summary>O dono assina o plano pago: UMA assinatura mensal no gateway, no valor do catálogo
-    /// (cópia guardada em `valor_contratado_centavos`). Repetir o pedido devolve o que já existe.</summary>
-    public async Task<CobrancaDto?> AssinarAsync(string? ip, CancellationToken ct)
+    /// <summary>O dono assina o plano pago: UMA assinatura no gateway, no valor do catálogo calculado
+    /// pelo servidor (cópia guardada em `valor_contratado_centavos`). Mensal; anual em 12x (assinatura
+    /// mensal no preço da parcela do anual); ou anual à vista (assinatura anual, 12 parcelas de uma vez).
+    /// Repetir o pedido devolve o que já existe.</summary>
+    public async Task<CobrancaDto?> AssinarAsync(string? ip, CancellationToken ct, string? periodicidade = null)
     {
         if (!CobrancaLigada) throw new RegraDeNegocioException(CobrancaDesligada, conflito: true);
         var (assinatura, plano, fuso) = await DoContextoAsync(ct);
         if (!plano.Cobravel) throw new RegraDeNegocioException(PlanoSemPreco, conflito: true);
         if (assinatura.DocumentoCobranca is null) throw new RegraDeNegocioException(SemDocumento, conflito: true);
+        var tipo = string.IsNullOrWhiteSpace(periodicidade) ? Periodicidade.Mensal
+            : TextosPlanos.Periodicidade.DoTexto(periodicidade.Trim()) ?? throw new RegraDeNegocioException("Periodicidade inválida.");
+        if (tipo != Periodicidade.Mensal && plano.PrecoAnualParcelaCentavos is null)
+            throw new RegraDeNegocioException("Este plano não tem anual.", conflito: true);
 
         if (assinatura.AssinaturaNoGateway is not null) return await PendenteAsync(fuso, ct);
 
@@ -275,55 +287,212 @@ public sealed class ServicoPlanos(
         var hoje = DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(Agora, clinica.FusoHorario));
         var referencia = $"clinica-{assinatura.ClinicaId}-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6))}";
         var ativos = await db.Profissionais.AsNoTracking().CountAsync(x => x.Ativo, ct);
-        var valor = plano.ValorMensalCentavos(ativos)!.Value;
+        var valor = ValorDaAssinatura(plano, tipo, ativos);
         var noGateway = await gateway.AssinarAsync(
             new ClienteDeCobranca(assinatura.ClinicaId, clinica.Nome, assinatura.DocumentoCobranca, clinica.EmailContato, assinatura.ClienteNoGateway),
-            referencia, valor, $"CareIn · plano {plano.Nome}", hoje.AddDays(Math.Max(1, opcoesAsaas.DiasParaVencer)), ct);
+            referencia, valor, $"CareIn · plano {plano.Nome} ({Descricao(tipo)})", hoje.AddDays(Math.Max(1, opcoesAsaas.DiasParaVencer)), ct,
+            anual: tipo == Periodicidade.AnualAVista);
 
         var linha = await db.AssinaturasClinica.FirstAsync(a => a.Id == assinatura.Id, ct);
         linha.ClienteNoGateway = noGateway.IdCliente;
         linha.AssinaturaNoGateway = noGateway.IdAssinatura;
         linha.ValorContratadoCentavos = valor;
+        linha.Periodicidade = tipo;
+        linha.CicloInicio = null;
+        linha.AdicionaisContratados = plano.Adicionais(ativos);
+        linha.AdicionaisPagosNoCiclo = 0;
         linha.AtualizadoEm = Agora;
         if (noGateway.Primeira is { } m) RegistrarMensalidade(linha, m);
         ServicoTrilha.Registrar(db, relogio, linha.ClinicaId, contexto.UsuarioId, AcoesTrilha.CobrancaCriada,
-            $"assinatura:{noGateway.IdAssinatura};valor:{valor}", ip);
+            $"assinatura:{noGateway.IdAssinatura};valor:{valor};periodicidade:{TextosPlanos.Periodicidade.Texto(tipo)}", ip);
         await db.SaveChangesAsync(ct);
         return await PendenteAsync(fuso, ct);
     }
 
+    /// <summary>O valor de UMA cobrança da assinatura: a mensalidade, a parcela do anual, ou o ano à vista.</summary>
+    public static int ValorDaAssinatura(Plano plano, Periodicidade tipo, int ativos) => tipo switch
+    {
+        Periodicidade.AnualParcelado => plano.ValorParcelaAnualCentavos(ativos)!.Value,
+        Periodicidade.AnualAVista => 12 * plano.ValorParcelaAnualCentavos(ativos)!.Value,
+        _ => plano.ValorMensalCentavos(ativos)!.Value
+    };
+
+    private static string Descricao(Periodicidade p) => p switch
+    {
+        Periodicidade.AnualParcelado => "anual em 12x",
+        Periodicidade.AnualAVista => "anual à vista",
+        _ => "mensal"
+    };
+
+    /// <summary>Profissional ativo entrou ou saiu. Mensal e anual em 12x: a assinatura passa a cobrar o
+    /// valor novo (e as cobranças em aberto). Anual à vista: o profissional que ENTRA no meio do ano paga
+    /// o adicional do anual (R$ 25/mês) dos meses que faltam, a partir do mês em que entrou, numa
+    /// cobrança avulsa; o valor do próximo ano passa a contar com ele. Quem sai no meio do ano à vista não
+    /// gera devolução (o ano dele já está pago; se a clínica cancelar, o acerto conta os meses dele).</summary>
     public async Task AjustarValorAsync(CancellationToken ct)
     {
         if (!CobrancaLigada) return;
-        var (assinatura, plano, _) = await DoContextoAsync(ct);
+        var (assinatura, plano, fuso) = await DoContextoAsync(ct);
         if (assinatura.AssinaturaNoGateway is not { } id) return;
         var ativos = await db.Profissionais.AsNoTracking().CountAsync(x => x.Ativo, ct);
-        if (plano.ValorMensalCentavos(ativos) is not { } novo || novo == assinatura.ValorContratadoCentavos) return;
-
-        await gateway.AlterarValorAsync(id, novo, ct);
+        var adicionais = plano.Adicionais(ativos);
         var linha = await db.AssinaturasClinica.FirstAsync(a => a.Id == assinatura.Id, ct);
+        var agora = Agora;
+
+        if (linha.Periodicidade == Periodicidade.AnualAVista && linha.CicloInicio is { } inicio
+            && adicionais > linha.AdicionaisPagosNoCiclo && plano.AdicionalAnualCentavos > 0 && linha.ClienteNoGateway is { } cliente)
+        {
+            var mes = AcertoDoAnual.MesDoCiclo(inicio, agora);
+            var restantes = 12 - mes + 1;
+            var novos = adicionais - linha.AdicionaisPagosNoCiclo;
+            var valorAvulso = novos * plano.AdicionalAnualCentavos * restantes;
+            var hoje = DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(agora, fuso));
+            var m = await gateway.CobrarAvulsoAsync(cliente, $"adicional-{linha.ClinicaId}-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6))}",
+                valorAvulso, $"CareIn · {novos} profissional(is) adicional(is), {restantes} mês(es) do anual",
+                hoje.AddDays(Math.Max(1, opcoesAsaas.DiasParaVencer)), ct);
+            var c = RegistrarMensalidade(linha, m, TipoCobranca.AdicionalAnual);
+            c.MesDoCiclo = mes; c.Meses = restantes; c.Adicionais = novos; c.Ciclo = linha.Ciclo;
+            linha.AdicionaisPagosNoCiclo = adicionais;
+            ServicoTrilha.Registrar(db, relogio, linha.ClinicaId, contexto.UsuarioId, AcoesTrilha.CobrancaCriada,
+                $"adicional_anual:{m.IdNoGateway};valor:{valorAvulso};mes:{mes};meses:{restantes}", null);
+            await db.SaveChangesAsync(ct);
+        }
+
+        var novo = ValorDaAssinatura(plano, linha.Periodicidade, ativos);
+        if (novo == linha.ValorContratadoCentavos) return;
+        await gateway.AlterarValorAsync(id, novo, ct);
         var antes = linha.ValorContratadoCentavos;
         linha.ValorContratadoCentavos = novo;
-        linha.AtualizadoEm = Agora;
-        foreach (var c in await db.Cobrancas.Where(c => c.Situacao == SituacaoCobranca.Pendente).ToListAsync(ct))
+        linha.AdicionaisContratados = adicionais;
+        linha.AtualizadoEm = agora;
+        var tipoDaAssinatura = TipoDaAssinatura(linha.Periodicidade);
+        foreach (var c in await db.Cobrancas.Where(c => c.Situacao == SituacaoCobranca.Pendente && c.Tipo == tipoDaAssinatura).ToListAsync(ct))
+        {
             c.ValorCentavos = novo;
+            c.Adicionais = adicionais;
+        }
         ServicoTrilha.Registrar(db, relogio, linha.ClinicaId, contexto.UsuarioId, AcoesTrilha.CobrancaValorAlterado,
             $"assinatura:{id};antes:{antes};depois:{novo};profissionais:{ativos}", null);
         await db.SaveChangesAsync(ct);
     }
+
+    private static TipoCobranca TipoDaAssinatura(Periodicidade p) => p switch
+    {
+        Periodicidade.AnualParcelado => TipoCobranca.ParcelaAnual,
+        Periodicidade.AnualAVista => TipoCobranca.Anuidade,
+        _ => TipoCobranca.Mensalidade
+    };
+
+    // ==================================================================== cancelar (dono)
+    public const string NadaACancelar = "A clínica não tem assinatura ativa para cancelar.";
+
+    /// <summary>Simula o cancelamento: o que fica pago, até quando a clínica usa, e o acerto do anual.</summary>
+    public async Task<CancelamentoDto> SimularCancelamentoAsync(CancellationToken ct)
+    {
+        var (assinatura, plano, fuso) = await DoContextoAsync(ct);
+        if (assinatura.AssinaturaNoGateway is null) throw new RegraDeNegocioException(NadaACancelar, conflito: true);
+        var (acerto, usaAte) = await CalcularAcertoAsync(assinatura, plano, ct);
+        return CancelamentoDto(assinatura, acerto, usaAte, fuso, false);
+    }
+
+    /// <summary>Cancela a assinatura. Sem multa; a clínica usa até o fim do que já pagou e nada se apaga.
+    /// Anual em 12x: as parcelas seguintes saem e o desconto dos meses usados vira UMA cobrança. Anual à
+    /// vista: devolve o que foi pago além dos meses usados no preço mensal. Cada passo no gateway é gravado
+    /// na hora, então repetir o pedido depois de uma falha não cobra nem devolve duas vezes.</summary>
+    public async Task<CancelamentoDto> CancelarAsync(string? ip, CancellationToken ct)
+    {
+        if (!CobrancaLigada) throw new RegraDeNegocioException(CobrancaDesligada, conflito: true);
+        var (assinatura, plano, fuso) = await DoContextoAsync(ct);
+        if (assinatura.AssinaturaNoGateway is not { } idAssinatura) throw new RegraDeNegocioException(NadaACancelar, conflito: true);
+        var linha = await db.AssinaturasClinica.FirstAsync(a => a.Id == assinatura.Id, ct);
+        var (acerto, usaAte) = await CalcularAcertoAsync(linha, plano, ct);
+        var agora = Agora;
+
+        if (acerto.DevolverCentavos > 0)
+        {
+            var falta = acerto.DevolverCentavos;
+            var pagas = await db.Cobrancas.Where(c => c.Situacao == SituacaoCobranca.Paga
+                    && (c.Tipo == TipoCobranca.Anuidade || c.Tipo == TipoCobranca.AdicionalAnual) && c.Ciclo == linha.Ciclo)
+                .OrderBy(c => c.Tipo == TipoCobranca.Anuidade ? 0 : 1).ThenByDescending(c => c.Id).ToListAsync(ct);
+            foreach (var c in pagas)
+            {
+                var parte = Math.Min(falta, c.ValorCentavos - c.EstornadoCentavos);
+                if (parte <= 0 || c.IdNoGateway is null) continue;
+                await gateway.EstornarAsync(c.IdNoGateway, parte, ct);
+                c.EstornadoCentavos += parte;
+                ServicoTrilha.Registrar(db, relogio, linha.ClinicaId, contexto.UsuarioId, AcoesTrilha.CobrancaEstornada,
+                    $"pagamento:{c.IdNoGateway};valor:{parte}", ip);
+                await db.SaveChangesAsync(ct);
+                falta -= parte;
+                if (falta == 0) break;
+            }
+        }
+
+        if (acerto.CobrarCentavos > 0 && linha.ClienteNoGateway is { } cliente
+            && !await db.Cobrancas.AnyAsync(c => c.Tipo == TipoCobranca.AcertoDesconto && c.AssinaturaId == linha.Id
+                                                 && c.Ciclo == linha.Ciclo && c.Situacao != SituacaoCobranca.Cancelada, ct))
+        {
+            var hoje = DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(agora, fuso));
+            var m = await gateway.CobrarAvulsoAsync(cliente, $"acerto-{linha.ClinicaId}-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6))}",
+                acerto.CobrarCentavos, $"CareIn · desconto do anual ({acerto.MesesUsados} mês(es) usados no preço mensal)",
+                hoje.AddDays(Math.Max(1, opcoesAsaas.DiasParaVencer)), ct);
+            var c = RegistrarMensalidade(linha, m, TipoCobranca.AcertoDesconto);
+            c.Meses = acerto.MesesUsados; c.Ciclo = linha.Ciclo;
+            await db.SaveChangesAsync(ct);
+        }
+
+        await gateway.CancelarAssinaturaAsync(idAssinatura, ct);
+        foreach (var c in await db.Cobrancas.Where(c => c.Situacao == SituacaoCobranca.Pendente
+                     && c.Tipo != TipoCobranca.AcertoDesconto && c.Tipo != TipoCobranca.AdicionalAnual).ToListAsync(ct))
+            c.Situacao = SituacaoCobranca.Cancelada;
+        linha.Situacao = SituacaoAssinatura.Cancelada;
+        linha.PagoAte = usaAte;
+        linha.AssinaturaNoGateway = null;
+        linha.ValorContratadoCentavos = null;
+        linha.AtualizadoEm = agora;
+        ServicoTrilha.Registrar(db, relogio, linha.ClinicaId, contexto.UsuarioId, AcoesTrilha.PlanoCancelado,
+            $"assinatura:{idAssinatura};periodicidade:{TextosPlanos.Periodicidade.Texto(linha.Periodicidade)};meses_usados:{acerto.MesesUsados};"
+            + $"cobrar:{acerto.CobrarCentavos};devolver:{acerto.DevolverCentavos}", ip);
+        await db.SaveChangesAsync(ct);
+        return CancelamentoDto(linha, acerto, usaAte, fuso, true);
+    }
+
+    private async Task<(Acerto, DateTime?)> CalcularAcertoAsync(AssinaturaClinica a, Plano plano, CancellationToken ct)
+    {
+        if (a.Periodicidade == Periodicidade.Mensal || a.CicloInicio is not { } inicio)
+            return (new Acerto(0, 0, 0, 0, 0), a.PagoAte);
+        var pagos = (await db.Cobrancas.AsNoTracking()
+                .Where(c => c.Situacao == SituacaoCobranca.Paga && c.AssinaturaId == a.Id && c.Ciclo == a.Ciclo && c.MesDoCiclo != null)
+                .ToListAsync(ct))
+            .Select(c => new PagoNoCiclo(c.Tipo, c.MesDoCiclo!.Value, c.Meses, c.Adicionais, c.ValorCentavos - c.EstornadoCentavos))
+            .ToList();
+        var mes = AcertoDoAnual.MesDoCiclo(inicio, Agora);
+        var acerto = AcertoDoAnual.Calcular(a.Periodicidade, plano.PrecoMensalCentavos ?? 0, plano.AdicionalMensalCentavos, pagos, mes);
+        // À vista: usa até o fim do mês do ano em curso (os meses seguintes são devolvidos). Em 12x: até o pago.
+        var usaAte = a.Periodicidade == Periodicidade.AnualAVista ? inicio.AddMonths(acerto.MesesUsados) : a.PagoAte;
+        return (acerto, usaAte);
+    }
+
+    private static CancelamentoDto CancelamentoDto(AssinaturaClinica a, Acerto x, DateTime? usaAte, string fuso, bool feito) =>
+        new(TextosPlanos.Periodicidade.Texto(a.Periodicidade), x.MesesUsados, x.ValorCheioCentavos, x.ValorPagoCentavos,
+            x.CobrarCentavos, x.DevolverCentavos,
+            usaAte is { } u ? HorarioDaClinica.ParaLocal(u, fuso).AddTicks(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null,
+            feito);
 
     private async Task<CobrancaDto?> PendenteAsync(string fuso, CancellationToken ct) =>
         await db.Cobrancas.AsNoTracking().Where(c => c.Situacao == SituacaoCobranca.Pendente)
             .OrderBy(c => c.VenceEm).FirstOrDefaultAsync(ct) is { } c ? Dto(c, fuso) : null;
 
     /// <summary>Uma mensalidade gerada pelo gateway entra como pendente (uma vez só, pelo id dela).</summary>
-    private Cobranca RegistrarMensalidade(AssinaturaClinica a, MensalidadeNoGateway m)
+    private Cobranca RegistrarMensalidade(AssinaturaClinica a, MensalidadeNoGateway m, TipoCobranca? tipo = null)
     {
+        var t = tipo ?? TipoDaAssinatura(a.Periodicidade);
         var c = new Cobranca
         {
             ClinicaId = a.ClinicaId, AssinaturaId = a.Id, PlanoId = a.PlanoId, ValorCentavos = m.ValorCentavos,
             Referencia = m.IdNoGateway, IdNoGateway = m.IdNoGateway, UrlPagamento = m.UrlPagamento,
-            VenceEm = m.Vencimento == default ? null : m.Vencimento, CriadaEm = Agora
+            VenceEm = m.Vencimento == default ? null : m.Vencimento, CriadaEm = Agora,
+            Tipo = t, Meses = t == TipoCobranca.Anuidade ? 12 : 1, Adicionais = a.AdicionaisContratados
         };
         db.Cobrancas.Add(c);
         return c;
@@ -351,24 +520,44 @@ public sealed class ServicoPlanos(
 
     // ==================================================================== webhook do gateway
     /// <summary>O token do webhook JÁ FOI conferido pela rota. Aqui: o pagamento é de uma assinatura
-    /// NOSSA (pelo id dela no gateway), e o valor é EXATAMENTE o contratado — senão nada se libera.
-    /// Entrega repetida não paga duas vezes (a mensalidade já está paga).</summary>
+    /// NOSSA (pelo id dela no gateway) ou de uma cobrança avulsa que NÓS criamos (pelo id do pagamento),
+    /// e o valor é EXATAMENTE o contratado (ou o da avulsa) — senão nada se libera. Entrega repetida não
+    /// paga duas vezes. Mensalidade e parcela do anual: +1 mês; anuidade: +12 meses e ano novo;
+    /// adicional proporcional e acerto do desconto: só ficam pagos.</summary>
     public async Task<ResultadoPagamento> ProcessarPagamentoAsync(AvisoDePagamento aviso, string? ip, CancellationToken ct)
     {
-        if (aviso.Evento == EventoDePagamento.Outro || string.IsNullOrEmpty(aviso.IdAssinatura)) return ResultadoPagamento.Ignorado;
+        if (aviso.Evento == EventoDePagamento.Outro || string.IsNullOrEmpty(aviso.IdPagamento)) return ResultadoPagamento.Ignorado;
 
         await using var transacao = await db.Database.BeginTransactionAsync(ct);
-        var assinatura = await db.AssinaturasClinica
-            .FromSqlInterpolated($"select * from assinaturas_clinica where assinatura_no_gateway = {aviso.IdAssinatura} for update")
-            .IgnoreQueryFilters().AsAsyncEnumerable().FirstOrDefaultAsync(ct);
+        AssinaturaClinica? assinatura;
+        Cobranca? cobranca;
+        if (!string.IsNullOrEmpty(aviso.IdAssinatura))
+        {
+            assinatura = await db.AssinaturasClinica
+                .FromSqlInterpolated($"select * from assinaturas_clinica where assinatura_no_gateway = {aviso.IdAssinatura} for update")
+                .IgnoreQueryFilters().AsAsyncEnumerable().FirstOrDefaultAsync(ct);
+            cobranca = assinatura is null ? null : await db.Cobrancas.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(c => c.ClinicaId == assinatura.ClinicaId && c.IdNoGateway == aviso.IdPagamento, ct);
+        }
+        else
+        {
+            // Avulsa: só vale se fomos nós que a criamos (ela já existe aqui, com o valor certo).
+            var avulsa = await db.Cobrancas.IgnoreQueryFilters().AsNoTracking()
+                .Where(c => c.IdNoGateway == aviso.IdPagamento && (c.Tipo == TipoCobranca.AdicionalAnual || c.Tipo == TipoCobranca.AcertoDesconto))
+                .Select(c => new { c.AssinaturaId, c.ClinicaId }).FirstOrDefaultAsync(ct);
+            assinatura = avulsa is null ? null : await db.AssinaturasClinica
+                .FromSqlInterpolated($"select * from assinaturas_clinica where id = {avulsa.AssinaturaId} for update")
+                .IgnoreQueryFilters().AsAsyncEnumerable().FirstOrDefaultAsync(ct);
+            cobranca = assinatura is null ? null : await db.Cobrancas.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(c => c.ClinicaId == assinatura.ClinicaId && c.IdNoGateway == aviso.IdPagamento, ct);
+            if (cobranca is null) assinatura = null;
+        }
         if (assinatura is null)
         {
-            log.LogWarning("Pagamento de assinatura desconhecida ignorado.");
+            log.LogWarning("Pagamento de assinatura ou cobrança desconhecida ignorado.");
             return ResultadoPagamento.ReferenciaDesconhecida;
         }
 
-        var cobranca = await db.Cobrancas.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(c => c.ClinicaId == assinatura.ClinicaId && c.IdNoGateway == aviso.IdPagamento, ct);
         if (cobranca?.Situacao == SituacaoCobranca.Paga) return ResultadoPagamento.JaProcessado;
         cobranca ??= RegistrarMensalidade(assinatura,
             new MensalidadeNoGateway(aviso.IdPagamento, aviso.ValorCentavos, aviso.Vencimento ?? default, aviso.UrlPagamento));
@@ -381,11 +570,13 @@ public sealed class ServicoPlanos(
             return ResultadoPagamento.Ignorado;
         }
 
-        if (aviso.ValorCentavos != assinatura.ValorContratadoCentavos || cobranca.ValorCentavos != aviso.ValorCentavos)
+        var avulsaDoAnual = cobranca.Tipo is TipoCobranca.AdicionalAnual or TipoCobranca.AcertoDesconto;
+        var esperado = avulsaDoAnual ? cobranca.ValorCentavos : assinatura.ValorContratadoCentavos;
+        if (aviso.ValorCentavos != esperado || cobranca.ValorCentavos != aviso.ValorCentavos)
         {
             log.LogWarning("Pagamento recusado: valor não confere com o contratado da assinatura {AssinaturaId}.", assinatura.Id);
             ServicoTrilha.Registrar(db, relogio, assinatura.ClinicaId, null, AcoesTrilha.CobrancaRecusada,
-                $"pagamento:{aviso.IdPagamento};esperado:{assinatura.ValorContratadoCentavos};veio:{aviso.ValorCentavos}", ip);
+                $"pagamento:{aviso.IdPagamento};esperado:{esperado};veio:{aviso.ValorCentavos}", ip);
             await db.SaveChangesAsync(ct);
             await transacao.CommitAsync(ct);
             return ResultadoPagamento.ValorDivergente;
@@ -395,15 +586,43 @@ public sealed class ServicoPlanos(
         cobranca.Situacao = SituacaoCobranca.Paga;
         cobranca.PagaEm = agora;
 
-        // Um mês a partir do que já estava pago (pagar adiantado não perde dias), ou de agora.
-        var base_ = assinatura.PagoAte is { } pago && pago > agora ? pago : agora;
-        assinatura.Situacao = SituacaoAssinatura.Ativa;
-        assinatura.PilotoAte = null;
-        assinatura.PagoAte = base_.AddMonths(1);
+        if (!avulsaDoAnual)
+        {
+            // A partir do que já estava pago (pagar adiantado não perde dias), ou de agora.
+            var base_ = assinatura.PagoAte is { } pago && pago > agora ? pago : agora;
+            switch (cobranca.Tipo)
+            {
+                case TipoCobranca.Anuidade:
+                    assinatura.Ciclo += 1;
+                    assinatura.CicloInicio = base_;
+                    assinatura.AdicionaisPagosNoCiclo = cobranca.Adicionais;
+                    cobranca.Ciclo = assinatura.Ciclo; cobranca.MesDoCiclo = 1; cobranca.Meses = 12;
+                    assinatura.PagoAte = base_.AddMonths(12);
+                    break;
+                case TipoCobranca.ParcelaAnual:
+                    var pagasNoAno = assinatura.CicloInicio is null ? 12 : await db.Cobrancas.IgnoreQueryFilters()
+                        .CountAsync(c => c.AssinaturaId == assinatura.Id && c.Ciclo == assinatura.Ciclo
+                                         && c.Tipo == TipoCobranca.ParcelaAnual && c.Situacao == SituacaoCobranca.Paga && c.Id != cobranca.Id, ct);
+                    if (pagasNoAno >= 12)
+                    {
+                        assinatura.Ciclo += 1;
+                        assinatura.CicloInicio = base_;
+                        pagasNoAno = 0;
+                    }
+                    cobranca.Ciclo = assinatura.Ciclo; cobranca.MesDoCiclo = pagasNoAno + 1; cobranca.Meses = 1;
+                    assinatura.PagoAte = base_.AddMonths(1);
+                    break;
+                default:
+                    assinatura.PagoAte = base_.AddMonths(1);
+                    break;
+            }
+            assinatura.Situacao = SituacaoAssinatura.Ativa;
+            assinatura.PilotoAte = null;
+        }
         assinatura.AtualizadoEm = agora;
 
         ServicoTrilha.Registrar(db, relogio, assinatura.ClinicaId, null, AcoesTrilha.CobrancaPaga,
-            $"pagamento:{aviso.IdPagamento};valor:{aviso.ValorCentavos}", ip);
+            $"pagamento:{aviso.IdPagamento};valor:{aviso.ValorCentavos};tipo:{TextosPlanos.TipoCobranca.Texto(cobranca.Tipo)}", ip);
         await db.SaveChangesAsync(ct);
         await transacao.CommitAsync(ct);
         return ResultadoPagamento.Liberado;
@@ -414,13 +633,19 @@ public sealed class ServicoPlanos(
 public sealed class GatewayNaoConfigurado : IGatewayCobranca
 {
     public Task<AssinaturaNoGateway> AssinarAsync(ClienteDeCobranca cliente, string referencia, int valorCentavos,
-        string descricao, DateOnly primeiroVencimento, CancellationToken ct) =>
+        string descricao, DateOnly primeiroVencimento, CancellationToken ct, bool anual = false) =>
         throw new RegraDeNegocioException(ServicoPlanos.CobrancaDesligada, conflito: true);
 
     public Task CancelarAssinaturaAsync(string idAssinatura, CancellationToken ct) =>
         throw new RegraDeNegocioException(ServicoPlanos.CobrancaDesligada, conflito: true);
 
     public Task AlterarValorAsync(string idAssinatura, int valorCentavos, CancellationToken ct) =>
+        throw new RegraDeNegocioException(ServicoPlanos.CobrancaDesligada, conflito: true);
+
+    public Task<MensalidadeNoGateway> CobrarAvulsoAsync(string idCliente, string referencia, int valorCentavos, string descricao,
+        DateOnly vencimento, CancellationToken ct) => throw new RegraDeNegocioException(ServicoPlanos.CobrancaDesligada, conflito: true);
+
+    public Task EstornarAsync(string idPagamento, int valorCentavos, CancellationToken ct) =>
         throw new RegraDeNegocioException(ServicoPlanos.CobrancaDesligada, conflito: true);
 }
 

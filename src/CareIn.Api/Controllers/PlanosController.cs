@@ -24,11 +24,20 @@ public sealed class PlanoController(IServicoPlanos planos) : ControllerBase
 
     /// <summary>Assina o plano pago no gateway (Pix, boleto ou cartão, à escolha na página dele).</summary>
     [HttpPost("assinatura")]
-    public async Task<ActionResult<CobrancaDto?>> Assinar(CancellationToken ct)
+    public async Task<ActionResult<CobrancaDto?>> Assinar(
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] PedidoAssinatura? corpo, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
-        return Ok(await planos.AssinarAsync(RateLimitingConfig.Ip(HttpContext), ct));
+        return Ok(await planos.AssinarAsync(RateLimitingConfig.Ip(HttpContext), ct, corpo?.Periodicidade));
     }
+
+    /// <summary>Simula o cancelamento (acerto do anual, até quando usa). Não muda nada.</summary>
+    [HttpGet("cancelamento")]
+    public Task<CancelamentoDto> SimularCancelamento(CancellationToken ct) => planos.SimularCancelamentoAsync(ct);
+
+    /// <summary>Cancela a assinatura: sem multa, usa até o fim do pago, nada se apaga.</summary>
+    [HttpPost("cancelamento")]
+    public Task<CancelamentoDto> Cancelar(CancellationToken ct) => planos.CancelarAsync(RateLimitingConfig.Ip(HttpContext), ct);
 }
 
 /// <summary>O catálogo de planos e o plano de cada clínica, para o operador SoftIO (mesma chave

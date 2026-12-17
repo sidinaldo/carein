@@ -39,6 +39,8 @@ public static class VigenciaDoPlano
     public static EstadoDoPlano Estado(AssinaturaClinica? a, DateTime agoraUtc) => a switch
     {
         null => EstadoDoPlano.Cancelado,
+        // Cancelou: usa até o fim do período já pago (regra do anual, vale para o mensal também).
+        { Situacao: SituacaoAssinatura.Cancelada, PagoAte: { } pagoAte } when agoraUtc < pagoAte => EstadoDoPlano.EmDia,
         { Situacao: SituacaoAssinatura.Cancelada } => EstadoDoPlano.Cancelado,
         { Situacao: SituacaoAssinatura.Piloto, PilotoAte: null } => EstadoDoPlano.Piloto,
         { Situacao: SituacaoAssinatura.Piloto } when agoraUtc < a.PilotoAte => EstadoDoPlano.Piloto,
@@ -55,7 +57,7 @@ public static class VigenciaDoPlano
     public static DateTime? VenceEm(AssinaturaClinica? a) => a?.Situacao switch
     {
         SituacaoAssinatura.Piloto => a.PilotoAte,
-        SituacaoAssinatura.Ativa => a.PagoAte,
+        SituacaoAssinatura.Ativa or SituacaoAssinatura.Cancelada => a.PagoAte,
         _ => null
     };
 
