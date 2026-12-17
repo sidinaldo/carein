@@ -929,6 +929,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.OrigemId).HasColumnName("origem_id");
             e.Property(x => x.RetornoDeId).HasColumnName("retorno_de_id");
             e.Property(x => x.RetornoAte).HasColumnName("retorno_ate");
+            e.Property(x => x.ChegouEm).HasColumnName("chegou_em");
+            e.Property(x => x.ChamadoEm).HasColumnName("chamado_em");
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.Property(x => x.CriadoPor).HasColumnName("criado_por");
             e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");

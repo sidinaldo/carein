@@ -39,4 +39,22 @@ public sealed class ConsultasController(IServicoConsultas consultas) : Controlle
     [HttpPut("{id:long}/retorno")]
     [Authorize(Policy = nameof(Permissao.VerAgenda))]
     public Task<ConsultaDto> Retorno(long id, IndicacaoDeRetorno i, CancellationToken ct) => consultas.IndicarRetornoAsync(id, i, ct);
+
+    // Sala de espera (Fase 4): check-in é de quem agenda; chamar e encerrar, de quem agenda ou do
+    // próprio profissional (conferido no serviço).
+    [HttpPost("{id:long}/check-in")]
+    [Authorize(Policy = nameof(Permissao.Agendar))]
+    public Task<ConsultaDto> CheckIn(long id, CancellationToken ct) => consultas.CheckInAsync(id, ct);
+
+    [HttpDelete("{id:long}/check-in")]
+    [Authorize(Policy = nameof(Permissao.Agendar))]
+    public Task<ConsultaDto> DesfazerCheckIn(long id, CancellationToken ct) => consultas.DesfazerCheckInAsync(id, ct);
+
+    [HttpPost("{id:long}/chamar")]
+    [Authorize(Policy = nameof(Permissao.VerAgenda))]
+    public Task<ConsultaDto> Chamar(long id, CancellationToken ct) => consultas.ChamarAsync(id, ct);
+
+    [HttpPost("{id:long}/finalizar")]
+    [Authorize(Policy = nameof(Permissao.VerAgenda))]
+    public Task<ConsultaDto> Finalizar(long id, CancellationToken ct) => consultas.FinalizarAsync(id, ct);
 }

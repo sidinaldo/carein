@@ -626,6 +626,14 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasDefaultValue("recepcao")
                         .HasColumnName("canal");
 
+                    b.Property<DateTime?>("ChamadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("chamado_em");
+
+                    b.Property<DateTime?>("ChegouEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("chegou_em");
+
                     b.Property<long>("ClinicaId")
                         .HasColumnType("bigint")
                         .HasColumnName("clinica_id");
@@ -716,7 +724,7 @@ namespace CareIn.Infra.Persistencia.Migrations
                         {
                             t.HasCheckConstraint("ck_consultas_canal", "canal IN ('recepcao', 'portal', 'lista')");
 
-                            t.HasCheckConstraint("ck_consultas_estado", "estado IN ('agendada', 'confirmada', 'cancelada', 'remarcada', 'faltou', 'atendida', 'solicitada')");
+                            t.HasCheckConstraint("ck_consultas_estado", "estado IN ('agendada', 'confirmada', 'cancelada', 'remarcada', 'faltou', 'atendida', 'solicitada', 'aguardando', 'em_atendimento')");
 
                             t.HasCheckConstraint("ck_consultas_origem", "origem_id IS NULL OR origem_id <> id");
 
@@ -784,9 +792,9 @@ namespace CareIn.Infra.Persistencia.Migrations
                         {
                             t.HasCheckConstraint("ck_consultas_eventos_canal", "canal IN ('recepcao', 'portal', 'whatsapp')");
 
-                            t.HasCheckConstraint("ck_consultas_eventos_de", "de IN ('agendada', 'confirmada', 'cancelada', 'remarcada', 'faltou', 'atendida', 'solicitada')");
+                            t.HasCheckConstraint("ck_consultas_eventos_de", "de IN ('agendada', 'confirmada', 'cancelada', 'remarcada', 'faltou', 'atendida', 'solicitada', 'aguardando', 'em_atendimento')");
 
-                            t.HasCheckConstraint("ck_consultas_eventos_para", "para IN ('agendada', 'confirmada', 'cancelada', 'remarcada', 'faltou', 'atendida', 'solicitada')");
+                            t.HasCheckConstraint("ck_consultas_eventos_para", "para IN ('agendada', 'confirmada', 'cancelada', 'remarcada', 'faltou', 'atendida', 'solicitada', 'aguardando', 'em_atendimento')");
                         });
                 });
 

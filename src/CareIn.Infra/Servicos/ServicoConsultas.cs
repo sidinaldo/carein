@@ -197,12 +197,18 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
             throw new RegraDeNegocioException("Para remarcar, use remarcar: ele cria a consulta nova no horário escolhido.");
         if (para == EstadoConsulta.Solicitada)
             throw new RegraDeNegocioException("Só o portal cria pedido de marcação.");
+        if (para == EstadoConsulta.Aguardando)
+            throw new RegraDeNegocioException("Para registrar a chegada, use o check-in.");
+        if (para == EstadoConsulta.EmAtendimento)
+            throw new RegraDeNegocioException("Para chamar o paciente, use chamar.");
         var motivo = Opcional(m.Motivo, MaxMotivo, "O motivo");
 
         var c = await db.Consultas.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NaoEncontradoException();
         // "agendada" só como APROVAÇÃO de um pedido do portal; o resto nunca volta a agendada.
         if (para == EstadoConsulta.Agendada && c.Estado != EstadoConsulta.Solicitada)
             throw new RegraDeNegocioException("Uma consulta não volta a agendada.");
+        if (c.Estado == EstadoConsulta.Aguardando && para == EstadoConsulta.Confirmada)
+            throw new RegraDeNegocioException("O paciente já chegou. Se foi engano, desfaça a chegada.", conflito: true);
         var agora = Agora();
         if (EstadosDaConsulta.Recusa(c.Estado, para, c.Inicio, agora) is { } recusa)
             throw new RegraDeNegocioException(recusa, conflito: true);
@@ -234,12 +240,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         if (i.PrazoDias is < 1 or > MaxPrazoRetorno)
             throw new RegraDeNegocioException($"O prazo do retorno vai de 1 a {MaxPrazoRetorno} dias.");
         var c = await db.Consultas.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NaoEncontradoException();
-        if (!contexto.Pode(Permissao.Agendar))
-        {
-            var dono = await db.Profissionais.AsNoTracking().Where(p => p.Id == c.ProfissionalId).Select(p => p.UsuarioId).FirstOrDefaultAsync(ct);
-            if (dono is null || dono != contexto.UsuarioId)
-                throw new RecursoNaoLiberadoException("Só quem agenda ou o profissional da consulta indica o retorno.");
-        }
+        await ExigirAgendarOuProfissionalAsync(c, "Só quem agenda ou o profissional da consulta indica o retorno.", ct);
         if (c.Estado is EstadoConsulta.Cancelada or EstadoConsulta.Remarcada or EstadoConsulta.Faltou)
             throw new RegraDeNegocioException($"Consulta {EstadosDaConsulta.Nome(c.Estado)} não tem retorno.", conflito: true);
 
@@ -250,6 +251,104 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         await SalvarConcorrenteAsync(ct);
         await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
         return (await DtosAsync([c], fuso, ct))[0];
+    }
+
+    // ==================================================================== sala de espera (Fase 4)
+    /// <summary>Chegou: só no DIA da consulta (no fuso da clínica), de agendada ou confirmada. Os
+    /// lembretes que ainda iam sair perdem o sentido e são descartados.</summary>
+    public async Task<ConsultaDto> CheckInAsync(long id, CancellationToken ct)
+    {
+        var c = await db.Consultas.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NaoEncontradoException();
+        var fuso = await leitor.FusoAsync(ct);
+        var agora = Agora();
+        if (c.Estado is EstadoConsulta.Aguardando or EstadoConsulta.EmAtendimento)
+            throw new RegraDeNegocioException("A chegada deste paciente já foi registrada.", conflito: true);
+        if (c.Estado is not (EstadoConsulta.Agendada or EstadoConsulta.Confirmada))
+            throw new RegraDeNegocioException($"Consulta {EstadosDaConsulta.Nome(c.Estado)} não recebe check-in.", conflito: true);
+        if (DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(c.Inicio, fuso)) != DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(agora, fuso)))
+            throw new RegraDeNegocioException("O check-in só vale no dia da consulta.", conflito: true);
+
+        var de = c.Estado;
+        c.Estado = EstadoConsulta.Aguardando;
+        c.ChegouEm = agora;
+        c.AtualizadoEm = agora;
+        db.ConsultasEventos.Add(Evento(c.Id, de, EstadoConsulta.Aguardando, null));
+        Trilha(AcoesTrilha.CheckIn, $"consulta:{c.Id}");
+        await SalvarConcorrenteAsync(ct);
+        await ServicoLembretes.DescartarPendentesAsync(db, c.Id, "O paciente já chegou.", agora, ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
+        return (await DtosAsync([c], fuso, ct))[0];
+    }
+
+    /// <summary>Chegada marcada por engano (ou o paciente foi embora antes de ser chamado): volta ao
+    /// estado de antes do check-in. Depois de chamado, não se desfaz.</summary>
+    public async Task<ConsultaDto> DesfazerCheckInAsync(long id, CancellationToken ct)
+    {
+        var c = await db.Consultas.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NaoEncontradoException();
+        if (c.Estado != EstadoConsulta.Aguardando)
+            throw new RegraDeNegocioException(c.Estado == EstadoConsulta.EmAtendimento
+                ? "O paciente já foi chamado: a chegada não se desfaz."
+                : "Este paciente não está na sala de espera.", conflito: true);
+        var antes = await db.ConsultasEventos.AsNoTracking()
+            .Where(e => e.ConsultaId == c.Id && e.Para == EstadoConsulta.Aguardando)
+            .OrderByDescending(e => e.Quando).ThenByDescending(e => e.Id).Select(e => e.De).FirstOrDefaultAsync(ct);
+        var para = antes == EstadoConsulta.Confirmada ? EstadoConsulta.Confirmada : EstadoConsulta.Agendada;
+        var agora = Agora();
+        c.Estado = para;
+        c.ChegouEm = null;
+        c.AtualizadoEm = agora;
+        db.ConsultasEventos.Add(Evento(c.Id, EstadoConsulta.Aguardando, para, "chegada desfeita"));
+        Trilha(AcoesTrilha.CheckInDesfeito, $"consulta:{c.Id}");
+        await SalvarConcorrenteAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
+        return (await DtosAsync([c], await leitor.FusoAsync(ct), ct))[0];
+    }
+
+    /// <summary>Chama da sala de espera. Quem agenda, ou o próprio profissional da consulta.</summary>
+    public async Task<ConsultaDto> ChamarAsync(long id, CancellationToken ct)
+    {
+        var c = await db.Consultas.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NaoEncontradoException();
+        await ExigirAgendarOuProfissionalAsync(c, "Só quem agenda ou o profissional da consulta chama o paciente.", ct);
+        if (c.Estado != EstadoConsulta.Aguardando)
+            throw new RegraDeNegocioException(c.Estado == EstadoConsulta.EmAtendimento
+                ? "Este paciente já foi chamado."
+                : "Só se chama quem está na sala de espera.", conflito: true);
+        var agora = Agora();
+        c.Estado = EstadoConsulta.EmAtendimento;
+        c.ChamadoEm = agora;
+        c.AtualizadoEm = agora;
+        db.ConsultasEventos.Add(Evento(c.Id, EstadoConsulta.Aguardando, EstadoConsulta.EmAtendimento, null));
+        Trilha(AcoesTrilha.PacienteChamado, $"consulta:{c.Id}");
+        await SalvarConcorrenteAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
+        return (await DtosAsync([c], await leitor.FusoAsync(ct), ct))[0];
+    }
+
+    /// <summary>Fim do atendimento: em atendimento (ou na sala, se a recepção encerra sem chamar) →
+    /// atendida. Quem agenda, ou o próprio profissional.</summary>
+    public async Task<ConsultaDto> FinalizarAsync(long id, CancellationToken ct)
+    {
+        var c = await db.Consultas.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NaoEncontradoException();
+        await ExigirAgendarOuProfissionalAsync(c, "Só quem agenda ou o profissional da consulta encerra o atendimento.", ct);
+        if (c.Estado is not (EstadoConsulta.EmAtendimento or EstadoConsulta.Aguardando))
+            throw new RegraDeNegocioException("Só se encerra o atendimento de quem chegou.", conflito: true);
+        var agora = Agora();
+        var de = c.Estado;
+        c.Estado = EstadoConsulta.Atendida;
+        c.AtualizadoEm = agora;
+        db.ConsultasEventos.Add(Evento(c.Id, de, EstadoConsulta.Atendida, null));
+        Trilha(AcoesTrilha.AtendimentoFinalizado, $"consulta:{c.Id}");
+        await SalvarConcorrenteAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
+        return (await DtosAsync([c], await leitor.FusoAsync(ct), ct))[0];
+    }
+
+    /// <summary>Quem agenda passa; sem o gesto, só o profissional ligado ao login do usuário.</summary>
+    private async Task ExigirAgendarOuProfissionalAsync(Consulta c, string recusa, CancellationToken ct)
+    {
+        if (contexto.Pode(Permissao.Agendar)) return;
+        var dono = await db.Profissionais.AsNoTracking().Where(p => p.Id == c.ProfissionalId).Select(p => p.UsuarioId).FirstOrDefaultAsync(ct);
+        if (dono is null || dono != contexto.UsuarioId) throw new RecursoNaoLiberadoException(recusa);
     }
 
     // ==================================================================== o coração: reservar

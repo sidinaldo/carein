@@ -28,7 +28,8 @@ public sealed class VerificadorDeConflitos(CareInDbContext db, LeitorDeAgenda le
         DateTime? fimUtc = ate is { } ultimo ? HorarioDaClinica.ParaUtc(ultimo.AddDays(1).ToDateTime(TimeOnly.MinValue), fuso) : null;
         var consultas = await db.Consultas.AsNoTracking()
             .Where(c => (profissionalId == null || c.ProfissionalId == profissionalId)
-                        && (c.Estado == EstadoConsulta.Agendada || c.Estado == EstadoConsulta.Confirmada)
+                        && (c.Estado == EstadoConsulta.Agendada || c.Estado == EstadoConsulta.Confirmada
+                            || c.Estado == EstadoConsulta.Aguardando || c.Estado == EstadoConsulta.EmAtendimento)
                         && !c.Encaixe && c.Inicio >= agoraUtc && c.Inicio >= inicioUtc && (fimUtc == null || c.Inicio < fimUtc))
             .Join(db.Profissionais, c => c.ProfissionalId, p => p.Id, (c, p) => new { c, Profissional = p.Nome })
             .Join(db.Pacientes, x => x.c.PacienteId, p => p.Id, (x, p) => new { x.c, x.Profissional, Paciente = p.Nome })

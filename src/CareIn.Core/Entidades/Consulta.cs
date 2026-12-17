@@ -38,7 +38,8 @@ public class Paciente : IPertenceAClinica
     public DateTime AtualizadoEm { get; set; }
 }
 
-public enum EstadoConsulta { Agendada, Confirmada, Cancelada, Remarcada, Faltou, Atendida, Solicitada }
+/// <summary>`Aguardando` = chegou e está na sala de espera (check-in); `EmAtendimento` = foi chamado.</summary>
+public enum EstadoConsulta { Agendada, Confirmada, Cancelada, Remarcada, Faltou, Atendida, Solicitada, Aguardando, EmAtendimento }
 
 /// <summary>Por onde a consulta nasceu. A recepção (painel) ou o paciente (portal público).</summary>
 public enum CanalConsulta { Recepcao, Portal, Lista }
@@ -76,6 +77,12 @@ public class Consulta : IPertenceAClinica
     /// <summary>Prazo do retorno indicado pelo médico: "voltar até esta data".</summary>
     public DateOnly? RetornoAte { get; set; }
 
+    /// <summary>Quando o paciente chegou (check-in). Nulo enquanto não chegou.</summary>
+    public DateTime? ChegouEm { get; set; }
+
+    /// <summary>Quando foi chamado da sala de espera para o atendimento.</summary>
+    public DateTime? ChamadoEm { get; set; }
+
     public DateTime CriadoEm { get; set; }
     public long? CriadoPor { get; set; }
     public DateTime AtualizadoEm { get; set; }
@@ -107,7 +114,8 @@ public static class TextosConsulta
         (EstadoConsulta.Agendada, "agendada"), (EstadoConsulta.Confirmada, "confirmada"),
         (EstadoConsulta.Cancelada, "cancelada"), (EstadoConsulta.Remarcada, "remarcada"),
         (EstadoConsulta.Faltou, "faltou"), (EstadoConsulta.Atendida, "atendida"),
-        (EstadoConsulta.Solicitada, "solicitada"));
+        (EstadoConsulta.Solicitada, "solicitada"), (EstadoConsulta.Aguardando, "aguardando"),
+        (EstadoConsulta.EmAtendimento, "em_atendimento"));
 
     public static readonly MapaDeTexto<CanalConsulta> Canal = new(
         (CanalConsulta.Recepcao, "recepcao"), (CanalConsulta.Portal, "portal"), (CanalConsulta.Lista, "lista"));
@@ -120,5 +128,5 @@ public static class TextosConsulta
     /// `solicitada` (portal com aprovação) ocupa: segura o horário até a recepção decidir.</summary>
     public static readonly EstadoConsulta[] Ocupam =
         [EstadoConsulta.Agendada, EstadoConsulta.Confirmada, EstadoConsulta.Faltou, EstadoConsulta.Atendida,
-         EstadoConsulta.Solicitada];
+         EstadoConsulta.Solicitada, EstadoConsulta.Aguardando, EstadoConsulta.EmAtendimento];
 }

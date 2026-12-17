@@ -130,6 +130,21 @@ public interface IServicoConsultas
     Task<ConsultaDto> RemarcarAsync(long id, Remarcacao remarcacao, CancellationToken ct);
     Task<ConsultaDto> MudarEstadoAsync(long id, MudancaDeEstado mudanca, CancellationToken ct);
     Task<ConsultaDto> IndicarRetornoAsync(long id, IndicacaoDeRetorno indicacao, CancellationToken ct);
+
+    /// <summary>Fase 4: o paciente chegou (só no dia da consulta) → `aguardando`.</summary>
+    Task<ConsultaDto> CheckInAsync(long id, CancellationToken ct);
+    /// <summary>Chegada marcada por engano: volta ao estado de antes.</summary>
+    Task<ConsultaDto> DesfazerCheckInAsync(long id, CancellationToken ct);
+    /// <summary>Chama da sala de espera → `em_atendimento`. Quem agenda ou o profissional da consulta.</summary>
+    Task<ConsultaDto> ChamarAsync(long id, CancellationToken ct);
+    /// <summary>Fim do atendimento → `atendida`. Quem agenda ou o profissional da consulta.</summary>
+    Task<ConsultaDto> FinalizarAsync(long id, CancellationToken ct);
+}
+
+/// <summary>A sala de espera do dia (Fase 4, bloco 1).</summary>
+public interface IServicoSalaDeEspera
+{
+    Task<SalaDeEsperaDto> ObterAsync(long? profissionalId, CancellationToken ct);
 }
 
 /// <summary>O portal público `/agendar/&lt;slug&gt;` (Fase 3). Sem login: a clínica vem do slug.</summary>

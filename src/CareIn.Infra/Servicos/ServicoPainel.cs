@@ -19,7 +19,7 @@ namespace CareIn.Infra.Servicos;
 ///   • sem_lembrete: nada saiu (lembretes desligados, sem WhatsApp, número fora...);
 ///   • aguardando_lembrete: ainda vai sair um lembrete;
 ///   • aguardando_aprovacao: pedido do portal esperando a recepção;
-///   • atendida / faltou.
+///   • chegou (na sala de espera) / em_atendimento (chamado) / atendida / faltou.
 /// A recepção age em `PrecisaAgir`: não respondeu, sem lembrete, pedido esperando.
 ///
 /// As MÉTRICAS contam as consultas com início no período: são a matéria-prima da prova do piloto.
@@ -32,7 +32,7 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
     public static readonly string[] OrdemSituacoes =
     [
         "nao_respondeu", "sem_lembrete", "aguardando_aprovacao", "aguardando_lembrete", "confirmou", "cancelou", "remarcou",
-        "atendida", "faltou"
+        "chegou", "em_atendimento", "atendida", "faltou"
     ];
 
     private static readonly HashSet<string> PrecisamAgir = ["nao_respondeu", "sem_lembrete", "aguardando_aprovacao"];
@@ -97,6 +97,10 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
             case EstadoConsulta.Remarcada:
                 return ("remarcou", remarcadaPara is { } p ? $"para {Curta(p, fuso)}, {canal}" : Quando());
             case EstadoConsulta.Solicitada: return ("aguardando_aprovacao", "Pedido pelo portal esperando a recepção aprovar.");
+            case EstadoConsulta.Aguardando:
+                return ("chegou", c.ChegouEm is { } ch ? $"Na sala de espera desde {HorarioDaClinica.ParaLocal(ch, fuso):HH:mm}." : null);
+            case EstadoConsulta.EmAtendimento:
+                return ("em_atendimento", c.ChamadoEm is { } cm ? $"Chamado às {HorarioDaClinica.ParaLocal(cm, fuso):HH:mm}." : null);
             case EstadoConsulta.Atendida: return ("atendida", null);
             case EstadoConsulta.Faltou: return ("faltou", null);
         }

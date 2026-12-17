@@ -1,0 +1,80 @@
+using System.Globalization;
+using CareIn.Core;
+using CareIn.Core.Agenda;
+using CareIn.Core.Entidades;
+using CareIn.Core.Seguranca;
+using CareIn.Core.Servicos;
+using CareIn.Core.Tempo;
+using CareIn.Infra.Persistencia;
+using Microsoft.EntityFrameworkCore;
+
+namespace CareIn.Infra.Servicos;
+
+/// <summary>===================== A SALA DE ESPERA =====================
+///
+/// As consultas de HOJE (no fuso da clínica) em três filas:
+///   • a chegar: agendada ou confirmada, com o atraso já contado quando o horário passou;
+///   • na sala: `aguardando` (fez check-in), na ordem do horário marcado, com o tempo de espera;
+///   • em atendimento: chamados, na ordem da chamada.
+/// Atendidas e faltas entram só como contagem; pedido do portal, cancelada e remarcada não aparecem.
+/// Os botões vêm decididos daqui: check-in é de quem agenda; chamar e encerrar, de quem agenda ou do
+/// próprio profissional da consulta (o médico chama da tela dele).
+/// ======================================================================</summary>
+public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica contexto, LeitorDeAgenda leitor, TimeProvider relogio)
+    : IServicoSalaDeEspera
+{
+    private static readonly EstadoConsulta[] DoDia =
+    [
+        EstadoConsulta.Agendada, EstadoConsulta.Confirmada, EstadoConsulta.Aguardando, EstadoConsulta.EmAtendimento,
+        EstadoConsulta.Atendida, EstadoConsulta.Faltou
+    ];
+
+    public async Task<SalaDeEsperaDto> ObterAsync(long? profissionalId, CancellationToken ct)
+    {
+        var fuso = await leitor.FusoAsync(ct);
+        var agora = relogio.GetUtcNow().UtcDateTime;
+        var agoraLocal = HorarioDaClinica.ParaLocal(agora, fuso);
+        var hoje = DateOnly.FromDateTime(agoraLocal);
+        var iniUtc = HorarioDaClinica.ParaUtc(hoje.ToDateTime(TimeOnly.MinValue), fuso);
+        var fimUtc = HorarioDaClinica.ParaUtc(hoje.AddDays(1).ToDateTime(TimeOnly.MinValue), fuso);
+
+        var linhas = await (
+                from c in db.Consultas
+                join p in db.Pacientes on c.PacienteId equals p.Id
+                join prof in db.Profissionais on c.ProfissionalId equals prof.Id
+                where c.Inicio >= iniUtc && c.Inicio < fimUtc && DoDia.Contains(c.Estado)
+                      && (profissionalId == null || c.ProfissionalId == profissionalId)
+                orderby c.Inicio, prof.Nome, c.Id
+                select new Linha(c, p.Nome, prof.Nome, prof.Cor, prof.UsuarioId))
+            .AsNoTracking().ToListAsync(ct);
+
+        var agenda = contexto.Pode(Permissao.Agendar);
+        ItemSalaDeEspera Item(Linha x)
+        {
+            var c = x.C;
+            var proprio = agenda || (x.UsuarioId is { } u && u == contexto.UsuarioId);
+            var aChegar = c.Estado is EstadoConsulta.Agendada or EstadoConsulta.Confirmada;
+            int? atraso = aChegar && c.Inicio < agora ? (int)Math.Floor((agora - c.Inicio).TotalMinutes) : null;
+            int? espera = c.Estado == EstadoConsulta.Aguardando && c.ChegouEm is { } ch ? (int)Math.Floor((agora - ch).TotalMinutes) : null;
+            return new ItemSalaDeEspera(c.Id, Hora(c.Inicio, fuso), Hora(c.Fim, fuso), c.ProfissionalId, x.Profissional,
+                x.Cor, c.PacienteId, x.Paciente, EstadosDaConsulta.Nome(c.Estado),
+                c.ChegouEm is { } a ? Hora(a, fuso) : null, c.ChamadoEm is { } b ? Hora(b, fuso) : null, atraso, espera,
+                PodeCheckIn: agenda && aChegar,
+                PodeDesfazerCheckIn: agenda && c.Estado == EstadoConsulta.Aguardando,
+                PodeChamar: proprio && c.Estado == EstadoConsulta.Aguardando,
+                PodeFinalizar: proprio && c.Estado is EstadoConsulta.Aguardando or EstadoConsulta.EmAtendimento);
+        }
+
+        var itens = linhas.Select(x => (c: x.C, Item: Item(x))).ToList();
+        return new SalaDeEsperaDto(hoje.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), agoraLocal.ToString("HH:mm", CultureInfo.InvariantCulture),
+            itens.Where(i => i.c.Estado is EstadoConsulta.Agendada or EstadoConsulta.Confirmada).Select(i => i.Item).ToList(),
+            itens.Where(i => i.c.Estado == EstadoConsulta.Aguardando).Select(i => i.Item).ToList(),
+            itens.Where(i => i.c.Estado == EstadoConsulta.EmAtendimento).OrderBy(i => i.c.ChamadoEm).Select(i => i.Item).ToList(),
+            itens.Count(i => i.c.Estado == EstadoConsulta.Atendida), itens.Count(i => i.c.Estado == EstadoConsulta.Faltou));
+    }
+
+    private sealed record Linha(Consulta C, string Paciente, string Profissional, string Cor, long? UsuarioId);
+
+    private static string Hora(DateTime utc, string fuso) =>
+        HorarioDaClinica.ParaLocal(utc, fuso).ToString("HH:mm", CultureInfo.InvariantCulture);
+}
