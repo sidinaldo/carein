@@ -80,6 +80,8 @@ public static class AcoesTrilha
     public const string CheckInDesfeito = "consulta_check_in_desfeito";
     public const string PacienteChamado = "consulta_paciente_chamado";
     public const string AtendimentoFinalizado = "consulta_atendimento_finalizado";
+    public const string PainelTvCriado = "painel_tv_criado";
+    public const string PainelTvRevogado = "painel_tv_revogado";
     public const string PacienteCriado = "paciente_criado";
     public const string PacienteAlterado = "paciente_alterado";
 }

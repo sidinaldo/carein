@@ -63,6 +63,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<ConfiguracaoLembretes> ConfiguracoesLembretes => Set<ConfiguracaoLembretes>();
     public DbSet<RespostaPaciente> RespostasPaciente => Set<RespostaPaciente>();
     public DbSet<LinkRemarcacao> LinksRemarcacao => Set<LinkRemarcacao>();
+    public DbSet<PainelTv> PaineisTv => Set<PainelTv>();
     public DbSet<EntradaListaEspera> ListaEspera => Set<EntradaListaEspera>();
     public DbSet<Vaga> Vagas => Set<Vaga>();
     public DbSet<OfertaVaga> OfertasVaga => Set<OfertaVaga>();
@@ -1101,6 +1102,25 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.HasOne<Consulta>().WithMany().HasForeignKey(x => new { x.ConsultaId, x.ClinicaId })
                 .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
                 .HasConstraintName("fk_links_remarcacao_consulta").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ==================================================================== painel de TV (Fase 4, bloco 2)
+        mb.Entity<PainelTv>(e =>
+        {
+            e.ToTable("paineis_tv");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.Nome).HasColumnName("nome").IsRequired().HasMaxLength(PainelTv.MaxNome);
+            e.Property(x => x.TokenHash).HasColumnName("token_hash").IsRequired().HasMaxLength(64);
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.CriadoPor).HasColumnName("criado_por");
+            e.Property(x => x.RevogadoEm).HasColumnName("revogado_em");
+            e.Property(x => x.UltimoAcessoEm).HasColumnName("ultimo_acesso_em");
+            e.HasIndex(x => x.TokenHash).IsUnique().HasDatabaseName("uq_paineis_tv_token");
+            e.HasIndex(x => x.ClinicaId).HasDatabaseName("ix_paineis_tv_clinica");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_paineis_tv_clinica").OnDelete(DeleteBehavior.Restrict);
         });
 
         // ==================================================================== lista de espera (Fase 3, bloco 4)

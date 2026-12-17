@@ -182,3 +182,17 @@ public interface IServicoPainel
     Task<FilaDoDiaDto> FilaDoDiaAsync(string? data, CancellationToken ct);
     Task<MetricasDto> MetricasAsync(string? de, string? ate, CancellationToken ct);
 }
+
+/// <summary>Os painéis de TV da clínica (Fase 4, bloco 2): só quem configura a clínica cria e revoga.</summary>
+public interface IServicoPaineisTv
+{
+    Task<IReadOnlyList<PainelTvDto>> ListarAsync(CancellationToken ct);
+    Task<PainelTvCriado> CriarAsync(NovoPainelTv novo, CancellationToken ct);
+    Task RevogarAsync(long id, CancellationToken ct);
+}
+
+/// <summary>A tela da TV, sem login: só com o token do painel.</summary>
+public interface IServicoTv
+{
+    Task<TelaTvDto> ChamadasAsync(string? token, CancellationToken ct);
+}

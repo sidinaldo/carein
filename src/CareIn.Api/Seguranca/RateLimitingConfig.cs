@@ -23,6 +23,7 @@ public sealed class OpcoesRateLimit
     public int WebhookPorMinuto { get; set; } = 300; // webhooks sem o segredo da Evolution (a Meta), por IP
     public int PortalPorMinuto { get; set; } = 60;   // portal público: dados e horários, por IP
     public int PortalMarcarPorHora { get; set; } = 10; // portal público: marcações, por IP
+    public int TvPorMinuto { get; set; } = 60;       // painel de TV (relê a cada 10 s), por IP: cabem várias TVs num IP
 
     /// <summary>A NOSSA Evolution, com o segredo certo: um balde só dela, alto. Ela chama de um IP só,
     /// por TODAS as clínicas — no balde por IP, 300 por minuto seriam estourados por uma tarde cheia, e
@@ -48,6 +49,8 @@ public static class RateLimitingConfig
     /// marcação segura um horário de verdade na agenda da clínica.</summary>
     public const string PolPortal = "portal";
     public const string PolPortalMarcar = "portal-marcar";
+    /// <summary>O painel de TV: anônimo, com o token do painel, num balde próprio.</summary>
+    public const string PolTv = "tv";
 
     public static IServiceCollection AdicionarRateLimit(this IServiceCollection services, OpcoesRateLimit op)
     {
@@ -77,6 +80,7 @@ public static class RateLimitingConfig
             o.AddPolicy(PolAdmin, ctx => Fixa($"admin:{Ip(ctx)}", op.AdminPorHora, TimeSpan.FromHours(1)));
 
             o.AddPolicy(PolPortal, ctx => Janela($"portal:{Ip(ctx)}", op.PortalPorMinuto, TimeSpan.FromMinutes(1)));
+            o.AddPolicy(PolTv, ctx => Janela($"tv:{Ip(ctx)}", op.TvPorMinuto, TimeSpan.FromMinutes(1)));
             o.AddPolicy(PolPortalMarcar, ctx => Fixa($"portal-marcar:{Ip(ctx)}", op.PortalMarcarPorHora, TimeSpan.FromHours(1)));
 
             // Webhook: só anti-flood. Apertar faria a Evolution e a Meta reentregarem em laço — uma
