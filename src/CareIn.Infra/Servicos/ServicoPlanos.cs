@@ -89,8 +89,19 @@ public sealed class ServicoPlanos(
         plano.WhatsappOficial = d.WhatsappOficial;
         if (d.LimiteProfissionais is < 1 or > Plano.LimiteProfissionaisMaximo)
             throw new RegraDeNegocioException($"O limite de profissionais vai de 1 a {Plano.LimiteProfissionaisMaximo}, ou fica em branco (sem limite).");
+        if (d.ProfissionaisIncluidos is < 1 or > Plano.LimiteProfissionaisMaximo)
+            throw new RegraDeNegocioException("Profissionais incluídos vai de 1 em diante, ou fica em branco.");
+        if (d.PrecoProfissionalAdicionalCentavos is { } adicional && (adicional <= 0 || d.ProfissionaisIncluidos is null))
+            throw new RegraDeNegocioException("O preço do profissional adicional é maior que zero e precisa de quantos profissionais estão incluídos.");
+        if (d.LimiteProfissionais is { } teto && d.ProfissionaisIncluidos is { } inc && teto < inc)
+            throw new RegraDeNegocioException("O teto de profissionais não pode ser menor que os incluídos.");
+        if (d.PrecoAnualParcelaCentavos is { } anual && (anual <= 0 || d.Gratuito))
+            throw new RegraDeNegocioException("A parcela do anual é maior que zero, e plano gratuito não tem anual.");
         plano.LimiteConexoes = d.LimiteConexoes;
         plano.LimiteProfissionais = d.LimiteProfissionais;
+        plano.ProfissionaisIncluidos = d.ProfissionaisIncluidos;
+        plano.PrecoProfissionalAdicionalCentavos = d.PrecoProfissionalAdicionalCentavos;
+        plano.PrecoAnualParcelaCentavos = d.PrecoAnualParcelaCentavos;
         plano.Ativo = d.Ativo;
         plano.AtualizadoEm = Agora;
     }
@@ -104,7 +115,8 @@ public sealed class ServicoPlanos(
     }
 
     private static PlanoDto Dto(Plano p, int clinicas) =>
-        new(p.Id, p.Codigo, p.Nome, p.Descricao, p.Gratuito, p.PrecoMensalCentavos, p.WhatsappOficial, p.LimiteConexoes, p.Ativo, clinicas, p.LimiteProfissionais);
+        new(p.Id, p.Codigo, p.Nome, p.Descricao, p.Gratuito, p.PrecoMensalCentavos, p.WhatsappOficial, p.LimiteConexoes, p.Ativo, clinicas, p.LimiteProfissionais,
+            p.ProfissionaisIncluidos, p.PrecoProfissionalAdicionalCentavos, p.PrecoAnualParcelaCentavos);
 
     // ==================================================================== plano da clínica (operador)
     public async Task<PlanoDaClinicaResumo> DefinirPlanoDaClinicaAsync(
@@ -210,7 +222,9 @@ public sealed class ServicoPlanos(
             plano.LimiteConexoes, CobrancaLigada && plano.Cobravel && assinatura.AssinaturaNoGateway is null, Aviso(resumo),
             cobrancas.Select(c => Dto(c, fuso)).ToList(),
             assinatura.DocumentoCobranca is { } doc ? DocumentoFiscal.Formatar(doc) : null,
-            assinatura.AssinaturaNoGateway is not null, plano.LimiteProfissionais, ativos);
+            assinatura.AssinaturaNoGateway is not null, plano.LimiteProfissionais, ativos, plano.ProfissionaisIncluidos,
+            plano.PrecoProfissionalAdicionalCentavos, plano.PrecoAnualParcelaCentavos, plano.ValorMensalCentavos(ativos),
+            assinatura.ValorContratadoCentavos);
     }
 
     public const string SemDocumento = "Informe o CNPJ ou CPF de quem paga antes de assinar.";
@@ -260,7 +274,8 @@ public sealed class ServicoPlanos(
         var clinica = await db.Clinicas.AsNoTracking().Select(c => new { c.Nome, c.EmailContato, c.FusoHorario }).FirstAsync(ct);
         var hoje = DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(Agora, clinica.FusoHorario));
         var referencia = $"clinica-{assinatura.ClinicaId}-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6))}";
-        var valor = plano.PrecoMensalCentavos!.Value;
+        var ativos = await db.Profissionais.AsNoTracking().CountAsync(x => x.Ativo, ct);
+        var valor = plano.ValorMensalCentavos(ativos)!.Value;
         var noGateway = await gateway.AssinarAsync(
             new ClienteDeCobranca(assinatura.ClinicaId, clinica.Nome, assinatura.DocumentoCobranca, clinica.EmailContato, assinatura.ClienteNoGateway),
             referencia, valor, $"CareIn · plano {plano.Nome}", hoje.AddDays(Math.Max(1, opcoesAsaas.DiasParaVencer)), ct);
@@ -275,6 +290,26 @@ public sealed class ServicoPlanos(
             $"assinatura:{noGateway.IdAssinatura};valor:{valor}", ip);
         await db.SaveChangesAsync(ct);
         return await PendenteAsync(fuso, ct);
+    }
+
+    public async Task AjustarValorAsync(CancellationToken ct)
+    {
+        if (!CobrancaLigada) return;
+        var (assinatura, plano, _) = await DoContextoAsync(ct);
+        if (assinatura.AssinaturaNoGateway is not { } id) return;
+        var ativos = await db.Profissionais.AsNoTracking().CountAsync(x => x.Ativo, ct);
+        if (plano.ValorMensalCentavos(ativos) is not { } novo || novo == assinatura.ValorContratadoCentavos) return;
+
+        await gateway.AlterarValorAsync(id, novo, ct);
+        var linha = await db.AssinaturasClinica.FirstAsync(a => a.Id == assinatura.Id, ct);
+        var antes = linha.ValorContratadoCentavos;
+        linha.ValorContratadoCentavos = novo;
+        linha.AtualizadoEm = Agora;
+        foreach (var c in await db.Cobrancas.Where(c => c.Situacao == SituacaoCobranca.Pendente).ToListAsync(ct))
+            c.ValorCentavos = novo;
+        ServicoTrilha.Registrar(db, relogio, linha.ClinicaId, contexto.UsuarioId, AcoesTrilha.CobrancaValorAlterado,
+            $"assinatura:{id};antes:{antes};depois:{novo};profissionais:{ativos}", null);
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task<CobrancaDto?> PendenteAsync(string fuso, CancellationToken ct) =>
@@ -383,6 +418,9 @@ public sealed class GatewayNaoConfigurado : IGatewayCobranca
         throw new RegraDeNegocioException(ServicoPlanos.CobrancaDesligada, conflito: true);
 
     public Task CancelarAssinaturaAsync(string idAssinatura, CancellationToken ct) =>
+        throw new RegraDeNegocioException(ServicoPlanos.CobrancaDesligada, conflito: true);
+
+    public Task AlterarValorAsync(string idAssinatura, int valorCentavos, CancellationToken ct) =>
         throw new RegraDeNegocioException(ServicoPlanos.CobrancaDesligada, conflito: true);
 }
 

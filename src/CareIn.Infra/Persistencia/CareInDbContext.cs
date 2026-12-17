@@ -1150,6 +1150,11 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 t.HasCheckConstraint("ck_planos_limite_conexoes", $"limite_conexoes between 1 and {Clinica.LimiteConexoesMaximo}");
                 t.HasCheckConstraint("ck_planos_limite_profissionais",
                     $"limite_profissionais is null or limite_profissionais between 1 and {Plano.LimiteProfissionaisMaximo}");
+                t.HasCheckConstraint("ck_planos_adicional",
+                    "(preco_profissional_adicional_centavos is null or (preco_profissional_adicional_centavos > 0 and profissionais_incluidos is not null))"
+                    + " and (profissionais_incluidos is null or profissionais_incluidos >= 1)");
+                t.HasCheckConstraint("ck_planos_anual",
+                    "preco_anual_parcela_centavos is null or (not gratuito and preco_anual_parcela_centavos > 0)");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -1161,6 +1166,9 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.WhatsappOficial).HasColumnName("whatsapp_oficial");
             e.Property(x => x.LimiteConexoes).HasColumnName("limite_conexoes");
             e.Property(x => x.LimiteProfissionais).HasColumnName("limite_profissionais");
+            e.Property(x => x.ProfissionaisIncluidos).HasColumnName("profissionais_incluidos");
+            e.Property(x => x.PrecoProfissionalAdicionalCentavos).HasColumnName("preco_profissional_adicional_centavos");
+            e.Property(x => x.PrecoAnualParcelaCentavos).HasColumnName("preco_anual_parcela_centavos");
             e.Property(x => x.Ativo).HasColumnName("ativo");
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");

@@ -221,15 +221,76 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
     private sealed record Limites(int? LimiteProfissionais, int ProfissionaisAtivos);
 
     [Fact]
-    public async Task CATALOGO_NASCE_COM_OS_PRECOS_DO_SIDINALDO()
+    public async Task CATALOGO_NASCE_COM_CONSULTORIO_E_CLINICA()
     {
-        var r = await Operador(HttpMethod.Get, "/api/admin/operador/planos");
-        var cat = (await r.Content.ReadFromJsonAsync<List<PlanoCat>>())!;
-        Assert.Equal(14900, cat.Single(p => p.Codigo == "ate-2-profissionais").PrecoMensalCentavos);
-        Assert.Equal(24900, cat.Single(p => p.Codigo == "ate-5-profissionais").PrecoMensalCentavos);
         await using var db = BancoTeste.NovoContexto(new ContextoMutavel());
-        var limites = await db.Planos.Where(p => p.Codigo.StartsWith("ate-")).OrderBy(p => p.Codigo).Select(p => p.LimiteProfissionais).ToListAsync();
-        Assert.Equal([2, 5], limites);
+        var c = await db.Planos.SingleAsync(p => p.Codigo == "consultorio");
+        Assert.Equal((14900, false, 1, (int?)2, (int?)2, (int?)null, (int?)12700),
+            (c.PrecoMensalCentavos!.Value, c.WhatsappOficial, c.LimiteConexoes, c.LimiteProfissionais, c.ProfissionaisIncluidos,
+             c.PrecoProfissionalAdicionalCentavos, c.PrecoAnualParcelaCentavos));
+        var k = await db.Planos.SingleAsync(p => p.Codigo == "clinica");
+        Assert.Equal((24900, true, 3, (int?)null, (int?)5, (int?)2900, (int?)21200),
+            (k.PrecoMensalCentavos!.Value, k.WhatsappOficial, k.LimiteConexoes, k.LimiteProfissionais, k.ProfissionaisIncluidos,
+             k.PrecoProfissionalAdicionalCentavos, k.PrecoAnualParcelaCentavos));
+        // R$ 249 até 5; acima, +R$ 29 por profissional.
+        Assert.Equal([24900, 24900, 24900 + 2900, 24900 + 3 * 2900], new[] { 1, 5, 6, 8 }.Select(n => k.ValorMensalCentavos(n)!.Value));
+        Assert.Equal(14900, c.ValorMensalCentavos(2));
+        Assert.Null(db.Planos.Single(p => p.Codigo == "piloto").ValorMensalCentavos(10));
+    }
+
+    private sealed record ValorTela(int? ValorMensalCentavos, int? ValorContratadoCentavos, int ProfissionaisAtivos);
+
+    [Fact]
+    public async Task PROFISSIONAL_ADICIONAL_ENTRA_NA_MENSALIDADE_E_NA_ASSINATURA_DO_GATEWAY()
+    {
+        var c = await Semente.ClinicaAsync("PlAdic");
+        var dono = await api.ComoAsync(c.Dono.Email);
+        var plano = await PlanoPagoAsync(24900);
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/planos/{plano.Id}", new
+        {
+            codigo = plano.Codigo, nome = plano.Nome, gratuito = false, precoMensalCentavos = 24900, whatsappOficial = true,
+            limiteConexoes = 3, ativo = true, profissionaisIncluidos = 1, precoProfissionalAdicionalCentavos = 2900
+        })).EnsureSuccessStatusCode();
+        // Adicional sem "incluídos" é recusado.
+        Assert.Equal(HttpStatusCode.BadRequest, (await Operador(HttpMethod.Put, $"/api/admin/operador/planos/{plano.Id}", new
+        {
+            codigo = plano.Codigo, nome = plano.Nome, gratuito = false, precoMensalCentavos = 24900, whatsappOficial = true,
+            limiteConexoes = 3, ativo = true, precoProfissionalAdicionalCentavos = 2900
+        })).StatusCode);
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/plano", new { planoId = plano.Id })).EnsureSuccessStatusCode();
+
+        int Ativos() { using var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Id }); return db.Profissionais.Count(p => p.Ativo); }
+        while (Ativos() < 2)
+            (await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Prof " + Guid.NewGuid().ToString("N")[..6] })).EnsureSuccessStatusCode();
+        var esperado = 24900 + (Ativos() - 1) * 2900;
+        Assert.Equal(esperado, (await dono.GetFromJsonAsync<ValorTela>("/api/plano"))!.ValorMensalCentavos);
+
+        (await dono.PutAsJsonAsync("/api/plano/documento-cobranca", new { documento = "529.982.247-25" })).EnsureSuccessStatusCode();
+        var primeira = (await (await dono.PostAsync("/api/plano/assinatura", null)).Content.ReadFromJsonAsync<Cob>())!;
+        Assert.Equal(esperado, primeira.ValorCentavos);
+
+        // Mais um profissional: a assinatura no gateway e a mensalidade em aberto sobem +R$ 29.
+        (await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Dr. Adicional" })).EnsureSuccessStatusCode();
+        string assinatura;
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+            assinatura = (await db.AssinaturasClinica.IgnoreQueryFilters().SingleAsync(a => a.ClinicaId == c.Id)).AssinaturaNoGateway!;
+        Assert.Contains((assinatura, esperado + 2900), api.Services.GetRequiredService<GatewayDeTeste>().ValoresAlterados);
+        var tela = (await dono.GetFromJsonAsync<ValorTela>("/api/plano"))!;
+        Assert.Equal((esperado + 2900, esperado + 2900), (tela.ValorMensalCentavos!.Value, tela.ValorContratadoCentavos!.Value));
+        var cobs = (await dono.GetFromJsonAsync<DaClinica>("/api/plano"))!.Cobrancas;
+        Assert.Equal(esperado + 2900, cobs.Single(x => x.Id == primeira.Id).ValorCentavos);
+
+        // O pagamento no valor antigo não libera; no novo, libera.
+        string pagamento;
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+            pagamento = await db.Cobrancas.IgnoreQueryFilters().Where(x => x.Id == primeira.Id).Select(x => x.IdNoGateway!).SingleAsync();
+        await Webhook("PAYMENT_RECEIVED", pagamento, assinatura, esperado / 100m);
+        Assert.NotEqual("em_dia", (await dono.GetFromJsonAsync<DaClinica>("/api/plano"))!.Resumo.Estado);
+        await Webhook("PAYMENT_RECEIVED", pagamento, assinatura, (esperado + 2900) / 100m);
+        Assert.Equal("em_dia", (await dono.GetFromJsonAsync<DaClinica>("/api/plano"))!.Resumo.Estado);
+
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Id }))
+            Assert.Contains(AcoesTrilha.CobrancaValorAlterado, await db.EventosAcesso.Select(e => e.Acao).ToListAsync());
     }
 
     [Fact]

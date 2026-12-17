@@ -127,4 +127,8 @@ public sealed class GatewayDeTeste : CareIn.Core.Planos.IGatewayCobranca
     }
 
     public Task CancelarAssinaturaAsync(string idAssinatura, CancellationToken ct) { Canceladas.Add(idAssinatura); return Task.CompletedTask; }
+
+    public readonly System.Collections.Concurrent.ConcurrentQueue<(string IdAssinatura, int Valor)> ValoresAlterados = new();
+    public Task AlterarValorAsync(string idAssinatura, int valorCentavos, CancellationToken ct)
+    { ValoresAlterados.Enqueue((idAssinatura, valorCentavos)); return Task.CompletedTask; }
 }

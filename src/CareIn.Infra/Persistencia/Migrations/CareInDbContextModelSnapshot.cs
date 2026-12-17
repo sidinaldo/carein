@@ -2554,9 +2554,21 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("nome");
 
+                    b.Property<int?>("PrecoAnualParcelaCentavos")
+                        .HasColumnType("integer")
+                        .HasColumnName("preco_anual_parcela_centavos");
+
                     b.Property<int?>("PrecoMensalCentavos")
                         .HasColumnType("integer")
                         .HasColumnName("preco_mensal_centavos");
+
+                    b.Property<int?>("PrecoProfissionalAdicionalCentavos")
+                        .HasColumnType("integer")
+                        .HasColumnName("preco_profissional_adicional_centavos");
+
+                    b.Property<int?>("ProfissionaisIncluidos")
+                        .HasColumnType("integer")
+                        .HasColumnName("profissionais_incluidos");
 
                     b.Property<bool>("WhatsappOficial")
                         .HasColumnType("boolean")
@@ -2570,6 +2582,10 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     b.ToTable("planos", null, t =>
                         {
+                            t.HasCheckConstraint("ck_planos_adicional", "(preco_profissional_adicional_centavos is null or (preco_profissional_adicional_centavos > 0 and profissionais_incluidos is not null)) and (profissionais_incluidos is null or profissionais_incluidos >= 1)");
+
+                            t.HasCheckConstraint("ck_planos_anual", "preco_anual_parcela_centavos is null or (not gratuito and preco_anual_parcela_centavos > 0)");
+
                             t.HasCheckConstraint("ck_planos_codigo", "codigo ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");
 
                             t.HasCheckConstraint("ck_planos_limite_conexoes", "limite_conexoes between 1 and 50");

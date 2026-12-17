@@ -67,6 +67,13 @@ public sealed class GatewayAsaas(HttpClient http, ILogger<GatewayAsaas> log) : I
         return new AssinaturaNoGateway(idAssinatura, idCliente, primeira);
     }
 
+    private sealed record NovoValor(decimal Value, bool UpdatePendingPayments);
+
+    /// <summary>`POST subscriptions/{id}` com o valor novo, atualizando as mensalidades em aberto.</summary>
+    public async Task AlterarValorAsync(string idAssinatura, int valorCentavos, CancellationToken ct) =>
+        await EnviarAsync<Criado>(HttpMethod.Post, $"subscriptions/{Uri.EscapeDataString(idAssinatura)}",
+            new NovoValor(valorCentavos / 100m, true), ct);
+
     public async Task CancelarAssinaturaAsync(string idAssinatura, CancellationToken ct) =>
         await EnviarAsync<Criado>(HttpMethod.Delete, $"subscriptions/{Uri.EscapeDataString(idAssinatura)}", null, ct);
 

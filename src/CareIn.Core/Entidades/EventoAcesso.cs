@@ -104,4 +104,5 @@ public static class AcoesTrilha
     public const string CobrancaCriada = "cobranca_criada";
     public const string CobrancaPaga = "cobranca_paga";
     public const string CobrancaRecusada = "cobranca_recusada";
+    public const string CobrancaValorAlterado = "cobranca_valor_alterado";
 }

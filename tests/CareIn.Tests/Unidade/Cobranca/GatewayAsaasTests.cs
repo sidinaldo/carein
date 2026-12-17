@@ -90,6 +90,12 @@ public class GatewayAsaasTests
             g.AssinarAsync(Cliente, "ref", 15000, "d", new DateOnly(2027, 1, 5), default));
         Assert.Equal(GatewayAsaas.Falhou, e.Message);
 
+        await g.AlterarValorAsync("sub_1", 27800, default);
+        var alt = falso.Pedidos[^1];
+        Assert.Equal((HttpMethod.Post, "/v3/subscriptions/sub_1"), (alt.Metodo, alt.Caminho));
+        Assert.Equal(278.00m, alt.Corpo!.Value.GetProperty("value").GetDecimal());
+        Assert.True(alt.Corpo!.Value.GetProperty("updatePendingPayments").GetBoolean());
+
         await g.CancelarAssinaturaAsync("sub_1", default);
         Assert.Equal((HttpMethod.Delete, "/v3/subscriptions/sub_1"), (falso.Pedidos[^1].Metodo, falso.Pedidos[^1].Caminho));
     }

@@ -8,11 +8,13 @@ namespace CareIn.Core.Servicos;
 /// definido (não se cobra).</summary>
 public sealed record PlanoDto(
     long Id, string Codigo, string Nome, string? Descricao, bool Gratuito, int? PrecoMensalCentavos,
-    bool WhatsappOficial, int LimiteConexoes, bool Ativo, int Clinicas, int? LimiteProfissionais = null);
+    bool WhatsappOficial, int LimiteConexoes, bool Ativo, int Clinicas, int? LimiteProfissionais = null,
+    int? ProfissionaisIncluidos = null, int? PrecoProfissionalAdicionalCentavos = null, int? PrecoAnualParcelaCentavos = null);
 
 public sealed record DadosPlano(
     string? Codigo, string? Nome, string? Descricao, bool Gratuito, int? PrecoMensalCentavos,
-    bool WhatsappOficial, int LimiteConexoes, bool Ativo = true, int? LimiteProfissionais = null);
+    bool WhatsappOficial, int LimiteConexoes, bool Ativo = true, int? LimiteProfissionais = null,
+    int? ProfissionaisIncluidos = null, int? PrecoProfissionalAdicionalCentavos = null, int? PrecoAnualParcelaCentavos = null);
 
 /// <summary>O plano de uma clínica, resumido (lista do operador e tela da clínica).
 /// `VenceEm` é a data local da clínica ("aaaa-mm-dd"); nula = sem prazo definido.</summary>
@@ -30,7 +32,9 @@ public sealed record CobrancaDto(long Id, int ValorCentavos, string Situacao, st
 public sealed record PlanoDaClinicaDto(
     PlanoDaClinicaResumo Resumo, string? Descricao, int? PrecoMensalCentavos, bool WhatsappOficial, int LimiteConexoes,
     bool PodePagar, string? Aviso, IReadOnlyList<CobrancaDto> Cobrancas, string? DocumentoCobranca = null, bool Assinado = false,
-    int? LimiteProfissionais = null, int ProfissionaisAtivos = 0);
+    int? LimiteProfissionais = null, int ProfissionaisAtivos = 0, int? ProfissionaisIncluidos = null,
+    int? PrecoProfissionalAdicionalCentavos = null, int? PrecoAnualParcelaCentavos = null, int? ValorMensalCentavos = null,
+    int? ValorContratadoCentavos = null);
 
 /// <summary>O CPF ou CNPJ de quem paga, que o Asaas exige.</summary>
 public sealed record DocumentoDeCobranca(string? Documento);
@@ -50,6 +54,10 @@ public interface IServicoPlanos
     Task<PlanoDaClinicaDto> DaClinicaAsync(CancellationToken ct);
     /// <summary>Assina o plano pago no gateway; devolve a mensalidade em aberto, se já houver.</summary>
     Task<CobrancaDto?> AssinarAsync(string? ip, CancellationToken ct);
+
+    /// <summary>Profissional ativo entrou ou saiu: se a clínica já assinou um plano com profissional
+    /// adicional, a assinatura no gateway passa a cobrar o valor novo (e as mensalidades em aberto).</summary>
+    Task AjustarValorAsync(CancellationToken ct);
     Task<PlanoDaClinicaDto> DefinirDocumentoCobrancaAsync(string? documento, string? ip, CancellationToken ct);
 
     // ---- webhook (sem clínica: a cobrança diz de quem é)

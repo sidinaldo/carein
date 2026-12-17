@@ -42,10 +42,27 @@ public class Plano
     /// <summary>Quantos números de WhatsApp (conexões) o plano dá.</summary>
     public int LimiteConexoes { get; set; } = 5;
 
-    /// <summary>Quantos profissionais ATIVOS a clínica pode ter. NULO = sem limite (o piloto). Preço do
-    /// Sidinaldo (2026-12-17): R$ 149 até 2 profissionais, R$ 249 até 5.</summary>
+    /// <summary>TETO de profissionais ATIVOS: acima dele, cadastrar ou reativar é recusado. NULO = sem
+    /// teto. Catálogo do Sidinaldo (2026-12-17, pelo Muse): Consultório R$ 149, até 2 profissionais
+    /// (teto 2), 1 número, sem oficial; Clínica R$ 249, 5 profissionais incluídos, até 3 números,
+    /// oficial; acima de 5, +R$ 29 por profissional adicional (sem teto); anual 12x R$ 127 / 12x R$ 212.</summary>
     public int? LimiteProfissionais { get; set; }
     public const int LimiteProfissionaisMaximo = 500;
+
+    /// <summary>Profissionais ativos cobertos pelo preço mensal. Acima disso, cada um soma
+    /// `PrecoProfissionalAdicionalCentavos` (se o plano tiver).</summary>
+    public int? ProfissionaisIncluidos { get; set; }
+    public int? PrecoProfissionalAdicionalCentavos { get; set; }
+
+    /// <summary>Plano anual: o valor de CADA uma das 12 parcelas, em centavos. Nulo = sem anual.</summary>
+    public int? PrecoAnualParcelaCentavos { get; set; }
+
+    /// <summary>A mensalidade para `ativos` profissionais ativos: preço + adicionais. Nulo = sem preço.
+    /// Calculada SÓ no servidor.</summary>
+    public int? ValorMensalCentavos(int ativos) =>
+        PrecoMensalCentavos is not { } preco ? null
+        : preco + (ProfissionaisIncluidos is { } inc && PrecoProfissionalAdicionalCentavos is { } adicional
+            ? Math.Max(0, ativos - inc) * adicional : 0);
 
     /// <summary>Arquivar em vez de apagar: quem já está no plano continua nele.</summary>
     public bool Ativo { get; set; } = true;

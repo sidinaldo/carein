@@ -56,6 +56,10 @@ public interface IGatewayCobranca
         string descricao, DateOnly primeiroVencimento, CancellationToken ct);
 
     Task CancelarAssinaturaAsync(string idAssinatura, CancellationToken ct);
+
+    /// <summary>Muda o valor da assinatura (profissional adicional entrou ou saiu), inclusive das
+    /// mensalidades ainda em aberto.</summary>
+    Task AlterarValorAsync(string idAssinatura, int valorCentavos, CancellationToken ct);
 }
 
 public enum EventoDePagamento { Criado, Pago, Outro }

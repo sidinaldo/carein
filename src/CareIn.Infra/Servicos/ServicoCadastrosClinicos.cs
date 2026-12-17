@@ -5,6 +5,7 @@ using CareIn.Core.Servicos;
 using CareIn.Infra.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Microsoft.Extensions.Logging;
 
 namespace CareIn.Infra.Servicos;
 
@@ -17,7 +18,8 @@ namespace CareIn.Infra.Servicos;
 /// Nome repetido na clínica (sem diferenciar maiúsculas) é recusado com 409. A conferência prévia dá
 /// a frase; o índice único `nome_chave` segura a corrida.
 /// ======================================================================</summary>
-public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContextoClinica contexto, TimeProvider relogio)
+public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContextoClinica contexto, TimeProvider relogio,
+    IServicoPlanos planos, ILogger<ServicoCadastrosClinicos> log)
     : IServicoCadastrosClinicos
 {
     /// <summary>Cores da agenda, distintas entre si e legíveis com texto branco. O profissional novo
@@ -94,6 +96,7 @@ public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContex
         db.Profissionais.Add(p);
         await SalvarAsync(AcoesTrilha.ProfissionalCriado, () => $"profissional:{p.Id}", "Já existe um profissional com esse nome.", ct,
             c => VagaNoPlanoAsync(null, c));
+        await AjustarMensalidadeAsync(ct);
         return await ProfissionalAsync(p.Id, ct);
     }
 
@@ -110,6 +113,7 @@ public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContex
         p.Cor = Cor(a.Cor);
         p.UsuarioId = await UsuarioLivreAsync(a.UsuarioId, id, ct);
         var reativando = a.Ativo && !p.Ativo;
+        var mudouAtivo = a.Ativo != p.Ativo;
         p.Ativo = a.Ativo;
         p.AtualizadoEm = Agora();
 
@@ -122,7 +126,19 @@ public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContex
 
         await SalvarAsync(AcoesTrilha.ProfissionalAlterado, () => $"profissional:{p.Id}", "Já existe um profissional com esse nome.", ct,
             reativando ? c => VagaNoPlanoAsync(p.Id, c) : null);
+        if (mudouAtivo) await AjustarMensalidadeAsync(ct);
         return await ProfissionalAsync(p.Id, ct);
+    }
+
+    /// <summary>Profissional adicional muda o valor da mensalidade. O profissional JÁ foi salvo: se o
+    /// gateway falhar agora, fica no log e o valor se ajusta na próxima mudança (a cobrança não trava o cadastro).</summary>
+    private async Task AjustarMensalidadeAsync(CancellationToken ct)
+    {
+        try { await planos.AjustarValorAsync(ct); }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            log.LogWarning(e, "Não foi possível ajustar a mensalidade da clínica {ClinicaId} no gateway.", contexto.ClinicaId);
+        }
     }
 
     /// <summary>O plano limita os profissionais ATIVOS (R$ 149 até 2, R$ 249 até 5). Conferido dentro da
