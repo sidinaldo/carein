@@ -1,0 +1,243 @@
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { DatePipe } from '@angular/common';
+import { ConversaServico } from '../../nucleo/servicos/conversa.servico';
+import { ToastServico } from '../../nucleo/toast/toast.servico';
+import { ConversaAberta, ConversaResumo, MensagemDaConversa } from '../../nucleo/modelos';
+import { erroAo } from '../../nucleo/erros';
+
+/** O rótulo de cada situação de mensagem (a palavra vem do servidor; aqui só o texto da tela). */
+export const ROTULO_SITUACAO: Record<string, string> = {
+  enviando: 'Enviando…',
+  enviada: 'Enviada',
+  entregue: 'Entregue',
+  lida: 'Lida',
+  falhou: 'Não enviada',
+  incerta: 'Sem confirmação',
+  nao_saiu: 'Não saiu'
+};
+
+/** A CAIXA DE CONVERSAS DA RECEPÇÃO (Fase 1, bloco 5).
+ *
+ *  A mensagem que chega vira conversa do paciente e aparece aqui. Sem CRM: sem responsável, funil
+ *  ou "resolver" — o elo com o paciente é da Fase 2.
+ *
+ *  Quem decide o que dá para mandar é o servidor (`envio`): texto livre, ou o motivo de não poder
+ *  (janela de 24h fechada, oficial fora do plano) e os templates aprovados. A tela só desenha.
+ *
+ *  Sem tempo real nesta fase: a lista e a conversa aberta são relidas a cada 15 s. */
+@Component({
+  selector: 'app-conversas',
+  imports: [FormsModule, DatePipe],
+  templateUrl: './conversas.html',
+  styleUrl: './conversas.css'
+})
+export class Conversas implements OnInit, OnDestroy {
+  private servico = inject(ConversaServico);
+  private toast = inject(ToastServico);
+
+  lista = signal<ConversaResumo[]>([]);
+  temMais = signal(false);
+  pagina = signal(1);
+  carregando = signal(true);
+  erro = signal('');
+
+  aberta = signal<ConversaAberta | null>(null);
+  abertaId = computed(() => this.aberta()?.conversa.id ?? null);
+  carregandoConversa = signal(false);
+
+  texto = signal('');
+  modeloId = signal<number | null>(null);
+  previa = computed(() => this.aberta()?.envio.modelos.find(m => m.id === this.modeloId())?.previa ?? null);
+  enviando = signal(false);
+
+  readonly rotulo = ROTULO_SITUACAO;
+  private relogio?: ReturnType<typeof setInterval>;
+
+  ngOnInit() {
+    this.carregarLista();
+    this.relogio = setInterval(() => this.atualizar(), 15_000);
+  }
+
+  ngOnDestroy() {
+    if (this.relogio) clearInterval(this.relogio);
+  }
+
+  private atualizar() {
+    this.carregarLista(true);
+    const id = this.abertaId();
+    if (id) this.recarregarAberta(id);
+  }
+
+  carregarLista(silencioso = false) {
+    if (!silencioso) this.carregando.set(true);
+    this.servico.listar(1).subscribe({
+      next: p => {
+        // A página 1 nova, mais as que já estavam carregadas abaixo dela.
+        const vistas = new Set(p.itens.map(i => i.id));
+        const resto = this.pagina() > 1 ? this.lista().filter(i => !vistas.has(i.id)).slice(p.itens.length) : [];
+        this.lista.set([...p.itens, ...resto]);
+        if (this.pagina() === 1) this.temMais.set(p.temMais);
+        this.erro.set('');
+        this.carregando.set(false);
+      },
+      error: e => {
+        if (!silencioso) this.erro.set(erroAo(e, 'carregar as conversas'));
+        this.carregando.set(false);
+      }
+    });
+  }
+
+  carregarMais() {
+    const proxima = this.pagina() + 1;
+    this.servico.listar(proxima).subscribe({
+      next: p => {
+        const vistas = new Set(this.lista().map(i => i.id));
+        this.lista.set([...this.lista(), ...p.itens.filter(i => !vistas.has(i.id))]);
+        this.pagina.set(proxima);
+        this.temMais.set(p.temMais);
+      },
+      error: e => this.toast.erro(erroAo(e, 'carregar mais conversas'))
+    });
+  }
+
+  abrir(c: ConversaResumo) {
+    if (this.abertaId() === c.id) return;
+    this.carregandoConversa.set(true);
+    this.texto.set('');
+    this.modeloId.set(null);
+    this.servico.abrir(c.id).subscribe({
+      next: a => {
+        this.aberta.set(a);
+        this.carregandoConversa.set(false);
+        if (c.naoLidas > 0) {
+          this.servico.marcarLida(c.id).subscribe({
+            next: () => this.lista.update(l => l.map(i => i.id === c.id ? { ...i, naoLidas: 0 } : i))
+          });
+        }
+      },
+      error: e => {
+        this.carregandoConversa.set(false);
+        this.toast.erro(erroAo(e, 'abrir a conversa'));
+      }
+    });
+  }
+
+  /** Relê a conversa aberta mantendo as anteriores já carregadas. */
+  private recarregarAberta(id: number) {
+    this.servico.abrir(id).subscribe({
+      next: a => {
+        const atual = this.aberta();
+        if (!atual || atual.conversa.id !== id) return;
+        const novas = new Set(a.mensagens.map(m => m.id));
+        const antigas = atual.mensagens.filter(m => !novas.has(m.id) && m.id < (a.mensagens[0]?.id ?? Infinity));
+        this.aberta.set({ ...a, mensagens: [...antigas, ...a.mensagens], temAnteriores: antigas.length ? atual.temAnteriores : a.temAnteriores });
+      }
+    });
+  }
+
+  carregarAnteriores() {
+    const atual = this.aberta();
+    if (!atual || atual.mensagens.length === 0) return;
+    this.servico.abrir(atual.conversa.id, atual.mensagens[0].id).subscribe({
+      next: a => this.aberta.set({ ...atual, mensagens: [...a.mensagens, ...atual.mensagens], temAnteriores: a.temAnteriores }),
+      error: e => this.toast.erro(erroAo(e, 'carregar as mensagens anteriores'))
+    });
+  }
+
+  enviarTexto() {
+    const atual = this.aberta();
+    const texto = this.texto().trim();
+    if (!atual || !texto || this.enviando()) return;
+    this.enviando.set(true);
+    this.servico.enviarTexto(atual.conversa.id, texto).subscribe({
+      next: r => {
+        this.enviando.set(false);
+        this.texto.set('');
+        this.avisarResultado(r.resultado, r.erro);
+        this.recarregarAberta(atual.conversa.id);
+        this.carregarLista(true);
+      },
+      error: e => {
+        this.enviando.set(false);
+        this.toast.erro(erroAo(e, 'enviar a mensagem'));
+        this.recarregarAberta(atual.conversa.id);
+      }
+    });
+  }
+
+  /** Enter envia; Shift+Enter quebra a linha. */
+  enter(e: Event) {
+    if ((e as KeyboardEvent).shiftKey) return;
+    e.preventDefault();
+    this.enviarTexto();
+  }
+
+  enviarModelo() {
+    const atual = this.aberta();
+    const id = this.modeloId();
+    if (!atual || !id || this.enviando()) return;
+    this.enviando.set(true);
+    this.servico.enviarModelo(atual.conversa.id, id).subscribe({
+      next: r => {
+        this.enviando.set(false);
+        this.modeloId.set(null);
+        this.avisarResultado(r.resultado, r.erro);
+        this.recarregarAberta(atual.conversa.id);
+        this.carregarLista(true);
+      },
+      error: e => {
+        this.enviando.set(false);
+        this.toast.erro(erroAo(e, 'enviar o template'));
+      }
+    });
+  }
+
+  private avisarResultado(resultado: string, erro: string | null) {
+    if (resultado === 'falhou') this.toast.erro(erro ?? 'A mensagem não foi enviada.');
+    else if (resultado === 'incerta') this.toast.info(erro ?? 'Não deu para confirmar o envio.');
+  }
+
+  alternarOptOut() {
+    const atual = this.aberta();
+    if (!atual) return;
+    const ativo = !atual.conversa.optOut;
+    this.servico.alterarOptOut(atual.conversa.id, ativo).subscribe({
+      next: () => {
+        const conversa = { ...atual.conversa, optOut: ativo };
+        this.aberta.set({ ...atual, conversa });
+        this.lista.update(l => l.map(i => i.id === conversa.id ? { ...i, optOut: ativo } : i));
+        this.toast.sucesso(ativo
+          ? 'Este número não recebe mais mensagens automáticas.'
+          : 'Este número volta a receber mensagens automáticas.');
+      },
+      error: e => this.toast.erro(erroAo(e, 'alterar as mensagens automáticas'))
+    });
+  }
+
+  /** Baixa com o token e entrega como arquivo: o navegador não abre nada vindo do paciente. */
+  baixar(m: MensagemDaConversa) {
+    this.servico.baixarMidia(m.id).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `anexo-${m.id}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      },
+      error: e => this.toast.erro(erroAo(e, 'baixar o anexo'))
+    });
+  }
+
+  nome(c: ConversaResumo) { return c.nomePerfil || c.telefoneFormatado; }
+
+  tamanho(bytes: number | null) {
+    if (!bytes) return '';
+    return bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+  }
+
+  rotuloMidia(tipo: string) {
+    return ({ imagem: 'Imagem', audio: 'Áudio', video: 'Vídeo', documento: 'Documento', figurinha: 'Figurinha' } as Record<string, string>)[tipo] ?? 'Anexo';
+  }
+}

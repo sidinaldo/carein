@@ -135,3 +135,106 @@ export interface EventoConexao {
   tom: string;
   lido: boolean;
 }
+
+// ---------------------------------------------------------------- conversas (bloco 5)
+export interface ConversaResumo {
+  id: number;
+  conexaoId: number;
+  conexaoNome: string;
+  canal: CanalWhatsapp | string;
+  telefone: string;
+  telefoneFormatado: string;
+  nomePerfil: string | null;
+  ultimaMensagemEm: string;
+  ultimaMensagemDirecao: 'entrada' | 'saida' | string | null;
+  ultimaMensagemPrevia: string | null;
+  naoLidas: number;
+  aguardandoDesde: string | null;
+  optOut: boolean;
+}
+
+export interface PaginaConversas { itens: ConversaResumo[]; pagina: number; temMais: boolean; }
+
+export interface JanelaWhatsapp { avisoEm: string | null; fechaEm: string | null; bloqueia: boolean; }
+
+export interface ModeloParaConversa { id: number; nome: string; previa: string; }
+
+/** O que dá para mandar AGORA, decidido pelo servidor. */
+export interface EnvioDaConversa {
+  textoLivre: boolean;
+  motivo: string | null;
+  janela: JanelaWhatsapp | null;
+  modelos: ModeloParaConversa[];
+}
+
+export interface MidiaDaMensagem {
+  tipo: string;
+  nome: string | null;
+  estado: 'anunciada' | 'pendente' | 'baixada' | 'recusada' | 'falhou' | 'apagada' | string;
+  mime: string | null;
+  tamanhoBytes: number | null;
+  motivo: string | null;
+  expiraEm: string | null;
+  podeBaixar: boolean;
+}
+
+export interface MensagemDaConversa {
+  id: number;
+  direcao: 'entrada' | 'saida' | string;
+  texto: string | null;
+  quando: string;
+  situacao: string;
+  erro: string | null;
+  origem: 'manual' | 'automatica' | string | null;
+  enviadaPor: string | null;
+  modelo: string | null;
+  midia: MidiaDaMensagem | null;
+  historico: boolean;
+  editadaEm: string | null;
+}
+
+export interface ConversaAberta {
+  conversa: ConversaResumo;
+  envio: EnvioDaConversa;
+  mensagens: MensagemDaConversa[];
+  temAnteriores: boolean;
+}
+
+export interface ResultadoEnvio { mensagemId: number; resultado: 'enviada' | 'falhou' | 'incerta' | string; erro: string | null; }
+
+// ---------------------------------------------------------------- templates (bloco 5)
+export interface ModeloMensagem {
+  id: number;
+  nome: string;
+  categoria: string;
+  idioma: string;
+  corpo: string;
+  variaveis: string[];
+  status: string;
+  statusRotulo: string;
+  statusTom: string;
+  motivoRejeicao: string | null;
+  qualidade: string | null;
+  qualidadeTom: string | null;
+  atualizadoEm: string;
+  podeEditar: boolean;
+  podeSubmeter: boolean;
+  podeAtualizar: boolean;
+  podeExcluir: boolean;
+  usadoPor: string | null;
+}
+
+export interface NumeroDaConta { conexaoId: number; nome: string; numero: string | null; }
+
+export interface ContaDosModelos {
+  wabaId: string;
+  rotulo: string;
+  numeros: NumeroDaConta[];
+  semNumero: boolean;
+  aviso: string | null;
+  modelos: ModeloMensagem[];
+}
+
+export interface ModelosDaClinica { escolherConta: boolean; variaveisPermitidas: string[]; contas: ContaDosModelos[]; }
+
+export interface NovoModelo { nome: string; corpo: string; idioma?: string | null; wabaId?: string | null; }

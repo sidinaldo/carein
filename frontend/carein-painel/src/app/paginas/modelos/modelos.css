@@ -1,0 +1,12 @@
+.linha-topo { display: flex; justify-content: space-between; gap: 16px; }
+.pequeno { font-size: 12px; }
+.erro, .motivo { color: var(--cor-erro); }
+.motivo { font-size: 13px; margin: 4px 0; }
+.aviso-conta { margin: 14px 20px 0; }
+.modelos { list-style: none; margin: 0; padding: 0; }
+.modelo { padding: 14px 20px; border-top: 1px solid var(--cor-borda); }
+.modelo:first-child { border-top: 0; }
+.cabeca-modelo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.corpo { margin: 8px 0; white-space: pre-wrap; font-size: 14px; }
+textarea, select, input { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--cor-borda); border-radius: 8px; background: var(--cor-superficie); color: var(--cor-texto); }
+label { display: block; font-weight: 500; margin-bottom: 5px; }

@@ -1,0 +1,90 @@
+<div class="pagina">
+  <div class="topo linha-topo">
+    <div>
+      <h1>Templates</h1>
+      <p class="sub fraco">Mensagens aprovadas pela Meta para falar com o paciente fora da janela de 24h. Só de utilidade: lembrete, confirmação, aviso.</p>
+    </div>
+    @if (podeCriar() && !formularioAberto()) { <button type="button" class="btn" (click)="novo()">Novo template</button> }
+  </div>
+
+  @if (formularioAberto()) {
+    <div class="cartao bloco">
+      <form class="cartao-corpo formulario" (ngSubmit)="salvar()">
+        <div class="campo">
+          <label for="tnome">Nome</label>
+          <input id="tnome" name="nome" [ngModel]="nome()" (ngModelChange)="nome.set($event)" maxlength="200" required />
+          <div class="dica">Vira o nome na Meta: minúsculas e "_" ("Lembrete da consulta" fica lembrete_da_consulta).</div>
+        </div>
+        @if (!editandoId() && escolherConta()) {
+          <div class="campo">
+            <label for="tconta">Conta da Meta</label>
+            <select id="tconta" name="conta" [ngModel]="wabaId()" (ngModelChange)="wabaId.set($event)" required>
+              <option [ngValue]="null">Escolha a conta</option>
+              @for (c of contasComNumero(); track c.wabaId) { <option [ngValue]="c.wabaId">{{ c.rotulo }}</option> }
+            </select>
+          </div>
+        }
+        <div class="campo">
+          <label for="tcorpo">Texto</label>
+          <textarea id="tcorpo" name="corpo" rows="5" maxlength="1024" [ngModel]="corpo()" (ngModelChange)="corpo.set($event)" required></textarea>
+          <div class="dica">Variáveis: {{ ajudaVariaveis() }}. Sem diagnóstico, exame ou motivo da consulta. Não comece nem termine com variável.</div>
+        </div>
+        <div class="linha-acoes">
+          <button type="submit" class="btn" [disabled]="salvando()">{{ editandoId() ? 'Salvar rascunho' : 'Criar rascunho' }}</button>
+          <button type="button" class="btn btn-neutro" (click)="cancelar()">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  }
+
+  @if (carregando()) {
+    <p class="fraco">Carregando…</p>
+  } @else if (erro()) {
+    <p class="erro" role="alert">{{ erro() }}</p>
+  } @else {
+    @for (conta of contas(); track conta.wabaId) {
+      <div class="cartao bloco">
+        <div class="cartao-topo">
+          <div>
+            <strong>{{ conta.rotulo }}</strong>
+            @if (conta.numeros.length) {
+              <div class="fraco pequeno">Números: @for (n of conta.numeros; track n.conexaoId; let ultimo = $last) { {{ n.nome }}@if (!ultimo) {, } }</div>
+            }
+          </div>
+        </div>
+        @if (conta.aviso) { <p class="nota aviso-conta">{{ conta.aviso }}</p> }
+        @if (conta.modelos.length === 0) {
+          <p class="cartao-corpo fraco sem-nada">Nenhum template nesta conta.</p>
+        } @else {
+          <ul class="modelos">
+            @for (m of conta.modelos; track m.id) {
+              <li class="modelo">
+                <div class="cabeca-modelo">
+                  <strong>{{ m.nome }}</strong>
+                  <span [class]="'selo selo-' + m.statusTom">{{ m.statusRotulo }}</span>
+                  @if (m.qualidade) { <span [class]="'selo selo-' + m.qualidadeTom">{{ m.qualidade }}</span> }
+                  <small class="fraco">{{ m.idioma }} · atualizado {{ m.atualizadoEm | date: 'dd/MM/yyyy HH:mm' }}</small>
+                </div>
+                <p class="corpo">{{ m.corpo }}</p>
+                @if (m.motivoRejeicao) { <p class="motivo">{{ m.motivoRejeicao }}</p> }
+                @if (m.usadoPor) { <p class="fraco pequeno">{{ m.usadoPor }}</p> }
+                <div class="linha-acoes">
+                  @if (m.podeEditar) { <button type="button" class="btn btn-neutro btn-pequeno" (click)="editar(m)">Editar</button> }
+                  @if (m.podeSubmeter) { <button type="button" class="btn btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="submeter(m)">Enviar à Meta</button> }
+                  @if (m.podeAtualizar) { <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="atualizar(m)">Atualizar</button> }
+                  @if (m.podeExcluir) {
+                    <button type="button" class="btn btn-perigo btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="excluir(m)">
+                      {{ confirmarExclusaoId() === m.id ? 'Confirmar: apagar aqui e na Meta' : 'Apagar' }}
+                    </button>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    } @empty {
+      <p class="fraco">Nenhum número oficial ainda.</p>
+    }
+  }
+</div>

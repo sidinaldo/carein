@@ -1,19 +1,132 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { DatePipe } from '@angular/common';
+import { Observable } from 'rxjs';
+import { ModelosServico } from '../../nucleo/servicos/modelos.servico';
+import { ToastServico } from '../../nucleo/toast/toast.servico';
+import { ContaDosModelos, ModeloMensagem } from '../../nucleo/modelos';
+import { erroAo } from '../../nucleo/erros';
 
-/** A tela de templates. Só abre quando o servidor diz que ela existe (`guardaTemplates`): oficial
- *  liberado pelo operador e um número oficial. O conteúdo (criar, enviar à Meta, acompanhar a
- *  revisão) entra no bloco 5, com o `ServicoModelos`. */
+/** OS TEMPLATES DA API OFICIAL (Fase 1, bloco 5).
+ *
+ *  Só abre quando o servidor diz que ela existe (`guardaTemplates`: oficial liberado pelo operador e
+ *  um número oficial). Só utilidade — lembrete, confirmação, aviso. As ações de cada template
+ *  (`podeEditar`, `podeSubmeter`…) vêm decididas: a tela só desenha.
+ *
+ *  A decisão da Meta chega sozinha (webhook e a consulta de reforço do servidor); "Atualizar"
+ *  pergunta à Meta na hora por um template em revisão. */
 @Component({
   selector: 'app-modelos',
-  template: `
-    <div class="pagina">
-      <div class="topo">
-        <h1>Templates</h1>
-        <p class="sub fraco">As mensagens aprovadas pela Meta para falar com o paciente fora das 24h.</p>
-      </div>
-      <div class="cartao"><div class="cartao-corpo fraco">
-        A lista de templates entra na próxima etapa.
-      </div></div>
-    </div>`
+  imports: [FormsModule, DatePipe],
+  templateUrl: './modelos.html',
+  styleUrl: './modelos.css'
 })
-export class Modelos { }
+export class Modelos implements OnInit {
+  private servico = inject(ModelosServico);
+  private toast = inject(ToastServico);
+
+  contas = signal<ContaDosModelos[]>([]);
+  escolherConta = signal(false);
+  variaveis = signal<string[]>([]);
+  carregando = signal(true);
+  erro = signal('');
+
+  /** O formulário: novo (id nulo) ou a edição de um rascunho. */
+  formularioAberto = signal(false);
+  editandoId = signal<number | null>(null);
+  nome = signal('');
+  corpo = signal('');
+  wabaId = signal<string | null>(null);
+  salvando = signal(false);
+  ocupadoId = signal<number | null>(null);
+  confirmarExclusaoId = signal<number | null>(null);
+
+  contasComNumero = computed(() => this.contas().filter(c => !c.semNumero));
+  podeCriar = computed(() => this.contasComNumero().length > 0);
+  ajudaVariaveis = computed(() => this.variaveis().map(v => `{{${v}}}`).join(', '));
+
+  ngOnInit() { this.carregar(); }
+
+  carregar() {
+    this.servico.listar().subscribe({
+      next: r => {
+        this.contas.set(r.contas);
+        this.escolherConta.set(r.escolherConta);
+        this.variaveis.set(r.variaveisPermitidas);
+        this.erro.set('');
+        this.carregando.set(false);
+      },
+      error: e => {
+        this.erro.set(erroAo(e, 'carregar os templates'));
+        this.carregando.set(false);
+      }
+    });
+  }
+
+  novo() {
+    this.editandoId.set(null);
+    this.nome.set('');
+    this.corpo.set('');
+    this.wabaId.set(this.escolherConta() ? null : this.contasComNumero()[0]?.wabaId ?? null);
+    this.formularioAberto.set(true);
+  }
+
+  editar(m: ModeloMensagem) {
+    this.editandoId.set(m.id);
+    this.nome.set(m.nome);
+    this.corpo.set(m.corpo);
+    this.formularioAberto.set(true);
+  }
+
+  cancelar() { this.formularioAberto.set(false); }
+
+  salvar() {
+    if (this.salvando()) return;
+    const dados = { nome: this.nome(), corpo: this.corpo(), wabaId: this.wabaId() };
+    const id = this.editandoId();
+    this.salvando.set(true);
+    const pedido: Observable<unknown> = id ? this.servico.editar(id, dados) : this.servico.criar(dados);
+    pedido.subscribe({
+      next: () => {
+        this.salvando.set(false);
+        this.formularioAberto.set(false);
+        this.toast.sucesso(id ? 'Rascunho salvo.' : 'Rascunho criado. Envie à Meta quando estiver pronto.');
+        this.carregar();
+      },
+      error: (e: unknown) => {
+        this.salvando.set(false);
+        this.toast.erro(erroAo(e, id ? 'salvar o template' : 'criar o template'));
+      }
+    });
+  }
+
+  submeter(m: ModeloMensagem) {
+    this.ocupadoId.set(m.id);
+    this.servico.submeter(m.id).subscribe({
+      next: r => {
+        this.ocupadoId.set(null);
+        this.toast.sucesso(r.status === 'aprovado' ? 'A Meta aprovou o template.' : 'Enviado à Meta. A revisão costuma levar minutos.');
+        this.carregar();
+      },
+      error: e => { this.ocupadoId.set(null); this.toast.erro(erroAo(e, 'enviar o template à Meta')); }
+    });
+  }
+
+  atualizar(m: ModeloMensagem) {
+    this.ocupadoId.set(m.id);
+    this.servico.atualizar(m.id).subscribe({
+      next: () => { this.ocupadoId.set(null); this.carregar(); },
+      error: e => { this.ocupadoId.set(null); this.toast.erro(erroAo(e, 'consultar a Meta')); }
+    });
+  }
+
+  excluir(m: ModeloMensagem) {
+    if (this.confirmarExclusaoId() !== m.id) { this.confirmarExclusaoId.set(m.id); return; }
+    this.confirmarExclusaoId.set(null);
+    this.ocupadoId.set(m.id);
+    this.servico.excluir(m.id).subscribe({
+      next: () => { this.ocupadoId.set(null); this.toast.sucesso('Template apagado.'); this.carregar(); },
+      error: e => { this.ocupadoId.set(null); this.toast.erro(erroAo(e, 'apagar o template')); }
+    });
+  }
+}

@@ -6,6 +6,9 @@
     </div>
     <ul>
       <li><a routerLink="/inicio" routerLinkActive="ativo">Início</a></li>
+      @if (auth.atende()) {
+        <li><a routerLink="/conversas" routerLinkActive="ativo">Conversas</a></li>
+      }
       @if (auth.ehDono()) {
         <li><a routerLink="/conexoes" routerLinkActive="ativo">WhatsApp</a></li>
         @if (conexoes.templatesVisiveis()) {

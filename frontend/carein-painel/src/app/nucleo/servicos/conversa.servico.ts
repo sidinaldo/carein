@@ -1,0 +1,41 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { API } from '../api-base';
+import { ConversaAberta, PaginaConversas, ResultadoEnvio } from '../modelos';
+
+/** A caixa de conversas da recepção (`api/conversas`). A regra de envio é do servidor. */
+@Injectable({ providedIn: 'root' })
+export class ConversaServico {
+  private http = inject(HttpClient);
+  private readonly base = `${API}/conversas`;
+
+  listar(pagina = 1): Observable<PaginaConversas> {
+    return this.http.get<PaginaConversas>(this.base, { params: { pagina } });
+  }
+
+  abrir(id: number, antes?: number): Observable<ConversaAberta> {
+    return this.http.get<ConversaAberta>(`${this.base}/${id}`, antes ? { params: { antes } } : {});
+  }
+
+  marcarLida(id: number): Observable<void> {
+    return this.http.post<void>(`${this.base}/${id}/lida`, {});
+  }
+
+  enviarTexto(id: number, texto: string): Observable<ResultadoEnvio> {
+    return this.http.post<ResultadoEnvio>(`${this.base}/${id}/mensagens`, { texto });
+  }
+
+  enviarModelo(id: number, modeloId: number): Observable<ResultadoEnvio> {
+    return this.http.post<ResultadoEnvio>(`${this.base}/${id}/modelo`, { modeloId });
+  }
+
+  alterarOptOut(id: number, ativo: boolean, motivo?: string): Observable<void> {
+    return this.http.put<void>(`${this.base}/${id}/opt-out`, { ativo, motivo: motivo ?? null });
+  }
+
+  /** O anexo vem com o token (o interceptor põe), como blob: nunca há URL pública. */
+  baixarMidia(mensagemId: number): Observable<Blob> {
+    return this.http.get(`${API}/midias/${mensagemId}`, { responseType: 'blob' });
+  }
+}

@@ -18,6 +18,8 @@ export class AuthServico {
   readonly usuario = signal<UsuarioLogado | null>(this.usuarioSalvo());
   readonly autenticado = computed(() => this.usuario() !== null);
   readonly ehDono = computed(() => this.usuario()?.papel === 'dono');
+  /** Dono e recepcionista: quem vê a caixa de conversas. */
+  readonly atende = computed(() => ['dono', 'recepcionista'].includes(this.usuario()?.papel ?? ''));
 
   entrar(email: string, senha: string): Observable<RespostaToken> {
     return this.http.post<RespostaToken>(`${API}/auth/login`, { email, senha }).pipe(

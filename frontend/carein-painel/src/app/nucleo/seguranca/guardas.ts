@@ -17,6 +17,13 @@ export const guardaDono: CanActivateFn = () => {
   return auth.ehDono() ? true : inject(Router).createUrlTree(['/inicio']);
 };
 
+/** A caixa de conversas: quem atende (dono e recepcionista). Quem recusa de verdade é a política
+ *  `Recepcao` da API. */
+export const guardaRecepcao: CanActivateFn = () => {
+  const auth = inject(AuthServico);
+  return auth.atende() ? true : inject(Router).createUrlTree(['/inicio']);
+};
+
 /** A tela de templates só existe quando o SERVIDOR diz (`templatesVisiveis`: oficial liberado pelo
  *  operador e um número oficial). Link salvo numa clínica sem ela volta para as conexões. */
 export const guardaTemplates: CanActivateFn = () => {
