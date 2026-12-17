@@ -179,9 +179,12 @@ public sealed class ServicoLembretes(CareInDbContext db, IContextoClinica contex
     }
 
     /// <summary>A escolhida, ou — sem escolha — a única conectada. Mesma regra da rodada.</summary>
-    internal static Conexao? Escolhida(ConfiguracaoLembretes cfg, IReadOnlyList<Conexao> conexoes)
+    internal static Conexao? Escolhida(ConfiguracaoLembretes cfg, IReadOnlyList<Conexao> conexoes) =>
+        Escolhida(cfg.ConexaoId, conexoes);
+
+    internal static Conexao? Escolhida(long? conexaoId, IReadOnlyList<Conexao> conexoes)
     {
-        if (cfg.ConexaoId is { } id) return conexoes.FirstOrDefault(c => c.Id == id);
+        if (conexaoId is { } id) return conexoes.FirstOrDefault(c => c.Id == id);
         var conectadas = conexoes.Where(c => c.Status == StatusConexao.Conectado).ToList();
         return conectadas.Count == 1 ? conectadas[0] : null;
     }

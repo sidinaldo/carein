@@ -11,7 +11,8 @@ public sealed class OpcoesLembretes
 }
 
 /// <summary>Roda, a cada `Lembretes:IntervaloSegundos`, as RESPOSTAS dos pacientes (primeiro: quem
-/// escreveu espera a volta) e os LEMBRETES (lote cheio = há mais, e a próxima rodada começa na hora).
+/// escreveu espera a volta), os LEMBRETES (lote cheio = há mais, e a próxima rodada começa na hora) e a LISTA
+/// DE ESPERA (ofertas vencidas, vagas abertas).
 /// Uma rodada que falha não derruba o serviço. Rodar em mais de uma instância é seguro: as duas
 /// pegam com `FOR UPDATE SKIP LOCKED`.</summary>
 public class AgendadorLembretes(IServiceProvider provedor, OpcoesLembretes opcoes, ILogger<AgendadorLembretes> log)
@@ -37,6 +38,8 @@ public class AgendadorLembretes(IServiceProvider provedor, OpcoesLembretes opcoe
                     pegos = await escopo.ServiceProvider.GetRequiredService<ProcessadorLembretes>().ProcessarLoteAsync(ct);
                 }
                 while (pegos == ProcessadorLembretes.Lote && !ct.IsCancellationRequested);
+                using (var escopo = provedor.CreateScope())
+                    await escopo.ServiceProvider.GetRequiredService<ProcessadorListaEspera>().ProcessarAsync(null, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

@@ -63,6 +63,10 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<ConfiguracaoLembretes> ConfiguracoesLembretes => Set<ConfiguracaoLembretes>();
     public DbSet<RespostaPaciente> RespostasPaciente => Set<RespostaPaciente>();
     public DbSet<LinkRemarcacao> LinksRemarcacao => Set<LinkRemarcacao>();
+    public DbSet<EntradaListaEspera> ListaEspera => Set<EntradaListaEspera>();
+    public DbSet<Vaga> Vagas => Set<Vaga>();
+    public DbSet<OfertaVaga> OfertasVaga => Set<OfertaVaga>();
+    public DbSet<ConfiguracaoListaEspera> ConfiguracoesListaEspera => Set<ConfiguracaoListaEspera>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder cfg)
     {
@@ -1050,7 +1054,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             {
                 t.HasCheckConstraint("ck_respostas_paciente_estado", TextosResposta.Estado.Check("estado"));
                 t.HasCheckConstraint("ck_respostas_paciente_intencao",
-                    "intencao IS NULL OR intencao IN ('confirmar', 'cancelar', 'remarcar', 'ambigua')");
+                    "intencao IS NULL OR intencao IN ('confirmar', 'cancelar', 'remarcar', 'ambigua', 'aceitar', 'recusar', 'sair')");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -1060,8 +1064,12 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.Estado).HasColumnName("estado").IsRequired().HasMaxLength(20).HasConversion(Texto(TextosResposta.Estado));
             e.Property(x => x.Intencao).HasColumnName("intencao").HasMaxLength(20);
             e.Property(x => x.ConsultaId).HasColumnName("consulta_id");
+            e.Property(x => x.OfertaId).HasColumnName("oferta_id");
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.Property(x => x.TratadoEm).HasColumnName("tratado_em");
+            e.HasOne<OfertaVaga>().WithMany().HasForeignKey(x => new { x.OfertaId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_respostas_paciente_oferta").OnDelete(DeleteBehavior.Restrict);
             // Uma mensagem, uma resposta: o webhook repetido não confirma duas vezes.
             e.HasIndex(x => x.MensagemId).IsUnique().HasDatabaseName("uq_respostas_paciente_mensagem");
             e.HasIndex(x => x.Id).HasDatabaseName("ix_respostas_paciente_fila").HasFilter("estado = 'pendente'");
@@ -1091,6 +1099,151 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.HasOne<Consulta>().WithMany().HasForeignKey(x => new { x.ConsultaId, x.ClinicaId })
                 .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
                 .HasConstraintName("fk_links_remarcacao_consulta").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ==================================================================== lista de espera (Fase 3, bloco 4)
+        mb.Entity<EntradaListaEspera>(e =>
+        {
+            e.ToTable("lista_espera", t =>
+            {
+                t.HasCheckConstraint("ck_lista_espera_turno", TextosListaEspera.Turno.Check("turno"));
+                t.HasCheckConstraint("ck_lista_espera_estado", TextosListaEspera.EstadoEntrada.Check("estado"));
+                t.HasCheckConstraint("ck_lista_espera_dias", "dias_semana BETWEEN 0 AND 127");
+                // Um profissional OU uma especialidade, nunca os dois nem nenhum.
+                t.HasCheckConstraint("ck_lista_espera_alvo", "(profissional_id IS NULL) <> (especialidade_id IS NULL)");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.PacienteId).HasColumnName("paciente_id");
+            e.Property(x => x.ProfissionalId).HasColumnName("profissional_id");
+            e.Property(x => x.EspecialidadeId).HasColumnName("especialidade_id");
+            e.Property(x => x.DiasSemana).HasColumnName("dias_semana");
+            e.Property(x => x.Turno).HasColumnName("turno").IsRequired().HasMaxLength(10).HasConversion(Texto(TextosListaEspera.Turno));
+            e.Property(x => x.Estado).HasColumnName("estado").IsRequired().HasMaxLength(20).HasConversion(Texto(TextosListaEspera.EstadoEntrada));
+            e.Property(x => x.Observacao).HasColumnName("observacao").HasMaxLength(EntradaListaEspera.MaxObservacao);
+            e.Property(x => x.ConsultaId).HasColumnName("consulta_id");
+            e.Property(x => x.CriadoPor).HasColumnName("criado_por");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_lista_espera_id_clinica");
+            // O mesmo paciente não entra duas vezes para o mesmo alvo enquanto espera.
+            e.HasIndex(x => new { x.ClinicaId, x.PacienteId, x.ProfissionalId, x.EspecialidadeId }).IsUnique()
+                .HasDatabaseName("uq_lista_espera_ativa").HasFilter("estado IN ('aguardando', 'ofertada')").AreNullsDistinct(false);
+            e.HasIndex(x => new { x.ClinicaId, x.CriadoEm }).HasDatabaseName("ix_lista_espera_fila")
+                .HasFilter("estado = 'aguardando'");
+            e.HasOne<Paciente>().WithMany().HasForeignKey(x => new { x.PacienteId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_lista_espera_paciente").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Profissional>().WithMany().HasForeignKey(x => new { x.ProfissionalId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_lista_espera_profissional").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Especialidade>().WithMany().HasForeignKey(x => new { x.EspecialidadeId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_lista_espera_especialidade").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Consulta>().WithMany().HasForeignKey(x => new { x.ConsultaId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_lista_espera_consulta").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        mb.Entity<Vaga>(e =>
+        {
+            e.ToTable("vagas", t =>
+            {
+                t.HasCheckConstraint("ck_vagas_estado", TextosListaEspera.EstadoVaga.Check("estado"));
+                t.HasCheckConstraint("ck_vagas_periodo", "inicio < fim");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.ConsultaOrigemId).HasColumnName("consulta_origem_id");
+            e.Property(x => x.ProfissionalId).HasColumnName("profissional_id");
+            e.Property(x => x.TipoConsultaId).HasColumnName("tipo_consulta_id");
+            e.Property(x => x.Inicio).HasColumnName("inicio");
+            e.Property(x => x.Fim).HasColumnName("fim");
+            e.Property(x => x.Estado).HasColumnName("estado").IsRequired().HasMaxLength(20).HasConversion(Texto(TextosListaEspera.EstadoVaga));
+            e.Property(x => x.ConsultaId).HasColumnName("consulta_id");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_vagas_id_clinica");
+            // Uma consulta que sai da agenda abre UMA vaga.
+            e.HasIndex(x => x.ConsultaOrigemId).IsUnique().HasDatabaseName("uq_vagas_consulta_origem");
+            e.HasIndex(x => new { x.ClinicaId, x.Inicio }).HasDatabaseName("ix_vagas_abertas").HasFilter("estado = 'aberta'");
+            e.HasOne<Consulta>().WithMany().HasForeignKey(x => new { x.ConsultaOrigemId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_vagas_consulta_origem").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Consulta>().WithMany().HasForeignKey(x => new { x.ConsultaId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_vagas_consulta").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Profissional>().WithMany().HasForeignKey(x => new { x.ProfissionalId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_vagas_profissional").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<TipoConsulta>().WithMany().HasForeignKey(x => new { x.TipoConsultaId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_vagas_tipo_consulta").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        mb.Entity<OfertaVaga>(e =>
+        {
+            e.ToTable("ofertas_vaga", t =>
+            {
+                t.HasCheckConstraint("ck_ofertas_vaga_estado", TextosListaEspera.EstadoOferta.Check("estado"));
+                t.HasCheckConstraint("ck_ofertas_vaga_origem", TextosListaEspera.Origem.Check("origem"));
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.VagaId).HasColumnName("vaga_id");
+            e.Property(x => x.EntradaId).HasColumnName("entrada_id");
+            e.Property(x => x.Estado).HasColumnName("estado").IsRequired().HasMaxLength(20).HasConversion(Texto(TextosListaEspera.EstadoOferta));
+            e.Property(x => x.Origem).HasColumnName("origem").IsRequired().HasMaxLength(20).HasConversion(Texto(TextosListaEspera.Origem));
+            e.Property(x => x.PrazoAte).HasColumnName("prazo_ate");
+            e.Property(x => x.ConversaId).HasColumnName("conversa_id");
+            e.Property(x => x.MensagemId).HasColumnName("mensagem_id");
+            e.Property(x => x.Motivo).HasColumnName("motivo").HasMaxLength(300);
+            e.Property(x => x.CriadoPor).HasColumnName("criado_por");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.RespondidaEm).HasColumnName("respondida_em");
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_ofertas_vaga_id_clinica");
+            // Uma oferta em aberto por vaga: a vaga nunca está prometida a duas pessoas.
+            e.HasIndex(x => x.VagaId).IsUnique().HasDatabaseName("uq_ofertas_vaga_aberta").HasFilter("estado = 'ofertada'");
+            // E uma por entrada.
+            e.HasIndex(x => x.EntradaId).IsUnique().HasDatabaseName("uq_ofertas_entrada_aberta").HasFilter("estado = 'ofertada'");
+            e.HasIndex(x => x.ConversaId).HasDatabaseName("ix_ofertas_vaga_conversa");
+            e.HasOne<Vaga>().WithMany().HasForeignKey(x => new { x.VagaId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_ofertas_vaga_vaga").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<EntradaListaEspera>().WithMany().HasForeignKey(x => new { x.EntradaId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_ofertas_vaga_entrada").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Conversa>().WithMany().HasForeignKey(x => new { x.ConversaId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_ofertas_vaga_conversa").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Mensagem>().WithMany().HasForeignKey(x => new { x.MensagemId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_ofertas_vaga_mensagem").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        mb.Entity<ConfiguracaoListaEspera>(e =>
+        {
+            e.ToTable("configuracoes_lista_espera", t =>
+                t.HasCheckConstraint("ck_configuracoes_lista_espera_prazo",
+                    $"prazo_minutos BETWEEN {ConfiguracaoListaEspera.PrazoMinimo} AND {ConfiguracaoListaEspera.PrazoMaximo}"));
+            e.HasKey(x => x.ClinicaId);
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id").ValueGeneratedNever();
+            e.Property(x => x.Ativo).HasColumnName("ativo");
+            e.Property(x => x.PrazoMinutos).HasColumnName("prazo_minutos");
+            e.Property(x => x.ConexaoId).HasColumnName("conexao_id");
+            e.Property(x => x.ModeloId).HasColumnName("modelo_id");
+            e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
+            e.HasOne<Clinica>().WithOne().HasForeignKey<ConfiguracaoListaEspera>(x => x.ClinicaId)
+                .HasConstraintName("fk_configuracoes_lista_espera_clinica").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Conexao>().WithMany().HasForeignKey(x => new { x.ConexaoId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_configuracoes_lista_espera_conexao").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ModeloMensagem>().WithMany().HasForeignKey(x => new { x.ModeloId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_configuracoes_lista_espera_modelo").OnDelete(DeleteBehavior.Restrict);
         });
     }
 

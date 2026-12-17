@@ -4,6 +4,7 @@ using Npgsql;
 using CareIn.Core.Entidades;
 using CareIn.Core.Whatsapp;
 using CareIn.Infra.Persistencia;
+using CareIn.Infra.Servicos;
 
 namespace CareIn.Infra.Whatsapp;
 
@@ -155,11 +156,17 @@ public class RecepcaoMensagem(CareInDbContext db, TimeProvider relogio, ILogger 
         }
     }
 
-    /// <summary>A conversa tem um lembrete ENVIADO de consulta que ainda vai acontecer e segue de pé.</summary>
-    private Task<bool> EsperaRespostaAsync(long clinicaId, long conversaId, CancellationToken ct)
+    /// <summary>A conversa tem um lembrete ENVIADO de consulta que ainda vai acontecer e segue de pé,
+    /// ou uma oferta da lista de espera (em aberto, ou vencida há menos de 24h).</summary>
+    private async Task<bool> EsperaRespostaAsync(long clinicaId, long conversaId, CancellationToken ct)
     {
         var agora = relogio.GetUtcNow().UtcDateTime;
-        return db.Lembretes.IgnoreQueryFilters().AnyAsync(l => l.ClinicaId == clinicaId && l.Estado == EstadoLembrete.Enviado
+        var escutaDesde = agora - ServicoListaEspera.EscutaDepoisDoPrazo;
+        if (await db.OfertasVaga.IgnoreQueryFilters().AnyAsync(o => o.ClinicaId == clinicaId && o.ConversaId == conversaId
+                && o.MensagemId != null
+                && (o.Estado == EstadoOferta.Ofertada || (o.Estado == EstadoOferta.Expirada && o.PrazoAte > escutaDesde)), ct))
+            return true;
+        return await db.Lembretes.IgnoreQueryFilters().AnyAsync(l => l.ClinicaId == clinicaId && l.Estado == EstadoLembrete.Enviado
             && db.Mensagens.IgnoreQueryFilters().Any(x => x.Id == l.MensagemId && x.ClinicaId == clinicaId && x.ConversaId == conversaId)
             && db.Consultas.IgnoreQueryFilters().Any(c => c.Id == l.ConsultaId && c.ClinicaId == clinicaId && c.Inicio > agora
                 && (c.Estado == EstadoConsulta.Agendada || c.Estado == EstadoConsulta.Confirmada)), ct);

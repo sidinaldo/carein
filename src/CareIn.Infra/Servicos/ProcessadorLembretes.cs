@@ -152,7 +152,7 @@ public sealed class ProcessadorLembretes(
                 return;
             }
 
-            var conversa = await ConversaAsync(p.ClinicaId, conexao.Id, dados.Telefone, dados.Paciente, agora, ct);
+            var conversa = await ConversaDoPacienteAsync(db, p.ClinicaId, conexao.Id, dados.Telefone, dados.Paciente, agora, ct);
             var destino = conexao.Canal == CanalWhatsapp.CloudApi && conversa.WaId != null ? conversa.WaId : conversa.Telefone;
             var modelo = new DadosDoModelo(dados.Paciente, dados.Clinica, dados.Profissional,
                 HorarioDaClinica.ParaLocal(dados.Inicio, dados.FusoHorario));
@@ -197,7 +197,7 @@ public sealed class ProcessadorLembretes(
 
     /// <summary>A conversa do paciente nesse número (única por conexão e telefone): a mesma em que a
     /// recepção atende. Se ainda não existe, nasce aqui — o lembrete fica no histórico dela.</summary>
-    private async Task<Conversa> ConversaAsync(long clinicaId, long conexaoId, string telefoneChave, string nome,
+    internal static async Task<Conversa> ConversaDoPacienteAsync(CareInDbContext db, long clinicaId, long conexaoId, string telefoneChave, string nome,
         DateTime agora, CancellationToken ct)
     {
         var existente = await Achar();

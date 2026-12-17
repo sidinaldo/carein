@@ -28,6 +28,9 @@ public class RespostaPaciente : IPertenceAClinica
     public EstadoResposta Estado { get; set; } = EstadoResposta.Pendente;
     public string? Intencao { get; set; }
     public long? ConsultaId { get; set; }
+
+    /// <summary>Quando a resposta era a uma oferta da lista de espera (bloco 4).</summary>
+    public long? OfertaId { get; set; }
     public DateTime CriadoEm { get; set; }
     public DateTime? TratadoEm { get; set; }
 }

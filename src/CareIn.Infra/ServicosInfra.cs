@@ -123,6 +123,10 @@ public static class ServicosInfra
         // Resposta do paciente ao lembrete (bloco 3).
         services.AddScoped<ServicoRespostas>();
         services.AddScoped<ProcessadorRespostas>();
+        // Lista de espera (bloco 4).
+        services.AddScoped<ServicoListaEspera>();
+        services.AddScoped<IServicoListaEspera>(sp => sp.GetRequiredService<ServicoListaEspera>());
+        services.AddScoped<ProcessadorListaEspera>();
         return services;
     }
 }

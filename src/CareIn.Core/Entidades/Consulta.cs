@@ -41,7 +41,7 @@ public class Paciente : IPertenceAClinica
 public enum EstadoConsulta { Agendada, Confirmada, Cancelada, Remarcada, Faltou, Atendida, Solicitada }
 
 /// <summary>Por onde a consulta nasceu. A recepção (painel) ou o paciente (portal público).</summary>
-public enum CanalConsulta { Recepcao, Portal }
+public enum CanalConsulta { Recepcao, Portal, Lista }
 
 /// <summary>===================== A CONSULTA =====================
 ///
@@ -110,7 +110,7 @@ public static class TextosConsulta
         (EstadoConsulta.Solicitada, "solicitada"));
 
     public static readonly MapaDeTexto<CanalConsulta> Canal = new(
-        (CanalConsulta.Recepcao, "recepcao"), (CanalConsulta.Portal, "portal"));
+        (CanalConsulta.Recepcao, "recepcao"), (CanalConsulta.Portal, "portal"), (CanalConsulta.Lista, "lista"));
 
     public static readonly MapaDeTexto<CanalEvento> CanalEvento = new(
         (Entidades.CanalEvento.Recepcao, "recepcao"), (Entidades.CanalEvento.Portal, "portal"),

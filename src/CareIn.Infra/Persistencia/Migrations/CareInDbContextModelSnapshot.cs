@@ -567,6 +567,42 @@ namespace CareIn.Infra.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CareIn.Core.Entidades.ConfiguracaoListaEspera", b =>
+                {
+                    b.Property<long>("ClinicaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ativo");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<long?>("ConexaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("conexao_id");
+
+                    b.Property<long?>("ModeloId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modelo_id");
+
+                    b.Property<int>("PrazoMinutos")
+                        .HasColumnType("integer")
+                        .HasColumnName("prazo_minutos");
+
+                    b.HasKey("ClinicaId");
+
+                    b.ToTable("configuracoes_lista_espera", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_configuracoes_lista_espera_prazo", "prazo_minutos BETWEEN 10 AND 1440");
+                        });
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.Consulta", b =>
                 {
                     b.Property<long>("Id")
@@ -678,7 +714,7 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     b.ToTable("consultas", null, t =>
                         {
-                            t.HasCheckConstraint("ck_consultas_canal", "canal IN ('recepcao', 'portal')");
+                            t.HasCheckConstraint("ck_consultas_canal", "canal IN ('recepcao', 'portal', 'lista')");
 
                             t.HasCheckConstraint("ck_consultas_estado", "estado IN ('agendada', 'confirmada', 'cancelada', 'remarcada', 'faltou', 'atendida', 'solicitada')");
 
@@ -850,6 +886,100 @@ namespace CareIn.Infra.Persistencia.Migrations
                             t.HasCheckConstraint("ck_conversas_nao_lidas", "nao_lidas >= 0");
 
                             t.HasCheckConstraint("ck_conversas_ultima_direcao", "ultima_mensagem_direcao IN ('entrada', 'saida')");
+                        });
+                });
+
+            modelBuilder.Entity("CareIn.Core.Entidades.EntradaListaEspera", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<long>("ClinicaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<long?>("ConsultaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("consulta_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<long?>("CriadoPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("criado_por");
+
+                    b.Property<int>("DiasSemana")
+                        .HasColumnType("integer")
+                        .HasColumnName("dias_semana");
+
+                    b.Property<long?>("EspecialidadeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("especialidade_id");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("Observacao")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("observacao");
+
+                    b.Property<long>("PacienteId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("paciente_id");
+
+                    b.Property<long?>("ProfissionalId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("profissional_id");
+
+                    b.Property<string>("Turno")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("turno");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "ClinicaId")
+                        .HasName("uq_lista_espera_id_clinica");
+
+                    b.HasIndex("ClinicaId", "CriadoEm")
+                        .HasDatabaseName("ix_lista_espera_fila")
+                        .HasFilter("estado = 'aguardando'");
+
+                    b.HasIndex("ClinicaId", "PacienteId", "ProfissionalId", "EspecialidadeId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_lista_espera_ativa")
+                        .HasFilter("estado IN ('aguardando', 'ofertada')");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("ClinicaId", "PacienteId", "ProfissionalId", "EspecialidadeId"), false);
+
+                    b.ToTable("lista_espera", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_lista_espera_alvo", "(profissional_id IS NULL) <> (especialidade_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_lista_espera_dias", "dias_semana BETWEEN 0 AND 127");
+
+                            t.HasCheckConstraint("ck_lista_espera_estado", "estado IN ('aguardando', 'ofertada', 'atendida', 'saiu')");
+
+                            t.HasCheckConstraint("ck_lista_espera_turno", "turno IN ('qualquer', 'manha', 'tarde')");
                         });
                 });
 
@@ -1630,6 +1760,96 @@ namespace CareIn.Infra.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CareIn.Core.Entidades.OfertaVaga", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ClinicaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<long?>("ConversaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("conversa_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<long?>("CriadoPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("criado_por");
+
+                    b.Property<long>("EntradaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("entrada_id");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<long?>("MensagemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("mensagem_id");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("Origem")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("origem");
+
+                    b.Property<DateTime>("PrazoAte")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("prazo_ate");
+
+                    b.Property<DateTime?>("RespondidaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("respondida_em");
+
+                    b.Property<long>("VagaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("vaga_id");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "ClinicaId")
+                        .HasName("uq_ofertas_vaga_id_clinica");
+
+                    b.HasIndex("ConversaId")
+                        .HasDatabaseName("ix_ofertas_vaga_conversa");
+
+                    b.HasIndex("EntradaId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_ofertas_entrada_aberta")
+                        .HasFilter("estado = 'ofertada'");
+
+                    b.HasIndex("VagaId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_ofertas_vaga_aberta")
+                        .HasFilter("estado = 'ofertada'");
+
+                    b.ToTable("ofertas_vaga", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ofertas_vaga_estado", "estado IN ('ofertada', 'aceita', 'recusada', 'saiu', 'expirada', 'nao_saiu', 'perdida')");
+
+                            t.HasCheckConstraint("ck_ofertas_vaga_origem", "origem IN ('automatica', 'manual')");
+                        });
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.Paciente", b =>
                 {
                     b.Property<long>("Id")
@@ -1878,6 +2098,10 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("mensagem_id");
 
+                    b.Property<long?>("OfertaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("oferta_id");
+
                     b.Property<DateTime?>("TratadoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("tratado_em");
@@ -1896,7 +2120,7 @@ namespace CareIn.Infra.Persistencia.Migrations
                         {
                             t.HasCheckConstraint("ck_respostas_paciente_estado", "estado IN ('pendente', 'tratada', 'ambigua', 'sem_consulta')");
 
-                            t.HasCheckConstraint("ck_respostas_paciente_intencao", "intencao IS NULL OR intencao IN ('confirmar', 'cancelar', 'remarcar', 'ambigua')");
+                            t.HasCheckConstraint("ck_respostas_paciente_intencao", "intencao IS NULL OR intencao IN ('confirmar', 'cancelar', 'remarcar', 'ambigua', 'aceitar', 'recusar', 'sair')");
                         });
                 });
 
@@ -2117,6 +2341,82 @@ namespace CareIn.Infra.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CareIn.Core.Entidades.Vaga", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<long>("ClinicaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<long?>("ConsultaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("consulta_id");
+
+                    b.Property<long>("ConsultaOrigemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("consulta_origem_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateTime>("Fim")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fim");
+
+                    b.Property<DateTime>("Inicio")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("inicio");
+
+                    b.Property<long>("ProfissionalId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("profissional_id");
+
+                    b.Property<long?>("TipoConsultaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tipo_consulta_id");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "ClinicaId")
+                        .HasName("uq_vagas_id_clinica");
+
+                    b.HasIndex("ConsultaOrigemId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_vagas_consulta_origem");
+
+                    b.HasIndex("ClinicaId", "Inicio")
+                        .HasDatabaseName("ix_vagas_abertas")
+                        .HasFilter("estado = 'aberta'");
+
+                    b.ToTable("vagas", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_vagas_estado", "estado IN ('aberta', 'preenchida', 'perdida', 'expirada')");
+
+                            t.HasCheckConstraint("ck_vagas_periodo", "inicio < fim");
+                        });
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.WebhookMetaRecebido", b =>
                 {
                     b.Property<long>("Id")
@@ -2248,6 +2548,30 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasConstraintName("fk_configuracoes_lembretes_modelo_vespera");
                 });
 
+            modelBuilder.Entity("CareIn.Core.Entidades.ConfiguracaoListaEspera", b =>
+                {
+                    b.HasOne("CareIn.Core.Entidades.Clinica", null)
+                        .WithOne()
+                        .HasForeignKey("CareIn.Core.Entidades.ConfiguracaoListaEspera", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_configuracoes_lista_espera_clinica");
+
+                    b.HasOne("CareIn.Core.Entidades.Conexao", null)
+                        .WithMany()
+                        .HasForeignKey("ConexaoId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_configuracoes_lista_espera_conexao");
+
+                    b.HasOne("CareIn.Core.Entidades.ModeloMensagem", null)
+                        .WithMany()
+                        .HasForeignKey("ModeloId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_configuracoes_lista_espera_modelo");
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.Consulta", b =>
                 {
                     b.HasOne("CareIn.Core.Entidades.Consulta", null)
@@ -2308,6 +2632,38 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_conversas_conexao");
+                });
+
+            modelBuilder.Entity("CareIn.Core.Entidades.EntradaListaEspera", b =>
+                {
+                    b.HasOne("CareIn.Core.Entidades.Consulta", null)
+                        .WithMany()
+                        .HasForeignKey("ConsultaId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_lista_espera_consulta");
+
+                    b.HasOne("CareIn.Core.Entidades.Especialidade", null)
+                        .WithMany()
+                        .HasForeignKey("EspecialidadeId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_lista_espera_especialidade");
+
+                    b.HasOne("CareIn.Core.Entidades.Paciente", null)
+                        .WithMany()
+                        .HasForeignKey("PacienteId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lista_espera_paciente");
+
+                    b.HasOne("CareIn.Core.Entidades.Profissional", null)
+                        .WithMany()
+                        .HasForeignKey("ProfissionalId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_lista_espera_profissional");
                 });
 
             modelBuilder.Entity("CareIn.Core.Entidades.Especialidade", b =>
@@ -2483,6 +2839,39 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasConstraintName("fk_numeros_lista_negra_usuario");
                 });
 
+            modelBuilder.Entity("CareIn.Core.Entidades.OfertaVaga", b =>
+                {
+                    b.HasOne("CareIn.Core.Entidades.Conversa", null)
+                        .WithMany()
+                        .HasForeignKey("ConversaId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ofertas_vaga_conversa");
+
+                    b.HasOne("CareIn.Core.Entidades.EntradaListaEspera", null)
+                        .WithMany()
+                        .HasForeignKey("EntradaId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ofertas_vaga_entrada");
+
+                    b.HasOne("CareIn.Core.Entidades.Mensagem", null)
+                        .WithMany()
+                        .HasForeignKey("MensagemId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ofertas_vaga_mensagem");
+
+                    b.HasOne("CareIn.Core.Entidades.Vaga", null)
+                        .WithMany()
+                        .HasForeignKey("VagaId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ofertas_vaga_vaga");
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.Paciente", b =>
                 {
                     b.HasOne("CareIn.Core.Entidades.Clinica", null)
@@ -2553,6 +2942,13 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_respostas_paciente_mensagem");
+
+                    b.HasOne("CareIn.Core.Entidades.OfertaVaga", null)
+                        .WithMany()
+                        .HasForeignKey("OfertaId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_respostas_paciente_oferta");
                 });
 
             modelBuilder.Entity("CareIn.Core.Entidades.TipoConsulta", b =>
@@ -2593,6 +2989,39 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_usuarios_permissoes_usuario");
+                });
+
+            modelBuilder.Entity("CareIn.Core.Entidades.Vaga", b =>
+                {
+                    b.HasOne("CareIn.Core.Entidades.Consulta", null)
+                        .WithMany()
+                        .HasForeignKey("ConsultaId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_vagas_consulta");
+
+                    b.HasOne("CareIn.Core.Entidades.Consulta", null)
+                        .WithMany()
+                        .HasForeignKey("ConsultaOrigemId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vagas_consulta_origem");
+
+                    b.HasOne("CareIn.Core.Entidades.Profissional", null)
+                        .WithMany()
+                        .HasForeignKey("ProfissionalId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vagas_profissional");
+
+                    b.HasOne("CareIn.Core.Entidades.TipoConsulta", null)
+                        .WithMany()
+                        .HasForeignKey("TipoConsultaId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_vagas_tipo_consulta");
                 });
 
             modelBuilder.Entity("CareIn.Core.Entidades.WebhookMetaRecebido", b =>

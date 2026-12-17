@@ -21,7 +21,14 @@ public sealed class OpcoesPainel
     public string UrlPublica { get; set; } = "http://localhost:4200";
 }
 
-public sealed record DesfechoResposta(EstadoResposta Estado, IntencaoResposta? Intencao, long? ConsultaId);
+public sealed record DesfechoResposta(EstadoResposta Estado, IntencaoResposta? Intencao, long? ConsultaId)
+{
+    /// <summary>Resposta a uma oferta da lista de espera: a intenção dela e a oferta.</summary>
+    public IntencaoOferta? IntencaoOferta { get; init; }
+    public long? OfertaId { get; init; }
+
+    public string? IntencaoTexto => IntencaoOferta?.ToString().ToLowerInvariant() ?? Intencao?.ToString().ToLowerInvariant();
+}
 
 /// <summary>===================== O PACIENTE RESPONDEU AO LEMBRETE =====================
 ///
@@ -39,7 +46,7 @@ public sealed record DesfechoResposta(EstadoResposta Estado, IntencaoResposta? I
 /// ======================================================================</summary>
 public sealed class ServicoRespostas(
     CareInDbContext db, ContextoDeFundo fundo, ServicoConsultas consultas, EnviadorMensagem enviador,
-    OpcoesPainel painel, TimeProvider relogio, IAvisosAoVivo avisos, ILogger<ServicoRespostas> log)
+    OpcoesPainel painel, TimeProvider relogio, IAvisosAoVivo avisos, ServicoListaEspera lista, ILogger<ServicoRespostas> log)
 {
     public static readonly TimeSpan ValidadeDoLink = TimeSpan.FromDays(7);
 
@@ -49,7 +56,29 @@ public sealed class ServicoRespostas(
         consultas.CanalDoEvento = CanalEvento.Whatsapp;
         var agora = relogio.GetUtcNow().UtcDateTime;
 
-        var texto = await db.Mensagens.AsNoTracking().Where(m => m.Id == mensagemId).Select(m => m.Texto).FirstOrDefaultAsync(ct);
+        var msg = await db.Mensagens.AsNoTracking().Where(m => m.Id == mensagemId).Select(m => new { m.Texto, m.GravadaEm })
+            .FirstAsync(ct);
+        var texto = msg.Texto;
+
+        // A pergunta MAIS RECENTE desta conversa decide o que "1" quer dizer: o lembrete de uma
+        // consulta ou a oferta de uma vaga (bloco 4). A oferta vencida ainda escuta por 24h, para o
+        // paciente saber que o prazo passou.
+        var ultimoLembrete = await (
+                from l in db.Lembretes
+                join m in db.Mensagens on l.MensagemId equals m.Id
+                join c in db.Consultas on l.ConsultaId equals c.Id
+                where l.Estado == EstadoLembrete.Enviado && m.ConversaId == conversaId && c.Inicio > agora
+                      && (c.Estado == EstadoConsulta.Agendada || c.Estado == EstadoConsulta.Confirmada)
+                select (long?)m.Id)
+            .MaxAsync(ct);
+        var escutaDesde = agora - ServicoListaEspera.EscutaDepoisDoPrazo;
+        var oferta = await db.OfertasVaga.AsNoTracking()
+            .Where(o => o.ConversaId == conversaId && o.MensagemId != null
+                        && (o.Estado == EstadoOferta.Ofertada || (o.Estado == EstadoOferta.Expirada && o.PrazoAte > escutaDesde)))
+            .OrderByDescending(o => o.MensagemId).FirstOrDefaultAsync(ct);
+        if (oferta is not null && (ultimoLembrete is null || oferta.MensagemId > ultimoLembrete))
+            return await TratarOfertaAsync(clinicaId, conversaId, oferta.Id, texto, msg.GravadaEm, ct);
+
         var alvo = await (
                 from l in db.Lembretes
                 join m in db.Mensagens on l.MensagemId equals m.Id
@@ -109,6 +138,21 @@ public sealed class ServicoRespostas(
         await avisos.ConversasMudaramAsync(clinicaId);
         log.LogInformation("Resposta ao lembrete: {Intencao} (consulta {ConsultaId}).", intencao, alvo.Id);
         return new DesfechoResposta(EstadoResposta.Tratada, intencao, alvo.Id);
+    }
+
+    private async Task<DesfechoResposta> TratarOfertaAsync(long clinicaId, long conversaId, long ofertaId, string? texto,
+        DateTime recebidaEm, CancellationToken ct)
+    {
+        var intencao = InterpretadorOferta.Interpretar(texto);
+        if (intencao == IntencaoOferta.Ambigua)
+            return new DesfechoResposta(EstadoResposta.Ambigua, null, null) { IntencaoOferta = intencao, OfertaId = ofertaId };
+        var desfecho = await lista.ResponderAsync(ofertaId, intencao, recebidaEm, ct);
+        await ResponderAsync(clinicaId, conversaId, desfecho.Resposta, ct);
+        await db.Conversas.Where(c => c.Id == conversaId)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.AguardandoDesde, (DateTime?)null), ct);
+        await avisos.ConversasMudaramAsync(clinicaId);
+        log.LogInformation("Resposta à oferta {OfertaId}: {Intencao}.", ofertaId, intencao);
+        return new DesfechoResposta(EstadoResposta.Tratada, null, desfecho.ConsultaId) { IntencaoOferta = intencao, OfertaId = ofertaId };
     }
 
     /// <summary>A resposta à mensagem que o paciente acabou de mandar: a janela de 24h está aberta,
@@ -198,13 +242,14 @@ public sealed class ProcessadorRespostas(
         }
 
         var agora = relogio.GetUtcNow().UtcDateTime;
-        var intencao = desfecho.Intencao?.ToString().ToLowerInvariant();
+        var intencao = desfecho.IntencaoTexto;
         await db.RespostasPaciente.IgnoreQueryFilters()
             .Where(r => r.Id == p.Id && r.ClinicaId == p.ClinicaId)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(r => r.Estado, desfecho.Estado)
                 .SetProperty(r => r.Intencao, intencao)
                 .SetProperty(r => r.ConsultaId, desfecho.ConsultaId)
+                .SetProperty(r => r.OfertaId, desfecho.OfertaId)
                 .SetProperty(r => r.TratadoEm, agora), ct);
         await tx.CommitAsync(ct);
         return true;

@@ -147,6 +147,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         Trilha(AcoesTrilha.ConsultaRemarcada, $"consulta:{antiga.Id}->{nova.Id}");
         await ServicoLembretes.DescartarPendentesAsync(db, antiga.Id, "A consulta foi remarcada.", agora, ct);
         await ServicoLembretes.PlanejarAsync(db, nova, await leitor.FusoAsync(ct), agora, ct);
+        await ServicoListaEspera.AbrirVagaAsync(db, antiga, agora, ct);
         await db.SaveChangesAsync(ct);
         return new Remarcada(nova.Id, antiga.ProfissionalId, (await DtosAsync([nova], await leitor.FusoAsync(ct), ct))[0]);
     }
@@ -164,6 +165,27 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         await tx.CommitAsync(ct);
         await AvisarRemarcacaoAsync(feito);
         return await db.Consultas.AsNoTracking().FirstAsync(c => c.Id == feito.Id, ct);
+    }
+
+    /// <summary>O paciente da lista de espera ficando com a vaga (bloco 4): a mesma reserva da
+    /// recepção — mesma trava, mesma constraint — sem encaixe. `naMesmaTransacao` fecha a oferta, a
+    /// vaga e a entrada junto com a consulta: ou tudo, ou nada.</summary>
+    internal async Task<Consulta> MarcarDaListaAsync(long profissionalId, long pacienteId, long? tipoConsultaId, DateTime inicioUtc,
+        string motivo, Func<Consulta, Task> naMesmaTransacao, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var fuso = await leitor.FusoAsync(ct);
+        var inicio = HorarioDaClinica.ParaLocal(inicioUtc, fuso).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
+        var nova = await ReservarAsync(profissionalId, pacienteId, tipoConsultaId, inicio, false, null, ct,
+            c => c.Canal = CanalConsulta.Lista);
+        db.ConsultasEventos.Add(Evento(nova.Id, null, EstadoConsulta.Agendada, motivo));
+        Trilha(AcoesTrilha.ConsultaMarcadaPelaLista, $"consulta:{nova.Id}");
+        await ServicoLembretes.PlanejarAsync(db, nova, fuso, Agora(), ct);
+        await naMesmaTransacao(nova);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, nova.ProfissionalId);
+        return nova;
     }
 
     // ==================================================================== estado
@@ -195,6 +217,8 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
             $"consulta:{c.Id}:{EstadosDaConsulta.Nome(para)}");
         if (de == EstadoConsulta.Solicitada && para == EstadoConsulta.Agendada)
             await ServicoLembretes.PlanejarAsync(db, c, await leitor.FusoAsync(ct), agora, ct);
+        // O horário que vagou vai para a lista de espera (bloco 4), na mesma transação.
+        if (para == EstadoConsulta.Cancelada) await ServicoListaEspera.AbrirVagaAsync(db, c, agora, ct);
         await SalvarConcorrenteAsync(ct);
         if (para is EstadoConsulta.Cancelada or EstadoConsulta.Faltou or EstadoConsulta.Atendida)
             await ServicoLembretes.DescartarPendentesAsync(db, c.Id, $"A consulta está {EstadosDaConsulta.Nome(para)}.", agora, ct);

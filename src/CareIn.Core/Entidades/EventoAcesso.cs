@@ -67,6 +67,11 @@ public static class AcoesTrilha
     public const string PedidoDoPortalAprovado = "pedido_portal_aprovado";
     public const string PedidoDoPortalRecusado = "pedido_portal_recusado";
     public const string LembretesAlterados = "lembretes_alterados";
+    public const string ListaEsperaAlterada = "lista_espera_alterada";
+    public const string ListaEsperaEntrou = "lista_espera_entrou";
+    public const string ListaEsperaSaiu = "lista_espera_saiu";
+    public const string VagaOfertadaManual = "vaga_ofertada_manual";
+    public const string ConsultaMarcadaPelaLista = "consulta_marcada_lista";
     public const string EncaixeForcado = "encaixe_forcado";
     public const string ConsultaRemarcada = "consulta_remarcada";
     public const string ConsultaEstadoAlterado = "consulta_estado_alterado";

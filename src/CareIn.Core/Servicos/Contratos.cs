@@ -148,3 +148,15 @@ public interface IServicoLembretes
     Task<ConfiguracaoLembretesDto> ObterAsync(CancellationToken ct);
     Task<ConfiguracaoLembretesDto> AlterarAsync(AlteracaoLembretes alteracao, CancellationToken ct);
 }
+
+/// <summary>A lista de espera (Fase 3, bloco 4): o que a recepção vê e faz. A oferta automática é da
+/// rodada (`ProcessadorListaEspera`).</summary>
+public interface IServicoListaEspera
+{
+    Task<ListaEsperaDto> ListarAsync(CancellationToken ct);
+    Task<EntradaListaDto> IncluirAsync(NovaEntradaLista nova, CancellationToken ct);
+    Task RetirarAsync(long id, CancellationToken ct);
+    Task<VagaDto> OfertarAsync(long vagaId, OfertaManual oferta, CancellationToken ct);
+    Task<ConfiguracaoListaEsperaDto> ObterConfiguracaoAsync(CancellationToken ct);
+    Task<ConfiguracaoListaEsperaDto> AlterarConfiguracaoAsync(AlteracaoListaEspera alteracao, CancellationToken ct);
+}
