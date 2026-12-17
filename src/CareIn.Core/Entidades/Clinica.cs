@@ -17,6 +17,11 @@ public class Clinica
 
     public bool Ativa { get; set; } = true;
 
+    /// <summary>Contato da clínica (Fase 2). Opcionais: o onboarding pede, não exige.</summary>
+    public string? Telefone { get; set; }
+    public string? EmailContato { get; set; }
+    public string? Endereco { get; set; }
+
     /// <summary>O WhatsApp oficial (Cloud API) liberado para ENVIAR. Desligado por padrão: o número
     /// oficial recebe, não envia, e a tela de templates some (ver `OficialForaDoPlano`).
     ///

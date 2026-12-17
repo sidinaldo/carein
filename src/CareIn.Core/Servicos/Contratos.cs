@@ -12,6 +12,25 @@ public interface IServicoEquipe
     Task<MembroEquipe> ObterAsync(long id, CancellationToken ct);
     Task<MembroEquipe> CriarAsync(NovoMembro novo, CancellationToken ct);
     Task<MembroEquipe> MudarPapelAsync(long id, NovoPapel novo, CancellationToken ct);
+    Task<ConviteGerado> ConvidarAsync(NovoConvite novo, CancellationToken ct);
+    Task<ConviteGerado> RenovarConviteAsync(long id, CancellationToken ct);
+    Task<MembroEquipe> AlterarAtivoAsync(long id, AlteracaoAtivo alteracao, CancellationToken ct);
+    Task<PermissoesDoMembro> PermissoesAsync(long id, CancellationToken ct);
+    Task<PermissoesDoMembro> AlterarPermissaoAsync(long id, AlteracaoPermissao alteracao, CancellationToken ct);
+}
+
+/// <summary>O lado ANÔNIMO do convite: quem recebeu o link vê de onde veio e escolhe a senha.</summary>
+public interface IServicoConvite
+{
+    Task<ConviteParaAceitar> ObterAsync(string token, CancellationToken ct);
+    Task AceitarAsync(string token, AceiteConvite aceite, string? ip, CancellationToken ct);
+}
+
+public interface IServicoClinica
+{
+    Task<DadosClinica> ObterAsync(CancellationToken ct);
+    Task<DadosClinica> AlterarAsync(AlteracaoClinica alteracao, CancellationToken ct);
+    Task<OnboardingDto> OnboardingAsync(CancellationToken ct);
 }
 
 public interface IServicoCadastro

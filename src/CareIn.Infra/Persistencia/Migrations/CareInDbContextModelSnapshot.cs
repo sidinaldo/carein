@@ -142,6 +142,16 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnName("criado_em")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<string>("EmailContato")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("email_contato");
+
+                    b.Property<string>("Endereco")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("endereco");
+
                     b.Property<string>("FusoHorario")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -167,6 +177,11 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")
                         .HasColumnName("slug");
+
+                    b.Property<string>("Telefone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("telefone");
 
                     b.Property<bool>("WhatsappOficialLiberado")
                         .HasColumnType("boolean")
@@ -954,6 +969,15 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("clinica_id");
 
+                    b.Property<DateTime?>("ConviteExpiraEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("convite_expira_em");
+
+                    b.Property<string>("ConviteHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("convite_hash");
+
                     b.Property<DateTime>("CriadoEm")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -983,7 +1007,6 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnName("papel");
 
                     b.Property<string>("SenhaHash")
-                        .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("senha_hash");
@@ -1004,6 +1027,11 @@ namespace CareIn.Infra.Persistencia.Migrations
                     b.HasIndex("ClinicaId")
                         .HasDatabaseName("ix_usuarios_clinica");
 
+                    b.HasIndex("ConviteHash")
+                        .IsUnique()
+                        .HasDatabaseName("uq_usuarios_convite")
+                        .HasFilter("convite_hash IS NOT NULL");
+
                     b.HasIndex("Email")
                         .IsUnique()
                         .HasDatabaseName("uq_usuarios_email");
@@ -1013,6 +1041,57 @@ namespace CareIn.Infra.Persistencia.Migrations
                             t.HasCheckConstraint("ck_usuarios_email_minusculo", "email = lower(email)");
 
                             t.HasCheckConstraint("ck_usuarios_papel", "papel IN ('dono', 'medico', 'recepcionista')");
+
+                            t.HasCheckConstraint("ck_usuarios_senha_ou_convite", "senha_hash IS NOT NULL OR (convite_hash IS NOT NULL AND convite_expira_em IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("CareIn.Core.Entidades.UsuarioPermissao", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ClinicaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<bool>("Concedida")
+                        .HasColumnType("boolean")
+                        .HasColumnName("concedida");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<long?>("CriadoPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("criado_por");
+
+                    b.Property<string>("Permissao")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("permissao");
+
+                    b.Property<long>("UsuarioId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "Permissao")
+                        .IsUnique()
+                        .HasDatabaseName("uq_usuarios_permissoes");
+
+                    b.ToTable("usuarios_permissoes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_usuarios_permissoes_permissao", "permissao IN ('configurar_clinica', 'gerenciar_equipe', 'ver_trilha', 'gerenciar_conexoes', 'gerenciar_modelos', 'atender_conversas', 'gerenciar_cadastros', 'gerenciar_grade', 'ver_agenda', 'agendar', 'forcar_encaixe', 'ver_pacientes', 'gerenciar_pacientes')");
                         });
                 });
 
@@ -1211,6 +1290,24 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasConstraintName("fk_usuarios_clinica");
 
                     b.Navigation("Clinica");
+                });
+
+            modelBuilder.Entity("CareIn.Core.Entidades.UsuarioPermissao", b =>
+                {
+                    b.HasOne("CareIn.Core.Entidades.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_usuarios_permissoes_clinica");
+
+                    b.HasOne("CareIn.Core.Entidades.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_usuarios_permissoes_usuario");
                 });
 
             modelBuilder.Entity("CareIn.Core.Entidades.WebhookMetaRecebido", b =>

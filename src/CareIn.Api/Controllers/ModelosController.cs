@@ -1,3 +1,4 @@
+using CareIn.Core.Seguranca;
 using CareIn.Api.Seguranca;
 using CareIn.Core.Whatsapp;
 using Microsoft.AspNetCore.Authorization;
@@ -9,7 +10,7 @@ namespace CareIn.Api.Controllers;
 /// oficial liberado pelo operador, toda rota responde 403.</summary>
 [ApiController]
 [Route("api/modelos")]
-[Authorize(Policy = Politicas.SoDono)]
+[Authorize(Policy = nameof(Permissao.GerenciarModelos))]
 public class ModelosController(IServicoModelos servico) : ControllerBase
 {
     [HttpGet]

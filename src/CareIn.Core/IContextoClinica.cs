@@ -1,4 +1,6 @@
 using CareIn.Core.Entidades;
+using CareIn.Core.Seguranca;
+using CareIn.Core.Servicos;
 
 namespace CareIn.Core;
 
@@ -23,5 +25,23 @@ public interface IContextoClinica
     /// principal é a política da rota; isto serve às regras de serviço (ex.: o último dono).</summary>
     PapelUsuario? Papel { get; }
 
+    /// <summary>O que o dono ligou ou desligou para ESTA pessoa (`usuarios_permissoes`). Nulo fora de
+    /// requisição autenticada e para quem não tem exceção — quase todo mundo.</summary>
+    IReadOnlyDictionary<Permissao, bool>? ExcecoesDePermissao => null;
+
     bool EstaAutenticado => ClinicaId != 0;
+}
+
+/// <summary>A checagem dentro dos serviços: vale também quando outro código chama por dentro, sem
+/// passar pela rota. O mesmo cálculo da política (`Permissoes.Pode`).</summary>
+public static class PermissoesDoContexto
+{
+    public static bool Pode(this IContextoClinica contexto, Permissao permissao) =>
+        Permissoes.Pode(contexto.Papel, permissao, contexto.ExcecoesDePermissao);
+
+    /// <summary>Recusa com a frase de quem recusou ("Só quem agenda pode..."), como 403.</summary>
+    public static void Exigir(this IContextoClinica contexto, Permissao permissao, string recusa)
+    {
+        if (!contexto.Pode(permissao)) throw new RecursoNaoLiberadoException(recusa);
+    }
 }

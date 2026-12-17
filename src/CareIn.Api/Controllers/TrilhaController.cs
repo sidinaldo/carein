@@ -1,3 +1,4 @@
+using CareIn.Core.Seguranca;
 using CareIn.Api.Seguranca;
 using CareIn.Core.Servicos;
 using Microsoft.AspNetCore.Authorization;
@@ -7,7 +8,7 @@ namespace CareIn.Api.Controllers;
 
 [ApiController]
 [Route("api/trilha")]
-[Authorize(Policy = Politicas.SoDono)]
+[Authorize(Policy = nameof(Permissao.VerTrilha))]
 public sealed class TrilhaController(IServicoTrilha trilha) : ControllerBase
 {
     [HttpGet]

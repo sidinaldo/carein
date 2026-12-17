@@ -1,0 +1,64 @@
+using CareIn.Core;
+using CareIn.Core.Entidades;
+using CareIn.Core.Servicos;
+using CareIn.Core.Tempo;
+using CareIn.Infra.Persistencia;
+using Microsoft.EntityFrameworkCore;
+
+namespace CareIn.Infra.Servicos;
+
+/// <summary>Os dados da PRÓPRIA clínica (o filtro global só deixa ver a do token) e o checklist de
+/// primeiros passos. O slug não se edita aqui: é o endereço do portal público, e muda só pelo
+/// operador.</summary>
+public sealed class ServicoClinica(CareInDbContext db, IContextoClinica contexto, TimeProvider relogio) : IServicoClinica
+{
+    public async Task<DadosClinica> ObterAsync(CancellationToken ct) =>
+        Dto(await db.Clinicas.AsNoTracking().FirstOrDefaultAsync(ct) ?? throw new NaoEncontradoException());
+
+    public async Task<DadosClinica> AlterarAsync(AlteracaoClinica a, CancellationToken ct)
+    {
+        var clinica = await db.Clinicas.FirstOrDefaultAsync(ct) ?? throw new NaoEncontradoException();
+        var fuso = a.FusoHorario?.Trim() ?? "";
+        if (!HorarioDaClinica.FusoValido(fuso))
+            throw new RegraDeNegocioException("Fuso horário desconhecido. Use o nome IANA, como America/Fortaleza.");
+
+        clinica.Nome = Validacao.Nome(a.Nome, "nome da clínica");
+        clinica.FusoHorario = fuso;
+        clinica.Telefone = Opcional(a.Telefone, 30, "telefone");
+        clinica.EmailContato = string.IsNullOrWhiteSpace(a.EmailContato) ? null : Validacao.Email(a.EmailContato);
+        clinica.Endereco = Opcional(a.Endereco, 300, "endereço");
+
+        ServicoTrilha.Registrar(db, relogio, clinica.Id, contexto.UsuarioId, AcoesTrilha.ClinicaAlterada, $"clinica:{clinica.Slug}");
+        await db.SaveChangesAsync(ct);
+        return Dto(clinica);
+    }
+
+    /// <summary>===================== PRIMEIROS PASSOS: DERIVADOS, NÃO GUARDADOS =====================
+    /// Cada passo é uma pergunta ao estado real (padrão do Nexora): o WhatsApp que cai volta a acender
+    /// o passo sozinho. Os passos de profissional e grade entram com os blocos 2 e 3.
+    /// ==============================================================</summary>
+    public async Task<OnboardingDto> OnboardingAsync(CancellationToken ct)
+    {
+        var clinica = await db.Clinicas.AsNoTracking().FirstOrDefaultAsync(ct) ?? throw new NaoEncontradoException();
+        var passos = new List<PassoOnboarding>
+        {
+            new("dados_clinica", "Preencher o telefone de contato da clínica", !string.IsNullOrWhiteSpace(clinica.Telefone)),
+            new("equipe", "Convidar a equipe",
+                await db.Usuarios.AsNoTracking().AnyAsync(u => u.Papel != PapelUsuario.Dono && u.Ativo, ct)),
+            new("whatsapp", "Conectar o WhatsApp da clínica",
+                await db.Conexoes.AsNoTracking().AnyAsync(c => c.Status == StatusConexao.Conectado, ct))
+        };
+        return new OnboardingDto(passos, passos.All(p => p.Feito));
+    }
+
+    private static string? Opcional(string? valor, int max, string campo)
+    {
+        var limpo = valor?.Trim();
+        if (string.IsNullOrEmpty(limpo)) return null;
+        if (limpo.Length > max) throw new RegraDeNegocioException($"O {campo} passa de {max} caracteres.");
+        return limpo;
+    }
+
+    private static DadosClinica Dto(Clinica c) =>
+        new(c.Id, c.Nome, c.Slug, c.FusoHorario, c.Telefone, c.EmailContato, c.Endereco);
+}

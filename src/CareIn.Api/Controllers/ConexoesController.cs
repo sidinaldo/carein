@@ -1,3 +1,4 @@
+using CareIn.Core.Seguranca;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using CareIn.Api.Seguranca;
@@ -12,7 +13,7 @@ namespace CareIn.Api.Controllers;
 /// clínica ligar o WhatsApp oficial (só o operador, em `api/admin`).</summary>
 [ApiController]
 [Route("api/conexoes")]
-[Authorize(Policy = Politicas.SoDono)]
+[Authorize(Policy = nameof(Permissao.GerenciarConexoes))]
 public class ConexoesController(IServicoConexoes servico) : ControllerBase
 {
     [HttpGet]

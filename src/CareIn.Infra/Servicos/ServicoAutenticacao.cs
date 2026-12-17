@@ -25,7 +25,7 @@ public sealed class ServicoAutenticacao(
             .Include(u => u.Clinica)
             .FirstOrDefaultAsync(u => u.Email == email, ct);
 
-        if (usuario is null || !usuario.Ativo || !usuario.Clinica.Ativa)
+        if (usuario is null || !usuario.Ativo || !usuario.Clinica.Ativa || usuario.SenhaHash is null)
         {
             // Gasta o mesmo tempo de PBKDF2: a resposta não pode denunciar se a conta existe.
             HashSenha.Confere(pedido.Senha ?? "", PoliticaLogin.HashDummy);
@@ -68,9 +68,17 @@ public sealed class ServicoAutenticacao(
         ServicoTrilha.Registrar(db, relogio, usuario.ClinicaId, usuario.Id, AcoesTrilha.LoginOk, null, ip);
         await db.SaveChangesAsync(ct);
 
+        // Sem clínica no contexto: as exceções da pessoa, pela clínica dela, explícita.
+        var excecoes = (await db.PermissoesDeUsuario.IgnoreQueryFilters().AsNoTracking()
+                .Where(p => p.UsuarioId == usuario.Id && p.ClinicaId == usuario.ClinicaId)
+                .Select(p => new { p.Permissao, p.Concedida }).ToListAsync(ct))
+            .Select(l => (Gesto: Permissoes.DoNomeDaApi(l.Permissao), l.Concedida))
+            .Where(l => l.Gesto is not null)
+            .ToDictionary(l => l.Gesto!.Value, l => l.Concedida);
+
         return new RespostaLogin(ResultadoLogin.Ok, new UsuarioAutenticado(
             usuario.Id, usuario.ClinicaId, usuario.Nome, usuario.Email, usuario.Papel, usuario.VersaoSessao,
-            Resumo(usuario.Clinica)));
+            Resumo(usuario.Clinica), Permissoes.NaApiPara(usuario.Papel, excecoes)));
     }
 
     public async Task<UsuarioLogado> EuAsync(CancellationToken ct)
@@ -80,7 +88,7 @@ public sealed class ServicoAutenticacao(
                           .FirstOrDefaultAsync(u => u.Id == contexto.UsuarioId, ct)
                       ?? throw new NaoEncontradoException();
         return new UsuarioLogado(usuario.Id, usuario.Nome, usuario.Email, Papeis.Texto(usuario.Papel),
-            Resumo(usuario.Clinica));
+            Resumo(usuario.Clinica), Permissoes.NaApiPara(usuario.Papel, contexto.ExcecoesDePermissao));
     }
 
     private static ClinicaResumo Resumo(Clinica c) => new(c.Id, c.Nome, c.Slug, c.FusoHorario, c.WhatsappOficialLiberado);

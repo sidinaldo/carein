@@ -1,6 +1,7 @@
 using CareIn.Api.Seguranca;
 using CareIn.Core;
 using CareIn.Core.Entidades;
+using CareIn.Core.Seguranca;
 
 namespace CareIn.Api;
 
@@ -36,4 +37,9 @@ public sealed class ContextoClinicaHttp(
     }
 
     public PapelUsuario? Papel => ClaimsDoToken.PapelDe(acessor.HttpContext?.User) ?? fundo.Papel;
+
+    /// <summary>As exceções que a `ConferenciaDeSessao` achou para esta sessão (cache de 30 s, apagado
+    /// quando o dono muda algo).</summary>
+    public IReadOnlyDictionary<Permissao, bool>? ExcecoesDePermissao =>
+        acessor.HttpContext?.Items[ConferenciaDeSessao.ItemExcecoes] as IReadOnlyDictionary<Permissao, bool>;
 }

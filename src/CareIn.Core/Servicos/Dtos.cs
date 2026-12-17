@@ -9,17 +9,46 @@ public sealed record PedidoLogin(string Email, string Senha);
 /// <summary>`WhatsappOficialLiberado`: a clínica ENXERGA o estado, mas não o muda (só o operador).</summary>
 public sealed record ClinicaResumo(long Id, string Nome, string Slug, string FusoHorario, bool WhatsappOficialLiberado);
 
-public sealed record UsuarioLogado(long Id, string Nome, string Email, string Papel, ClinicaResumo Clinica);
+public sealed record UsuarioLogado(long Id, string Nome, string Email, string Papel, ClinicaResumo Clinica,
+    IReadOnlyList<string>? Permissoes = null);
 
 /// <summary>O que o serviço de autenticação devolve para a Api emitir o token.</summary>
 public sealed record UsuarioAutenticado(
-    long Id, long ClinicaId, string Nome, string Email, PapelUsuario Papel, int VersaoSessao, ClinicaResumo Clinica);
+    long Id, long ClinicaId, string Nome, string Email, PapelUsuario Papel, int VersaoSessao, ClinicaResumo Clinica,
+    IReadOnlyList<string>? Permissoes = null);
 
 public enum ResultadoLogin { Ok, CredenciaisInvalidas, Bloqueado }
 
 public sealed record RespostaLogin(ResultadoLogin Resultado, UsuarioAutenticado? Usuario = null);
 
-public sealed record MembroEquipe(long Id, string Nome, string Email, string Papel, bool Ativo, DateTime? UltimoAcessoEm);
+/// <summary>`Situacao`: ativo, inativo, convite_pendente ou convite_expirado.</summary>
+public sealed record MembroEquipe(long Id, string Nome, string Email, string Papel, bool Ativo, DateTime? UltimoAcessoEm,
+    string Situacao = "ativo", DateTime? ConviteExpiraEm = null);
+
+public sealed record NovoConvite(string Nome, string Email, string Papel);
+
+/// <summary>O token em claro sai SÓ AQUI, uma vez: o dono entrega o link à pessoa (o CareIn ainda
+/// não manda e-mail). O banco guarda só o hash.</summary>
+public sealed record ConviteGerado(long UsuarioId, string Token, DateTime ExpiraEm);
+
+public sealed record ConviteParaAceitar(string Nome, string Email, string Clinica, string Papel);
+public sealed record AceiteConvite(string Senha);
+
+public sealed record AlteracaoAtivo(bool Ativo);
+
+/// <summary>`Concedida` nulo = tira a exceção (volta a valer o papel).</summary>
+public sealed record AlteracaoPermissao(string Permissao, bool? Concedida);
+
+/// <summary>Um gesto delegável, para a tela de permissões da pessoa.</summary>
+public sealed record GestoDaPessoa(string Permissao, bool DoPapel, bool Efetiva, bool? Excecao);
+public sealed record PermissoesDoMembro(long UsuarioId, string Papel, bool Editavel, IReadOnlyList<GestoDaPessoa> Gestos);
+
+public sealed record DadosClinica(long Id, string Nome, string Slug, string FusoHorario,
+    string? Telefone, string? EmailContato, string? Endereco);
+public sealed record AlteracaoClinica(string Nome, string FusoHorario, string? Telefone, string? EmailContato, string? Endereco);
+
+public sealed record PassoOnboarding(string Codigo, string Titulo, bool Feito);
+public sealed record OnboardingDto(IReadOnlyList<PassoOnboarding> Passos, bool Concluido);
 
 public sealed record NovoMembro(string Nome, string Email, string Papel, string SenhaInicial);
 

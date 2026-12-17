@@ -28,7 +28,7 @@ public sealed class AuthController(IServicoAutenticacao auth, GeradorToken gerad
 
         var (token, expira) = gerador.Gerar(u);
         return new RespostaToken(token, expira,
-            new UsuarioLogado(u.Id, u.Nome, u.Email, Papeis.Texto(u.Papel), u.Clinica));
+            new UsuarioLogado(u.Id, u.Nome, u.Email, Papeis.Texto(u.Papel), u.Clinica, u.Permissoes));
     }
 
     [HttpGet("eu")]

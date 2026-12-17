@@ -104,6 +104,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 builder.Services.AddAuthorization(Politicas.Registrar);
+builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, AvaliadorDeGesto>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<ConferenciaDeSessao>();
 builder.Services.AddScoped<IEsquecerSessao>(sp => sp.GetRequiredService<ConferenciaDeSessao>());

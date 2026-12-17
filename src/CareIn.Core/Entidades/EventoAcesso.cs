@@ -43,4 +43,10 @@ public static class AcoesTrilha
     public const string ModeloSubmetido = "modelo_submetido";
     public const string ModeloExcluido = "modelo_excluido";
     public const string MidiaBaixada = "midia_baixada";
+    public const string ConviteCriado = "convite_criado";
+    public const string ConviteAceito = "convite_aceito";
+    public const string UsuarioDesativado = "usuario_desativado";
+    public const string UsuarioReativado = "usuario_reativado";
+    public const string PermissaoAlterada = "permissao_alterada";
+    public const string ClinicaAlterada = "clinica_alterada";
 }

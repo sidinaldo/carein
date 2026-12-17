@@ -1,3 +1,4 @@
+using CareIn.Core.Seguranca;
 using CareIn.Api.Seguranca;
 using CareIn.Core.Whatsapp;
 using Microsoft.AspNetCore.Authorization;
@@ -12,7 +13,7 @@ namespace CareIn.Api.Controllers;
 /// ==========================================================</summary>
 [ApiController]
 [Route("api/midias")]
-[Authorize(Policy = Politicas.Recepcao)]
+[Authorize(Policy = nameof(Permissao.AtenderConversas))]
 public class MidiasController(IServicoMidias servico) : ControllerBase
 {
     [HttpGet("{mensagemId:long}")]

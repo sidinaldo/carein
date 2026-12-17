@@ -1,22 +1,35 @@
-using CareIn.Core.Entidades;
+using CareIn.Core;
+using CareIn.Core.Seguranca;
 using Microsoft.AspNetCore.Authorization;
 
 namespace CareIn.Api.Seguranca;
 
-/// <summary>As políticas de rota. Toda rota exige login por padrão (FallbackPolicy): rota nova
-/// esquecida sem atributo nasce FECHADA, nunca aberta.</summary>
+/// <summary>===================== AS POLÍTICAS DE ROTA =====================
+///
+/// Toda rota exige login por padrão (FallbackPolicy): rota nova esquecida sem atributo nasce
+/// FECHADA. Além disso, uma política por GESTO (`[Authorize(Policy = nameof(Permissao.Agendar))]`),
+/// decidida por `Permissoes.Pode` — o papel do token mais as exceções da pessoa. É o mesmo cálculo
+/// que os serviços e o painel usam.
+/// ==============================================================</summary>
 public static class Politicas
 {
-    public const string SoDono = "so-dono";
-
-    /// <summary>A caixa de conversas: quem atende o paciente (dono e recepcionista). O médico fica de
-    /// fora nesta fase — a conversa é da recepção.</summary>
-    public const string Recepcao = "recepcao";
-
     public static void Registrar(AuthorizationOptions o)
     {
         o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
-        o.AddPolicy(SoDono, p => p.RequireAuthenticatedUser().RequireRole(Papeis.Dono));
-        o.AddPolicy(Recepcao, p => p.RequireAuthenticatedUser().RequireRole(Papeis.Dono, Papeis.Recepcionista));
+        foreach (var gesto in Enum.GetValues<Permissao>())
+            o.AddPolicy(gesto.ToString(), p => p.RequireAuthenticatedUser().AddRequirements(new ExigeGesto(gesto)));
+    }
+}
+
+public sealed record ExigeGesto(Permissao Gesto) : IAuthorizationRequirement;
+
+/// <summary>Responde a política pelo CONTEXTO da requisição (papel do token + exceções conferidas),
+/// e não por claim própria: as camadas não podem discordar.</summary>
+public sealed class AvaliadorDeGesto(IContextoClinica contexto) : AuthorizationHandler<ExigeGesto>
+{
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, ExigeGesto requisito)
+    {
+        if (contexto.Pode(requisito.Gesto)) context.Succeed(requisito);
+        return Task.CompletedTask;
     }
 }

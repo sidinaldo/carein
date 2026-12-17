@@ -1,3 +1,4 @@
+using CareIn.Core.Seguranca;
 using CareIn.Api.Seguranca;
 using CareIn.Core.Whatsapp;
 using Microsoft.AspNetCore.Authorization;
@@ -9,7 +10,7 @@ namespace CareIn.Api.Controllers;
 /// template) é do serviço: a tela recebe pronto o que dá para mandar. Conversa de outra clínica = 404.</summary>
 [ApiController]
 [Route("api/conversas")]
-[Authorize(Policy = Politicas.Recepcao)]
+[Authorize(Policy = nameof(Permissao.AtenderConversas))]
 public class ConversasController(IServicoConversas servico) : ControllerBase
 {
     [HttpGet]

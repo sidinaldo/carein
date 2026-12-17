@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using CareIn.Core;
 using CareIn.Core.Entidades;
+using CareIn.Core.Seguranca;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -32,6 +33,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
 
     public DbSet<Clinica> Clinicas => Set<Clinica>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
+    public DbSet<UsuarioPermissao> PermissoesDeUsuario => Set<UsuarioPermissao>();
     public DbSet<EventoAcesso> EventosAcesso => Set<EventoAcesso>();
 
     // Canal WhatsApp (Fase 1).
@@ -69,6 +71,9 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.FusoHorario).HasColumnName("fuso_horario").IsRequired().HasMaxLength(60)
                 .HasDefaultValue(Clinica.FusoPadrao);
             e.Property(x => x.Ativa).HasColumnName("ativa");
+            e.Property(x => x.Telefone).HasColumnName("telefone").HasMaxLength(30);
+            e.Property(x => x.EmailContato).HasColumnName("email_contato").HasMaxLength(200);
+            e.Property(x => x.Endereco).HasColumnName("endereco").HasMaxLength(300);
             e.Property(x => x.WhatsappOficialLiberado).HasColumnName("whatsapp_oficial_liberado");
             e.Property(x => x.LimiteConexoes).HasColumnName("limite_conexoes")
                 .HasDefaultValue(Clinica.LimiteConexoesPadrao);
@@ -87,13 +92,19 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 t.HasCheckConstraint("ck_usuarios_papel", $"papel IN ({string.Join(", ", Papeis.Todos.Select(p => $"'{p}'"))})");
                 // E-mail sempre minúsculo: o índice único simples basta, sem índice funcional.
                 t.HasCheckConstraint("ck_usuarios_email_minusculo", "email = lower(email)");
+                // Ou tem senha, ou tem convite em aberto: nunca uma conta sem caminho de entrada.
+                t.HasCheckConstraint("ck_usuarios_senha_ou_convite",
+                    "senha_hash IS NOT NULL OR (convite_hash IS NOT NULL AND convite_expira_em IS NOT NULL)");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
             e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
             e.Property(x => x.Nome).HasColumnName("nome").IsRequired().HasMaxLength(120);
             e.Property(x => x.Email).HasColumnName("email").IsRequired().HasMaxLength(200);
-            e.Property(x => x.SenhaHash).HasColumnName("senha_hash").IsRequired().HasMaxLength(200);
+            e.Property(x => x.SenhaHash).HasColumnName("senha_hash").HasMaxLength(200);
+            e.Property(x => x.ConviteHash).HasColumnName("convite_hash").HasMaxLength(64);
+            e.Property(x => x.ConviteExpiraEm).HasColumnName("convite_expira_em");
+            e.Ignore(x => x.ConvitePendente);
             // Enum como TEXTO MINÚSCULO no banco (padrão do projeto), com CHECK acima.
             e.Property(x => x.Papel).HasColumnName("papel").IsRequired().HasMaxLength(20)
                 .HasConversion(v => Papeis.Texto(v), s => Papeis.DoTexto(s)!.Value);
@@ -106,6 +117,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
 
             e.HasIndex(x => x.Email).IsUnique().HasDatabaseName("uq_usuarios_email");
             e.HasIndex(x => x.ClinicaId).HasDatabaseName("ix_usuarios_clinica");
+            e.HasIndex(x => x.ConviteHash).IsUnique().HasDatabaseName("uq_usuarios_convite")
+                .HasFilter("convite_hash IS NOT NULL");
 
             // ⚠️ CHAVE (id, clinica_id): é nela que as tabelas filhas apontam, e assim o BANCO
             // garante que um evento da clínica A não referencia uma pessoa da clínica B. Toda tabela
@@ -114,6 +127,30 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
 
             e.HasOne(x => x.Clinica).WithMany().HasForeignKey(x => x.ClinicaId)
                 .HasConstraintName("fk_usuarios_clinica").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ==================================================================== usuarios_permissoes
+        mb.Entity<UsuarioPermissao>(e =>
+        {
+            e.ToTable("usuarios_permissoes", t => t.HasCheckConstraint("ck_usuarios_permissoes_permissao",
+                $"permissao IN ({string.Join(", ", Enum.GetValues<Permissao>().Select(p => $"'{Permissoes.NaApi(p)}'"))})"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.UsuarioId).HasColumnName("usuario_id");
+            e.Property(x => x.Permissao).HasColumnName("permissao").IsRequired().HasMaxLength(40);
+            e.Property(x => x.Concedida).HasColumnName("concedida");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.CriadoPor).HasColumnName("criado_por");
+            e.HasIndex(x => new { x.UsuarioId, x.Permissao }).IsUnique().HasDatabaseName("uq_usuarios_permissoes");
+
+            // FK composta: a exceção da clínica A não aponta para pessoa da clínica B. Cascade: a
+            // exceção não significa nada sem a pessoa.
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => new { x.UsuarioId, x.ClinicaId })
+                .HasPrincipalKey(u => new { u.Id, u.ClinicaId })
+                .HasConstraintName("fk_usuarios_permissoes_usuario").OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_usuarios_permissoes_clinica").OnDelete(DeleteBehavior.Restrict);
         });
 
         // ==================================================================== eventos_acesso
