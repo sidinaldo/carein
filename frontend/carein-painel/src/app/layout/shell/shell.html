@@ -1,49 +1,73 @@
 <div class="casca">
+  <!-- ===================== TRÊS ZONAS, COMO NO NEXORA =====================
+       Topo fixo (a clínica e quem está logado), MEIO rolando e rodapé fixo (Sair). Só o meio rola:
+       com o menu comprido, "Sair" não pode sumir junto com a lista. -->
   <nav class="lateral" aria-label="Menu">
-    <div class="marca">
-      <strong>CareIn</strong>
-      <small>{{ auth.usuario()?.clinica?.nome }}</small>
+    <div class="topo-lateral">
+      <span class="iniciais" aria-hidden="true">{{ iniciais() }}</span>
+      <div class="marca-textos">
+        <span class="clinica" [title]="auth.usuario()?.clinica?.nome ?? ''">{{ auth.usuario()?.clinica?.nome }}</span>
+        <span class="usuario">{{ auth.usuario()?.nome }} · {{ rotuloPapel() }}</span>
+      </div>
     </div>
-    <ul>
-      <li><a routerLink="/inicio" routerLinkActive="ativo">Início</a></li>
-      @if (auth.atende()) {
-        <li><a routerLink="/conversas" routerLinkActive="ativo">Conversas</a></li>
+
+    <div class="meio">
+      <!-- ===================== A ORDEM DE QUEM TOCA O DIA DA CLÍNICA =====================
+           Primeiro o que se faz hoje (a fila do dia, a agenda, quem já chegou), depois as conversas,
+           os pacientes e a lista de espera; a configuração vai por último, separada. Mesmo critério
+           do Nexora (NAV-UX3): o item mais usado no topo, o que se mexe uma vez por mês embaixo. -->
+      <ul>
+        <li><a routerLink="/inicio" routerLinkActive="ativo">Fila do dia</a></li>
+        @if (auth.pode('ver_agenda')) {
+          <li><a routerLink="/agenda" routerLinkActive="ativo">Agenda</a></li>
+          <li><a routerLink="/sala-de-espera" routerLinkActive="ativo">Sala de espera</a></li>
+        }
+        @if (auth.atende()) {
+          <li><a routerLink="/conversas" routerLinkActive="ativo">Conversas</a></li>
+        }
+        @if (auth.pode('ver_pacientes')) {
+          <li><a routerLink="/pacientes" routerLinkActive="ativo">Pacientes</a></li>
+        }
+        @if (auth.pode('agendar')) {
+          <li><a routerLink="/lista-espera" routerLinkActive="ativo">Lista de espera</a></li>
+        }
+      </ul>
+
+      <!-- ===================== O GRUPO DE CONFIGURAÇÃO =====================
+           Cada link pede o seu gesto, e o grupo só aparece se houver ALGUM (como o PER-1 do Nexora):
+           quem recebe um gesto só vê o título e aquele item. "Clínica" (dados, plano) fecha a lista,
+           no lugar de "Configurações" do Nexora. -->
+      @if (temConfiguracao()) {
+        <div class="separador">Configuração</div>
+        <ul>
+          @if (auth.pode('gerenciar_equipe')) {
+            <li><a routerLink="/equipe" routerLinkActive="ativo">Equipe</a></li>
+          }
+          @if (auth.pode('gerenciar_conexoes')) {
+            <li><a routerLink="/conexoes" routerLinkActive="ativo">WhatsApp</a></li>
+          }
+          @if (auth.pode('gerenciar_modelos') && conexoes.templatesVisiveis()) {
+            <li><a routerLink="/modelos" routerLinkActive="ativo">Modelos de mensagem</a></li>
+          }
+          @if (auth.pode('gerenciar_grade')) {
+            <li><a routerLink="/grade" routerLinkActive="ativo">Horários e bloqueios</a></li>
+          }
+          @if (auth.pode('gerenciar_cadastros')) {
+            <li><a routerLink="/cadastros" routerLinkActive="ativo">Cadastros</a></li>
+          }
+          @if (auth.pode('ver_pacientes')) {
+            <li><a routerLink="/privacidade-lgpd" routerLinkActive="ativo">Privacidade (LGPD)</a></li>
+          }
+          @if (auth.pode('configurar_clinica')) {
+            <li><a routerLink="/clinica" routerLinkActive="ativo">Clínica e plano</a></li>
+          }
+        </ul>
       }
-      @if (auth.pode('gerenciar_conexoes')) {
-        <li><a routerLink="/conexoes" routerLinkActive="ativo">WhatsApp</a></li>
-      }
-      @if (auth.pode('gerenciar_modelos') && conexoes.templatesVisiveis()) {
-        <li><a routerLink="/modelos" routerLinkActive="ativo">Templates</a></li>
-      }
-      @if (auth.pode('ver_agenda')) {
-        <li><a routerLink="/agenda" routerLinkActive="ativo">Agenda</a></li>
-        <li><a routerLink="/sala-de-espera" routerLinkActive="ativo">Sala de espera</a></li>
-      }
-      @if (auth.pode('ver_pacientes')) {
-        <li><a routerLink="/pacientes" routerLinkActive="ativo">Pacientes</a></li>
-      }
-      @if (auth.pode('ver_pacientes')) {
-        <li><a routerLink="/privacidade-lgpd" routerLinkActive="ativo">Privacidade (LGPD)</a></li>
-      }
-      @if (auth.pode('agendar')) {
-        <li><a routerLink="/lista-espera" routerLinkActive="ativo">Lista de espera</a></li>
-      }
-      @if (auth.pode('gerenciar_cadastros')) {
-        <li><a routerLink="/cadastros" routerLinkActive="ativo">Cadastros</a></li>
-      }
-      @if (auth.pode('gerenciar_grade')) {
-        <li><a routerLink="/grade" routerLinkActive="ativo">Grade</a></li>
-      }
-      @if (auth.pode('gerenciar_equipe')) {
-        <li><a routerLink="/equipe" routerLinkActive="ativo">Equipe</a></li>
-      }
-      @if (auth.pode('configurar_clinica')) {
-        <li><a routerLink="/clinica" routerLinkActive="ativo">Clínica</a></li>
-      }
-    </ul>
+    </div>
+
     <div class="rodape">
-      <span>{{ auth.usuario()?.nome }}</span>
-      <button type="button" class="sair" (click)="auth.sair()">Sair</button>
+      <span class="selo-marca">por <b>CareIn</b></span>
+      <button type="button" class="sair" (click)="auth.sair()" title="Sair da conta">Sair</button>
     </div>
   </nav>
   <main class="conteudo">
