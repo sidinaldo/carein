@@ -87,6 +87,9 @@ public static class AcoesTrilha
     public const string SolicitacaoTitularConcluida = "solicitacao_titular_concluida";
     public const string PacienteExportado = "paciente_exportado";
     public const string PacienteAnonimizado = "paciente_anonimizado";
+    public const string ClinicaBloqueada = "clinica_bloqueada";
+    public const string ClinicaDesbloqueada = "clinica_desbloqueada";
+    public const string ConviteReenviadoPeloOperador = "convite_reenviado_operador";
     public const string EncarregadoAlterado = "encarregado_alterado";
     public const string PacienteCriado = "paciente_criado";
     public const string PacienteAlterado = "paciente_alterado";

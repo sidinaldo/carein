@@ -1,0 +1,202 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using CareIn.Core;
+using CareIn.Core.Entidades;
+using CareIn.Core.Servicos;
+using CareIn.Core.Tempo;
+using CareIn.Infra.Persistencia;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace CareIn.Infra.Servicos;
+
+/// <summary>===================== O PAINEL DO OPERADOR SOFTIO (FASE 4, BLOCO 6) =====================
+///
+/// Roda SEM clínica no contexto (rota do operador, `X-Chave-Admin`): toda leitura é
+/// `IgnoreQueryFilters` com a clínica EXPLÍCITA, e a métrica do piloto é calculada num escopo próprio
+/// com `ContextoDeFundo.Assumir` — o mesmo cálculo que a dona vê no Início.
+///
+/// O que o operador NÃO vê: paciente (nome, telefone, CPF), conversa, mensagem, prontuário. Só a
+/// clínica como cliente: cadastro, equipe, WhatsApp e números agregados.
+///
+/// O que o operador NÃO faz: trocar senha. Convite só para quem ainda não aceitou.
+/// Bloquear não apaga nada: `ativa = false` fecha login e sessões e para tudo que sai.
+/// ==========================================================================================</summary>
+public sealed class ServicoOperador(
+    CareInDbContext db, TimeProvider relogio, IServiceScopeFactory escopos, IEsquecerSessao sessoes) : IServicoOperador
+{
+    public const int MaxMotivo = 300;
+    public const int EventosNoDetalhe = 20;
+
+    /// <summary>As ações do operador na trilha da clínica (o detalhe mostra as últimas).</summary>
+    private static readonly string[] AcoesDoOperador =
+    [
+        AcoesTrilha.ClinicaCriada, AcoesTrilha.ClinicaBloqueada, AcoesTrilha.ClinicaDesbloqueada,
+        AcoesTrilha.ConviteReenviadoPeloOperador, AcoesTrilha.WhatsappOficialAlterado, AcoesTrilha.LimiteConexoesAlterado
+    ];
+
+    private DateTime Agora => relogio.GetUtcNow().UtcDateTime;
+
+    public async Task<IReadOnlyList<ClinicaDoOperador>> ListarAsync(CancellationToken ct)
+    {
+        var ids = await db.Clinicas.IgnoreQueryFilters().AsNoTracking().OrderBy(c => c.Nome).Select(c => c.Id).ToListAsync(ct);
+        return await LinhasAsync(ids, ct);
+    }
+
+    public async Task<DetalheClinicaOperador> DetalharAsync(long clinicaId, CancellationToken ct)
+    {
+        var linha = (await LinhasAsync([clinicaId], ct)).FirstOrDefault()
+                    ?? throw new NaoEncontradoException("Clínica não encontrada.");
+        var cli = await db.Clinicas.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => c.Id == clinicaId).Select(c => new { c.FusoHorario, c.PortalAtivo }).FirstAsync(ct);
+
+        var usuarios = (await db.Usuarios.IgnoreQueryFilters().AsNoTracking()
+                .Where(u => u.ClinicaId == clinicaId).OrderBy(u => u.Nome).ToListAsync(ct))
+            .Select(u => new UsuarioDoOperador(u.Id, u.Nome, u.Email, Papeis.Texto(u.Papel), u.Ativo, u.ConvitePendente,
+                Hora(u.ConviteExpiraEm, cli.FusoHorario), Hora(u.UltimoAcessoEm, cli.FusoHorario)))
+            .ToList();
+
+        var conexoes = (await db.Conexoes.IgnoreQueryFilters().AsNoTracking()
+                .Where(c => c.ClinicaId == clinicaId).OrderBy(c => c.Nome).ToListAsync(ct))
+            .Select(c => new ConexaoDoOperador(c.Id, c.Nome, TextosWhatsapp.Canal.Texto(c.Canal), TextosWhatsapp.Status.Texto(c.Status),
+                Hora(c.StatusEm, cli.FusoHorario), c.Qualidade is { } q ? TextosWhatsapp.Qualidade.Texto(q) : null))
+            .ToList();
+
+        var eventos = (await db.EventosAcesso.IgnoreQueryFilters().AsNoTracking()
+                .Where(e => e.ClinicaId == clinicaId && e.UsuarioId == null && AcoesDoOperador.Contains(e.Acao))
+                .OrderByDescending(e => e.Quando).ThenByDescending(e => e.Id).Take(EventosNoDetalhe).ToListAsync(ct))
+            .Select(e => new EventoDoOperador(Hora(e.Quando, cli.FusoHorario)!, e.Acao, e.Alvo))
+            .ToList();
+
+        // A métrica do piloto: o mesmo cálculo do Início da clínica (últimos 30 dias), só números.
+        MetricasDto metricas;
+        using (var escopo = escopos.CreateScope())
+        {
+            escopo.ServiceProvider.GetRequiredService<ContextoDeFundo>().Assumir(clinicaId);
+            metricas = await escopo.ServiceProvider.GetRequiredService<IServicoPainel>().MetricasAsync(null, null, ct);
+        }
+
+        return new DetalheClinicaOperador(linha, cli.FusoHorario, cli.PortalAtivo, usuarios, conexoes, metricas, eventos);
+    }
+
+    // ==================================================================== bloquear
+    public async Task<ClinicaDoOperador> BloquearAsync(long clinicaId, string? motivo, string? ip, CancellationToken ct)
+    {
+        var texto = motivo?.Trim();
+        if (string.IsNullOrEmpty(texto))
+            throw new RegraDeNegocioException("Escreva o motivo do bloqueio: ele fica registrado na trilha da clínica.");
+        if (texto.Length > MaxMotivo) throw new RegraDeNegocioException($"O motivo tem no máximo {MaxMotivo} caracteres.");
+
+        var clinica = await ClinicaAsync(clinicaId, ct);
+        if (!clinica.Ativa) throw new RegraDeNegocioException("A clínica já está bloqueada.", conflito: true);
+
+        clinica.Ativa = false;
+        clinica.BloqueadaEm = Agora;
+        clinica.MotivoBloqueio = texto;
+        var usuarios = await DerrubarSessoesAsync(clinicaId, ct);
+        ServicoTrilha.Registrar(db, relogio, clinicaId, null, AcoesTrilha.ClinicaBloqueada, $"motivo:{texto}", ip);
+        await db.SaveChangesAsync(ct);
+        foreach (var id in usuarios) sessoes.Esquecer(id);
+
+        return (await LinhasAsync([clinicaId], ct))[0];
+    }
+
+    public async Task<ClinicaDoOperador> DesbloquearAsync(long clinicaId, string? ip, CancellationToken ct)
+    {
+        var clinica = await ClinicaAsync(clinicaId, ct);
+        if (clinica.Ativa) throw new RegraDeNegocioException("A clínica não está bloqueada.", conflito: true);
+
+        clinica.Ativa = true;
+        clinica.BloqueadaEm = null;
+        clinica.MotivoBloqueio = null;
+        ServicoTrilha.Registrar(db, relogio, clinicaId, null, AcoesTrilha.ClinicaDesbloqueada, null, ip);
+        await db.SaveChangesAsync(ct);
+        // A conferência de sessão guardou "clínica inativa" por até 30 s: esquece, para o login novo valer já.
+        foreach (var id in await db.Usuarios.IgnoreQueryFilters().Where(u => u.ClinicaId == clinicaId).Select(u => u.Id).ToListAsync(ct))
+            sessoes.Esquecer(id);
+
+        return (await LinhasAsync([clinicaId], ct))[0];
+    }
+
+    /// <summary>A versão de sessão sobe: o token de antes do bloqueio não volta a valer no desbloqueio
+    /// (todo mundo entra de novo), e a conexão ao vivo que tentar reconectar é recusada.</summary>
+    private async Task<List<long>> DerrubarSessoesAsync(long clinicaId, CancellationToken ct)
+    {
+        var usuarios = await db.Usuarios.IgnoreQueryFilters().Where(u => u.ClinicaId == clinicaId).ToListAsync(ct);
+        foreach (var u in usuarios) u.VersaoSessao++;
+        return usuarios.Select(u => u.Id).ToList();
+    }
+
+    // ==================================================================== convite
+    public async Task<ConviteDoOperador> ReenviarConviteAsync(long clinicaId, long usuarioId, string? ip, CancellationToken ct)
+    {
+        var clinica = await ClinicaAsync(clinicaId, ct);
+        var usuario = await db.Usuarios.IgnoreQueryFilters()
+                          .FirstOrDefaultAsync(u => u.Id == usuarioId && u.ClinicaId == clinicaId, ct)
+                      ?? throw new NaoEncontradoException("Pessoa não encontrada nesta clínica.");
+        // O operador nunca troca senha de ninguém: quem já entrou recupera o acesso pela própria clínica.
+        if (!usuario.ConvitePendente)
+            throw new RegraDeNegocioException("Esta pessoa já aceitou o convite. O operador não troca senha.", conflito: true);
+        if (!usuario.Ativo) throw new RegraDeNegocioException("Esta pessoa está desativada na clínica.", conflito: true);
+        if (!clinica.Ativa) throw new RegraDeNegocioException("A clínica está bloqueada: desbloqueie antes de reenviar.", conflito: true);
+
+        var token = NovoToken();
+        usuario.ConviteHash = ServicoEquipe.HashDoToken(token);
+        usuario.ConviteExpiraEm = Agora.Add(ServicoEquipe.ValidadeConvite);
+        ServicoTrilha.Registrar(db, relogio, clinicaId, null, AcoesTrilha.ConviteReenviadoPeloOperador, $"usuario:{usuario.Id}", ip);
+        await db.SaveChangesAsync(ct);
+
+        return new ConviteDoOperador(usuario.Id, token, Hora(usuario.ConviteExpiraEm, clinica.FusoHorario)!);
+    }
+
+    public static string NovoToken() =>
+        Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+
+    // ==================================================================== leitura
+    private async Task<Clinica> ClinicaAsync(long id, CancellationToken ct) =>
+        await db.Clinicas.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.Id == id, ct)
+        ?? throw new NaoEncontradoException("Clínica não encontrada.");
+
+    private async Task<List<ClinicaDoOperador>> LinhasAsync(IReadOnlyCollection<long> ids, CancellationToken ct)
+    {
+        var clinicas = await db.Clinicas.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => ids.Contains(c.Id)).OrderBy(c => c.Nome).ToListAsync(ct);
+
+        var usuarios = await db.Usuarios.IgnoreQueryFilters().AsNoTracking()
+            .Where(u => ids.Contains(u.ClinicaId))
+            .GroupBy(u => u.ClinicaId)
+            .Select(g => new
+            {
+                ClinicaId = g.Key,
+                Ativos = g.Count(u => u.Ativo && u.SenhaHash != null),
+                Pendentes = g.Count(u => u.Ativo && u.SenhaHash == null),
+                Ultimo = g.Max(u => u.UltimoAcessoEm)
+            })
+            .ToDictionaryAsync(x => x.ClinicaId, ct);
+
+        var conexoes = await db.Conexoes.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => ids.Contains(c.ClinicaId))
+            .GroupBy(c => c.ClinicaId)
+            .Select(g => new { ClinicaId = g.Key, Total = g.Count(), Conectados = g.Count(c => c.Status == StatusConexao.Conectado) })
+            .ToDictionaryAsync(x => x.ClinicaId, ct);
+
+        var alertas = await db.EventosConexao.IgnoreQueryFilters().AsNoTracking()
+            .Where(e => ids.Contains(e.ClinicaId) && e.Severidade == SeveridadeEvento.Critico && e.LidoEm == null)
+            .GroupBy(e => e.ClinicaId)
+            .Select(g => new { ClinicaId = g.Key, Total = g.Count() })
+            .ToDictionaryAsync(x => x.ClinicaId, x => x.Total, ct);
+
+        return clinicas.Select(c =>
+        {
+            usuarios.TryGetValue(c.Id, out var u);
+            conexoes.TryGetValue(c.Id, out var x);
+            return new ClinicaDoOperador(c.Id, c.Nome, c.Slug, !c.Ativa, Hora(c.BloqueadaEm, c.FusoHorario), c.MotivoBloqueio,
+                Hora(c.CriadoEm, c.FusoHorario)!, u?.Ativos ?? 0, u?.Pendentes ?? 0, Hora(u?.Ultimo, c.FusoHorario),
+                new WhatsappDaClinicaOperador(x?.Total ?? 0, x?.Conectados ?? 0, c.LimiteConexoes, c.WhatsappOficialLiberado,
+                    alertas.GetValueOrDefault(c.Id)));
+        }).ToList();
+    }
+
+    private static string? Hora(DateTime? utc, string fuso) =>
+        utc is { } u ? HorarioDaClinica.ParaLocal(u, fuso).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : null;
+}

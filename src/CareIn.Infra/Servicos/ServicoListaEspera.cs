@@ -651,6 +651,8 @@ public sealed class ProcessadorListaEspera(CareInDbContext db, IServiceScopeFact
         var clinicas = await db.Vagas.IgnoreQueryFilters().Where(v => v.Estado == EstadoVaga.Aberta).Select(v => v.ClinicaId)
             .Union(db.OfertasVaga.IgnoreQueryFilters().Where(o => o.Estado == EstadoOferta.Ofertada).Select(o => o.ClinicaId))
             .Where(c => soDaClinica == null || c == soDaClinica)
+            // Clínica bloqueada pelo operador: a lista para (não oferta, não vence oferta, não anda a fila).
+            .Where(c => db.Clinicas.IgnoreQueryFilters().Any(cl => cl.Id == c && cl.Ativa))
             .Distinct().ToListAsync(ct);
         foreach (var clinicaId in clinicas)
         {

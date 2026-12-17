@@ -1,0 +1,44 @@
+namespace CareIn.Core.Servicos;
+
+// ===================== PAINEL DO OPERADOR SOFTIO (FASE 4, BLOCO 6) =====================
+// O operador vê a clínica como CLIENTE: cadastro, equipe, WhatsApp e números agregados do piloto.
+// Nada de paciente (nome, telefone, conversa) e nada de prontuário sai por aqui.
+
+/// <summary>Uma linha da lista de clínicas. Sem campo de plano: os planos ainda não existem (a tela
+/// mostra "sem plano definido" até lá).</summary>
+public sealed record ClinicaDoOperador(
+    long Id, string Nome, string Slug, bool Bloqueada, string? BloqueadaEm, string? MotivoBloqueio, string CriadaEm,
+    int Usuarios, int ConvitesPendentes, string? UltimoAcessoEm,
+    WhatsappDaClinicaOperador Whatsapp);
+
+/// <summary>O WhatsApp da clínica, contado: quantos números, quantos conectados, avisos abertos.</summary>
+public sealed record WhatsappDaClinicaOperador(
+    int Numeros, int Conectados, int Limite, bool OficialLiberado, int AlertasCriticos);
+
+public sealed record ConexaoDoOperador(long Id, string Nome, string Canal, string Status, string? StatusEm, string? Qualidade);
+
+/// <summary>Quem tem acesso à clínica (a equipe do cliente; não é dado de paciente).</summary>
+public sealed record UsuarioDoOperador(
+    long Id, string Nome, string Email, string Papel, bool Ativo, bool ConvitePendente, string? ConviteExpiraEm,
+    string? UltimoAcessoEm);
+
+public sealed record EventoDoOperador(string Quando, string Acao, string? Alvo);
+
+public sealed record DetalheClinicaOperador(
+    ClinicaDoOperador Clinica, string FusoHorario, bool PortalAtivo,
+    IReadOnlyList<UsuarioDoOperador> Usuarios, IReadOnlyList<ConexaoDoOperador> Conexoes,
+    MetricasDto Metricas, IReadOnlyList<EventoDoOperador> UltimosEventosDoOperador);
+
+public sealed record BloqueioDeClinica(string? Motivo);
+
+/// <summary>O link do convite sai uma vez só, para o operador entregar ao dono.</summary>
+public sealed record ConviteDoOperador(long UsuarioId, string Token, string ExpiraEm);
+
+public interface IServicoOperador
+{
+    Task<IReadOnlyList<ClinicaDoOperador>> ListarAsync(CancellationToken ct);
+    Task<DetalheClinicaOperador> DetalharAsync(long clinicaId, CancellationToken ct);
+    Task<ClinicaDoOperador> BloquearAsync(long clinicaId, string? motivo, string? ip, CancellationToken ct);
+    Task<ClinicaDoOperador> DesbloquearAsync(long clinicaId, string? ip, CancellationToken ct);
+    Task<ConviteDoOperador> ReenviarConviteAsync(long clinicaId, long usuarioId, string? ip, CancellationToken ct);
+}

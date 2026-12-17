@@ -48,6 +48,7 @@ public class ApiDeTeste : WebApplicationFactory<Program>
             ["RateLimit:ConvitePorMinuto"] = "1000000",
             ["RateLimit:CadastroPorHora"] = "1000000",
             ["RateLimit:AdminPorHora"] = "1000000",
+            ["RateLimit:AdminLeituraPorHora"] = "1000000",
             ["RateLimit:PortalPorMinuto"] = "1000000",
             ["RateLimit:PortalMarcarPorHora"] = "1000000",
             ["RateLimit:WebhookPorMinuto"] = "1000000",

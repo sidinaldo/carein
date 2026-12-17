@@ -20,7 +20,7 @@ public sealed class ServicoCadastro(CareInDbContext db, TimeProvider relogio) : 
             throw new RegraDeNegocioException("Fuso horário desconhecido. Use o nome IANA, como America/Fortaleza.");
         var nomeDono = Validacao.Nome(nova.NomeDono, "nome do dono");
         var emailDono = Validacao.Email(nova.EmailDono);
-        var senha = Validacao.Senha(nova.SenhaDono);
+        var senha = nova.SenhaDono is null ? null : Validacao.Senha(nova.SenhaDono);
 
         if (await db.Clinicas.IgnoreQueryFilters().AnyAsync(c => c.Slug == slug, ct))
             throw new RegraDeNegocioException("Já existe uma clínica com este endereço.", conflito: true);
@@ -40,9 +40,16 @@ public sealed class ServicoCadastro(CareInDbContext db, TimeProvider relogio) : 
             Nome = nomeDono,
             Email = emailDono,
             Papel = PapelUsuario.Dono,
-            SenhaHash = HashSenha.Gerar(senha),
+            SenhaHash = senha is null ? null : HashSenha.Gerar(senha),
             CriadoEm = agora
         };
+        // Sem senha: o dono entra pelo convite (uso único, 7 dias), como quem a clínica convida.
+        var token = senha is null ? ServicoOperador.NovoToken() : null;
+        if (token is not null)
+        {
+            dono.ConviteHash = ServicoEquipe.HashDoToken(token);
+            dono.ConviteExpiraEm = agora.Add(ServicoEquipe.ValidadeConvite);
+        }
         db.Usuarios.Add(dono);
         await db.SaveChangesAsync(ct);
 
@@ -50,7 +57,7 @@ public sealed class ServicoCadastro(CareInDbContext db, TimeProvider relogio) : 
         await db.SaveChangesAsync(ct);
         await transacao.CommitAsync(ct);
 
-        return new ClinicaCriada(clinica.Id, slug, dono.Id);
+        return new ClinicaCriada(clinica.Id, slug, dono.Id, token, dono.ConviteExpiraEm);
     }
 
     /// <summary>Sem clínica no contexto (rota do operador): a clínica vem EXPLÍCITA, com

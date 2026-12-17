@@ -137,6 +137,7 @@ public static class ServicosInfra
         // LGPD mínima (Fase 4, bloco 4).
         services.AddScoped<IServicoLegal, ServicoLegal>();
         services.AddScoped<IServicoPrivacidade, ServicoPrivacidade>();
+        services.AddScoped<IServicoOperador, ServicoOperador>();
         return services;
     }
 }

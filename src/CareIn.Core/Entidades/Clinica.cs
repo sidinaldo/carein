@@ -15,7 +15,12 @@ public class Clinica
     /// banco guarda sempre UTC (timestamptz).</summary>
     public string FusoHorario { get; set; } = FusoPadrao;
 
+    /// <summary>Falsa = clínica BLOQUEADA pelo operador SoftIO (Fase 4, bloco 6): ninguém entra, as
+    /// sessões caem, e nada sai (lembrete, lista de espera, portal, TV, envio pelo WhatsApp). Nada é
+    /// apagado e as mensagens recebidas continuam sendo guardadas. Só o operador muda.</summary>
     public bool Ativa { get; set; } = true;
+    public DateTime? BloqueadaEm { get; set; }
+    public string? MotivoBloqueio { get; set; }
 
     /// <summary>LGPD (Fase 4): o encarregado indicado pela CLÍNICA (a controladora) e como falar com ele.</summary>
     public string? EncarregadoNome { get; set; }

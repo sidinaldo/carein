@@ -234,6 +234,21 @@ public sealed class WhatsappOficialPorClinicaDbTests
     }
 
     [Fact]
+    public async Task CLINICA_BLOQUEADA_PELO_OPERADOR_NAO_SOLTA_AUTOMATICA_EM_CANAL_NENHUM()
+    {
+        var c = await CenarioAsync("AutoBloq");
+        await LigarAsync(c.ClinicaId, true);
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+            await db.Clinicas.IgnoreQueryFilters().Where(x => x.Id == c.ClinicaId)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Ativa, false));
+
+        var pelaQr = await DecidirAsync(Pedido(c, c.Qr, null, null));
+        var peloOficial = await DecidirAsync(Pedido(c, c.Oficial, DateTime.UtcNow, c.Modelo.Id));
+        Assert.Equal(SaidaDaAutomatica.ClinicaBloqueada, pelaQr.Motivo);
+        Assert.Equal(SaidaDaAutomatica.ClinicaBloqueada, peloOficial.Motivo);
+    }
+
+    [Fact]
     public async Task A_TROCA_DA_CHAVE_FICA_NA_TRILHA_DA_CLINICA()
     {
         var c = await CenarioAsync("OfiTrilha");

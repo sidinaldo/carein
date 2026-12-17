@@ -122,7 +122,12 @@ public sealed class ProcessadorLembretes(
                 await TerminarAsync(p, EstadoLembrete.Falhou, "Passou da hora em que o lembrete ainda servia.", null, ct);
                 return;
             }
-            if (!dados.Ativa || !cfg.Ativo)
+            if (!dados.Ativa)
+            {
+                await DescartarAsync(p, "A clínica está bloqueada no CareIn.", ct);
+                return;
+            }
+            if (!cfg.Ativo)
             {
                 await DescartarAsync(p, "Os lembretes da clínica estão desligados.", ct);
                 return;

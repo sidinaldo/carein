@@ -102,6 +102,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.FusoHorario).HasColumnName("fuso_horario").IsRequired().HasMaxLength(60)
                 .HasDefaultValue(Clinica.FusoPadrao);
             e.Property(x => x.Ativa).HasColumnName("ativa");
+            e.Property(x => x.BloqueadaEm).HasColumnName("bloqueada_em");
+            e.Property(x => x.MotivoBloqueio).HasColumnName("motivo_bloqueio").HasMaxLength(300);
             e.Property(x => x.Telefone).HasColumnName("telefone").HasMaxLength(30);
             e.Property(x => x.EmailContato).HasColumnName("email_contato").HasMaxLength(200);
             e.Property(x => x.Endereco).HasColumnName("endereco").HasMaxLength(300);

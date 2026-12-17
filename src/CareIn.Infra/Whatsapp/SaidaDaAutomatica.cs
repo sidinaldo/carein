@@ -12,6 +12,7 @@ namespace CareIn.Infra.Whatsapp;
 /// Fase 3, e chega aqui pronto no pedido.
 ///
 /// A ordem das perguntas:
+///   ·  a clínica está bloqueada pelo operador? → não sai;
 ///   0. o paciente pediu para não receber automática (`NumeroListaNegra`)? → não sai;
 ///   1. o número oficial está liberado para a clínica? → senão, não sai (ver `OficialForaDoPlano`);
 ///   2. a janela permite texto livre? (Evolution sempre; API oficial só nas 24h) → texto livre;
@@ -22,11 +23,19 @@ namespace CareIn.Infra.Whatsapp;
 public class SaidaDaAutomatica(
     CareInDbContext db, TimeProvider relogio, IDireitoWhatsappOficial direitos) : ISaidaDaAutomatica
 {
+    public const string ClinicaBloqueada =
+        "A clínica está bloqueada no CareIn: nenhuma mensagem automática sai até o desbloqueio.";
+
     public const string PediuParaNaoReceber =
         "O paciente pediu para não receber mensagens automáticas neste número.";
 
     public async Task<SaidaAutomatica> DecidirAsync(PedidoAutomatico pedido, CancellationToken ct)
     {
+        // Clínica bloqueada pelo operador: nada automático sai (a linha fica, com o motivo).
+        var ativa = await db.Clinicas.IgnoreQueryFilters().AsNoTracking()
+            .AnyAsync(c => c.Id == pedido.ClinicaId && c.Ativa, ct);
+        if (!ativa) return SaidaAutomatica.NaoSai(ClinicaBloqueada);
+
         // O opt-out vale nos DOIS canais, e pela chave do número (com ou sem o nono dígito).
         var chave = CanonicalizadorTelefone.Chave(pedido.Telefone);
         var optOut = await db.NumerosListaNegra.IgnoreQueryFilters().AsNoTracking()

@@ -263,6 +263,10 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("ativa");
 
+                    b.Property<DateTime?>("BloqueadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bloqueada_em");
+
                     b.Property<DateTime>("CriadoEm")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -302,6 +306,11 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(5)
                         .HasColumnName("limite_conexoes");
+
+                    b.Property<string>("MotivoBloqueio")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("motivo_bloqueio");
 
                     b.Property<string>("Nome")
                         .IsRequired()

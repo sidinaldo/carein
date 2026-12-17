@@ -29,6 +29,7 @@ public sealed class AdminController(
         if (!ChaveAdmin.Confere(chave, opcoes.ChaveAdministracao)) return Recusada();
 
         var criada = await cadastro.CriarClinicaAsync(nova, RateLimitingConfig.Ip(HttpContext), ct);
+        Response.Headers.CacheControl = "no-store"; // pode levar o link do convite do dono, uma vez só
         return StatusCode(StatusCodes.Status201Created, criada);
     }
 
