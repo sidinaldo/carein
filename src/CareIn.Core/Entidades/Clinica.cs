@@ -42,5 +42,18 @@ public class Clinica
     public int LimiteConexoes { get; set; } = LimiteConexoesPadrao;
     public const int LimiteConexoesPadrao = 5;
     public const int LimiteConexoesMaximo = 50;
+
+    /// <summary>===================== PORTAL PÚBLICO (FASE 3) =====================
+    /// `/agendar/&lt;slug&gt;`: o paciente marca sozinho, sem login. DESLIGADO por padrão — a clínica liga
+    /// quando a grade estiver pronta. Com `PortalExigeAprovacao`, a marcação online nasce `solicitada`
+    /// (segura o horário) e só vira `agendada` quando a recepção aprova. `PortalDiasAFrente` é até onde o
+    /// portal mostra horários.
+    /// ==============================================================</summary>
+    public bool PortalAtivo { get; set; }
+    public bool PortalExigeAprovacao { get; set; }
+    public int PortalDiasAFrente { get; set; } = PortalDiasPadrao;
+    public const int PortalDiasPadrao = 30;
+    public const int PortalDiasMaximo = 120;
+
     public DateTime CriadoEm { get; set; }
 }

@@ -21,6 +21,8 @@ public sealed class OpcoesRateLimit
     public int CadastroPorHora { get; set; } = 3;    // criação de clínica, por IP
     public int AdminPorHora { get; set; } = 20;      // rotas do operador (X-Chave-Admin) que não criam clínica, por IP
     public int WebhookPorMinuto { get; set; } = 300; // webhooks sem o segredo da Evolution (a Meta), por IP
+    public int PortalPorMinuto { get; set; } = 60;   // portal público: dados e horários, por IP
+    public int PortalMarcarPorHora { get; set; } = 10; // portal público: marcações, por IP
 
     /// <summary>A NOSSA Evolution, com o segredo certo: um balde só dela, alto. Ela chama de um IP só,
     /// por TODAS as clínicas — no balde por IP, 300 por minuto seriam estourados por uma tarde cheia, e
@@ -42,6 +44,10 @@ public static class RateLimitingConfig
     public const string PolConvite = "convite";
     public const string PolWebhook = "webhook";
     public const string PolAdmin = "admin";
+    /// <summary>Portal público (`/agendar/&lt;slug&gt;`): leitura folgada, marcação apertada — cada
+    /// marcação segura um horário de verdade na agenda da clínica.</summary>
+    public const string PolPortal = "portal";
+    public const string PolPortalMarcar = "portal-marcar";
 
     public static IServiceCollection AdicionarRateLimit(this IServiceCollection services, OpcoesRateLimit op)
     {
@@ -69,6 +75,9 @@ public static class RateLimitingConfig
             // Operador (X-Chave-Admin): balde próprio por IP, toda tentativa conta. Separado do cadastro
             // para ligar/desligar o oficial não gastar as 3 criações da hora — e vice-versa.
             o.AddPolicy(PolAdmin, ctx => Fixa($"admin:{Ip(ctx)}", op.AdminPorHora, TimeSpan.FromHours(1)));
+
+            o.AddPolicy(PolPortal, ctx => Janela($"portal:{Ip(ctx)}", op.PortalPorMinuto, TimeSpan.FromMinutes(1)));
+            o.AddPolicy(PolPortalMarcar, ctx => Fixa($"portal-marcar:{Ip(ctx)}", op.PortalMarcarPorHora, TimeSpan.FromHours(1)));
 
             // Webhook: só anti-flood. Apertar faria a Evolution e a Meta reentregarem em laço — uma
             // conversa movimentada gera vários eventos por segundo (mensagem + status).

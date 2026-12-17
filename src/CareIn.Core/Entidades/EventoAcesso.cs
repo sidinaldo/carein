@@ -63,6 +63,9 @@ public static class AcoesTrilha
     public const string FeriadoCriado = "feriado_criado";
     public const string FeriadoRemovido = "feriado_removido";
     public const string ConsultaMarcada = "consulta_marcada";
+    public const string ConsultaMarcadaPeloPortal = "consulta_marcada_portal";
+    public const string PedidoDoPortalAprovado = "pedido_portal_aprovado";
+    public const string PedidoDoPortalRecusado = "pedido_portal_recusado";
     public const string EncaixeForcado = "encaixe_forcado";
     public const string ConsultaRemarcada = "consulta_remarcada";
     public const string ConsultaEstadoAlterado = "consulta_estado_alterado";

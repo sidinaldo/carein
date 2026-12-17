@@ -38,7 +38,10 @@ public class Paciente : IPertenceAClinica
     public DateTime AtualizadoEm { get; set; }
 }
 
-public enum EstadoConsulta { Agendada, Confirmada, Cancelada, Remarcada, Faltou, Atendida }
+public enum EstadoConsulta { Agendada, Confirmada, Cancelada, Remarcada, Faltou, Atendida, Solicitada }
+
+/// <summary>Por onde a consulta nasceu. A recepção (painel) ou o paciente (portal público).</summary>
+public enum CanalConsulta { Recepcao, Portal }
 
 /// <summary>===================== A CONSULTA =====================
 ///
@@ -61,6 +64,7 @@ public class Consulta : IPertenceAClinica
     public DateTime Fim { get; set; }
     public EstadoConsulta Estado { get; set; } = EstadoConsulta.Agendada;
     public bool Encaixe { get; set; }
+    public CanalConsulta Canal { get; set; } = CanalConsulta.Recepcao;
     public string? Observacao { get; set; }
 
     /// <summary>A consulta que esta remarcou (a antiga, agora `remarcada`).</summary>
@@ -96,9 +100,15 @@ public static class TextosConsulta
     public static readonly MapaDeTexto<EstadoConsulta> Estado = new(
         (EstadoConsulta.Agendada, "agendada"), (EstadoConsulta.Confirmada, "confirmada"),
         (EstadoConsulta.Cancelada, "cancelada"), (EstadoConsulta.Remarcada, "remarcada"),
-        (EstadoConsulta.Faltou, "faltou"), (EstadoConsulta.Atendida, "atendida"));
+        (EstadoConsulta.Faltou, "faltou"), (EstadoConsulta.Atendida, "atendida"),
+        (EstadoConsulta.Solicitada, "solicitada"));
 
-    /// <summary>Os estados que OCUPAM a agenda (entram na constraint e no motor como "ocupado").</summary>
+    public static readonly MapaDeTexto<CanalConsulta> Canal = new(
+        (CanalConsulta.Recepcao, "recepcao"), (CanalConsulta.Portal, "portal"));
+
+    /// <summary>Os estados que OCUPAM a agenda (entram na constraint e no motor como "ocupado").
+    /// `solicitada` (portal com aprovação) ocupa: segura o horário até a recepção decidir.</summary>
     public static readonly EstadoConsulta[] Ocupam =
-        [EstadoConsulta.Agendada, EstadoConsulta.Confirmada, EstadoConsulta.Faltou, EstadoConsulta.Atendida];
+        [EstadoConsulta.Agendada, EstadoConsulta.Confirmada, EstadoConsulta.Faltou, EstadoConsulta.Atendida,
+         EstadoConsulta.Solicitada];
 }

@@ -79,6 +79,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                     $"limite_conexoes between 1 and {Clinica.LimiteConexoesMaximo}");
                 t.HasCheckConstraint("ck_clinicas_antecedencia",
                     $"antecedencia_minima_minutos between 0 and {Clinica.AntecedenciaMaximaMinutos}");
+                t.HasCheckConstraint("ck_clinicas_portal_dias",
+                    $"portal_dias_a_frente between 1 and {Clinica.PortalDiasMaximo}");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -94,6 +96,10 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.WhatsappOficialLiberado).HasColumnName("whatsapp_oficial_liberado");
             e.Property(x => x.LimiteConexoes).HasColumnName("limite_conexoes")
                 .HasDefaultValue(Clinica.LimiteConexoesPadrao);
+            e.Property(x => x.PortalAtivo).HasColumnName("portal_ativo").HasDefaultValue(false);
+            e.Property(x => x.PortalExigeAprovacao).HasColumnName("portal_exige_aprovacao").HasDefaultValue(false);
+            e.Property(x => x.PortalDiasAFrente).HasColumnName("portal_dias_a_frente")
+                .HasDefaultValue(Clinica.PortalDiasPadrao);
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.HasIndex(x => x.Slug).IsUnique().HasDatabaseName("uq_clinicas_slug");
 
@@ -896,6 +902,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 t.HasCheckConstraint("ck_consultas_estado", TextosConsulta.Estado.Check("estado"));
                 t.HasCheckConstraint("ck_consultas_periodo", "inicio < fim");
                 t.HasCheckConstraint("ck_consultas_origem", "origem_id IS NULL OR origem_id <> id");
+                t.HasCheckConstraint("ck_consultas_canal", TextosConsulta.Canal.Check("canal"));
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -908,6 +915,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.Estado).HasColumnName("estado").IsRequired().HasMaxLength(20)
                 .HasConversion(Texto(TextosConsulta.Estado));
             e.Property(x => x.Encaixe).HasColumnName("encaixe");
+            e.Property(x => x.Canal).HasColumnName("canal").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosConsulta.Canal)).HasDefaultValue(CanalConsulta.Recepcao);
             e.Property(x => x.Observacao).HasColumnName("observacao").HasMaxLength(500);
             e.Property(x => x.OrigemId).HasColumnName("origem_id");
             e.Property(x => x.RetornoDeId).HasColumnName("retorno_de_id");

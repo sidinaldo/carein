@@ -141,11 +141,14 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
                    ?? throw new RegraDeNegocioException("Estado desconhecido. Use confirmada, cancelada, faltou ou atendida.");
         if (para == EstadoConsulta.Remarcada)
             throw new RegraDeNegocioException("Para remarcar, use remarcar: ele cria a consulta nova no horário escolhido.");
-        if (para == EstadoConsulta.Agendada)
-            throw new RegraDeNegocioException("Uma consulta não volta a agendada.");
+        if (para == EstadoConsulta.Solicitada)
+            throw new RegraDeNegocioException("Só o portal cria pedido de marcação.");
         var motivo = Opcional(m.Motivo, MaxMotivo, "O motivo");
 
         var c = await db.Consultas.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NaoEncontradoException();
+        // "agendada" só como APROVAÇÃO de um pedido do portal; o resto nunca volta a agendada.
+        if (para == EstadoConsulta.Agendada && c.Estado != EstadoConsulta.Solicitada)
+            throw new RegraDeNegocioException("Uma consulta não volta a agendada.");
         var agora = Agora();
         if (EstadosDaConsulta.Recusa(c.Estado, para, c.Inicio, agora) is { } recusa)
             throw new RegraDeNegocioException(recusa, conflito: true);
@@ -154,7 +157,10 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         c.Estado = para;
         c.AtualizadoEm = agora;
         db.ConsultasEventos.Add(Evento(c.Id, de, para, motivo));
-        Trilha(AcoesTrilha.ConsultaEstadoAlterado, $"consulta:{c.Id}:{EstadosDaConsulta.Nome(para)}");
+        Trilha(de == EstadoConsulta.Solicitada
+                ? (para == EstadoConsulta.Agendada ? AcoesTrilha.PedidoDoPortalAprovado : AcoesTrilha.PedidoDoPortalRecusado)
+                : AcoesTrilha.ConsultaEstadoAlterado,
+            $"consulta:{c.Id}:{EstadosDaConsulta.Nome(para)}");
         await SalvarConcorrenteAsync(ct);
         await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
         return (await DtosAsync([c], await leitor.FusoAsync(ct), ct))[0];
@@ -190,9 +196,11 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
     /// <summary>Confere, e INSERE. Conflito sem encaixe = 409 com os motivos; passado = 400 sempre; e
     /// o banco tem a última palavra (23P01 = alguém ocupou entre a conferência e o INSERT).</summary>
     private async Task<Consulta> ReservarAsync(long profissionalId, long pacienteId, long? tipoConsultaId, string inicioTexto, bool forcar,
-        long? excetoId, CancellationToken ct, Action<Consulta> preencher)
+        long? excetoId, CancellationToken ct, Action<Consulta> preencher, bool doPortal = false)
     {
-        var (duracao, _, fuso) = await ServicoHorarios.ParametrosAsync(db, profissionalId, tipoConsultaId, ct);
+        var (duracao, antecedenciaDaClinica, fuso) = await ServicoHorarios.ParametrosAsync(db, profissionalId, tipoConsultaId, ct);
+        // A recepção marca sem antecedência mínima; o paciente, pelo portal, respeita a da clínica.
+        var antecedencia = doPortal ? antecedenciaDaClinica : 0;
         var comeco = DataHora(inicioTexto);
 
         // Trava da agenda DESTE profissional até o fim da transação (advisory lock do Postgres). A
@@ -205,7 +213,9 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         var d = (await leitor.DiasAsync(profissionalId, dia, dia, fuso, ct))[0];
         var ocupados = await leitor.OcupadosAsync(profissionalId, dia, dia, fuso, excetoId, ct);
         var agoraLocal = HorarioDaClinica.ParaLocal(Agora(), fuso);
-        var conflitos = MotorDeSlots.Conflitos(pedido, d.Turnos, d.Feriado is not null, d.Bloqueios, ocupados, agoraLocal, 0);
+        var conflitos = MotorDeSlots.Conflitos(pedido, d.Turnos, d.Feriado is not null, d.Bloqueios, ocupados, agoraLocal, antecedencia);
+        // O portal nunca força e nunca explica a agenda por dentro (bloqueio, motivo): só "acabou".
+        if (doPortal && conflitos.Count > 0) throw HorarioDoPortalIndisponivel();
 
         if (conflitos.Any(c => c.Motivo == MotivoConflito.Passado))
             throw new RegraDeNegocioException("O horário já passou. Não se marca consulta no passado, nem por encaixe.");
@@ -234,7 +244,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         {
             ProfissionalId = profissionalId, PacienteId = pacienteId, TipoConsultaId = tipoConsultaId,
             Inicio = HorarioDaClinica.ParaUtc(pedido.Inicio, fuso), Fim = HorarioDaClinica.ParaUtc(pedido.Fim, fuso),
-            Estado = EstadoConsulta.Agendada, Encaixe = encaixe, CriadoEm = agora, AtualizadoEm = agora, CriadoPor = contexto.UsuarioId
+            Estado = EstadoConsulta.Agendada, Encaixe = encaixe, CriadoEm = agora, AtualizadoEm = agora, CriadoPor = Quem
         };
         preencher(nova);
         db.Consultas.Add(nova);
@@ -244,6 +254,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation })
         {
+            if (doPortal) throw HorarioDoPortalIndisponivel();
             throw new ConflitoDeAgendaException("O horário acabou de ser ocupado por outra marcação. Escolha outro.",
                 [new ConflitoDto("ocupado", "Já há consulta nesse horário.", null)]);
         }
@@ -258,6 +269,71 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
                 $"consulta:{nova.Id}:" + string.Join(",", conflitos.Select(c => ServicoHorarios.Nome(c.Motivo)).Distinct()));
         return nova;
     }
+
+    // ==================================================================== portal público
+    /// <summary>A marcação do PORTAL (Fase 3): a mesma reserva da recepção — mesma trava por
+    /// profissional, mesma constraint — sem encaixe e com a antecedência da clínica. O paciente é
+    /// achado pelo par telefone + nome (o mesmo critério da recepção) ou nasce com o mínimo.
+    /// Quem chama já assumiu a clínica do slug (`ContextoDeFundo`).</summary>
+    internal async Task<Consulta> MarcarPeloPortalAsync(long profissionalId, string inicio, string nome, string telefoneChave,
+        bool exigeAprovacao, int maxEmAbertoPorTelefone, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var agora = Agora();
+        // Anti-abuso: um WhatsApp não segura a agenda inteira. Conta o que ele tem em aberto pelo portal.
+        var emAberto = await db.Consultas.AsNoTracking().CountAsync(c => c.Canal == CanalConsulta.Portal && c.Inicio > agora
+            && (c.Estado == EstadoConsulta.Agendada || c.Estado == EstadoConsulta.Confirmada || c.Estado == EstadoConsulta.Solicitada)
+            && db.Pacientes.Any(p => p.Id == c.PacienteId && p.Telefone == telefoneChave), ct);
+        if (emAberto >= maxEmAbertoPorTelefone)
+            throw new RegraDeNegocioException(
+                "Este WhatsApp já tem marcações em aberto pela agenda online. Para marcar outra, fale com a clínica.", conflito: true);
+
+        var paciente = await PacienteDoPortalAsync(nome, telefoneChave, ct);
+        var estado = exigeAprovacao ? EstadoConsulta.Solicitada : EstadoConsulta.Agendada;
+        var nova = await ReservarAsync(profissionalId, paciente.Id, null, inicio, false, null, ct, c =>
+        {
+            c.Canal = CanalConsulta.Portal;
+            c.Estado = estado;
+        }, doPortal: true);
+        db.ConsultasEventos.Add(Evento(nova.Id, null, estado, "pelo portal"));
+        Trilha(AcoesTrilha.ConsultaMarcadaPeloPortal, $"consulta:{nova.Id}");
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, nova.ProfissionalId);
+        return nova;
+    }
+
+    /// <summary>Mesmo telefone + mesmo nome = o paciente que já existe (inclusive desativado: é a
+    /// mesma pessoa). Senão, cadastro mínimo. Duas marcações simultâneas do mesmo paciente novo: a
+    /// segunda bate no índice único e reaproveita o da primeira.</summary>
+    private async Task<Paciente> PacienteDoPortalAsync(string nome, string telefoneChave, CancellationToken ct)
+    {
+        var chaveNome = nome.ToLower();
+        async Task<Paciente?> Achar() => await db.Pacientes.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Telefone == telefoneChave && EF.Property<string>(x, "NomeChave") == chaveNome, ct);
+        if (await Achar() is { } existente) return existente;
+
+        var p = new Paciente { Nome = nome, Telefone = telefoneChave, CriadoEm = Agora(), AtualizadoEm = Agora() };
+        db.Pacientes.Add(p);
+        await db.Database.ExecuteSqlRawAsync("SAVEPOINT paciente_portal", ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            await db.Database.ExecuteSqlRawAsync("ROLLBACK TO SAVEPOINT paciente_portal", ct);
+            db.Entry(p).State = EntityState.Detached;
+            var achado = await Achar();
+            if (achado is null) throw;
+            return achado;
+        }
+        Trilha(AcoesTrilha.PacienteCriado, $"paciente:{p.Id}");
+        return p;
+    }
+
+    private static RegraDeNegocioException HorarioDoPortalIndisponivel() =>
+        new("Esse horário não está mais disponível. Escolha outro.", conflito: true);
 
     // ==================================================================== paciente
     private async Task<Paciente> PacienteAsync(long? pacienteId, NovoPacienteMinimo? novo, CancellationToken ct)
@@ -322,16 +398,19 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
             c.TipoConsultaId, c.TipoConsultaId is { } tid ? tipos[tid] : null,
             HoraLocal(c.Inicio, fuso), HoraLocal(c.Fim, fuso), EstadosDaConsulta.Nome(c.Estado), c.Encaixe, c.Observacao,
             c.OrigemId, remarcadas.TryGetValue(c.Id, out var para) ? para : null, c.RetornoDeId,
-            c.RetornoAte?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))).ToList();
+            c.RetornoAte?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), TextosConsulta.Canal.Texto(c.Canal))).ToList();
     }
 
     private ConsultaEvento Evento(long consultaId, EstadoConsulta? de, EstadoConsulta para, string? motivo) => new()
     {
-        ConsultaId = consultaId, De = de, Para = para, Motivo = motivo, UsuarioId = contexto.UsuarioId, Quando = Agora()
+        ConsultaId = consultaId, De = de, Para = para, Motivo = motivo, UsuarioId = Quem, Quando = Agora()
     };
 
+    /// <summary>Quem fez: o usuário logado, ou ninguém (o paciente, pelo portal).</summary>
+    private long? Quem => contexto.UsuarioId == 0 ? null : contexto.UsuarioId;
+
     private void Trilha(string acao, string alvo) =>
-        ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, acao, alvo);
+        ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, Quem, acao, alvo);
 
     private DateTime Agora() => relogio.GetUtcNow().UtcDateTime;
 

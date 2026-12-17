@@ -131,3 +131,11 @@ public interface IServicoConsultas
     Task<ConsultaDto> MudarEstadoAsync(long id, MudancaDeEstado mudanca, CancellationToken ct);
     Task<ConsultaDto> IndicarRetornoAsync(long id, IndicacaoDeRetorno indicacao, CancellationToken ct);
 }
+
+/// <summary>O portal público `/agendar/&lt;slug&gt;` (Fase 3). Sem login: a clínica vem do slug.</summary>
+public interface IServicoPortal
+{
+    Task<PortalDaClinica> ObterAsync(string slug, CancellationToken ct);
+    Task<HorariosPortal> HorariosAsync(string slug, string de, string? ate, long? profissionalId, long? especialidadeId, CancellationToken ct);
+    Task<MarcacaoPortal> MarcarAsync(string slug, PedidoPortal pedido, CancellationToken ct);
+}

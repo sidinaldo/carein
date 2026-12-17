@@ -255,6 +255,24 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("nome");
 
+                    b.Property<bool>("PortalAtivo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("portal_ativo");
+
+                    b.Property<int>("PortalDiasAFrente")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(30)
+                        .HasColumnName("portal_dias_a_frente");
+
+                    b.Property<bool>("PortalExigeAprovacao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("portal_exige_aprovacao");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -281,6 +299,8 @@ namespace CareIn.Infra.Persistencia.Migrations
                             t.HasCheckConstraint("ck_clinicas_antecedencia", "antecedencia_minima_minutos between 0 and 10080");
 
                             t.HasCheckConstraint("ck_clinicas_limite_conexoes", "limite_conexoes between 1 and 50");
+
+                            t.HasCheckConstraint("ck_clinicas_portal_dias", "portal_dias_a_frente between 1 and 120");
 
                             t.HasCheckConstraint("ck_clinicas_slug", "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");
                         });
@@ -510,6 +530,14 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnName("atualizado_em")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<string>("Canal")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("recepcao")
+                        .HasColumnName("canal");
+
                     b.Property<long>("ClinicaId")
                         .HasColumnType("bigint")
                         .HasColumnName("clinica_id");
@@ -598,7 +626,9 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     b.ToTable("consultas", null, t =>
                         {
-                            t.HasCheckConstraint("ck_consultas_estado", "estado IN ('agendada', 'confirmada', 'cancelada', 'remarcada', 'faltou', 'atendida')");
+                            t.HasCheckConstraint("ck_consultas_canal", "canal IN ('recepcao', 'portal')");
+
+                            t.HasCheckConstraint("ck_consultas_estado", "estado IN ('agendada', 'confirmada', 'cancelada', 'remarcada', 'faltou', 'atendida', 'solicitada')");
 
                             t.HasCheckConstraint("ck_consultas_origem", "origem_id IS NULL OR origem_id <> id");
 
@@ -656,9 +686,9 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     b.ToTable("consultas_eventos", null, t =>
                         {
-                            t.HasCheckConstraint("ck_consultas_eventos_de", "de IN ('agendada', 'confirmada', 'cancelada', 'remarcada', 'faltou', 'atendida')");
+                            t.HasCheckConstraint("ck_consultas_eventos_de", "de IN ('agendada', 'confirmada', 'cancelada', 'remarcada', 'faltou', 'atendida', 'solicitada')");
 
-                            t.HasCheckConstraint("ck_consultas_eventos_para", "para IN ('agendada', 'confirmada', 'cancelada', 'remarcada', 'faltou', 'atendida')");
+                            t.HasCheckConstraint("ck_consultas_eventos_para", "para IN ('agendada', 'confirmada', 'cancelada', 'remarcada', 'faltou', 'atendida', 'solicitada')");
                         });
                 });
 

@@ -9,6 +9,8 @@ namespace CareIn.Core.Agenda;
 ///             │               ├─▶ cancelada
 ///             │               └─▶ remarcada
 ///             ├─▶ atendida / faltou / cancelada / remarcada
+///   solicitada ─┬─▶ agendada (a recepção aprova o pedido do portal)
+///               └─▶ cancelada (a recepção recusa)
 ///
 /// Cancelada, remarcada, faltou e atendida são FINAIS. Faltou e atendida só depois que a consulta
 /// começou (não se dá falta no futuro). Transição inválida é erro de domínio com frase — nunca um
@@ -22,6 +24,8 @@ public static class EstadosDaConsulta
             EstadoConsulta.Faltou, EstadoConsulta.Atendida],
         [EstadoConsulta.Confirmada] = [EstadoConsulta.Cancelada, EstadoConsulta.Remarcada,
             EstadoConsulta.Faltou, EstadoConsulta.Atendida],
+        // Pedido do portal aguardando a recepção: aprovar (agendada) ou recusar (cancelada).
+        [EstadoConsulta.Solicitada] = [EstadoConsulta.Agendada, EstadoConsulta.Cancelada],
         [EstadoConsulta.Cancelada] = [],
         [EstadoConsulta.Remarcada] = [],
         [EstadoConsulta.Faltou] = [],

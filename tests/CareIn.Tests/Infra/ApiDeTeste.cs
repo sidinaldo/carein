@@ -48,6 +48,8 @@ public class ApiDeTeste : WebApplicationFactory<Program>
             ["RateLimit:ConvitePorMinuto"] = "1000000",
             ["RateLimit:CadastroPorHora"] = "1000000",
             ["RateLimit:AdminPorHora"] = "1000000",
+            ["RateLimit:PortalPorMinuto"] = "1000000",
+            ["RateLimit:PortalMarcarPorHora"] = "1000000",
             ["RateLimit:WebhookPorMinuto"] = "1000000",
             ["Evolution:SegredoWebhook"] = SegredoEvolution,
             // A rodada de mídia é chamada à mão nos testes; o disco é uma pasta temporária do processo.
