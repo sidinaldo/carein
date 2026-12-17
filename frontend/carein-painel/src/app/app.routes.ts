@@ -13,7 +13,7 @@ export const routes: Routes = [
     loadComponent: () => import('./layout/shell/shell').then(m => m.Shell),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
-      { path: 'inicio', loadComponent: () => import('./paginas/inicio').then(m => m.Inicio) },
+      { path: 'inicio', loadComponent: () => import('./paginas/painel/painel').then(m => m.Painel) },
       {
         path: 'conversas', canActivate: [guardaRecepcao],
         loadComponent: () => import('./paginas/conversas/conversas').then(m => m.Conversas)

@@ -1,0 +1,28 @@
+.cartao { margin-bottom: 16px; }
+.linha { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.navega { display: flex; align-items: center; gap: 6px; }
+input { font: inherit; padding: 6px 10px; border: 1px solid var(--cor-borda); border-radius: 8px; background: var(--cor-superficie); color: var(--cor-texto); }
+.resumo { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.chip { display: inline-block; font-size: 12.5px; padding: 3px 10px; border-radius: 999px; background: var(--cor-fundo); border: 1px solid var(--cor-borda); white-space: nowrap; }
+.chip[data-situacao=nao_respondeu], .chip[data-situacao=sem_lembrete], .chip[data-situacao=aguardando_aprovacao] { border-color: #f59e0b; color: #b45309; }
+.chip[data-situacao=confirmou], .chip[data-situacao=atendida] { border-color: #16a34a; color: #15803d; }
+.chip[data-situacao=cancelou], .chip[data-situacao=faltou] { border-color: #dc2626; color: #b91c1c; }
+.chip[data-situacao=remarcou], .chip[data-situacao=aguardando_lembrete] { color: var(--cor-texto-fraco, #64748b); }
+h3 { font-size: 14px; margin: 16px 0 6px; }
+.itens { list-style: none; margin: 0 0 8px; padding: 0; }
+.itens li { display: grid; grid-template-columns: 56px 1fr 150px 170px; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--cor-borda); }
+.itens li.agir { background: #fffbeb; padding-left: 8px; padding-right: 8px; border-radius: 6px; margin-bottom: 4px; border-top: 0; }
+.itens li[data-situacao=cancelou] .quem, .itens li[data-situacao=remarcou] .quem { opacity: .65; }
+.hora { font-weight: 600; font-variant-numeric: tabular-nums; }
+.fone { font-size: 13px; font-variant-numeric: tabular-nums; }
+.itens .chip { justify-self: end; }
+.pequeno { font-size: 12.5px; }
+.tudo-certo { color: #15803d; margin: 12px 0; }
+.numeros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.numero { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--cor-borda); border-radius: 10px; }
+.numero .valor { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.numero .nome { font-weight: 500; }
+.numero.destaque { border-color: #16a34a; }
+@media (max-width: 760px) { .itens li { grid-template-columns: 48px 1fr; } .itens .fone, .itens .chip { grid-column: 2; justify-self: start; } }
+.quem strong + .fraco { margin-left: 4px; }
+@media (max-width: 900px) { .numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -1,0 +1,78 @@
+import { TestBed } from '@angular/core/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Painel } from './painel';
+import { AuthServico } from '../../nucleo/servicos/auth.servico';
+import { FilaDoDia, MetricasPainel } from '../../nucleo/modelos';
+import { API } from '../../nucleo/api-base';
+
+/** O painel: quem precisa da recepção primeiro; a situação e as métricas vêm do servidor. */
+describe('Painel da recepção', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), provideRouter([])]
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => { http?.verify(); http = undefined as never; });
+
+  const fila: FilaDoDia = {
+    data: '2026-12-18',
+    resumo: [{ situacao: 'nao_respondeu', quantidade: 1 }, { situacao: 'confirmou', quantidade: 1 }],
+    itens: [
+      { consultaId: 1, inicio: '2026-12-18T08:00', fim: '2026-12-18T08:30', profissionalId: 1, profissional: 'Dra. Ana', pacienteId: 1,
+        paciente: 'Joana Prado', telefone: '(84) 99701-2233', estado: 'confirmada', situacao: 'confirmou', detalhe: 'pelo WhatsApp, 17/12 às 09:00', precisaAgir: false },
+      { consultaId: 2, inicio: '2026-12-18T09:00', fim: '2026-12-18T09:30', profissionalId: 1, profissional: 'Dra. Ana', pacienteId: 2,
+        paciente: 'Rita Nunes', telefone: '(84) 99703-6677', estado: 'agendada', situacao: 'nao_respondeu',
+        detalhe: 'Lembrete da véspera enviado 17/12 às 09:00, sem resposta.', precisaAgir: true }
+    ]
+  };
+  const metricas: MetricasPainel = {
+    de: '2026-11-18', ate: '2026-12-17', consultas: 40, confirmacoes: 30, confirmacoesPeloPaciente: 25, taxaDeConfirmacao: 75,
+    cancelamentos: 4, cancelamentosPeloPaciente: 3, remarcacoes: 2, atendidas: 20, faltas: 2, taxaDeFalta: 9,
+    vagasAbertas: 4, vagasReaproveitadas: 3, lembretesEnviados: 60, lembretesNaoSairam: 1
+  };
+
+  async function abrir(gestos: string[]) {
+    TestBed.inject(AuthServico).usuario.set({ id: 1, nome: 'Rita', email: 'r@x', papel: 'recepcionista', permissoes: gestos } as never);
+    const f = TestBed.createComponent(Painel);
+    f.detectChanges();
+    return f;
+  }
+
+  it('põe primeiro quem precisa da recepção e mostra as métricas', async () => {
+    const f = await abrir(['ver_agenda']);
+    http.expectOne(r => r.url === `${API}/painel/fila-do-dia`).flush(fila);
+    http.expectOne(r => r.url === `${API}/painel/metricas`).flush(metricas);
+    await f.whenStable();
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    const agir = el.querySelectorAll('li.agir');
+    expect(agir.length).toBe(1);
+    expect(agir[0].textContent).toContain('Rita Nunes');
+    expect(agir[0].textContent).toContain('Não respondeu');
+    expect(el.querySelector('.resumo')?.textContent).toContain('1 Confirmou');
+    expect(el.querySelector('.destaque')?.textContent).toContain('3');
+    expect(el.querySelector('.numeros')?.textContent).toContain('75%');
+  });
+
+  it('muda o dia da fila pelo servidor', async () => {
+    const f = await abrir(['ver_agenda']);
+    http.expectOne(r => r.url === `${API}/painel/fila-do-dia`).flush(fila);
+    http.expectOne(r => r.url === `${API}/painel/metricas`).flush(metricas);
+    f.componentInstance.mudarDia('2026-12-24');
+    const r = http.expectOne(x => x.url === `${API}/painel/fila-do-dia`);
+    expect(r.request.params.get('data')).toBe('2026-12-24');
+    r.flush({ ...fila, itens: [], resumo: [] });
+  });
+
+  it('sem ver a agenda, não pede nada ao servidor', async () => {
+    const f = await abrir(['gerenciar_cadastros']);
+    await f.whenStable();
+    expect((f.nativeElement as HTMLElement).querySelector('.metricas')).toBeNull();
+  });
+});

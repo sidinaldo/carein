@@ -400,3 +400,15 @@ export interface AlteracaoListaEspera { ativo: boolean; prazoMinutos: number; co
 export interface ConfiguracaoListaEspera extends AlteracaoListaEspera {
   conexoes: ConexaoParaLembrete[]; modelos: ModeloParaLembrete[]; avisos: string[];
 }
+
+// ===================== PAINEL DA RECEPÇÃO (Fase 3, bloco 5) =====================
+export interface ItemFilaDoDia {
+  consultaId: number; inicio: string; fim: string; profissionalId: number; profissional: string; pacienteId: number;
+  paciente: string; telefone: string | null; estado: string; situacao: string; detalhe: string | null; precisaAgir: boolean;
+}
+export interface FilaDoDia { data: string; resumo: { situacao: string; quantidade: number }[]; itens: ItemFilaDoDia[]; }
+export interface MetricasPainel {
+  de: string; ate: string; consultas: number; confirmacoes: number; confirmacoesPeloPaciente: number; taxaDeConfirmacao: number | null;
+  cancelamentos: number; cancelamentosPeloPaciente: number; remarcacoes: number; atendidas: number; faltas: number;
+  taxaDeFalta: number | null; vagasAbertas: number; vagasReaproveitadas: number; lembretesEnviados: number; lembretesNaoSairam: number;
+}

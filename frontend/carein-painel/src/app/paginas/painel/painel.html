@@ -1,0 +1,91 @@
+<div class="pagina">
+  <div class="topo">
+    <h1>Olá, {{ auth.usuario()?.nome }}</h1>
+    <p class="sub fraco">{{ auth.usuario()?.clinica?.nome }}</p>
+  </div>
+  @if (!auth.pode('ver_agenda')) {
+    <div class="cartao"><div class="cartao-corpo fraco">Use o menu ao lado para o que você cuida na clínica.</div></div>
+  } @else {
+    @if (erro()) { <p class="erro">{{ erro() }}</p> }
+
+    <section class="cartao">
+      <div class="cartao-topo linha">
+        <strong>Fila do dia</strong>
+        <div class="navega">
+          <button type="button" class="btn btn-neutro btn-pequeno" (click)="andar(-1)" aria-label="Dia anterior">‹</button>
+          <input type="date" aria-label="Dia da fila" [ngModel]="dia()" (ngModelChange)="mudarDia($event)" />
+          <button type="button" class="btn btn-neutro btn-pequeno" (click)="andar(1)" aria-label="Próximo dia">›</button>
+        </div>
+      </div>
+      @if (fila(); as f) {
+        <div class="cartao-corpo">
+          @if (f.itens.length === 0) { <p class="fraco">Nenhuma consulta neste dia.</p> }
+          @else {
+            <div class="resumo">
+              @for (r of f.resumo; track r.situacao) {
+                <span class="chip" [attr.data-situacao]="r.situacao"><strong>{{ r.quantidade }}</strong> {{ rotulo(r.situacao) }}</span>
+              }
+            </div>
+            @if (agir().length) {
+              <h3>Precisam de você <span class="fraco">({{ agir().length }})</span></h3>
+              <ul class="itens">
+                @for (i of agir(); track i.consultaId) {
+                  <li class="agir" [attr.data-situacao]="i.situacao">
+                    <span class="hora">{{ hora(i) }}</span>
+                    <div class="quem"><strong>{{ i.paciente }}</strong> <span class="fraco">com {{ i.profissional }}</span>
+                      <div class="fraco pequeno">{{ i.detalhe }}</div></div>
+                    <span class="fone">{{ i.telefone ?? 'sem telefone' }}</span>
+                    <span class="chip" [attr.data-situacao]="i.situacao">{{ rotulo(i.situacao) }}</span>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="tudo-certo">Ninguém precisa de você neste dia.</p>
+            }
+            @if (resto().length) {
+              <h3>Demais consultas</h3>
+              <ul class="itens">
+                @for (i of resto(); track i.consultaId) {
+                  <li [attr.data-situacao]="i.situacao">
+                    <span class="hora">{{ hora(i) }}</span>
+                    <div class="quem"><strong>{{ i.paciente }}</strong> <span class="fraco">com {{ i.profissional }}</span>
+                      @if (i.detalhe) { <div class="fraco pequeno">{{ i.detalhe }}</div> }</div>
+                    <span class="fone">{{ i.telefone ?? '' }}</span>
+                    <span class="chip" [attr.data-situacao]="i.situacao">{{ rotulo(i.situacao) }}</span>
+                  </li>
+                }
+              </ul>
+            }
+          }
+          <a routerLink="/agenda" class="pequeno">Abrir a agenda</a>
+        </div>
+      }
+    </section>
+
+    <section class="cartao metricas">
+      <div class="cartao-topo linha">
+        <strong>Métricas do piloto</strong>
+        <div class="navega">
+          <input type="date" aria-label="De" [ngModel]="de()" #d (change)="periodo(d.value, a.value)" />
+          <span class="fraco">até</span>
+          <input type="date" aria-label="Até" [ngModel]="ate()" #a (change)="periodo(d.value, a.value)" />
+        </div>
+      </div>
+      @if (metricas(); as m) {
+        <div class="cartao-corpo numeros">
+          <div class="numero"><span class="valor">{{ m.consultas }}</span><span class="nome">consultas</span></div>
+          <div class="numero"><span class="valor">{{ m.confirmacoes }}</span><span class="nome">confirmações</span>
+            <span class="fraco pequeno">{{ taxa(m.taxaDeConfirmacao) }} · {{ m.confirmacoesPeloPaciente }} pelo próprio paciente</span></div>
+          <div class="numero"><span class="valor">{{ m.cancelamentos }}</span><span class="nome">cancelamentos</span>
+            <span class="fraco pequeno">{{ m.cancelamentosPeloPaciente }} pelo paciente · {{ m.remarcacoes }} remarcações</span></div>
+          <div class="numero destaque"><span class="valor">{{ m.vagasReaproveitadas }}</span><span class="nome">vagas reaproveitadas</span>
+            <span class="fraco pequeno">de {{ m.vagasAbertas }} vagas que abriram</span></div>
+          <div class="numero"><span class="valor">{{ m.faltas }}</span><span class="nome">faltas</span>
+            <span class="fraco pequeno">{{ taxa(m.taxaDeFalta) }} das consultas que já aconteceram</span></div>
+          <div class="numero"><span class="valor">{{ m.lembretesEnviados }}</span><span class="nome">lembretes enviados</span>
+            <span class="fraco pequeno">{{ m.lembretesNaoSairam }} não saíram</span></div>
+        </div>
+      }
+    </section>
+  }
+</div>
