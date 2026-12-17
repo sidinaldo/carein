@@ -84,9 +84,8 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         }
 
         var paciente = await PacienteAsync(pacienteId, n.Paciente, ct);
-        var nova = await ReservarAsync(n.ProfissionalId, n.TipoConsultaId, n.Inicio, n.ForcarEncaixe, null, ct, c =>
+        var nova = await ReservarAsync(n.ProfissionalId, paciente.Id, n.TipoConsultaId, n.Inicio, n.ForcarEncaixe, null, ct, c =>
         {
-            c.PacienteId = paciente.Id;
             c.Observacao = observacao;
             c.RetornoDeId = n.RetornoDeId;
         });
@@ -116,11 +115,10 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         db.ConsultasEventos.Add(Evento(antiga.Id, de, EstadoConsulta.Remarcada, motivo));
         await SalvarConcorrenteAsync(ct);
 
-        var nova = await ReservarAsync(r.ProfissionalId ?? antiga.ProfissionalId,
+        var nova = await ReservarAsync(r.ProfissionalId ?? antiga.ProfissionalId, antiga.PacienteId,
             r.ProfissionalId is null || r.ProfissionalId == antiga.ProfissionalId ? r.TipoConsultaId ?? antiga.TipoConsultaId : r.TipoConsultaId,
             r.Inicio, r.ForcarEncaixe, antiga.Id, ct, c =>
             {
-                c.PacienteId = antiga.PacienteId;
                 c.Observacao = antiga.Observacao;
                 c.OrigemId = antiga.Id;
                 c.RetornoDeId = antiga.RetornoDeId;
@@ -186,11 +184,17 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
     // ==================================================================== o coração: reservar
     /// <summary>Confere, e INSERE. Conflito sem encaixe = 409 com os motivos; passado = 400 sempre; e
     /// o banco tem a última palavra (23P01 = alguém ocupou entre a conferência e o INSERT).</summary>
-    private async Task<Consulta> ReservarAsync(long profissionalId, long? tipoConsultaId, string inicioTexto, bool forcar,
+    private async Task<Consulta> ReservarAsync(long profissionalId, long pacienteId, long? tipoConsultaId, string inicioTexto, bool forcar,
         long? excetoId, CancellationToken ct, Action<Consulta> preencher)
     {
         var (duracao, _, fuso) = await ServicoHorarios.ParametrosAsync(db, profissionalId, tipoConsultaId, ct);
         var comeco = DataHora(inicioTexto);
+
+        // Trava da agenda DESTE profissional até o fim da transação (advisory lock do Postgres). A
+        // constraint cobre a consulta comum; o encaixe fica fora dela, então é esta trava que faz duas
+        // marcações simultâneas no mesmo profissional se enfileirarem e a segunda ver a primeira.
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({"carein:agenda:" + profissionalId}, 0))", ct);
         var pedido = new IntervaloLocal(comeco, comeco.AddMinutes(duracao));
         var dia = DateOnly.FromDateTime(comeco);
         var d = (await leitor.DiasAsync(profissionalId, dia, dia, fuso, ct))[0];
@@ -208,13 +212,22 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
             if (!forcar)
                 throw new ConflitoDeAgendaException("O horário tem conflito. " + string.Join(" ", dtos.Select(x => x.Descricao).Distinct()), dtos);
             contexto.Exigir(Permissao.ForcarEncaixe, "Só quem pode forçar encaixe marca por cima de um conflito.");
+            // O mesmo paciente, no mesmo profissional, num horário que cruza: é o clique repetido, não
+            // um encaixe. Visto sob a trava, então dois "forçar" simultâneos dão UM encaixe.
+            var iniUtc = HorarioDaClinica.ParaUtc(pedido.Inicio, fuso);
+            var fimUtc = HorarioDaClinica.ParaUtc(pedido.Fim, fuso);
+            var ocupam = TextosConsulta.Ocupam;
+            if (await db.Consultas.AnyAsync(c => c.ProfissionalId == profissionalId && c.PacienteId == pacienteId
+                    && c.Inicio < fimUtc && c.Fim > iniUtc && ocupam.Contains(c.Estado) && c.Id != (excetoId ?? 0), ct))
+                throw new ConflitoDeAgendaException("Este paciente já tem consulta com este profissional nesse horário.",
+                    [new ConflitoDto("ocupado", "O mesmo paciente já está marcado nesse horário.", null)]);
             encaixe = true;
         }
 
         var agora = Agora();
         var nova = new Consulta
         {
-            ProfissionalId = profissionalId, TipoConsultaId = tipoConsultaId,
+            ProfissionalId = profissionalId, PacienteId = pacienteId, TipoConsultaId = tipoConsultaId,
             Inicio = HorarioDaClinica.ParaUtc(pedido.Inicio, fuso), Fim = HorarioDaClinica.ParaUtc(pedido.Fim, fuso),
             Estado = EstadoConsulta.Agendada, Encaixe = encaixe, CriadoEm = agora, AtualizadoEm = agora, CriadoPor = contexto.UsuarioId
         };

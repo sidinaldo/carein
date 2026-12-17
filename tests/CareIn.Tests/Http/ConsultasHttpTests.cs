@@ -89,6 +89,36 @@ public sealed class ConsultasHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTest
     }
 
     [Fact]
+    public async Task DEZ_CLIQUES_EM_FORCAR_ENCAIXE_DAO_UM_ENCAIXE_SO()
+    {
+        var (c, dono, prof, paciente) = await PreparaAsync("EncaixeDuplo");
+        var recepcao = await api.ComoAsync(c.Recepcionista.Email);
+        // Horário já ocupado por outro paciente: só entra por encaixe.
+        var outro = await Ler<Consulta>(await dono.PostAsJsonAsync("/api/consultas", new
+        {
+            profissionalId = prof, paciente = new { nome = "Bruno Outro" }, inicio = $"{Segunda}T09:00"
+        }), HttpStatusCode.Created);
+        Assert.NotEqual(paciente, outro.PacienteId);
+
+        using var largada = new ManualResetEventSlim();
+        var pedidos = Enumerable.Range(0, 10).Select(i => Task.Run(async () =>
+        {
+            largada.Wait();
+            return await (i % 2 == 0 ? dono : recepcao).PostAsJsonAsync("/api/consultas",
+                new { profissionalId = prof, pacienteId = paciente, inicio = $"{Segunda}T09:00", forcarEncaixe = true });
+        })).ToList();
+        largada.Set();
+        var respostas = await Task.WhenAll(pedidos);
+
+        Assert.Single(respostas, r => r.StatusCode == HttpStatusCode.Created);
+        Assert.Equal(9, respostas.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+        Assert.Equal(1, await ContarAsync(
+            $"SELECT count(*)::int AS \"Value\" FROM consultas WHERE profissional_id = {prof} AND encaixe AND paciente_id = {paciente}"));
+        Assert.Equal(1, await ContarAsync(
+            $"SELECT count(*)::int AS \"Value\" FROM eventos_acesso WHERE acao = 'encaixe_forcado' AND clinica_id = {c.Id}"));
+    }
+
+    [Fact]
     public async Task HORARIOS_QUE_SE_CRUZAM_TAMBEM_NAO_PASSAM_E_O_BANCO_RECUSA_SOZINHO()
     {
         var (c, dono, prof, paciente) = await PreparaAsync("Cruza");
@@ -189,7 +219,7 @@ public sealed class ConsultasHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTest
     {
         var (c, dono, prof, paciente) = await PreparaAsync("Encaixe");
         await Ler<Consulta>(await dono.PostAsJsonAsync("/api/consultas",
-            new { profissionalId = prof, pacienteId = paciente, inicio = $"{Segunda}T09:00" }), HttpStatusCode.Created);
+            new { profissionalId = prof, paciente = new { nome = "Carla Antes" }, inicio = $"{Segunda}T09:00" }), HttpStatusCode.Created);
 
         // Sem pedir encaixe: 409 com os motivos.
         var sem = await dono.PostAsJsonAsync("/api/consultas", new { profissionalId = prof, pacienteId = paciente, inicio = $"{Segunda}T09:00" });
