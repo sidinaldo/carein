@@ -48,6 +48,7 @@ export interface DadosClinica {
   id: number; nome: string; slug: string; fusoHorario: string;
   telefone: string | null; emailContato: string | null; endereco: string | null;
   antecedenciaMinimaMinutos: number;
+  portalAtivo: boolean; portalExigeAprovacao: boolean; portalDiasAFrente: number;
 }
 export interface PassoOnboarding { codigo: string; titulo: string; feito: boolean; }
 export interface Onboarding { passos: PassoOnboarding[]; concluido: boolean; }
@@ -325,13 +326,14 @@ export interface DadosPaciente {
 export interface PacienteDaConversa { id: number; nome: string; }
 
 // ===================== Consultas (Fase 2, blocos 5 e 7) — horas locais da clínica =====================
-export type EstadoConsulta = 'agendada' | 'confirmada' | 'cancelada' | 'remarcada' | 'faltou' | 'atendida';
+export type EstadoConsulta = 'agendada' | 'confirmada' | 'cancelada' | 'remarcada' | 'faltou' | 'atendida' | 'solicitada';
 export interface Consulta {
   id: number; profissionalId: number; profissionalNome: string; profissionalCor: string;
   pacienteId: number; pacienteNome: string; pacienteTelefone: string | null;
   tipoConsultaId: number | null; tipoConsultaNome: string | null;
   inicio: string; fim: string; estado: EstadoConsulta | string; encaixe: boolean; observacao: string | null;
   origemId: number | null; remarcadaParaId: number | null; retornoDeId: number | null; retornoAte: string | null;
+  canal?: 'recepcao' | 'portal' | string;
 }
 export interface EventoConsulta { de: string | null; para: string; motivo: string | null; usuarioNome: string | null; quando: string; }
 export interface ConsultaDetalhe { consulta: Consulta; historico: EventoConsulta[]; }
@@ -342,3 +344,19 @@ export interface NovaConsulta {
 export interface Remarcacao { inicio: string; profissionalId: number | null; tipoConsultaId: number | null; motivo: string | null; forcarEncaixe: boolean; }
 /** O 409 de conflito de agenda: a frase e os motivos, para a tela oferecer "forçar encaixe" a quem pode. */
 export interface ConflitoDeAgenda { motivo: string; descricao: string; com: Horario | null; }
+
+// ===================== PORTAL PÚBLICO (Fase 3) =====================
+export interface EspecialidadePortal { id: number; nome: string; }
+export interface ProfissionalPortal { id: number; nome: string; especialidadeIds: number[]; }
+export interface PortalDaClinica {
+  nome: string; telefone: string | null; endereco: string | null; hoje: string; ate: string; exigeAprovacao: boolean;
+  especialidades: EspecialidadePortal[]; profissionais: ProfissionalPortal[];
+}
+export interface HorarioPortal { profissionalId: number; inicio: string; }
+export interface DiaPortal { data: string; horarios: HorarioPortal[]; }
+export interface HorariosPortal { dias: DiaPortal[]; }
+export interface PedidoPortal { profissionalId: number; inicio: string; nome: string; whatsapp: string; }
+export interface MarcacaoPortal {
+  clinica: string; profissional: string; data: string; hora: string; aguardaAprovacao: boolean;
+  telefoneClinica: string | null; endereco: string | null;
+}

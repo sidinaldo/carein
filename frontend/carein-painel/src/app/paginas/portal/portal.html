@@ -1,0 +1,104 @@
+<main class="portal">
+  @if (naoEncontrada()) {
+    <section class="cartao centro">
+      <h1>Agenda online indisponível</h1>
+      <p class="fraco">Este endereço de agendamento não existe ou está desligado. Fale com a clínica.</p>
+    </section>
+  } @else if (clinica(); as c) {
+    <header class="cabeca">
+      <h1>{{ c.nome }}</h1>
+      @if (c.endereco || c.telefone) {
+        <p class="fraco">{{ c.endereco }}@if (c.endereco && c.telefone) { · }{{ c.telefone }}</p>
+      }
+    </header>
+
+    <section class="cartao">
+      @if (podeVoltar()) { <button type="button" class="voltar" (click)="voltar()">‹ Voltar</button> }
+
+      @switch (passo()) {
+        @case ('especialidade') {
+          <h2>Qual especialidade?</h2>
+          <div class="opcoes">
+            @for (e of c.especialidades; track e.id) {
+              <button type="button" class="opcao" (click)="escolherEspecialidade(e.id)">{{ e.nome }}</button>
+            }
+            <button type="button" class="opcao secundaria" (click)="escolherEspecialidade(null)">Ver todos os profissionais</button>
+          </div>
+        }
+        @case ('profissional') {
+          <h2>Com quem?</h2>
+          <div class="opcoes">
+            <button type="button" class="opcao destaque" (click)="escolherProfissional(null)">
+              <strong>Primeiro horário disponível</strong><span class="fraco">Qualquer profissional</span>
+            </button>
+            @for (p of profissionaisDaEspecialidade(); track p.id) {
+              <button type="button" class="opcao" (click)="escolherProfissional(p.id)">
+                <strong>{{ p.nome }}</strong>@if (especialidadesDe(p)) { <span class="fraco">{{ especialidadesDe(p) }}</span> }
+              </button>
+            }
+          </div>
+        }
+        @case ('horario') {
+          <h2>Escolha o horário</h2>
+          <p class="fraco">{{ profissionalId() ? nomeDoProfissional(profissionalId()!) : 'Primeiro disponível' }}</p>
+          <div class="semana">
+            <button type="button" class="btn btn-neutro" (click)="mudarSemana(-1)" [disabled]="!podeVoltarSemana() || carregando()" aria-label="Semana anterior">‹</button>
+            <span>a partir de {{ semana().split('-').reverse().join('/') }}</span>
+            <button type="button" class="btn btn-neutro" (click)="mudarSemana(1)" [disabled]="!podeAvancarSemana() || carregando()" aria-label="Próxima semana">›</button>
+          </div>
+          @if (erro()) { <p class="erro" role="alert">{{ erro() }}</p> }
+          @if (carregando()) { <p class="fraco">Buscando horários…</p> }
+          @else if (dias().length === 0) { <p class="fraco">Nenhum horário livre nesta semana. Tente a próxima.</p> }
+          @for (d of dias(); track d.data) {
+            <div class="dia">
+              <h3>{{ diaPorExtenso(d.data) }}</h3>
+              <div class="horas">
+                @for (h of d.horarios; track h.inicio + '-' + h.profissionalId) {
+                  <button type="button" class="hora" (click)="escolherHorario(d.data, h)">{{ h.inicio }}</button>
+                }
+              </div>
+            </div>
+          }
+        }
+        @case ('dados') {
+          @if (escolhido(); as e) {
+            <h2>Seus dados</h2>
+            <p class="resumo"><strong>{{ diaPorExtenso(e.data) }}, {{ e.horario.inicio }}</strong><br />{{ nomeDoProfissional(e.horario.profissionalId) }}</p>
+            <form (ngSubmit)="marcar()" class="formulario">
+              <label for="pnome">Nome completo do paciente</label>
+              <input id="pnome" name="nome" autocomplete="name" [ngModel]="nome()" (ngModelChange)="nome.set($event)" maxlength="120" required />
+              <label for="pzap">WhatsApp com DDD</label>
+              <input id="pzap" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="(84) 98888-7777" [ngModel]="whatsapp()" (ngModelChange)="whatsapp.set($event)" maxlength="20" required />
+              <p class="fraco pequeno">A confirmação e os lembretes chegam neste WhatsApp.</p>
+              @if (erro()) { <p class="erro" role="alert">{{ erro() }}</p> }
+              <button type="submit" class="btn largo" [disabled]="enviando() || !nome().trim() || !whatsapp().trim()">
+                {{ enviando() ? 'Marcando…' : (c.exigeAprovacao ? 'Pedir este horário' : 'Confirmar marcação') }}</button>
+            </form>
+          }
+        }
+        @case ('pronto') {
+          @if (feito(); as f) {
+            <div class="centro">
+              <div class="selo-feito" aria-hidden="true">✓</div>
+              <h2>{{ f.aguardaAprovacao ? 'Pedido enviado' : 'Consulta marcada' }}</h2>
+              <p class="resumo"><strong>{{ diaPorExtenso(f.data) }}, {{ f.hora }}</strong><br />{{ f.profissional }} · {{ f.clinica }}</p>
+              @if (f.aguardaAprovacao) {
+                <p>O horário fica guardado para você. A clínica confirma o pedido pelo WhatsApp informado.</p>
+              } @else {
+                <p>Guarde este horário. A clínica fala com você pelo WhatsApp informado.</p>
+              }
+              @if (f.endereco) { <p class="fraco">{{ f.endereco }}</p> }
+              @if (f.telefoneClinica) { <p class="fraco">Precisa mudar? Fale com a clínica: {{ f.telefoneClinica }}</p> }
+              <button type="button" class="btn btn-neutro" (click)="novaMarcacao()">Marcar outra consulta</button>
+            </div>
+          }
+        }
+      }
+    </section>
+    <footer class="fraco pequeno">Agenda online pelo CareIn</footer>
+  } @else if (erro()) {
+    <section class="cartao centro"><p class="erro">{{ erro() }}</p></section>
+  } @else {
+    <p class="fraco centro">Carregando…</p>
+  }
+</main>

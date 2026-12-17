@@ -5,6 +5,8 @@ export const routes: Routes = [
   { path: 'entrar', loadComponent: () => import('./paginas/login/login').then(m => m.Login) },
   // O link do convite: público, o token vem no FRAGMENTO (#...), que o navegador nunca manda a servidor.
   { path: 'convite', loadComponent: () => import('./paginas/convite/convite').then(m => m.AceitarConvite) },
+  // O portal do paciente: público, sem menu, a clínica vem do endereço.
+  { path: 'agendar/:slug', loadComponent: () => import('./paginas/portal/portal').then(m => m.Portal) },
   {
     path: '',
     canActivate: [guardaAutenticado],

@@ -34,6 +34,8 @@ input, select { font: inherit; padding: 7px 10px; border: 1px solid var(--cor-bo
 .consulta[data-estado=confirmada] { background: #e7f8ee; }
 .consulta[data-estado=atendida] { background: #f1f5f9; opacity: .8; }
 .consulta[data-estado=faltou] { background: #fff4e5; }
+.consulta[data-estado=solicitada] { background: #fffbeb; border-style: dashed; }
+.pedido { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 10px; }
 .consulta.encaixe { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(245,158,11,.14) 6px 12px); }
 .alvo { position: absolute; left: 2px; right: 2px; height: 18px; z-index: 4; border: 2px solid var(--cor-primaria); border-radius: 6px; font-size: 11px; padding-left: 6px; background: rgba(37,99,235,.08); pointer-events: none; }
 .pequeno { font-size: 12.5px; }

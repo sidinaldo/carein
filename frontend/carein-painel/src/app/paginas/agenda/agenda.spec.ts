@@ -47,7 +47,7 @@ describe('Agenda', () => {
       });
     }
   }
-  afterEach(() => http.verify());
+  afterEach(() => { http?.verify(); http = undefined as never; });
 
   it('dia mostra os profissionais lado a lado, os livres e só as consultas que ocupam', () => {
     const f = abrir(['ver_agenda', 'agendar']);

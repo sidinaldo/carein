@@ -33,6 +33,8 @@ export class ClinicaPagina implements OnInit {
     this.carregarPassos();
   }
 
+  linkPortal(slug: string) { return `${location.origin}/agendar/${slug}`; }
+
   carregarPassos() { this.servico.primeirosPassos().subscribe({ next: p => this.passos.set(p), error: () => { } }); }
 
   campo<K extends keyof DadosClinica>(k: K, v: DadosClinica[K]) {
@@ -45,7 +47,8 @@ export class ClinicaPagina implements OnInit {
     if (!d) return;
     this.salvando.set(true);
     this.servico.alterar({ nome: d.nome, fusoHorario: d.fusoHorario, telefone: d.telefone, emailContato: d.emailContato, endereco: d.endereco,
-      antecedenciaMinimaMinutos: Number(d.antecedenciaMinimaMinutos) || 0 })
+      antecedenciaMinimaMinutos: Number(d.antecedenciaMinimaMinutos) || 0,
+      portalAtivo: !!d.portalAtivo, portalExigeAprovacao: !!d.portalExigeAprovacao, portalDiasAFrente: Number(d.portalDiasAFrente) || 30 })
       .subscribe({
         next: novo => {
           this.dados.set(novo); this.salvando.set(false); this.toast.sucesso('Dados da clínica salvos.');

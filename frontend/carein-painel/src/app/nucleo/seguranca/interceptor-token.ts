@@ -12,7 +12,9 @@ export const interceptorToken: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthServico);
   const router = inject(Router);
 
-  const ehPublico = req.url.includes('/auth/login');
+  // O portal público nunca leva token: a clínica dele vem do endereço, não de quem está logado.
+  const ehPortal = req.url.includes('/api/portal/');
+  const ehPublico = ehPortal || req.url.includes('/auth/login');
   const token = ehPublico ? null : auth.token;
   const requisicao = token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
 

@@ -52,10 +52,17 @@
           <input id="kante" name="antecedencia" type="number" min="0" max="10080" step="5" [ngModel]="d.antecedenciaMinimaMinutos" (ngModelChange)="campo('antecedenciaMinimaMinutos', $event)" />
           <div class="dica">Horário que começa antes de agora + antecedência não é oferecido. 0 = marca até em cima da hora.</div>
         </div>
-        <div class="campo">
-          <label>Endereço do portal</label>
-          <p class="fraco">/agendar/{{ d.slug }} <small>(muda só pelo suporte do CareIn)</small></p>
-        </div>
+        <fieldset class="campo portal">
+          <legend>Agenda online (portal do paciente)</legend>
+          <label class="em-linha"><input type="checkbox" name="portalAtivo" [ngModel]="d.portalAtivo" (ngModelChange)="campo('portalAtivo', $event)" />
+            Paciente pode marcar sozinho pelo link</label>
+          <label class="em-linha"><input type="checkbox" name="portalExigeAprovacao" [ngModel]="d.portalExigeAprovacao" (ngModelChange)="campo('portalExigeAprovacao', $event)" [disabled]="!d.portalAtivo" />
+            A recepção aprova cada marcação online antes de valer</label>
+          <label for="kdias">Mostrar horários até quantos dias à frente</label>
+          <input id="kdias" name="portalDias" type="number" min="1" max="120" [ngModel]="d.portalDiasAFrente" (ngModelChange)="campo('portalDiasAFrente', $event)" [disabled]="!d.portalAtivo" />
+          <div class="dica">O link é <a [href]="linkPortal(d.slug)" target="_blank" rel="noopener">{{ linkPortal(d.slug) }}</a> (o endereço muda só pelo suporte do CareIn).
+            Com a aprovação ligada, o pedido segura o horário até alguém aprovar ou recusar na agenda.</div>
+        </fieldset>
         <button type="submit" class="btn" [disabled]="salvando()">Salvar</button>
       </form>
     </div>

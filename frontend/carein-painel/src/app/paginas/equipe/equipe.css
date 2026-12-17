@@ -16,3 +16,9 @@ select.papel { width: auto; }
 .gestos li:first-child { border-top: 0; }
 .nome-gesto { display: flex; flex-direction: column; }
 .gestos select { width: 190px; }
+
+/* Agenda online, na tela da clínica */
+fieldset.portal { border: 1px solid var(--cor-borda); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+fieldset.portal legend { font-weight: 600; padding: 0 4px; }
+fieldset.portal .em-linha { display: flex; gap: 8px; align-items: center; font-weight: normal; }
+fieldset.portal input[type=number] { max-width: 120px; }

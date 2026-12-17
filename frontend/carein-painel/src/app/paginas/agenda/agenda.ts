@@ -41,7 +41,7 @@ const PX_POR_MIN = 1.2;
 const PASSO = 15;
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const ESTADOS: Record<string, string> = {
-  agendada: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', remarcada: 'Remarcada', faltou: 'Faltou', atendida: 'Atendida'
+  agendada: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', remarcada: 'Remarcada', faltou: 'Faltou', atendida: 'Atendida', solicitada: 'Pedido do portal'
 };
 
 /** ===================== A AGENDA DA RECEPÇÃO (Fase 2, bloco 7) =====================
@@ -291,7 +291,11 @@ export class Agenda implements OnInit, OnDestroy {
     const p = this.painel();
     if (p?.tipo !== 'consulta') return;
     this.consultas_.mudarEstado(p.d.consulta.id, estado, motivo).subscribe({
-      next: c => { this.toast.sucesso(`Consulta ${this.estado(c.estado).toLowerCase()}.`); this.abrirConsulta(c); this.carregar(true); },
+      next: c => {
+        const era = p.d.consulta.estado === 'solicitada';
+        this.toast.sucesso(era ? (c.estado === 'agendada' ? 'Pedido aprovado.' : 'Pedido recusado.') : `Consulta ${this.estado(c.estado).toLowerCase()}.`);
+        this.abrirConsulta(c); this.carregar(true);
+      },
       error: e => this.erroPainel.set(erroAo(e, 'mudar a consulta'))
     });
   }
