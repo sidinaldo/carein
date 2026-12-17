@@ -1,0 +1,58 @@
+<div class="cartao bloco lembretes">
+  <div class="cartao-topo"><strong>Lembretes por WhatsApp</strong></div>
+  @if (erro()) { <p class="erro cartao-corpo">{{ erro() }}</p> }
+  @if (cfg(); as c) {
+    <form class="cartao-corpo formulario" (ngSubmit)="salvar()">
+      <label class="em-linha"><input type="checkbox" name="ativo" [ngModel]="c.ativo" (ngModelChange)="campo('ativo', $event)" />
+        Mandar lembrete das consultas</label>
+      <div class="dica">Vale também para as consultas já marcadas. O paciente que pediu para não receber mensagens não recebe.</div>
+
+      @if (c.avisos.length) {
+        <ul class="avisos">
+          @for (a of c.avisos; track a) { <li>{{ a }}</li> }
+        </ul>
+      }
+
+      <fieldset class="campo portal" [disabled]="!c.ativo">
+        <legend>Quando</legend>
+        <label class="em-linha"><input type="checkbox" name="vespera" [ngModel]="c.vesperaAtivo" (ngModelChange)="campo('vesperaAtivo', $event)" />
+          Na véspera, na mesma hora da consulta</label>
+        <label class="em-linha"><input type="checkbox" name="duasHoras" [ngModel]="c.duasHorasAtivo" (ngModelChange)="campo('duasHorasAtivo', $event)" />
+          2 horas antes</label>
+        <div class="em-linha horario">
+          <label for="ljini">Só entre</label>
+          <input id="ljini" name="janelaInicio" type="time" [ngModel]="c.janelaInicio" (ngModelChange)="campo('janelaInicio', $event)" />
+          <label for="ljfim">e</label>
+          <input id="ljfim" name="janelaFim" type="time" [ngModel]="c.janelaFim" (ngModelChange)="campo('janelaFim', $event)" />
+        </div>
+        <div class="dica">Fora desse horário o lembrete é adiantado ou atrasado para dentro dele.</div>
+      </fieldset>
+
+      <fieldset class="campo portal" [disabled]="!c.ativo">
+        <legend>Por qual número</legend>
+        <select id="lnum" name="conexao" [ngModel]="c.conexaoId ?? ''" (ngModelChange)="numero($event)">
+          <option value="">O único número conectado</option>
+          @for (x of c.conexoes; track x.id) {
+            <option [value]="x.id">{{ x.nome }} ({{ x.canal === 'cloud_api' ? 'oficial' : 'QR' }}{{ x.conectada ? '' : ', desconectado' }})</option>
+          }
+        </select>
+        @if (oficial()) {
+          <div class="dica">No número oficial, fora das 24 horas depois da última mensagem do paciente, só sai template de utilidade aprovado pela Meta.</div>
+          <label for="lmv">Template da véspera</label>
+          <select id="lmv" name="modeloVespera" [ngModel]="c.modeloVesperaId ?? ''" (ngModelChange)="modelo('modeloVesperaId', $event)">
+            <option value="">Nenhum</option>
+            @for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.nome }} ({{ status(m.status) }})</option> }
+          </select>
+          <label for="lmh">Template de 2 horas antes</label>
+          <select id="lmh" name="modeloDuasHoras" [ngModel]="c.modeloDuasHorasId ?? ''" (ngModelChange)="modelo('modeloDuasHorasId', $event)">
+            <option value="">Nenhum</option>
+            @for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.nome }} ({{ status(m.status) }})</option> }
+          </select>
+        } @else {
+          <div class="dica">Pelo número do QR o lembrete sai como mensagem comum, só com nome, profissional, data e hora.</div>
+        }
+      </fieldset>
+      <button type="submit" class="btn" [disabled]="salvando()">Salvar lembretes</button>
+    </form>
+  }
+</div>

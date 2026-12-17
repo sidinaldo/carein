@@ -336,7 +336,21 @@ export interface Consulta {
   canal?: 'recepcao' | 'portal' | string;
 }
 export interface EventoConsulta { de: string | null; para: string; motivo: string | null; usuarioNome: string | null; quando: string; }
-export interface ConsultaDetalhe { consulta: Consulta; historico: EventoConsulta[]; }
+export interface ConsultaDetalhe { consulta: Consulta; historico: EventoConsulta[]; lembretes?: LembreteConsulta[] | null; }
+
+// ===================== Lembretes D-1 e H-2 (Fase 3, bloco 2) =====================
+export type TipoLembrete = 'd1' | 'h2';
+export type EstadoLembrete = 'pendente' | 'enviando' | 'enviado' | 'descartado' | 'falhou' | 'incerto';
+export interface LembreteConsulta { tipo: TipoLembrete; agendadoPara: string; estado: EstadoLembrete; motivo: string | null; tentativas: number; }
+export interface ConexaoParaLembrete { id: number; nome: string; canal: string; conectada: boolean; }
+export interface ModeloParaLembrete { id: number; conexaoId: number; nome: string; status: string; corpo: string; }
+export interface AlteracaoLembretes {
+  ativo: boolean; vesperaAtivo: boolean; duasHorasAtivo: boolean; conexaoId: number | null;
+  modeloVesperaId: number | null; modeloDuasHorasId: number | null; janelaInicio: string; janelaFim: string;
+}
+export interface ConfiguracaoLembretes extends AlteracaoLembretes {
+  conexoes: ConexaoParaLembrete[]; modelos: ModeloParaLembrete[]; avisos: string[];
+}
 export interface NovaConsulta {
   profissionalId: number; pacienteId: number | null; paciente: { nome: string; telefone: string | null } | null;
   tipoConsultaId: number | null; inicio: string; observacao: string | null; forcarEncaixe: boolean; retornoDeId: number | null;

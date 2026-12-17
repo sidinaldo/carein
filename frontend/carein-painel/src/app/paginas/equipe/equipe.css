@@ -22,3 +22,13 @@ fieldset.portal { border: 1px solid var(--cor-borda); border-radius: 8px; paddin
 fieldset.portal legend { font-weight: 600; padding: 0 4px; }
 fieldset.portal .em-linha { display: flex; gap: 8px; align-items: center; font-weight: normal; }
 fieldset.portal input[type=number] { max-width: 120px; }
+
+/* Lembretes, na tela da clínica */
+.lembretes .formulario { display: flex; flex-direction: column; gap: 10px; }
+.lembretes .em-linha { display: flex; gap: 8px; align-items: center; font-weight: normal; }
+.lembretes .horario input { width: 110px; }
+.lembretes .horario label { margin: 0; font-weight: normal; }
+.avisos { margin: 0; padding: 10px 14px 10px 28px; border: 1px solid #fcd34d; background: #fffbeb; border-radius: 8px; }
+.avisos li + li { margin-top: 4px; }
+.formulario input[type=checkbox] { width: auto; }
+.lembretes .formulario > .btn { align-self: flex-start; }

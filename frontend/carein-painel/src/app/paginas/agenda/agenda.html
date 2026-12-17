@@ -162,6 +162,17 @@
             </div>
           }
           <ng-container *ngTemplateOutlet="recusa" />
+          @if (p.d.lembretes?.length) {
+            <h3>Lembretes</h3>
+            <ul class="historico lembretes">
+              @for (l of p.d.lembretes; track l.tipo) {
+                <li><strong>{{ l.tipo === 'd1' ? 'Véspera' : '2 horas antes' }}</strong>
+                  <span class="fraco"> · {{ brHora(l.agendadoPara) }}</span>
+                  <span class="estado lembrete-{{ l.estado }}">{{ estadoLembrete(l.estado) }}</span>
+                  @if (l.motivo) { <div class="pequeno">{{ l.motivo }}</div> }</li>
+              }
+            </ul>
+          }
           <h3>Histórico</h3>
           <ul class="historico">
             @for (e of p.d.historico; track $index) {

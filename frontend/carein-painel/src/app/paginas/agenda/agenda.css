@@ -68,3 +68,6 @@ input, select { font: inherit; padding: 7px 10px; border: 1px solid var(--cor-bo
 .etiqueta { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid #fcd34d; background: #fffbeb; margin-left: 6px; }
 .historico { list-style: none; padding: 0; margin: 0; }
 .historico li { padding: 6px 0; border-top: 1px solid var(--cor-borda); }
+.lembretes .estado { margin-left: 6px; }
+.lembrete-enviado { border-color: #86efac; background: #f0fdf4; }
+.lembrete-descartado, .lembrete-falhou, .lembrete-incerto { border-color: #fcd34d; background: #fffbeb; }

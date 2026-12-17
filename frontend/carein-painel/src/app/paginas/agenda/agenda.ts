@@ -40,6 +40,9 @@ type Painel =
 const PX_POR_MIN = 1.2;
 const PASSO = 15;
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const ESTADOS_LEMBRETE: Record<string, string> = {
+  pendente: 'Aguardando', enviando: 'Enviando', enviado: 'Enviado', descartado: 'Não sai', falhou: 'Falhou', incerto: 'Incerto'
+};
 const ESTADOS: Record<string, string> = {
   agendada: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', remarcada: 'Remarcada', faltou: 'Faltou', atendida: 'Atendida', solicitada: 'Pedido do portal'
 };
@@ -219,6 +222,7 @@ export class Agenda implements OnInit, OnDestroy {
   px(minutos: number) { return (minutos - this.faixa().ini) * PX_POR_MIN; }
   livresDe(col: Coluna) { return this.livres()[col.chave] ?? []; }
   estado(e: string) { return ESTADOS[e] ?? e; }
+  estadoLembrete(e: string) { return ESTADOS_LEMBRETE[e] ?? e; }
   hora(texto: string) { return texto.slice(11, 16); }
   br(d: string) { return br(d); }
   brHora(t: string) { return `${br(t.slice(0, 10))} ${t.slice(11, 16)}`; }
