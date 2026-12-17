@@ -68,4 +68,5 @@ public static class AcoesTrilha
     public const string ConsultaEstadoAlterado = "consulta_estado_alterado";
     public const string RetornoIndicado = "retorno_indicado";
     public const string PacienteCriado = "paciente_criado";
+    public const string PacienteAlterado = "paciente_alterado";
 }

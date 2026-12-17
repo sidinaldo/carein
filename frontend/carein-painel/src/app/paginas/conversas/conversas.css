@@ -55,3 +55,7 @@
 @media (max-width: 860px) {
   .caixa { grid-template-columns: 1fr; }
 }
+
+.pacientes-da-conversa { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.paciente-link { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--cor-borda); background: var(--cor-fundo); text-decoration: none; color: var(--cor-texto); }
+.paciente-link.novo { border-style: dashed; color: var(--cor-primaria); }

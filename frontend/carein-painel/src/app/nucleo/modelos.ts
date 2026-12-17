@@ -184,6 +184,8 @@ export interface ConversaResumo {
   naoLidas: number;
   aguardandoDesde: string | null;
   optOut: boolean;
+  /** Os pacientes com este telefone (o elo é a chave do número). Vazio = ninguém cadastrado. */
+  pacientes?: PacienteDaConversa[] | null;
 }
 
 export interface PaginaConversas { itens: ConversaResumo[]; pagina: number; temMais: boolean; }
@@ -304,3 +306,20 @@ export interface NovoBloqueio {
 export interface OfertaDeHorarios { profissionalId: number; duracaoMinutos: number; antecedenciaMinimaMinutos: number; dias: { data: string; horarios: Horario[] }[]; }
 export interface Feriado { id: number; data: string; nome: string; consultasAfetadas?: ConsultaAfetada[] | null; }
 export interface DisponibilidadeDoDia { data: string; feriado: boolean; nomeFeriado: string | null; excecao: boolean; turnos: Horario[]; livre: Horario[]; }
+
+// ===================== Pacientes (Fase 2, bloco 6) =====================
+/** Só cadastro: nada clínico (Fase 4). Telefone e CPF chegam formatados. */
+export interface PacienteResumo { id: number; nome: string; telefone: string | null; dataNascimento: string | null; ativo: boolean; }
+export interface Paciente {
+  id: number; nome: string; telefone: string | null; email: string | null; dataNascimento: string | null;
+  cpf: string | null; observacao: string | null; ativo: boolean; criadoEm: string;
+}
+export interface ConsultaDoPaciente { id: number; inicio: string; profissionalNome: string; estado: string; encaixe: boolean; }
+export interface ConversaDoPaciente { id: number; conexaoNome: string; ultimaMensagemEm: string; }
+/** `conversas` nulo = quem pediu não atende conversas (o servidor nem conta que existem). */
+export interface PacienteDetalhe { paciente: Paciente; consultas: ConsultaDoPaciente[]; conversas: ConversaDoPaciente[] | null; }
+export interface DadosPaciente {
+  nome: string; telefone: string | null; email: string | null; dataNascimento: string | null; cpf: string | null;
+  observacao: string | null; ativo?: boolean | null;
+}
+export interface PacienteDaConversa { id: number; nome: string; }

@@ -114,6 +114,14 @@ public interface IServicoHorarios
 
 /// <summary>Reserva e ciclo de vida da consulta (Fase 2, bloco 5). Ler é `VerAgenda`; marcar, remarcar
 /// e mudar estado é `Agendar`; forçar encaixe pede também `ForcarEncaixe`.</summary>
+public interface IServicoPacientes
+{
+    Task<IReadOnlyList<PacienteResumo>> BuscarAsync(string? busca, bool incluirInativos, CancellationToken ct);
+    Task<PacienteDetalhe> ObterAsync(long id, CancellationToken ct);
+    Task<PacienteDto> CriarAsync(DadosPaciente dados, CancellationToken ct);
+    Task<PacienteDto> AlterarAsync(long id, DadosPaciente dados, CancellationToken ct);
+}
+
 public interface IServicoConsultas
 {
     Task<IReadOnlyList<ConsultaDto>> ListarAsync(string de, string? ate, long? profissionalId, CancellationToken ct);

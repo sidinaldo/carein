@@ -2,11 +2,15 @@ namespace CareIn.Core.Whatsapp;
 
 // ==================================================================== conversas (a recepção)
 
-/// <summary>Uma linha da lista de conversas. `OptOut` = o número pediu para não receber automática.</summary>
+/// <summary>Uma linha da lista de conversas. `OptOut` = o número pediu para não receber automática.
+/// `Pacientes` = os pacientes ativos com este telefone (o elo é a chave do telefone; vazio = ninguém
+/// cadastrado ainda; mais de um = a família que usa o mesmo número).</summary>
 public sealed record ConversaResumoDto(
     long Id, long ConexaoId, string ConexaoNome, string Canal, string Telefone, string TelefoneFormatado,
     string? NomePerfil, DateTime UltimaMensagemEm, string? UltimaMensagemDirecao, string? UltimaMensagemPrevia,
-    int NaoLidas, DateTime? AguardandoDesde, bool OptOut);
+    int NaoLidas, DateTime? AguardandoDesde, bool OptOut, IReadOnlyList<PacienteDaConversa>? Pacientes = null);
+
+public sealed record PacienteDaConversa(long Id, string Nome);
 
 public sealed record PaginaConversasDto(IReadOnlyList<ConversaResumoDto> Itens, int Pagina, bool TemMais);
 

@@ -1,6 +1,8 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { ConversaServico } from '../../nucleo/servicos/conversa.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { ConversaAberta, ConversaResumo, MensagemDaConversa } from '../../nucleo/modelos';
@@ -28,13 +30,15 @@ export const ROTULO_SITUACAO: Record<string, string> = {
  *  Sem tempo real nesta fase: a lista e a conversa aberta são relidas a cada 15 s. */
 @Component({
   selector: 'app-conversas',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, RouterLink],
   templateUrl: './conversas.html',
   styleUrl: './conversas.css'
 })
 export class Conversas implements OnInit, OnDestroy {
   private servico = inject(ConversaServico);
   private toast = inject(ToastServico);
+  private rota = inject(ActivatedRoute);
+  auth = inject(AuthServico);
 
   lista = signal<ConversaResumo[]>([]);
   temMais = signal(false);
@@ -56,6 +60,9 @@ export class Conversas implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.carregarLista();
+    // Vindo da ficha do paciente: abre a conversa pedida.
+    const id = Number(this.rota.snapshot.queryParamMap.get('id'));
+    if (id) this.abrirPorId(id);
     this.relogio = setInterval(() => this.atualizar(), 15_000);
   }
 
@@ -98,6 +105,14 @@ export class Conversas implements OnInit, OnDestroy {
         this.temMais.set(p.temMais);
       },
       error: e => this.toast.erro(erroAo(e, 'carregar mais conversas'))
+    });
+  }
+
+  private abrirPorId(id: number) {
+    this.carregandoConversa.set(true);
+    this.servico.abrir(id).subscribe({
+      next: a => { this.aberta.set(a); this.carregandoConversa.set(false); },
+      error: e => { this.carregandoConversa.set(false); this.toast.erro(erroAo(e, 'abrir a conversa')); }
     });
   }
 
@@ -230,7 +245,11 @@ export class Conversas implements OnInit, OnDestroy {
     });
   }
 
-  nome(c: ConversaResumo) { return c.nomePerfil || c.telefoneFormatado; }
+  /** O nome do CADASTRO quando o número é de um paciente só; senão o do perfil do WhatsApp. */
+  nome(c: ConversaResumo) {
+    const p = c.pacientes ?? [];
+    return p.length === 1 ? p[0].nome : (c.nomePerfil || c.telefoneFormatado);
+  }
 
   tamanho(bytes: number | null) {
     if (!bytes) return '';

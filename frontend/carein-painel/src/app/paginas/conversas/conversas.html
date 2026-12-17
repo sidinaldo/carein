@@ -47,6 +47,16 @@
           <div>
             <strong>{{ nome(a.conversa) }}</strong>
             <div class="fraco pequeno">{{ a.conversa.telefoneFormatado }} · pelo número {{ a.conversa.conexaoNome }}</div>
+            <div class="pacientes-da-conversa pequeno">
+              @for (p of a.conversa.pacientes ?? []; track p.id) {
+                <a class="paciente-link" [routerLink]="['/pacientes']" [queryParams]="{ id: p.id }">Paciente: {{ p.nome }}</a>
+              } @empty {
+                @if (auth.pode('gerenciar_pacientes')) {
+                  <a class="paciente-link novo" [routerLink]="['/pacientes']"
+                    [queryParams]="{ novo: 1, telefone: a.conversa.telefoneFormatado, nome: a.conversa.nomePerfil ?? '' }">+ Cadastrar paciente</a>
+                } @else { <span class="fraco">Sem paciente cadastrado com este número</span> }
+              }
+            </div>
           </div>
           <label class="opt-out" title="O paciente pediu para não receber lembretes e avisos automáticos">
             <input type="checkbox" [checked]="a.conversa.optOut" (change)="alternarOptOut()" />

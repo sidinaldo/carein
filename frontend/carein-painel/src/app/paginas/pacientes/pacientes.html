@@ -1,0 +1,123 @@
+<div class="pagina">
+  <div class="topo linha-topo">
+    <div>
+      <h1>Pacientes</h1>
+      <p class="sub fraco">Busque por nome (com ou sem acento), por um pedaço do telefone ou pelo CPF. Só cadastro: nada clínico mora aqui.</p>
+    </div>
+    @if (podeEditar()) { <button type="button" class="btn" (click)="novo()">Novo paciente</button> }
+  </div>
+
+  <div class="duas-colunas">
+    <section class="cartao lista">
+      <div class="cartao-corpo">
+        <input class="busca" type="search" placeholder="Nome, telefone ou CPF" aria-label="Buscar paciente"
+          [ngModel]="busca()" (ngModelChange)="digitou($event)" />
+        <label class="marca"><input type="checkbox" [ngModel]="inativos()" (ngModelChange)="mudarInativos($event)" /> Mostrar desativados</label>
+      </div>
+      @if (resultados().length === 0 && !buscando()) {
+        <p class="fraco vazio">{{ busca() ? 'Ninguém encontrado.' : 'Nenhum paciente cadastrado ainda.' }}</p>
+      }
+      <ul>
+        @for (p of resultados(); track p.id) {
+          <li>
+            <button type="button" [class.selecionado]="ficha()?.paciente?.id === p.id" [class.inativo]="!p.ativo" (click)="abrir(p.id)">
+              <strong>{{ p.nome }}</strong>
+              <span class="fraco pequeno">{{ p.telefone ?? 'sem telefone' }}@if (p.dataNascimento) { · {{ idade(p.dataNascimento) }} }@if (!p.ativo) { · desativado }</span>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="detalhe">
+      @if (form(); as f) {
+        <div class="cartao">
+          <form class="cartao-corpo formulario" (ngSubmit)="salvar()">
+            <strong>{{ f.id === null ? 'Novo paciente' : 'Editar ' + f.nome }}</strong>
+            <div class="grade-form">
+              <div class="campo largo"><label for="pnome">Nome</label>
+                <input id="pnome" name="nome" maxlength="120" [ngModel]="f.nome" (ngModelChange)="campo('nome', $event)" required /></div>
+              <div class="campo"><label for="pfone">Telefone (WhatsApp)</label>
+                <input id="pfone" name="telefone" placeholder="(84) 98888-7777" [ngModel]="f.telefone" (ngModelChange)="campo('telefone', $event)" /></div>
+              <div class="campo"><label for="pnasc">Nascimento</label>
+                <input id="pnasc" name="nasc" type="date" [ngModel]="f.dataNascimento" (ngModelChange)="campo('dataNascimento', $event)" /></div>
+              <div class="campo"><label for="pcpf">CPF</label>
+                <input id="pcpf" name="cpf" placeholder="000.000.000-00" [ngModel]="f.cpf" (ngModelChange)="campo('cpf', $event)" /></div>
+              <div class="campo"><label for="pemail">E-mail</label>
+                <input id="pemail" name="email" type="email" [ngModel]="f.email" (ngModelChange)="campo('email', $event)" /></div>
+              @if (f.id !== null) {
+                <div class="campo"><label for="pativo">Situação</label>
+                  <select id="pativo" name="ativo" [ngModel]="f.ativo" (ngModelChange)="campo('ativo', $event)">
+                    <option [ngValue]="true">Ativo</option><option [ngValue]="false">Desativado</option>
+                  </select></div>
+              }
+              <div class="campo largo"><label for="pobs">Observação da recepção</label>
+                <input id="pobs" name="obs" maxlength="500" placeholder="Ex.: prefere manhã" [ngModel]="f.observacao" (ngModelChange)="campo('observacao', $event)" /></div>
+            </div>
+            <p class="fraco pequeno">O telefone é o mesmo da conversa do WhatsApp: com ele cadastrado, a conversa mostra este paciente.</p>
+            <div class="linha-acoes">
+              <button type="submit" class="btn" [disabled]="salvando()">Salvar</button>
+              <button type="button" class="btn btn-neutro" (click)="form.set(null)">Cancelar</button>
+            </div>
+          </form>
+        </div>
+      } @else if (ficha(); as d) {
+        <div class="cartao">
+          <div class="cartao-corpo">
+            <div class="linha-topo">
+              <div>
+                <h2>{{ d.paciente.nome }} @if (!d.paciente.ativo) { <span class="etiqueta">desativado</span> }</h2>
+                <p class="fraco">Cadastrado em {{ br(d.paciente.criadoEm) }}</p>
+              </div>
+              @if (podeEditar()) { <button type="button" class="btn btn-neutro" (click)="editar()">Editar</button> }
+            </div>
+            <dl class="dados">
+              <div><dt>Telefone</dt><dd>{{ d.paciente.telefone ?? '—' }}</dd></div>
+              <div><dt>Nascimento</dt><dd>@if (d.paciente.dataNascimento) { {{ br(d.paciente.dataNascimento) }} ({{ idade(d.paciente.dataNascimento) }}) } @else { — }</dd></div>
+              <div><dt>CPF</dt><dd>{{ d.paciente.cpf ?? '—' }}</dd></div>
+              <div><dt>E-mail</dt><dd>{{ d.paciente.email ?? '—' }}</dd></div>
+              @if (d.paciente.observacao) { <div class="largo"><dt>Observação</dt><dd>{{ d.paciente.observacao }}</dd></div> }
+            </dl>
+          </div>
+        </div>
+
+        <div class="cartao">
+          <div class="cartao-corpo">
+            <strong>Consultas</strong>
+            @if (d.consultas.length === 0) { <p class="fraco">Nenhuma consulta ainda.</p> }
+            @else {
+              <table>
+                <tbody>
+                  @for (c of d.consultas; track c.id) {
+                    <tr><td>{{ br(c.inicio) }}</td><td>{{ c.profissionalNome }}</td>
+                      <td><span class="estado" [attr.data-estado]="c.estado">{{ estado(c.estado) }}</span>@if (c.encaixe) { <span class="etiqueta">encaixe</span> }</td></tr>
+                  }
+                </tbody>
+              </table>
+            }
+          </div>
+        </div>
+
+        @if (d.conversas !== null) {
+          <div class="cartao">
+            <div class="cartao-corpo">
+              <strong>Conversas no WhatsApp</strong>
+              @if (d.conversas.length === 0) {
+                <p class="fraco">{{ d.paciente.telefone ? 'Nenhuma conversa com este número ainda.' : 'Sem telefone cadastrado.' }}</p>
+              } @else {
+                <ul class="conversas">
+                  @for (c of d.conversas; track c.id) {
+                    <li><a [routerLink]="['/conversas']" [queryParams]="{ id: c.id }">{{ c.conexaoNome }}</a>
+                      <span class="fraco pequeno">· última mensagem {{ br(c.ultimaMensagemEm.slice(0, 16)) }}</span></li>
+                  }
+                </ul>
+              }
+            </div>
+          </div>
+        }
+      } @else {
+        <p class="fraco vazio">Escolha um paciente na lista@if (podeEditar()) { ou cadastre um novo }.</p>
+      }
+    </section>
+  </div>
+</div>

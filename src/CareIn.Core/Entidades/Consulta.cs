@@ -1,17 +1,41 @@
 namespace CareIn.Core.Entidades;
 
-/// <summary>Quem é atendido. MÍNIMO aqui (bloco 5, para a consulta ter a quem apontar): nome e o
-/// telefone já na chave canônica do WhatsApp. O cadastro completo, a busca e o elo com a conversa são
-/// o bloco 6. Nenhum dado clínico (anamnese e evolução são Fase 4).</summary>
+/// <summary>===================== O PACIENTE =====================
+///
+/// Quem é atendido. Nasce do `Contato` do Nexora sem o funil: só cadastro (nome, telefone, e-mail,
+/// nascimento, CPF, observação administrativa). DADO CLÍNICO NÃO MORA AQUI — anamnese e evolução
+/// são a Fase 4, em tabela própria e com gesto próprio, para que ver o cadastro nunca abra o
+/// prontuário.
+///
+/// O telefone fica na MESMA chave da conversa do WhatsApp (`CanonicalizadorTelefone.Chave`): é o elo
+/// paciente↔conversa, sem coluna a mais. Um telefone pode ser de mais de um paciente (a mãe marca
+/// pelos filhos); o que não se repete na clínica é o par telefone + nome, nem o CPF. A mesma pessoa
+/// em duas clínicas são dois pacientes, sem nada em comum.
+///
+/// Não se apaga: sai das buscas com `Ativo = false`, e as consultas dele continuam apontando para cá.
+/// ======================================================================</summary>
 public class Paciente : IPertenceAClinica
 {
+    public const int MaxNome = 120;
+    public const int MaxObservacao = 500;
+
     public long Id { get; set; }
     public long ClinicaId { get; set; }
     public string Nome { get; set; } = null!;
 
     /// <summary>`CanonicalizadorTelefone.Chave`: a mesma chave da conversa do WhatsApp.</summary>
     public string? Telefone { get; set; }
+    public string? Email { get; set; }
+    public DateOnly? DataNascimento { get; set; }
+
+    /// <summary>Só os 11 dígitos, com dígito verificador conferido.</summary>
+    public string? Cpf { get; set; }
+
+    /// <summary>Observação de RECEPÇÃO ("prefere manhã", "vem com acompanhante"). Nada clínico.</summary>
+    public string? Observacao { get; set; }
+    public bool Ativo { get; set; } = true;
     public DateTime CriadoEm { get; set; }
+    public DateTime AtualizadoEm { get; set; }
 }
 
 public enum EstadoConsulta { Agendada, Confirmada, Cancelada, Remarcada, Faltou, Atendida }

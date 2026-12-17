@@ -851,19 +851,39 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     private static void ConfigurarConsultas(ModelBuilder mb)
     {
         mb.HasPostgresExtension("btree_gist");
+        // Busca de paciente sem acento: "julia" acha "Júlia".
+        mb.HasPostgresExtension("unaccent");
 
         // ==================================================================== pacientes
         mb.Entity<Paciente>(e =>
         {
-            e.ToTable("pacientes", t => t.HasCheckConstraint("ck_pacientes_telefone", "telefone IS NULL OR telefone ~ '^55[0-9]{10,11}$'"));
+            e.ToTable("pacientes", t =>
+            {
+                t.HasCheckConstraint("ck_pacientes_telefone", "telefone IS NULL OR telefone ~ '^55[0-9]{10,11}$'");
+                t.HasCheckConstraint("ck_pacientes_cpf", "cpf IS NULL OR cpf ~ '^[0-9]{11}$'");
+                t.HasCheckConstraint("ck_pacientes_email", "email IS NULL OR email = lower(email)");
+            });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
             e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
-            e.Property(x => x.Nome).HasColumnName("nome").IsRequired().HasMaxLength(120);
+            e.Property(x => x.Nome).HasColumnName("nome").IsRequired().HasMaxLength(Paciente.MaxNome);
+            e.Property<string>("NomeChave").HasColumnName("nome_chave").HasMaxLength(Paciente.MaxNome)
+                .HasComputedColumnSql("lower(nome)", stored: true);
             e.Property(x => x.Telefone).HasColumnName("telefone").HasMaxLength(13);
+            e.Property(x => x.Email).HasColumnName("email").HasMaxLength(200);
+            e.Property(x => x.DataNascimento).HasColumnName("data_nascimento");
+            e.Property(x => x.Cpf).HasColumnName("cpf").HasMaxLength(11);
+            e.Property(x => x.Observacao).HasColumnName("observacao").HasMaxLength(Paciente.MaxObservacao);
+            e.Property(x => x.Ativo).HasColumnName("ativo").HasDefaultValue(true);
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
             e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_pacientes_id_clinica");
             e.HasIndex(x => new { x.ClinicaId, x.Telefone }).HasDatabaseName("ix_pacientes_telefone");
+            // O mesmo telefone pode ser de vários (família); o mesmo telefone com o mesmo nome, não.
+            e.HasIndex("ClinicaId", "Telefone", "NomeChave").IsUnique().HasDatabaseName("uq_pacientes_telefone_nome")
+                .HasFilter("telefone IS NOT NULL");
+            e.HasIndex(x => new { x.ClinicaId, x.Cpf }).IsUnique().HasDatabaseName("uq_pacientes_cpf").HasFilter("cpf IS NOT NULL");
+            e.HasIndex("ClinicaId", "NomeChave").HasDatabaseName("ix_pacientes_nome");
             e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
                 .HasConstraintName("fk_pacientes_clinica").OnDelete(DeleteBehavior.Restrict);
         });

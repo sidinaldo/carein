@@ -28,6 +28,7 @@ public static class ServicosInfra
         services.AddScoped<LeitorDeAgenda>();
         services.AddScoped<VerificadorDeConflitos>();
         services.AddScoped<IServicoConsultas, ServicoConsultas>();
+        services.AddScoped<IServicoPacientes, ServicoPacientes>();
         services.AddScoped<IServicoGrade, ServicoGrade>();
         services.AddScoped<IServicoHorarios, ServicoHorarios>();
         services.AddScoped<IServicoTrilha, ServicoTrilha>();

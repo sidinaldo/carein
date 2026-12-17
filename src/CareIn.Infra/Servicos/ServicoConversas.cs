@@ -53,8 +53,24 @@ public class ServicoConversas(
             .ToListAsync(ct);
 
         var temMais = linhas.Count > TamanhoPagina;
-        return new PaginaConversasDto(linhas.Take(TamanhoPagina).Select(Dto).ToList(), pagina, temMais);
+        var pagina_ = linhas.Take(TamanhoPagina).ToList();
+        var pacientes = await PacientesAsync(pagina_.Select(c => c.TelefoneChave), ct);
+        return new PaginaConversasDto(pagina_.Select(c => Dto(c) with { Pacientes = Deles(pacientes, c) }).ToList(), pagina, temMais);
     }
+
+    /// <summary>O ELO conversa↔paciente: a mesma chave de telefone (`CanonicalizadorTelefone.Chave`)
+    /// dos dois lados. Sem coluna a mais para ficar fora de sincronia — cadastrou o paciente com o
+    /// número, a conversa já é dele.</summary>
+    private async Task<ILookup<string, PacienteDaConversa>> PacientesAsync(IEnumerable<string> chaves, CancellationToken ct)
+    {
+        var lista = chaves.Distinct().ToList();
+        var pacientes = await db.Pacientes.AsNoTracking().Where(p => p.Ativo && p.Telefone != null && lista.Contains(p.Telefone))
+            .OrderBy(p => p.Nome).Select(p => new { p.Telefone, p.Id, p.Nome }).ToListAsync(ct);
+        return pacientes.ToLookup(p => p.Telefone!, p => new PacienteDaConversa(p.Id, p.Nome));
+    }
+
+    private static List<PacienteDaConversa> Deles(ILookup<string, PacienteDaConversa> pacientes, LinhaResumo c) =>
+        pacientes[c.TelefoneChave].ToList();
 
     /// <summary>Com inicializador, e não construtor: o EF só traduz ordenação por membro atribuído.</summary>
     private sealed class LinhaResumo
@@ -150,7 +166,8 @@ public class ServicoConversas(
                 m.Historico, m.EditadaEm))
             .ToList();
 
-        return new ConversaDto(Dto(c), envio, mensagens, temAnteriores);
+        var pacientes = await PacientesAsync([c.TelefoneChave], ct);
+        return new ConversaDto(Dto(c) with { Pacientes = Deles(pacientes, c) }, envio, mensagens, temAnteriores);
     }
 
     /// <summary>O que dá para mandar agora, já decidido.</summary>

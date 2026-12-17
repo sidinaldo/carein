@@ -21,6 +21,7 @@ namespace CareIn.Infra.Persistencia.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("CareIn.Core.Entidades.ArquivoMidia", b =>
@@ -1418,9 +1419,26 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
 
+                    b.Property<bool>("Ativo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("ativo");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<long>("ClinicaId")
                         .HasColumnType("bigint")
                         .HasColumnName("clinica_id");
+
+                    b.Property<string>("Cpf")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("cpf");
 
                     b.Property<DateTime>("CriadoEm")
                         .ValueGeneratedOnAdd()
@@ -1428,11 +1446,32 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnName("criado_em")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<DateOnly?>("DataNascimento")
+                        .HasColumnType("date")
+                        .HasColumnName("data_nascimento");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("email");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
                         .HasColumnName("nome");
+
+                    b.Property<string>("NomeChave")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nome_chave")
+                        .HasComputedColumnSql("lower(nome)", true);
+
+                    b.Property<string>("Observacao")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("observacao");
 
                     b.Property<string>("Telefone")
                         .HasMaxLength(13)
@@ -1444,11 +1483,28 @@ namespace CareIn.Infra.Persistencia.Migrations
                     b.HasAlternateKey("Id", "ClinicaId")
                         .HasName("uq_pacientes_id_clinica");
 
+                    b.HasIndex("ClinicaId", "Cpf")
+                        .IsUnique()
+                        .HasDatabaseName("uq_pacientes_cpf")
+                        .HasFilter("cpf IS NOT NULL");
+
+                    b.HasIndex("ClinicaId", "NomeChave")
+                        .HasDatabaseName("ix_pacientes_nome");
+
                     b.HasIndex("ClinicaId", "Telefone")
                         .HasDatabaseName("ix_pacientes_telefone");
 
+                    b.HasIndex("ClinicaId", "Telefone", "NomeChave")
+                        .IsUnique()
+                        .HasDatabaseName("uq_pacientes_telefone_nome")
+                        .HasFilter("telefone IS NOT NULL");
+
                     b.ToTable("pacientes", null, t =>
                         {
+                            t.HasCheckConstraint("ck_pacientes_cpf", "cpf IS NULL OR cpf ~ '^[0-9]{11}$'");
+
+                            t.HasCheckConstraint("ck_pacientes_email", "email IS NULL OR email = lower(email)");
+
                             t.HasCheckConstraint("ck_pacientes_telefone", "telefone IS NULL OR telefone ~ '^55[0-9]{10,11}$'");
                         });
                 });

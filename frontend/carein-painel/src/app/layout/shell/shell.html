@@ -15,6 +15,9 @@
       @if (auth.pode('gerenciar_modelos') && conexoes.templatesVisiveis()) {
         <li><a routerLink="/modelos" routerLinkActive="ativo">Templates</a></li>
       }
+      @if (auth.pode('ver_pacientes')) {
+        <li><a routerLink="/pacientes" routerLinkActive="ativo">Pacientes</a></li>
+      }
       @if (auth.pode('gerenciar_cadastros')) {
         <li><a routerLink="/cadastros" routerLinkActive="ativo">Cadastros</a></li>
       }

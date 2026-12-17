@@ -266,16 +266,17 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         if (novo is null) throw new RegraDeNegocioException("Informe o paciente.");
         contexto.Exigir(Permissao.GerenciarPacientes, "Só quem cadastra pacientes cria paciente novo na marcação.");
 
-        var nome = Validacao.Nome(novo.Nome, "nome do paciente");
-        if (nome.Length > 120) throw new RegraDeNegocioException("O nome do paciente passa de 120 caracteres.");
-        string? telefone = null;
-        if (!string.IsNullOrWhiteSpace(novo.Telefone))
+        var nome = ServicoPacientes.NomeDoPaciente(novo.Nome);
+        var telefone = ServicoPacientes.Telefone(novo.Telefone);
+        // Mesmo nome e mesmo telefone já cadastrados: é ele, não um segundo paciente.
+        if (telefone is not null)
         {
-            if (!CanonicalizadorTelefone.EhValido(novo.Telefone))
-                throw new RegraDeNegocioException("Telefone inválido. Use DDD e número, como (84) 98888-7777.");
-            telefone = CanonicalizadorTelefone.Chave(novo.Telefone);
+            var chaveNome = nome.ToLower();
+            var existente = await db.Pacientes.AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Telefone == telefone && EF.Property<string>(x, "NomeChave") == chaveNome, ct);
+            if (existente is not null) return existente;
         }
-        var p = new Paciente { Nome = nome, Telefone = telefone, CriadoEm = Agora() };
+        var p = new Paciente { Nome = nome, Telefone = telefone, CriadoEm = Agora(), AtualizadoEm = Agora() };
         db.Pacientes.Add(p);
         await db.SaveChangesAsync(ct);
         Trilha(AcoesTrilha.PacienteCriado, $"paciente:{p.Id}");
