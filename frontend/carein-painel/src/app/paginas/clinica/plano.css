@@ -3,3 +3,5 @@
 .aviso-plano { background: #fff7e6; border-left: 3px solid #d68a00; padding: 10px 12px; border-radius: 4px; margin: 12px 0; }
 .aviso-plano.ruim { background: #fdecea; border-left-color: #c0392b; }
 .plano .tabela { margin-top: 12px; }
+.plano .assinar { border-top: 1px solid var(--cor-borda, #e5e7eb); padding-top: 12px; margin-top: 12px; max-width: 420px; }
+.plano .assinar .fraco { margin-top: 8px; }

@@ -16,15 +16,26 @@
       </ul>
       @if (p.aviso) { <p class="aviso-plano" [class.ruim]="ruim(p.resumo.estado)">{{ p.aviso }}</p> }
       @if (p.podePagar) {
-        <button type="button" class="btn" [disabled]="pagando()" (click)="pagar()">Pagar mensalidade</button>
+        <div class="assinar">
+          <div class="campo">
+            <label for="pdoc">CPF ou CNPJ de quem paga</label>
+            <input id="pdoc" name="documento" inputmode="numeric" maxlength="18" autocomplete="off"
+              [ngModel]="documento()" (ngModelChange)="documento.set($event)" placeholder="000.000.000-00" />
+          </div>
+          <button type="button" class="btn" [disabled]="assinando()" (click)="assinar()">Assinar plano</button>
+          <p class="fraco">Mensalidade de {{ valor(p.precoMensalCentavos) }}, paga por Pix, boleto ou cartão na página do Asaas. Os avisos de vencimento chegam por e-mail.</p>
+        </div>
+      }
+      @if (p.assinado) {
+        <p class="fraco">Assinatura mensal ativa{{ p.documentoCobranca ? ' em nome de ' + p.documentoCobranca : '' }}. Pix, boleto ou cartão, à sua escolha em cada mensalidade.</p>
       }
       @if (p.cobrancas.length) {
         <table class="tabela">
-          <thead><tr><th>Criada em</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
+          <thead><tr><th>Vencimento</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
           <tbody>
             @for (c of p.cobrancas; track c.id) {
               <tr>
-                <td>{{ quando(c.criadaEm) }}</td><td>{{ valor(c.valorCentavos) }}</td>
+                <td>{{ c.venceEm ? dia(c.venceEm) : quando(c.criadaEm) }}</td><td>{{ valor(c.valorCentavos) }}</td>
                 <td>{{ c.situacao === 'paga' ? 'Paga em ' + quando(c.pagaEm) : c.situacao === 'pendente' ? 'Aguardando pagamento' : 'Cancelada' }}</td>
                 <td>@if (c.urlPagamento) { <a [href]="c.urlPagamento" target="_blank" rel="noopener">Pagar</a> }</td>
               </tr>
