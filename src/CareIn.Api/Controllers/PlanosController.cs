@@ -38,6 +38,21 @@ public sealed class PlanoController(IServicoPlanos planos) : ControllerBase
     /// <summary>Cancela a assinatura: sem multa, usa até o fim do pago, nada se apaga.</summary>
     [HttpPost("cancelamento")]
     public Task<CancelamentoDto> Cancelar(CancellationToken ct) => planos.CancelarAsync(RateLimitingConfig.Ip(HttpContext), ct);
+
+    /// <summary>Anual: não renovar ao fim do ano em curso.</summary>
+    [HttpDelete("renovacao")]
+    public Task<PlanoDaClinicaDto> CancelarRenovacao(CancellationToken ct) =>
+        planos.CancelarRenovacaoAsync(RateLimitingConfig.Ip(HttpContext), ct);
+
+    /// <summary>Anual → mensal, no fim do ciclo.</summary>
+    [HttpPut("periodicidade")]
+    public Task<PlanoDaClinicaDto> Periodicidade(PedidoPeriodicidade corpo, CancellationToken ct) =>
+        planos.TrocarPeriodicidadeAsync(corpo.Periodicidade, RateLimitingConfig.Ip(HttpContext), ct);
+
+    /// <summary>Upgrade de plano: vale na hora, com a diferença proporcional.</summary>
+    [HttpPut("troca")]
+    public Task<PlanoDaClinicaDto> Trocar(PedidoTrocaDePlano corpo, CancellationToken ct) =>
+        planos.TrocarPlanoAsync(corpo.PlanoId, RateLimitingConfig.Ip(HttpContext), ct);
 }
 
 /// <summary>O catálogo de planos e o plano de cada clínica, para o operador SoftIO (mesma chave

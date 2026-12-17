@@ -107,4 +107,7 @@ public static class AcoesTrilha
     public const string CobrancaValorAlterado = "cobranca_valor_alterado";
     public const string CobrancaEstornada = "cobranca_estornada";
     public const string PlanoCancelado = "plano_cancelado";
+    public const string RenovacaoCancelada = "renovacao_cancelada";
+    public const string PeriodicidadeAgendada = "periodicidade_agendada";
+    public const string CreditoGerado = "credito_gerado";
 }

@@ -37,7 +37,14 @@ public sealed record PlanoDaClinicaDto(
     int? LimiteProfissionais = null, int ProfissionaisAtivos = 0, int? ProfissionaisIncluidos = null,
     int? PrecoProfissionalAdicionalCentavos = null, int? PrecoAnualParcelaCentavos = null, int? ValorMensalCentavos = null,
     int? ValorContratadoCentavos = null, int? PrecoAnualProfissionalAdicionalCentavos = null, int? ValorParcelaAnualCentavos = null,
-    string Periodicidade = "mensal", int? ValorAnualAVistaCentavos = null);
+    string Periodicidade = "mensal", int? ValorAnualAVistaCentavos = null, long PlanoId = 0, string? CicloFim = null,
+    bool RenovacaoCancelada = false, string? TrocaParaMensalEm = null, int CreditoCentavos = 0);
+
+/// <summary>Trocar a forma de pagamento (hoje: do anual para o mensal, no fim do ciclo).</summary>
+public sealed record PedidoPeriodicidade(string? Periodicidade);
+
+/// <summary>Upgrade de plano pelo dono.</summary>
+public sealed record PedidoTrocaDePlano(long PlanoId);
 
 /// <summary>O que o dono escolhe ao assinar: "mensal", "anual_12x" ou "anual_a_vista".</summary>
 public sealed record PedidoAssinatura(string? Periodicidade);
@@ -66,6 +73,9 @@ public interface IServicoPlanos
     Task<CobrancaDto?> AssinarAsync(string? ip, CancellationToken ct, string? periodicidade = null);
     Task<CancelamentoDto> SimularCancelamentoAsync(CancellationToken ct);
     Task<CancelamentoDto> CancelarAsync(string? ip, CancellationToken ct);
+    Task<PlanoDaClinicaDto> CancelarRenovacaoAsync(string? ip, CancellationToken ct);
+    Task<PlanoDaClinicaDto> TrocarPeriodicidadeAsync(string? periodicidade, string? ip, CancellationToken ct);
+    Task<PlanoDaClinicaDto> TrocarPlanoAsync(long planoId, string? ip, CancellationToken ct);
 
     /// <summary>Profissional ativo entrou ou saiu: se a clínica já assinou um plano com profissional
     /// adicional, a assinatura no gateway passa a cobrar o valor novo (e as mensalidades em aberto).</summary>

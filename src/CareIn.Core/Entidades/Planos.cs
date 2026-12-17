@@ -97,7 +97,7 @@ public enum Periodicidade { Mensal, AnualParcelado, AnualAVista }
 /// <summary>O que uma cobrança paga. `Mensalidade` (mensal), `ParcelaAnual` (1 mês do anual em 12x),
 /// `Anuidade` (o ano à vista), `AdicionalAnual` (profissional que entrou no meio do ano à vista,
 /// proporcional aos meses que faltam), `AcertoDesconto` (cancelou o anual antes de 12 meses: perde o desconto).</summary>
-public enum TipoCobranca { Mensalidade, ParcelaAnual, Anuidade, AdicionalAnual, AcertoDesconto }
+public enum TipoCobranca { Mensalidade, ParcelaAnual, Anuidade, AdicionalAnual, AcertoDesconto, CreditoAdicional, DiferencaPlano }
 
 /// <summary>UMA por clínica: em qual plano ela está e até quando vale.
 ///
@@ -144,6 +144,18 @@ public class AssinaturaClinica : IPertenceAClinica
     /// <summary>Anual à vista: quantos adicionais já estão pagos no ano em curso (anuidade + proporcionais).</summary>
     public int AdicionaisPagosNoCiclo { get; set; }
 
+    /// <summary>Anual: a clínica pediu para NÃO renovar; o ano em curso segue até o fim e acaba.</summary>
+    public bool RenovacaoCancelada { get; set; }
+
+    /// <summary>Crédito da clínica (profissional adicional que saiu no meio do ano à vista), abatido na
+    /// próxima cobrança do anual (adicional, diferença de plano, renovação) ou devolvido ao encerrar.</summary>
+    public int CreditoCentavos { get; set; }
+
+    /// <summary>Troca do anual para o mensal, agendada para o fim do ciclo: a assinatura mensal já criada
+    /// no gateway (com o primeiro vencimento no fim do ano), que vira a principal no primeiro pagamento.</summary>
+    public string? ProximaAssinaturaNoGateway { get; set; }
+    public int? ProximoValorCentavos { get; set; }
+
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
 }
@@ -180,6 +192,13 @@ public class Cobranca : IPertenceAClinica
     public int Adicionais { get; set; }
     /// <summary>Quanto já foi devolvido desta cobrança (cancelamento do anual à vista).</summary>
     public int EstornadoCentavos { get; set; }
+    /// <summary>O preço CHEIO (mensal) de um mês coberto por esta cobrança, sem adicionais — base do
+    /// acerto se o anual for cancelado. Na diferença de plano, a diferença do mensal entre os planos.</summary>
+    public int BaseMensalCentavos { get; set; }
+    /// <summary>O preço cheio (mensal) de um profissional adicional por mês, para o mesmo acerto.</summary>
+    public int AdicionalMensalCentavos { get; set; }
+    /// <summary>Crédito de um ano ANTERIOR abatido nesta cobrança (conta como pago neste ano).</summary>
+    public int CreditoAplicadoCentavos { get; set; }
 }
 
 public static class TextosPlanos
@@ -199,5 +218,6 @@ public static class TextosPlanos
     public static readonly MapaDeTexto<TipoCobranca> TipoCobranca = new(
         (Entidades.TipoCobranca.Mensalidade, "mensalidade"), (Entidades.TipoCobranca.ParcelaAnual, "parcela_anual"),
         (Entidades.TipoCobranca.Anuidade, "anuidade"), (Entidades.TipoCobranca.AdicionalAnual, "adicional_anual"),
-        (Entidades.TipoCobranca.AcertoDesconto, "acerto_desconto"));
+        (Entidades.TipoCobranca.AcertoDesconto, "acerto_desconto"), (Entidades.TipoCobranca.CreditoAdicional, "credito_adicional"),
+        (Entidades.TipoCobranca.DiferencaPlano, "diferenca_plano"));
 }

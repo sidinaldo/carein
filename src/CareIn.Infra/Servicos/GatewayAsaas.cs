@@ -80,6 +80,18 @@ public sealed class GatewayAsaas(HttpClient http, ILogger<GatewayAsaas> log) : I
         return (p is null ? null : Mensalidade(p)) ?? throw Recusa("cobrança avulsa sem id");
     }
 
+    private sealed record Fim(string EndDate);
+    private sealed record ValorPagamento(decimal Value);
+
+    /// <summary>`POST subscriptions/{id}` com `endDate`: nada é gerado depois desse dia.</summary>
+    public async Task DefinirFimAsync(string idAssinatura, DateOnly ultimoDia, CancellationToken ct) =>
+        await EnviarAsync<Criado>(HttpMethod.Post, $"subscriptions/{Uri.EscapeDataString(idAssinatura)}",
+            new Fim(ultimoDia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), ct);
+
+    /// <summary>`POST payments/{id}` com o valor novo (só cobrança em aberto).</summary>
+    public async Task AlterarValorPagamentoAsync(string idPagamento, int valorCentavos, CancellationToken ct) =>
+        await EnviarAsync<Criado>(HttpMethod.Post, $"payments/{Uri.EscapeDataString(idPagamento)}", new ValorPagamento(valorCentavos / 100m), ct);
+
     /// <summary>`POST payments/{id}/refund` com o valor a devolver.</summary>
     public async Task EstornarAsync(string idPagamento, int valorCentavos, CancellationToken ct) =>
         await EnviarAsync<Criado>(HttpMethod.Post, $"payments/{Uri.EscapeDataString(idPagamento)}/refund",

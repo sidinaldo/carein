@@ -146,4 +146,12 @@ public sealed class GatewayDeTeste : CareIn.Core.Planos.IGatewayCobranca
     public readonly System.Collections.Concurrent.ConcurrentQueue<(string IdPagamento, int Valor)> Estornos = new();
     public Task EstornarAsync(string idPagamento, int valorCentavos, CancellationToken ct)
     { Estornos.Enqueue((idPagamento, valorCentavos)); return Task.CompletedTask; }
+
+    public readonly System.Collections.Concurrent.ConcurrentQueue<(string IdAssinatura, DateOnly Fim)> Fins = new();
+    public Task DefinirFimAsync(string idAssinatura, DateOnly ultimoDia, CancellationToken ct)
+    { Fins.Enqueue((idAssinatura, ultimoDia)); return Task.CompletedTask; }
+
+    public readonly System.Collections.Concurrent.ConcurrentQueue<(string IdPagamento, int Valor)> ValoresDePagamento = new();
+    public Task AlterarValorPagamentoAsync(string idPagamento, int valorCentavos, CancellationToken ct)
+    { ValoresDePagamento.Enqueue((idPagamento, valorCentavos)); return Task.CompletedTask; }
 }

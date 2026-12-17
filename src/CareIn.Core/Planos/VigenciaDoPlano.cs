@@ -45,6 +45,8 @@ public static class VigenciaDoPlano
         { Situacao: SituacaoAssinatura.Piloto, PilotoAte: null } => EstadoDoPlano.Piloto,
         { Situacao: SituacaoAssinatura.Piloto } when agoraUtc < a.PilotoAte => EstadoDoPlano.Piloto,
         { Situacao: SituacaoAssinatura.Piloto } => EstadoDoPlano.PilotoVencido,
+        // Anual que não renova: depois do ano inteiro pago, acabou (não é atraso).
+        { RenovacaoCancelada: true, CicloInicio: { } ini, PagoAte: { } fim } when fim >= ini.AddMonths(12) && agoraUtc >= fim => EstadoDoPlano.Cancelado,
         { PagoAte: { } pago } when agoraUtc < pago => EstadoDoPlano.EmDia,
         { PagoAte: { } pago } when agoraUtc < pago + Tolerancia => EstadoDoPlano.EmAtraso,
         _ => EstadoDoPlano.Vencido

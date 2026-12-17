@@ -220,6 +220,12 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("clinica_id");
 
+                    b.Property<int>("CreditoCentavos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("credito_centavos");
+
                     b.Property<DateTime>("CriadoEm")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -251,6 +257,21 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("plano_id");
 
+                    b.Property<string>("ProximaAssinaturaNoGateway")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("proxima_assinatura_no_gateway");
+
+                    b.Property<int?>("ProximoValorCentavos")
+                        .HasColumnType("integer")
+                        .HasColumnName("proximo_valor_centavos");
+
+                    b.Property<bool>("RenovacaoCancelada")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("renovacao_cancelada");
+
                     b.Property<string>("Situacao")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -277,8 +298,14 @@ namespace CareIn.Infra.Persistencia.Migrations
                     b.HasIndex("PlanoId")
                         .HasDatabaseName("ix_assinaturas_clinica_plano");
 
+                    b.HasIndex("ProximaAssinaturaNoGateway")
+                        .IsUnique()
+                        .HasDatabaseName("uq_assinaturas_clinica_proxima");
+
                     b.ToTable("assinaturas_clinica", null, t =>
                         {
+                            t.HasCheckConstraint("ck_assinaturas_clinica_credito", "credito_centavos >= 0");
+
                             t.HasCheckConstraint("ck_assinaturas_clinica_documento", "documento_cobranca ~ '^([0-9]{11}|[0-9]{14})$'");
 
                             t.HasCheckConstraint("ck_assinaturas_clinica_periodicidade", "periodicidade IN ('mensal', 'anual_12x', 'anual_a_vista')");
@@ -539,9 +566,21 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("adicionais");
 
+                    b.Property<int>("AdicionalMensalCentavos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("adicional_mensal_centavos");
+
                     b.Property<long>("AssinaturaId")
                         .HasColumnType("bigint")
                         .HasColumnName("assinatura_id");
+
+                    b.Property<int>("BaseMensalCentavos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("base_mensal_centavos");
 
                     b.Property<int?>("Ciclo")
                         .HasColumnType("integer")
@@ -550,6 +589,12 @@ namespace CareIn.Infra.Persistencia.Migrations
                     b.Property<long>("ClinicaId")
                         .HasColumnType("bigint")
                         .HasColumnName("clinica_id");
+
+                    b.Property<int>("CreditoAplicadoCentavos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("credito_aplicado_centavos");
 
                     b.Property<DateTime>("CriadaEm")
                         .HasColumnType("timestamp with time zone")
@@ -636,9 +681,9 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                             t.HasCheckConstraint("ck_cobrancas_situacao", "situacao IN ('pendente', 'paga', 'cancelada')");
 
-                            t.HasCheckConstraint("ck_cobrancas_tipo", "tipo IN ('mensalidade', 'parcela_anual', 'anuidade', 'adicional_anual', 'acerto_desconto')");
+                            t.HasCheckConstraint("ck_cobrancas_tipo", "tipo IN ('mensalidade', 'parcela_anual', 'anuidade', 'adicional_anual', 'acerto_desconto', 'credito_adicional', 'diferenca_plano')");
 
-                            t.HasCheckConstraint("ck_cobrancas_valor", "valor_centavos > 0");
+                            t.HasCheckConstraint("ck_cobrancas_valor", "valor_centavos > 0 or (valor_centavos = 0 and situacao = 'paga')");
                         });
                 });
 

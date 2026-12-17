@@ -1196,6 +1196,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 t.HasCheckConstraint("ck_assinaturas_clinica_situacao", TextosPlanos.SituacaoAssinatura.Check("situacao"));
                 t.HasCheckConstraint("ck_assinaturas_clinica_documento", "documento_cobranca ~ '^([0-9]{11}|[0-9]{14})$'");
                 t.HasCheckConstraint("ck_assinaturas_clinica_periodicidade", TextosPlanos.Periodicidade.Check("periodicidade"));
+                t.HasCheckConstraint("ck_assinaturas_clinica_credito", "credito_centavos >= 0");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -1215,7 +1216,12 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.Ciclo).HasColumnName("ciclo").HasDefaultValue(0);
             e.Property(x => x.AdicionaisContratados).HasColumnName("adicionais_contratados").HasDefaultValue(0);
             e.Property(x => x.AdicionaisPagosNoCiclo).HasColumnName("adicionais_pagos_no_ciclo").HasDefaultValue(0);
+            e.Property(x => x.RenovacaoCancelada).HasColumnName("renovacao_cancelada").HasDefaultValue(false);
+            e.Property(x => x.CreditoCentavos).HasColumnName("credito_centavos").HasDefaultValue(0);
+            e.Property(x => x.ProximaAssinaturaNoGateway).HasColumnName("proxima_assinatura_no_gateway").HasMaxLength(64);
+            e.Property(x => x.ProximoValorCentavos).HasColumnName("proximo_valor_centavos");
             e.HasIndex(x => x.AssinaturaNoGateway).IsUnique().HasDatabaseName("uq_assinaturas_clinica_gateway");
+            e.HasIndex(x => x.ProximaAssinaturaNoGateway).IsUnique().HasDatabaseName("uq_assinaturas_clinica_proxima");
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
             e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_assinaturas_clinica_id_clinica");
@@ -1231,7 +1237,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.ToTable("cobrancas", t =>
             {
                 t.HasCheckConstraint("ck_cobrancas_situacao", TextosPlanos.SituacaoCobranca.Check("situacao"));
-                t.HasCheckConstraint("ck_cobrancas_valor", "valor_centavos > 0");
+                // Zero só numa linha já quitada pelo crédito da clínica.
+                t.HasCheckConstraint("ck_cobrancas_valor", "valor_centavos > 0 or (valor_centavos = 0 and situacao = 'paga')");
                 t.HasCheckConstraint("ck_cobrancas_paga", "(situacao = 'paga') = (paga_em is not null)");
                 t.HasCheckConstraint("ck_cobrancas_tipo", TextosPlanos.TipoCobranca.Check("tipo"));
                 t.HasCheckConstraint("ck_cobrancas_estorno", "estornado_centavos between 0 and valor_centavos");
@@ -1258,6 +1265,9 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.Meses).HasColumnName("meses").HasDefaultValue(1);
             e.Property(x => x.Adicionais).HasColumnName("adicionais").HasDefaultValue(0);
             e.Property(x => x.EstornadoCentavos).HasColumnName("estornado_centavos").HasDefaultValue(0);
+            e.Property(x => x.BaseMensalCentavos).HasColumnName("base_mensal_centavos").HasDefaultValue(0);
+            e.Property(x => x.AdicionalMensalCentavos).HasColumnName("adicional_mensal_centavos").HasDefaultValue(0);
+            e.Property(x => x.CreditoAplicadoCentavos).HasColumnName("credito_aplicado_centavos").HasDefaultValue(0);
             e.HasIndex(x => x.Referencia).IsUnique().HasDatabaseName("uq_cobrancas_referencia");
             e.HasIndex(x => new { x.ClinicaId, x.CriadaEm }).HasDatabaseName("ix_cobrancas_clinica");
             e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)

@@ -447,12 +447,14 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         var adicional = gw.Avulsas.Single(x => x.IdCliente == a.ClienteNoGateway);
         Assert.Equal(12 * 2500, adicional.Valor);
         Assert.Contains((sub, 12 * (21200 + 2500)), gw.ValoresAlterados);
-        // Sair e voltar no mesmo ano não cobra de novo.
+        // Sair gera crédito dos meses que faltam (2..12); voltar no mesmo mês usa o crédito: nada novo no gateway.
         var lista = (await dono.GetFromJsonAsync<List<Prof>>("/api/profissionais"))!;
         var novo = lista.Single(p => p.Nome == "Dr. Adicional Anual");
         (await dono.PutAsJsonAsync($"/api/profissionais/{novo.Id}", new { nome = novo.Nome, duracaoPadraoMinutos = novo.DuracaoPadraoMinutos, cor = novo.Cor, ativo = false })).EnsureSuccessStatusCode();
+        Assert.Equal(11 * 2500, (await AssinaturaAsync(clinica)).CreditoCentavos);
         (await dono.PutAsJsonAsync($"/api/profissionais/{novo.Id}", new { nome = novo.Nome, duracaoPadraoMinutos = novo.DuracaoPadraoMinutos, cor = novo.Cor, ativo = true })).EnsureSuccessStatusCode();
         Assert.Single(gw.Avulsas, x => x.IdCliente == a.ClienteNoGateway);
+        Assert.Equal(0, (await AssinaturaAsync(clinica)).CreditoCentavos);
         // Avulsa com valor errado não vale; com o certo, fica paga sem mexer no período.
         await Webhook("PAYMENT_RECEIVED", adicional.IdPagamento, null, 1m);
         await Webhook("PAYMENT_RECEIVED", adicional.IdPagamento, null, 300m);
@@ -475,6 +477,176 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         var acoes = await db.EventosAcesso.Select(e => e.Acao).ToListAsync();
         Assert.Contains(AcoesTrilha.PlanoCancelado, acoes);
         Assert.Contains(AcoesTrilha.CobrancaEstornada, acoes);
+    }
+
+    private sealed record TelaAnual(Resumo Resumo, string? Aviso, string Periodicidade, long PlanoId, string? CicloFim,
+        bool RenovacaoCancelada, string? TrocaParaMensalEm, int CreditoCentavos);
+
+    /// <summary>Plano pago com mensal, anual 12x e adicional configuráveis.</summary>
+    private async Task<PlanoCat> PlanoComAnualAsync(int mensal, int parcela, int incluidos = 5)
+    {
+        var plano = await PlanoPagoAsync(mensal);
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/planos/{plano.Id}", new
+        {
+            codigo = plano.Codigo, nome = plano.Nome, gratuito = false, precoMensalCentavos = mensal, whatsappOficial = true,
+            limiteConexoes = 3, ativo = true, profissionaisIncluidos = incluidos, precoProfissionalAdicionalCentavos = 2900,
+            precoAnualParcelaCentavos = parcela, precoAnualProfissionalAdicionalCentavos = 2500
+        })).EnsureSuccessStatusCode();
+        return plano;
+    }
+
+    /// <summary>Leva o início do ciclo para trás, como se o ano tivesse começado há tanto tempo.</summary>
+    private static async Task VoltarCicloAsync(long clinicaId, DateTime inicio)
+    {
+        await using var db = BancoTeste.NovoContexto(new ContextoMutavel());
+        var a = await db.AssinaturasClinica.IgnoreQueryFilters().SingleAsync(x => x.ClinicaId == clinicaId);
+        a.CicloInicio = inicio;
+        a.PagoAte = inicio.AddMonths(12);
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task ANUAL_RENOVA_SOZINHO_COM_AVISO_DE_30_E_7_DIAS_E_A_CLINICA_PODE_NAO_RENOVAR()
+    {
+        var plano = await PlanoAnualAsync(incluidos: 1);
+        var (dono, clinica) = await ClinicaComProfissionaisAsync("PlRenova", plano, 1);
+        (await dono.PostAsJsonAsync("/api/plano/assinatura", new { periodicidade = "anual_a_vista" })).EnsureSuccessStatusCode();
+        var sub = (await AssinaturaAsync(clinica)).AssinaturaNoGateway!;
+        Assert.Equal(HttpStatusCode.OK, (await Webhook("PAYMENT_RECEIVED", $"pay_{sub}_1", sub, 2544m)).StatusCode);
+        async Task<TelaAnual> Tela() => (await dono.GetFromJsonAsync<TelaAnual>("/api/plano"))!;
+
+        // Longe do fim: sem aviso.
+        Assert.Null((await Tela()).Aviso);
+        // 20 dias antes: avisa que renova sozinho por mais 12 meses.
+        await VoltarCicloAsync(clinica, DateTime.UtcNow.AddMonths(-12).AddDays(20));
+        var t = await Tela();
+        Assert.Contains("renova sozinho por mais 12 meses", t.Aviso);
+        Assert.DoesNotContain("Faltam", t.Aviso);
+        Assert.True(t.Resumo.Avisar);
+        // 5 dias antes: o aviso da última semana.
+        await VoltarCicloAsync(clinica, DateTime.UtcNow.AddMonths(-12).AddDays(5));
+        Assert.StartsWith("Faltam 5 dia(s)", (await Tela()).Aviso);
+
+        // Não renovar: o Asaas recebe a data final; o ano pago continua valendo.
+        var gw = api.Services.GetRequiredService<GatewayDeTeste>();
+        var r = await dono.DeleteAsync("/api/plano/renovacao");
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        t = (await r.Content.ReadFromJsonAsync<TelaAnual>())!;
+        Assert.True(t.RenovacaoCancelada);
+        Assert.Contains("não será renovado", t.Aviso);
+        Assert.Equal("em_dia", t.Resumo.Estado);
+        Assert.Single(gw.Fins, f => f.IdAssinatura == sub);
+        Assert.DoesNotContain(sub, gw.Canceladas);
+        // Repetir não faz nada de novo.
+        (await dono.DeleteAsync("/api/plano/renovacao")).EnsureSuccessStatusCode();
+        Assert.Single(gw.Fins, f => f.IdAssinatura == sub);
+
+        // Passado o ano, sem renovação: plano encerrado (só o envio automático para; nada se apaga).
+        await VoltarCicloAsync(clinica, DateTime.UtcNow.AddMonths(-12).AddDays(-1));
+        t = await Tela();
+        Assert.Equal("cancelado", t.Resumo.Estado);
+        Assert.False(t.Resumo.EnviaAutomatico);
+    }
+
+    [Fact]
+    public async Task CREDITO_DE_QUEM_SAIU_ABATE_NA_RENOVACAO_DO_A_VISTA()
+    {
+        var plano = await PlanoAnualAsync(incluidos: 1);
+        var (dono, clinica) = await ClinicaComProfissionaisAsync("PlCredito", plano, 2);
+        (await dono.PostAsJsonAsync("/api/plano/assinatura", new { periodicidade = "anual_a_vista" })).EnsureSuccessStatusCode();
+        var sub = (await AssinaturaAsync(clinica)).AssinaturaNoGateway!;
+        Assert.Equal(HttpStatusCode.OK, (await Webhook("PAYMENT_RECEIVED", $"pay_{sub}_1", sub, 12 * (212m + 25m))).StatusCode);
+
+        // O adicional sai no mês 1: crédito dos 11 meses seguintes, e o próximo ano cai para só a base.
+        var lista = (await dono.GetFromJsonAsync<List<Prof>>("/api/profissionais"))!;
+        var sai = lista.First(p => p.Ativo);
+        (await dono.PutAsJsonAsync($"/api/profissionais/{sai.Id}", new { nome = sai.Nome, duracaoPadraoMinutos = sai.DuracaoPadraoMinutos, cor = sai.Cor, ativo = false })).EnsureSuccessStatusCode();
+        Assert.Equal(11 * 2500, (await dono.GetFromJsonAsync<TelaAnual>("/api/plano"))!.CreditoCentavos);
+        var gw = api.Services.GetRequiredService<GatewayDeTeste>();
+        Assert.Contains((sub, 12 * 21200), gw.ValoresAlterados);
+        Assert.DoesNotContain(gw.Estornos, e => e.IdPagamento == $"pay_{sub}_1");
+
+        // Renovação: o Asaas gera a anuidade nova; o crédito abate o valor dela.
+        Assert.Equal(HttpStatusCode.OK, (await Webhook("PAYMENT_CREATED", $"pay_{sub}_2", sub, 12 * 212m)).StatusCode);
+        Assert.Contains(($"pay_{sub}_2", 12 * 21200 - 11 * 2500), gw.ValoresDePagamento);
+        Assert.Equal(0, (await AssinaturaAsync(clinica)).CreditoCentavos);
+        Assert.Equal(HttpStatusCode.OK, (await Webhook("PAYMENT_RECEIVED", $"pay_{sub}_2", sub, (12 * 21200 - 11 * 2500) / 100m)).StatusCode);
+        Assert.Equal(2, (await AssinaturaAsync(clinica)).Ciclo);
+    }
+
+    [Fact]
+    public async Task NAO_RENOVAR_SO_EXISTE_NO_ANUAL()
+    {
+        var plano = await PlanoAnualAsync(incluidos: 1);
+        var (dono, _) = await ClinicaComProfissionaisAsync("PlRenovaMensal", plano, 1);
+        (await dono.PostAsJsonAsync("/api/plano/assinatura", new { periodicidade = "mensal" })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await dono.DeleteAsync("/api/plano/renovacao")).StatusCode);
+        // Do mensal para o anual não é por aqui.
+        Assert.Equal(HttpStatusCode.Conflict, (await dono.PutAsJsonAsync("/api/plano/periodicidade", new { periodicidade = "anual_12x" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task ANUAL_PASSA_PARA_O_MENSAL_SO_NO_FIM_DO_CICLO()
+    {
+        var plano = await PlanoAnualAsync(incluidos: 1);
+        var (dono, clinica) = await ClinicaComProfissionaisAsync("PlParaMensal", plano, 1);
+        (await dono.PostAsJsonAsync("/api/plano/assinatura", new { periodicidade = "anual_12x" })).EnsureSuccessStatusCode();
+        var sub = (await AssinaturaAsync(clinica)).AssinaturaNoGateway!;
+        Assert.Equal(HttpStatusCode.OK, (await Webhook("PAYMENT_RECEIVED", $"pay_{sub}_1", sub, 212m)).StatusCode);
+        var gw = api.Services.GetRequiredService<GatewayDeTeste>();
+
+        var r = await dono.PutAsJsonAsync("/api/plano/periodicidade", new { periodicidade = "mensal" });
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var t = (await r.Content.ReadFromJsonAsync<TelaAnual>())!;
+        // Continua no anual até o fim do ano; o mensal já está agendado para o dia seguinte.
+        Assert.Equal("anual_12x", t.Periodicidade);
+        Assert.NotNull(t.TrocaParaMensalEm);
+        Assert.Equal(DateOnly.Parse(t.CicloFim!).AddDays(1), DateOnly.Parse(t.TrocaParaMensalEm!));
+        Assert.Single(gw.Fins, f => f.IdAssinatura == sub);
+        Assert.Contains(gw.Assinaturas, x => x.ClinicaId == clinica && x.Valor == 24900);
+        var a = await AssinaturaAsync(clinica);
+        var proxima = a.ProximaAssinaturaNoGateway!;
+        Assert.Equal((sub, Periodicidade.AnualParcelado), (a.AssinaturaNoGateway, a.Periodicidade));
+
+        // A primeira mensalidade paga do mensal promove a assinatura nova.
+        Assert.Equal(HttpStatusCode.OK, (await Webhook("PAYMENT_CREATED", $"pay_{proxima}_1", proxima, 249m)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Webhook("PAYMENT_RECEIVED", $"pay_{proxima}_1", proxima, 249m)).StatusCode);
+        a = await AssinaturaAsync(clinica);
+        Assert.Equal((proxima, Periodicidade.Mensal, (string?)null), (a.AssinaturaNoGateway, a.Periodicidade, a.ProximaAssinaturaNoGateway));
+        Assert.Equal(24900, a.ValorContratadoCentavos);
+    }
+
+    [Fact]
+    public async Task UPGRADE_VALE_NA_HORA_COM_A_DIFERENCA_PROPORCIONAL_E_DOWNGRADE_SO_NO_FIM()
+    {
+        var menor = await PlanoComAnualAsync(14900, 12700, incluidos: 2);
+        var maior = await PlanoComAnualAsync(24900, 21200, incluidos: 5);
+        var (dono, clinica) = await ClinicaComProfissionaisAsync("PlUpgrade", menor, 1);
+        (await dono.PostAsJsonAsync("/api/plano/assinatura", new { periodicidade = "anual_a_vista" })).EnsureSuccessStatusCode();
+        var sub = (await AssinaturaAsync(clinica)).AssinaturaNoGateway!;
+        Assert.Equal(HttpStatusCode.OK, (await Webhook("PAYMENT_RECEIVED", $"pay_{sub}_1", sub, 1524m)).StatusCode);
+        // Ano começado há 4 meses e alguns dias: estamos no mês 5, que conta inteiro; faltam 8 meses.
+        await VoltarCicloAsync(clinica, DateTime.UtcNow.AddMonths(-4).AddDays(-3));
+        var gw = api.Services.GetRequiredService<GatewayDeTeste>();
+        var cliente = (await AssinaturaAsync(clinica)).ClienteNoGateway;
+
+        var r = await dono.PutAsJsonAsync("/api/plano/troca", new { planoId = maior.Id });
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal(maior.Id, (await r.Content.ReadFromJsonAsync<TelaAnual>())!.PlanoId);
+        var dif = gw.Avulsas.Single(x => x.IdCliente == cliente);
+        Assert.Equal(8 * (21200 - 12700), dif.Valor);
+        Assert.Contains((sub, 12 * 21200), gw.ValoresAlterados);
+        var a = await AssinaturaAsync(clinica);
+        Assert.Equal((maior.Id, sub), (a.PlanoId, a.AssinaturaNoGateway));
+        // A diferença paga (avulsa criada por nós) fica paga sem mexer no período.
+        Assert.Equal(HttpStatusCode.OK, (await Webhook("PAYMENT_RECEIVED", dif.IdPagamento, null, 680m)).StatusCode);
+        Assert.Equal(a.PagoAte, (await AssinaturaAsync(clinica)).PagoAte);
+
+        // Voltar para o menor agora é recusado (vale no fim do período).
+        var volta = await dono.PutAsJsonAsync("/api/plano/troca", new { planoId = menor.Id });
+        Assert.Equal(HttpStatusCode.Conflict, volta.StatusCode);
+        Assert.Contains("fim do período", (await volta.Content.ReadFromJsonAsync<Recusa>())!.Erro);
+        Assert.Equal(HttpStatusCode.NotFound, (await dono.PutAsJsonAsync("/api/plano/troca", new { planoId = 999999999L })).StatusCode);
     }
 
     [Fact]

@@ -63,6 +63,12 @@ public interface IGatewayCobranca
     /// <summary>Devolve parte (ou todo) de um pagamento recebido.</summary>
     Task EstornarAsync(string idPagamento, int valorCentavos, CancellationToken ct);
 
+    /// <summary>A assinatura não gera cobrança depois deste dia (anual que não renova).</summary>
+    Task DefinirFimAsync(string idAssinatura, DateOnly ultimoDia, CancellationToken ct);
+
+    /// <summary>Muda o valor de UMA cobrança já gerada e ainda em aberto (crédito abatido na renovação).</summary>
+    Task AlterarValorPagamentoAsync(string idPagamento, int valorCentavos, CancellationToken ct);
+
     Task CancelarAssinaturaAsync(string idAssinatura, CancellationToken ct);
 
     /// <summary>Muda o valor da assinatura (profissional adicional entrou ou saiu), inclusive das
