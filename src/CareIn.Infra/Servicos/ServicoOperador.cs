@@ -23,7 +23,7 @@ namespace CareIn.Infra.Servicos;
 /// Bloquear não apaga nada: `ativa = false` fecha login e sessões e para tudo que sai.
 /// ==========================================================================================</summary>
 public sealed class ServicoOperador(
-    CareInDbContext db, TimeProvider relogio, IServiceScopeFactory escopos, IEsquecerSessao sessoes) : IServicoOperador
+    CareInDbContext db, TimeProvider relogio, IServiceScopeFactory escopos, IEsquecerSessao sessoes, IServicoPlanos planos) : IServicoOperador
 {
     public const int MaxMotivo = 300;
     public const int EventosNoDetalhe = 20;
@@ -32,7 +32,8 @@ public sealed class ServicoOperador(
     private static readonly string[] AcoesDoOperador =
     [
         AcoesTrilha.ClinicaCriada, AcoesTrilha.ClinicaBloqueada, AcoesTrilha.ClinicaDesbloqueada,
-        AcoesTrilha.ConviteReenviadoPeloOperador, AcoesTrilha.WhatsappOficialAlterado, AcoesTrilha.LimiteConexoesAlterado
+        AcoesTrilha.ConviteReenviadoPeloOperador, AcoesTrilha.WhatsappOficialAlterado, AcoesTrilha.LimiteConexoesAlterado,
+        AcoesTrilha.PlanoDaClinicaAlterado, AcoesTrilha.CobrancaPaga, AcoesTrilha.CobrancaRecusada
     ];
 
     private DateTime Agora => relogio.GetUtcNow().UtcDateTime;
@@ -186,14 +187,19 @@ public sealed class ServicoOperador(
             .Select(g => new { ClinicaId = g.Key, Total = g.Count() })
             .ToDictionaryAsync(x => x.ClinicaId, x => x.Total, ct);
 
+        var planosDasClinicas = await planos.ResumosAsync(ids, ct);
+        var limites = new Dictionary<long, int>();
+        foreach (var id in ids) limites[id] = await LeituraDoPlano.LimiteConexoesAsync(db, id, ct);
+
         return clinicas.Select(c =>
         {
             usuarios.TryGetValue(c.Id, out var u);
             conexoes.TryGetValue(c.Id, out var x);
             return new ClinicaDoOperador(c.Id, c.Nome, c.Slug, !c.Ativa, Hora(c.BloqueadaEm, c.FusoHorario), c.MotivoBloqueio,
                 Hora(c.CriadoEm, c.FusoHorario)!, u?.Ativos ?? 0, u?.Pendentes ?? 0, Hora(u?.Ultimo, c.FusoHorario),
-                new WhatsappDaClinicaOperador(x?.Total ?? 0, x?.Conectados ?? 0, c.LimiteConexoes, c.WhatsappOficialLiberado,
-                    alertas.GetValueOrDefault(c.Id)));
+                new WhatsappDaClinicaOperador(x?.Total ?? 0, x?.Conectados ?? 0, limites[c.Id], c.WhatsappOficialLiberado,
+                    alertas.GetValueOrDefault(c.Id)),
+                planosDasClinicas.GetValueOrDefault(c.Id));
         }).ToList();
     }
 

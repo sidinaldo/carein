@@ -1,4 +1,6 @@
 using CareIn.Core.Entidades;
+using CareIn.Core.Planos;
+using CareIn.Infra.Servicos;
 using CareIn.Core.Whatsapp;
 using CareIn.Infra.Persistencia;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +15,7 @@ namespace CareIn.Infra.Whatsapp;
 ///
 /// A ordem das perguntas:
 ///   ·  a clínica está bloqueada pelo operador? → não sai;
+///   ·  o plano está fora da vigência (piloto vencido, inadimplente)? → não sai;
 ///   0. o paciente pediu para não receber automática (`NumeroListaNegra`)? → não sai;
 ///   1. o número oficial está liberado para a clínica? → senão, não sai (ver `OficialForaDoPlano`);
 ///   2. a janela permite texto livre? (Evolution sempre; API oficial só nas 24h) → texto livre;
@@ -35,6 +38,11 @@ public class SaidaDaAutomatica(
         var ativa = await db.Clinicas.IgnoreQueryFilters().AsNoTracking()
             .AnyAsync(c => c.Id == pedido.ClinicaId && c.Ativa, ct);
         if (!ativa) return SaidaAutomatica.NaoSai(ClinicaBloqueada);
+
+        // Plano vencido (piloto terminado ou inadimplente): o automático para; o resto continua.
+        var (assinatura, _) = await LeituraDoPlano.DaClinicaAsync(db, pedido.ClinicaId, ct);
+        if (!VigenciaDoPlano.EnviaAutomatico(VigenciaDoPlano.Estado(assinatura, relogio.GetUtcNow().UtcDateTime)))
+            return SaidaAutomatica.NaoSai(VigenciaDoPlano.SemEnvioAutomatico);
 
         // O opt-out vale nos DOIS canais, e pela chave do número (com ou sem o nono dígito).
         var chave = CanonicalizadorTelefone.Chave(pedido.Telefone);

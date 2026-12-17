@@ -4,12 +4,12 @@ namespace CareIn.Core.Servicos;
 // O operador vê a clínica como CLIENTE: cadastro, equipe, WhatsApp e números agregados do piloto.
 // Nada de paciente (nome, telefone, conversa) e nada de prontuário sai por aqui.
 
-/// <summary>Uma linha da lista de clínicas. Sem campo de plano: os planos ainda não existem (a tela
-/// mostra "sem plano definido" até lá).</summary>
+/// <summary>Uma linha da lista de clínicas, com o plano (Fase 4, bloco 5). `Plano` nulo = clínica sem
+/// assinatura (defeito: toda clínica nasce no piloto).</summary>
 public sealed record ClinicaDoOperador(
     long Id, string Nome, string Slug, bool Bloqueada, string? BloqueadaEm, string? MotivoBloqueio, string CriadaEm,
     int Usuarios, int ConvitesPendentes, string? UltimoAcessoEm,
-    WhatsappDaClinicaOperador Whatsapp);
+    WhatsappDaClinicaOperador Whatsapp, PlanoDaClinicaResumo? Plano = null);
 
 /// <summary>O WhatsApp da clínica, contado: quantos números, quantos conectados, avisos abertos.</summary>
 public sealed record WhatsappDaClinicaOperador(

@@ -46,6 +46,9 @@ Sem `CLOUDFLARE_TUNNEL_TOKEN` ele sobe tudo menos a borda (útil para ensaiar nu
   arquivos só abre com a `PRONTUARIO_CHAVE_MESTRA`, que fica no gerenciador de senhas SEPARADA do
   backup e da `SEGREDOS_CHAVE_CIFRA`. Restaurar documentos: `restaurar-midias.sh` com
   `-v carein_prontuario:/restauro` e o arquivo `prontuario-<carimbo>.tar.enc` do mesmo carimbo do dump.
+- **Planos e cobrança (Fase 4)**: no piloto a cobrança fica DESLIGADA (`COBRANCA_LIGADA=false`); o
+  webhook `/api/webhook/cobranca` responde 404. Ligar exige preço no plano, gateway escolhido e
+  `COBRANCA_SEGREDO_WEBHOOK` (HMAC-SHA256 do corpo no cabeçalho `X-CareIn-Assinatura`).
 - **Saúde**: o `/health` da API checa banco, Evolution e mídia. Evolution fora = `Degraded` (a API
   segue servindo; o deploy avisa). O motivo vai para o log, nunca para a resposta.
 - **Log**: JSON, uma linha por evento. `whatsapp.envio` e `whatsapp.recebimento` trazem clínica,

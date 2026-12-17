@@ -265,4 +265,49 @@ public sealed class WhatsappOficialPorClinicaDbTests
         await Assert.ThrowsAsync<NaoEncontradoException>(() =>
             new ServicoCadastro(semCtx, Relogio).AlterarWhatsappOficialAsync(long.MaxValue, true, null, default));
     }
+
+    // ==================================================================== plano (Fase 4, bloco 5)
+    [Fact]
+    public async Task PILOTO_VENCIDO_PARA_O_AUTOMATICO_E_PRORROGAR_VOLTA_NA_HORA()
+    {
+        var c = await CenarioAsync("PlanoVenc");
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+            await db.AssinaturasClinica.IgnoreQueryFilters().Where(a => a.ClinicaId == c.ClinicaId)
+                .ExecuteUpdateAsync(u => u.SetProperty(a => a.PilotoAte, DateTime.UtcNow.AddMinutes(-1)));
+
+        Assert.Equal(CareIn.Core.Planos.VigenciaDoPlano.SemEnvioAutomatico, (await DecidirAsync(Pedido(c, c.Qr, null, null))).Motivo);
+
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+            await db.AssinaturasClinica.IgnoreQueryFilters().Where(a => a.ClinicaId == c.ClinicaId)
+                .ExecuteUpdateAsync(u => u.SetProperty(a => a.PilotoAte, DateTime.UtcNow.AddDays(30)));
+        Assert.False((await DecidirAsync(Pedido(c, c.Qr, null, null))).Descartada);
+    }
+
+    [Fact]
+    public async Task O_OFICIAL_DERIVA_DO_PLANO_E_A_LIBERACAO_DO_OPERADOR_CONTINUA_VALENDO()
+    {
+        var c = await CenarioAsync("PlanoOfi");
+        await using var db = BancoTeste.NovoContexto(new ContextoMutavel());
+        var direito = new DireitoWhatsappOficialDaClinica(db);
+        Assert.False(await direito.LiberadoAsync(c.ClinicaId, default));   // o piloto não traz o oficial
+
+        var plano = new Plano
+        {
+            Codigo = "com-oficial-" + Guid.NewGuid().ToString("N")[..8], Nome = "Com oficial " + Guid.NewGuid().ToString("N")[..8],
+            WhatsappOficial = true, LimiteConexoes = 5, CriadoEm = DateTime.UtcNow, AtualizadoEm = DateTime.UtcNow
+        };
+        db.Planos.Add(plano);
+        await db.SaveChangesAsync();
+        await db.AssinaturasClinica.IgnoreQueryFilters().Where(a => a.ClinicaId == c.ClinicaId)
+            .ExecuteUpdateAsync(u => u.SetProperty(a => a.PlanoId, plano.Id));
+        Assert.True(await direito.LiberadoAsync(c.ClinicaId, default));
+
+        // Fora do plano, a liberação individual do operador ainda libera.
+        var piloto = await db.Planos.Where(p => p.Codigo == Plano.CodigoPiloto).Select(p => p.Id).SingleAsync();
+        await db.AssinaturasClinica.IgnoreQueryFilters().Where(a => a.ClinicaId == c.ClinicaId)
+            .ExecuteUpdateAsync(u => u.SetProperty(a => a.PlanoId, piloto));
+        Assert.False(await direito.LiberadoAsync(c.ClinicaId, default));
+        await LigarAsync(c.ClinicaId, true);
+        Assert.True(await direito.LiberadoAsync(c.ClinicaId, default));
+    }
 }

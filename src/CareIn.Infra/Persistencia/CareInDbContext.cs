@@ -76,6 +76,9 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<Vaga> Vagas => Set<Vaga>();
     public DbSet<OfertaVaga> OfertasVaga => Set<OfertaVaga>();
     public DbSet<ConfiguracaoListaEspera> ConfiguracoesListaEspera => Set<ConfiguracaoListaEspera>();
+    public DbSet<Plano> Planos => Set<Plano>();
+    public DbSet<AssinaturaClinica> AssinaturasClinica => Set<AssinaturaClinica>();
+    public DbSet<Cobranca> Cobrancas => Set<Cobranca>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder cfg)
     {
@@ -115,8 +118,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.EncarregadoContato).HasColumnName("encarregado_contato").HasMaxLength(200);
             e.Property(x => x.AntecedenciaMinimaMinutos).HasColumnName("antecedencia_minima_minutos").HasDefaultValue(0);
             e.Property(x => x.WhatsappOficialLiberado).HasColumnName("whatsapp_oficial_liberado");
-            e.Property(x => x.LimiteConexoes).HasColumnName("limite_conexoes")
-                .HasDefaultValue(Clinica.LimiteConexoesPadrao);
+            e.Property(x => x.LimiteConexoes).HasColumnName("limite_conexoes");
             e.Property(x => x.PortalAtivo).HasColumnName("portal_ativo").HasDefaultValue(false);
             e.Property(x => x.PortalExigeAprovacao).HasColumnName("portal_exige_aprovacao").HasDefaultValue(false);
             e.Property(x => x.PortalDiasAFrente).HasColumnName("portal_dias_a_frente")
@@ -1133,6 +1135,96 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.HasIndex(x => x.ClinicaId).HasDatabaseName("ix_paineis_tv_clinica");
             e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
                 .HasConstraintName("fk_paineis_tv_clinica").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ==================================================================== planos (Fase 4, bloco 5)
+        // Catálogo global (sem clinica_id, sem filtro): só o operador escreve. O que é por clínica
+        // (assinatura, cobranças) tem filtro e FK composta.
+        mb.Entity<Plano>(e =>
+        {
+            e.ToTable("planos", t =>
+            {
+                t.HasCheckConstraint("ck_planos_codigo", "codigo ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");
+                t.HasCheckConstraint("ck_planos_preco",
+                    "(gratuito and preco_mensal_centavos is null) or (not gratuito and (preco_mensal_centavos is null or preco_mensal_centavos > 0))");
+                t.HasCheckConstraint("ck_planos_limite_conexoes", $"limite_conexoes between 1 and {Clinica.LimiteConexoesMaximo}");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.Codigo).HasColumnName("codigo").IsRequired().HasMaxLength(Plano.MaxCodigo);
+            e.Property(x => x.Nome).HasColumnName("nome").IsRequired().HasMaxLength(Plano.MaxNome);
+            e.Property(x => x.Descricao).HasColumnName("descricao").HasMaxLength(Plano.MaxDescricao);
+            e.Property(x => x.Gratuito).HasColumnName("gratuito");
+            e.Property(x => x.PrecoMensalCentavos).HasColumnName("preco_mensal_centavos");
+            e.Property(x => x.WhatsappOficial).HasColumnName("whatsapp_oficial");
+            e.Property(x => x.LimiteConexoes).HasColumnName("limite_conexoes");
+            e.Property(x => x.Ativo).HasColumnName("ativo");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
+            e.Ignore(x => x.Cobravel);
+            e.HasIndex(x => x.Codigo).IsUnique().HasDatabaseName("uq_planos_codigo");
+            e.HasData(new Plano
+            {
+                Id = 1, Codigo = Plano.CodigoPiloto, Nome = "Piloto",
+                Descricao = "Piloto gratuito, em troca de medida e depoimento.",
+                Gratuito = true, PrecoMensalCentavos = null, WhatsappOficial = false,
+                LimiteConexoes = Clinica.LimiteConexoesPadrao, Ativo = true,
+                CriadoEm = new DateTime(2026, 12, 17, 0, 0, 0, DateTimeKind.Utc),
+                AtualizadoEm = new DateTime(2026, 12, 17, 0, 0, 0, DateTimeKind.Utc)
+            });
+        });
+        mb.Entity<AssinaturaClinica>(e =>
+        {
+            e.ToTable("assinaturas_clinica", t =>
+                t.HasCheckConstraint("ck_assinaturas_clinica_situacao", TextosPlanos.SituacaoAssinatura.Check("situacao")));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.PlanoId).HasColumnName("plano_id");
+            e.Property(x => x.Situacao).HasColumnName("situacao").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosPlanos.SituacaoAssinatura));
+            e.Property(x => x.PilotoAte).HasColumnName("piloto_ate");
+            e.Property(x => x.PagoAte).HasColumnName("pago_ate");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_assinaturas_clinica_id_clinica");
+            e.HasIndex(x => x.ClinicaId).IsUnique().HasDatabaseName("uq_assinaturas_clinica_clinica");
+            e.HasIndex(x => x.PlanoId).HasDatabaseName("ix_assinaturas_clinica_plano");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_assinaturas_clinica_clinica").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Plano>().WithMany().HasForeignKey(x => x.PlanoId)
+                .HasConstraintName("fk_assinaturas_clinica_plano").OnDelete(DeleteBehavior.Restrict);
+        });
+        mb.Entity<Cobranca>(e =>
+        {
+            e.ToTable("cobrancas", t =>
+            {
+                t.HasCheckConstraint("ck_cobrancas_situacao", TextosPlanos.SituacaoCobranca.Check("situacao"));
+                t.HasCheckConstraint("ck_cobrancas_valor", "valor_centavos > 0");
+                t.HasCheckConstraint("ck_cobrancas_paga", "(situacao = 'paga') = (paga_em is not null)");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.AssinaturaId).HasColumnName("assinatura_id");
+            e.Property(x => x.PlanoId).HasColumnName("plano_id");
+            e.Property(x => x.ValorCentavos).HasColumnName("valor_centavos");
+            e.Property(x => x.Referencia).HasColumnName("referencia").IsRequired().HasMaxLength(64);
+            e.Property(x => x.Situacao).HasColumnName("situacao").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosPlanos.SituacaoCobranca));
+            e.Property(x => x.IdNoGateway).HasColumnName("id_no_gateway").HasMaxLength(120);
+            e.Property(x => x.UrlPagamento).HasColumnName("url_pagamento").HasMaxLength(500);
+            e.Property(x => x.CriadaEm).HasColumnName("criada_em");
+            e.Property(x => x.PagaEm).HasColumnName("paga_em");
+            e.HasIndex(x => x.Referencia).IsUnique().HasDatabaseName("uq_cobrancas_referencia");
+            e.HasIndex(x => new { x.ClinicaId, x.CriadaEm }).HasDatabaseName("ix_cobrancas_clinica");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_cobrancas_clinica").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AssinaturaClinica>().WithMany().HasForeignKey(x => new { x.AssinaturaId, x.ClinicaId })
+                .HasPrincipalKey(a => new { a.Id, a.ClinicaId })
+                .HasConstraintName("fk_cobrancas_assinatura").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Plano>().WithMany().HasForeignKey(x => x.PlanoId)
+                .HasConstraintName("fk_cobrancas_plano").OnDelete(DeleteBehavior.Restrict);
         });
 
         // ==================================================================== LGPD (Fase 4, bloco 4)

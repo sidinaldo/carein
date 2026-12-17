@@ -53,6 +53,12 @@ var cifra = new CifraSegredos(cfg.GetSection("Segredos").Get<OpcoesCifra>() ?? n
 //   dotnet user-secrets set "Prontuario:ChaveMestra" "$(openssl rand -base64 32)" --project src/CareIn.Api
 var opcoesProntuario = cfg.GetSection("Prontuario").Get<OpcoesProntuario>() ?? new OpcoesProntuario();
 var cifraProntuario = new CifraProntuario(opcoesProntuario);
+
+// Cobrança (Fase 4, bloco 5): DESLIGADA por padrão. Ligar exige o segredo do webhook do gateway
+// (user-secrets/.env, nunca no código) — senão a API não sobe, para não "ligar" sem conferir nada.
+var opcoesCobranca = cfg.GetSection("Cobranca").Get<CareIn.Core.Planos.OpcoesCobranca>() ?? new CareIn.Core.Planos.OpcoesCobranca();
+if (opcoesCobranca.Ligada && (opcoesCobranca.SegredoWebhook?.Length ?? 0) < 32)
+    throw new InvalidOperationException("Cobranca:Ligada exige Cobranca:SegredoWebhook com 32 caracteres ou mais.");
 var rateLimit = cfg.GetSection("RateLimit").Get<OpcoesRateLimit>() ?? new OpcoesRateLimit();
 
 // ===================== API =====================
@@ -140,6 +146,7 @@ builder.Services.AdicionarMidia(opcoesMidia);
 builder.Services.AddSingleton(cifra);
 builder.Services.AddSingleton(opcoesProntuario);
 builder.Services.AddSingleton(cifraProntuario);
+builder.Services.AddSingleton(opcoesCobranca);
 builder.Services.AddSingleton(cfg.GetSection("Cadastro").Get<OpcoesCadastro>() ?? new OpcoesCadastro());
 
 // ===================== FILA, LIMITES, SAÚDE, CORS =====================

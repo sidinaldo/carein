@@ -85,6 +85,12 @@ public static class Semente
         };
         db.Clinicas.Add(clinica);
         await db.SaveChangesAsync();
+        // Como o cadastro: toda clínica nasce no piloto, sem prazo.
+        db.AssinaturasClinica.Add(new AssinaturaClinica
+        {
+            ClinicaId = clinica.Id, PlanoId = await db.Planos.Where(p => p.Codigo == Plano.CodigoPiloto).Select(p => p.Id).FirstAsync(),
+            Situacao = SituacaoAssinatura.Piloto, CriadoEm = DateTime.UtcNow, AtualizadoEm = DateTime.UtcNow
+        });
 
         Usuario Pessoa(PapelUsuario papel) => new()
         {

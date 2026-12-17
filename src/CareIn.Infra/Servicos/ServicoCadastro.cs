@@ -34,6 +34,13 @@ public sealed class ServicoCadastro(CareInDbContext db, TimeProvider relogio) : 
         db.Clinicas.Add(clinica);
         await db.SaveChangesAsync(ct);
 
+        // Toda clínica nasce no plano piloto (gratuito), sem prazo até o operador definir.
+        var piloto = await db.Planos.Where(p => p.Codigo == Plano.CodigoPiloto).Select(p => p.Id).FirstAsync(ct);
+        db.AssinaturasClinica.Add(new AssinaturaClinica
+        {
+            ClinicaId = clinica.Id, PlanoId = piloto, Situacao = SituacaoAssinatura.Piloto, CriadoEm = agora, AtualizadoEm = agora
+        });
+
         var dono = new Usuario
         {
             ClinicaId = clinica.Id,
@@ -93,15 +100,15 @@ public sealed class ServicoCadastro(CareInDbContext db, TimeProvider relogio) : 
                 $"A clínica já tem {emUso} números. Desconecte e apague os que sobram antes de baixar o limite.",
                 conflito: true);
 
+        var antes = await LeituraDoPlano.LimiteConexoesAsync(db, clinicaId, ct);
         if (clinica.LimiteConexoes != limite)
         {
-            var antes = clinica.LimiteConexoes;
             clinica.LimiteConexoes = limite;
             ServicoTrilha.Registrar(db, relogio, clinica.Id, null, AcoesTrilha.LimiteConexoesAlterado,
                 $"limite_conexoes:{antes}->{limite}", ip);
             await db.SaveChangesAsync(ct);
         }
 
-        return new LimiteConexoesDaClinica(clinica.Id, clinica.LimiteConexoes, emUso);
+        return new LimiteConexoesDaClinica(clinica.Id, limite, emUso);
     }
 }

@@ -16,11 +16,14 @@ public sealed class ModeloIsolamentoTests
     [
         typeof(Clinica),
         // Os documentos legais são da SoftIO e valem para todas as clínicas; o ACEITE é por clínica.
-        typeof(DocumentoLegal)
+        typeof(DocumentoLegal),
+        // O catálogo de planos é o mesmo para toda clínica (nome, preço, recursos); o que é POR
+        // clínica (assinatura, cobranças) tem filtro.
+        typeof(Plano)
     ];
 
     /// <summary>Globais de verdade: sem clínica, logo sem filtro. Nada de paciente mora aqui.</summary>
-    private static readonly HashSet<Type> GlobaisSemFiltro = [typeof(DocumentoLegal)];
+    private static readonly HashSet<Type> GlobaisSemFiltro = [typeof(DocumentoLegal), typeof(Plano)];
 
     [Fact]
     public void TODA_ENTIDADE_TEM_FILTRO_DE_CLINICA_OU_ESTA_NA_LISTA_EXPLICITA()

@@ -14,10 +14,17 @@ namespace CareIn.Infra.Whatsapp;
 /// Lida AO VIVO, a cada envio pelo número oficial: desligar vale para o próximo envio, sem cache.
 /// SEM TENANT (webhook, motores): a clínica vem explícita, com `IgnoreQueryFilters`. Clínica que não
 /// existe ou está inativa não envia.
+///
+/// Fase 4, bloco 5: o oficial DERIVA DO PLANO (`planos.whatsapp_oficial`). A chave da clínica ficou
+/// como LIBERAÇÃO INDIVIDUAL do operador (no piloto, o plano não traz o oficial; o operador libera
+/// clínica a clínica). Vencer o plano NÃO desliga o oficial: só o envio automático para.
 /// =============================================================================</summary>
 public sealed class DireitoWhatsappOficialDaClinica(CareInDbContext db) : IDireitoWhatsappOficial
 {
     public Task<bool> LiberadoAsync(long clinicaId, CancellationToken ct) =>
         db.Clinicas.IgnoreQueryFilters().AsNoTracking()
-            .AnyAsync(c => c.Id == clinicaId && c.Ativa && c.WhatsappOficialLiberado, ct);
+            .AnyAsync(c => c.Id == clinicaId && c.Ativa
+                && (c.WhatsappOficialLiberado
+                    || db.AssinaturasClinica.IgnoreQueryFilters().Any(a => a.ClinicaId == c.Id
+                        && db.Planos.Any(p => p.Id == a.PlanoId && p.WhatsappOficial))), ct);
 }

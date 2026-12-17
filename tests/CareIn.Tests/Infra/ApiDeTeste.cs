@@ -3,6 +3,9 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace CareIn.Tests.Infra;
 
@@ -25,6 +28,7 @@ public class ApiDeTeste : WebApplicationFactory<Program>
 
     public static readonly string PastaProntuario =
         Path.Combine(Path.GetTempPath(), "carein-testes-prontuario-" + Environment.ProcessId);
+    public const string SegredoCobranca = "segredo-do-webhook-de-cobranca-de-teste-0123456789";
     public static readonly string ChaveMestraProntuario = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
     private readonly Dictionary<string, string?> extras;
@@ -63,12 +67,20 @@ public class ApiDeTeste : WebApplicationFactory<Program>
             ["Midia:Pasta"] = PastaMidia,
             ["Prontuario:Pasta"] = PastaProntuario,
             ["Prontuario:ChaveMestra"] = ChaveMestraProntuario,
+            // Cobrança LIGADA no teste, com um gateway falso (ver `GatewayDeTeste`).
+            ["Cobranca:Ligada"] = "true",
+            ["Cobranca:SegredoWebhook"] = SegredoCobranca,
             ["Logging:LogLevel:Default"] = "Warning",
             ["Logging:LogLevel:Microsoft"] = "Critical",
         };
         foreach (var (k, v) in extras) config[k] = v;
         // `UseSetting`: o Program lê a configuração ANTES do Build.
         foreach (var (k, v) in config) builder.UseSetting(k, v);
+        builder.ConfigureTestServices(s =>
+        {
+            s.RemoveAll<CareIn.Core.Planos.IGatewayCobranca>();
+            s.AddSingleton<CareIn.Core.Planos.IGatewayCobranca, GatewayDeTeste>();
+        });
     }
 
     public async Task<HttpResponseMessage> LoginAsync(string email, string senha) =>
@@ -96,3 +108,10 @@ public sealed record UsuarioTeste(long Id, string Nome, string Email, string Pap
 public sealed record RespostaTokenTeste(string Token, DateTime ExpiraEm, UsuarioTeste Usuario);
 public sealed record MembroTeste(long Id, string Nome, string Email, string Papel, bool Ativo);
 public sealed record EventoTeste(long Id, long? UsuarioId, string Acao, string? Alvo);
+
+/// <summary>O gateway de mentira: devolve um link previsível, sem rede.</summary>
+public sealed class GatewayDeTeste : CareIn.Core.Planos.IGatewayCobranca
+{
+    public Task<CareIn.Core.Planos.CobrancaNoGateway> CriarAsync(string referencia, int valorCentavos, string descricao, CancellationToken ct) =>
+        Task.FromResult(new CareIn.Core.Planos.CobrancaNoGateway("gw-" + referencia, "https://pagamento.exemplo/" + referencia));
+}

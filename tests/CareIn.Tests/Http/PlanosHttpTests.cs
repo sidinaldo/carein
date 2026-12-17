@@ -1,0 +1,269 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using CareIn.Core.Entidades;
+using CareIn.Core.Planos;
+using CareIn.Tests.Infra;
+using Microsoft.EntityFrameworkCore;
+
+namespace CareIn.Tests.Http;
+
+/// <summary>===================== FASE 4, BLOCO 5: PLANOS E COBRANÇA =====================
+///
+/// Piloto grátis com prazo do operador; plano pago sem preço inventado; preço só do servidor; webhook
+/// que confere assinatura e valor antes de liberar; vencido perde o automático e nada mais.
+/// ==========================================================================================</summary>
+[Collection("banco")]
+public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
+{
+    private sealed record Resumo(string Plano, string Codigo, bool Gratuito, string Estado, string? VenceEm, bool EnviaAutomatico, bool Avisar);
+    private sealed record Linha(long Id, Resumo? Plano);
+    private sealed record PlanoCat(long Id, string Codigo, string Nome, bool Gratuito, int? PrecoMensalCentavos, bool WhatsappOficial, int LimiteConexoes, bool Ativo, int Clinicas);
+    private sealed record Cob(long Id, int ValorCentavos, string Situacao, string CriadaEm, string? PagaEm, string? UrlPagamento);
+    private sealed record DaClinica(Resumo Resumo, int? PrecoMensalCentavos, bool PodePagar, string? Aviso, List<Cob> Cobrancas);
+    private sealed record Recusa(string Erro);
+
+    private Task<HttpResponseMessage> Operador(HttpMethod metodo, string rota, object? corpo = null)
+    {
+        var p = new HttpRequestMessage(metodo, rota);
+        if (corpo is not null) p.Content = JsonContent.Create(corpo);
+        p.Headers.Add("X-Chave-Admin", ApiDeTeste.ChaveAdmin);
+        return api.CreateClient().SendAsync(p);
+    }
+
+    private Task<HttpResponseMessage> Webhook(object corpo, string? segredo = ApiDeTeste.SegredoCobranca)
+    {
+        var bytes = Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(corpo));
+        var p = new HttpRequestMessage(HttpMethod.Post, "/api/webhook/cobranca") { Content = new ByteArrayContent(bytes) };
+        p.Content.Headers.ContentType = new("application/json");
+        p.Headers.Add(AssinaturaWebhookCobranca.Cabecalho, AssinaturaWebhookCobranca.Calcular(bytes, segredo ?? "outro-segredo"));
+        return api.CreateClient().SendAsync(p);
+    }
+
+    private async Task<PlanoCat> PlanoPagoAsync(int? preco)
+    {
+        var sufixo = Guid.NewGuid().ToString("N")[..8];
+        var r = await Operador(HttpMethod.Post, "/api/admin/operador/planos", new
+        {
+            codigo = $"essencial-{sufixo}", nome = $"Essencial {sufixo}", descricao = "Teste", gratuito = false,
+            precoMensalCentavos = preco, whatsappOficial = true, limiteConexoes = 8, ativo = true
+        });
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+        return (await r.Content.ReadFromJsonAsync<PlanoCat>())!;
+    }
+
+    [Fact]
+    public async Task CLINICA_NASCE_NO_PILOTO_E_O_OPERADOR_DEFINE_O_PRAZO()
+    {
+        var c = await Semente.ClinicaAsync("PlPil");
+        var lista = (await (await Operador(HttpMethod.Get, "/api/admin/operador/clinicas")).Content.ReadFromJsonAsync<List<Linha>>())!;
+        var plano = Assert.Single(lista, l => l.Id == c.Id).Plano!;
+        Assert.Equal(("piloto", "piloto", null), (plano.Codigo, plano.Estado, plano.VenceEm));
+        Assert.True(plano.EnviaAutomatico);
+
+        var piloto = (await (await Operador(HttpMethod.Get, "/api/admin/operador/planos")).Content.ReadFromJsonAsync<List<PlanoCat>>())!
+            .Single(p => p.Codigo == "piloto");
+        Assert.True(piloto.Gratuito);
+        Assert.Null(piloto.PrecoMensalCentavos);
+
+        var fim = DateTime.UtcNow.AddDays(3).ToString("yyyy-MM-dd");
+        var r = await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/plano", new { planoId = piloto.Id, pilotoAte = fim });
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var resumo = (await r.Content.ReadFromJsonAsync<Resumo>())!;
+        Assert.Equal(fim, resumo.VenceEm);
+        Assert.True(resumo.Avisar);   // a menos de 7 dias do fim
+
+        var dono = await api.ComoAsync(c.Dono.Email);
+        var tela = (await dono.GetFromJsonAsync<DaClinica>("/api/plano"))!;
+        Assert.Equal("piloto", tela.Resumo.Estado);
+        Assert.Contains("piloto termina", tela.Aviso);
+        Assert.False(tela.PodePagar);
+        // Piloto não cobra.
+        Assert.Equal(HttpStatusCode.Conflict, (await dono.PostAsync("/api/plano/cobrancas", null)).StatusCode);
+
+        var recepcao = await api.ComoAsync(c.Recepcionista.Email);
+        Assert.Equal(HttpStatusCode.Forbidden, (await recepcao.GetAsync("/api/plano")).StatusCode);
+        // O token da clínica não mexe em plano.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await dono.PutAsJsonAsync($"/api/admin/operador/clinicas/{c.Id}/plano", new { planoId = piloto.Id })).StatusCode);
+
+        await using var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Id });
+        Assert.True(await db.EventosAcesso.AnyAsync(e => e.Acao == AcoesTrilha.PlanoDaClinicaAlterado));
+    }
+
+    [Fact]
+    public async Task PLANO_PAGO_SEM_PRECO_NAO_COBRA()
+    {
+        var c = await Semente.ClinicaAsync("PlSemPreco");
+        var plano = await PlanoPagoAsync(null);
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/plano", new { planoId = plano.Id })).EnsureSuccessStatusCode();
+        var dono = await api.ComoAsync(c.Dono.Email);
+        var tela = (await dono.GetFromJsonAsync<DaClinica>("/api/plano"))!;
+        Assert.False(tela.PodePagar);
+        // Ainda não pagou: plano pago sem pagamento não envia automático.
+        Assert.Equal("vencido", tela.Resumo.Estado);
+        var r = await dono.PostAsync("/api/plano/cobrancas", null);
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+
+        // Preço inválido é recusado no catálogo.
+        var ruim = await Operador(HttpMethod.Post, "/api/admin/operador/planos", new
+        {
+            codigo = "gratis-com-preco", nome = "Grátis com preço", gratuito = true, precoMensalCentavos = 100, whatsappOficial = false, limiteConexoes = 5
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, ruim.StatusCode);
+    }
+
+    [Fact]
+    public async Task WEBHOOK_SO_LIBERA_COM_ASSINATURA_VALIDA_E_O_VALOR_COBRADO()
+    {
+        var c = await Semente.ClinicaAsync("PlWebhook");
+        var plano = await PlanoPagoAsync(19900);
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/plano", new { planoId = plano.Id })).EnsureSuccessStatusCode();
+        var dono = await api.ComoAsync(c.Dono.Email);
+
+        var cob = (await (await dono.PostAsync("/api/plano/cobrancas", null)).Content.ReadFromJsonAsync<Cob>())!;
+        Assert.Equal(19900, cob.ValorCentavos);
+        Assert.Equal("pendente", cob.Situacao);
+        Assert.StartsWith("https://pagamento.exemplo/", cob.UrlPagamento);
+        // Clicar de novo devolve a mesma cobrança.
+        Assert.Equal(cob.Id, (await (await dono.PostAsync("/api/plano/cobrancas", null)).Content.ReadFromJsonAsync<Cob>())!.Id);
+
+        string referencia;
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+            referencia = await db.Cobrancas.IgnoreQueryFilters().Where(x => x.Id == cob.Id).Select(x => x.Referencia).SingleAsync();
+
+        async Task<string> Estado() => (await dono.GetFromJsonAsync<DaClinica>("/api/plano"))!.Resumo.Estado;
+
+        // Assinatura inválida: 401 e nada muda.
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await Webhook(new { referencia, valorCentavos = 19900, situacao = "paga" }, segredo: null)).StatusCode);
+        Assert.Equal("vencido", await Estado());
+
+        // Valor diferente do cobrado (mesmo assinado): 422, trilha, e o plano NÃO libera.
+        Assert.Equal(HttpStatusCode.UnprocessableEntity,
+            (await Webhook(new { referencia, valorCentavos = 100, situacao = "paga" })).StatusCode);
+        Assert.Equal("vencido", await Estado());
+
+        // Referência que não existe.
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await Webhook(new { referencia = "nao-existe", valorCentavos = 19900, situacao = "paga" })).StatusCode);
+
+        // O certo libera um mês.
+        Assert.Equal(HttpStatusCode.OK, (await Webhook(new { referencia, valorCentavos = 19900, situacao = "paga", idNoGateway = "gw-1" })).StatusCode);
+        var tela = (await dono.GetFromJsonAsync<DaClinica>("/api/plano"))!;
+        Assert.Equal("em_dia", tela.Resumo.Estado);
+        Assert.True(tela.Resumo.EnviaAutomatico);
+        Assert.Equal("paga", tela.Cobrancas.Single(x => x.Id == cob.Id).Situacao);
+
+        DateTime? pagoAte;
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+            pagoAte = await db.AssinaturasClinica.IgnoreQueryFilters().Where(a => a.ClinicaId == c.Id).Select(a => a.PagoAte).SingleAsync();
+        Assert.InRange(pagoAte!.Value, DateTime.UtcNow.AddDays(27), DateTime.UtcNow.AddDays(32));
+
+        // Repetir o mesmo aviso não paga duas vezes.
+        Assert.Equal(HttpStatusCode.OK, (await Webhook(new { referencia, valorCentavos = 19900, situacao = "paga" })).StatusCode);
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+            Assert.Equal(pagoAte, await db.AssinaturasClinica.IgnoreQueryFilters().Where(a => a.ClinicaId == c.Id).Select(a => a.PagoAte).SingleAsync());
+
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Id }))
+        {
+            var acoes = await db.EventosAcesso.Select(e => e.Acao).ToListAsync();
+            Assert.Contains(AcoesTrilha.CobrancaCriada, acoes);
+            Assert.Contains(AcoesTrilha.CobrancaRecusada, acoes);
+            Assert.Single(acoes, a => a == AcoesTrilha.CobrancaPaga);
+        }
+    }
+
+    [Fact]
+    public async Task MUDAR_O_PRECO_NAO_MUDA_A_COBRANCA_PENDENTE()
+    {
+        var c = await Semente.ClinicaAsync("PlPreco");
+        var plano = await PlanoPagoAsync(15000);
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/plano", new { planoId = plano.Id })).EnsureSuccessStatusCode();
+        var dono = await api.ComoAsync(c.Dono.Email);
+        var antiga = (await (await dono.PostAsync("/api/plano/cobrancas", null)).Content.ReadFromJsonAsync<Cob>())!;
+
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/planos/{plano.Id}", new
+        {
+            nome = plano.Nome, gratuito = false, precoMensalCentavos = 25000, whatsappOficial = true, limiteConexoes = 8, ativo = true
+        })).EnsureSuccessStatusCode();
+
+        var nova = (await (await dono.PostAsync("/api/plano/cobrancas", null)).Content.ReadFromJsonAsync<Cob>())!;
+        Assert.NotEqual(antiga.Id, nova.Id);
+        Assert.Equal(25000, nova.ValorCentavos);
+        var tela = (await dono.GetFromJsonAsync<DaClinica>("/api/plano"))!;
+        Assert.Equal(15000, tela.Cobrancas.Single(x => x.Id == antiga.Id).ValorCentavos);
+    }
+
+    [Fact]
+    public async Task VENCIDO_CONTINUA_ACESSANDO_AGENDA_E_CADASTRO()
+    {
+        var c = await Semente.ClinicaAsync("PlVencAcesso");
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+            await db.AssinaturasClinica.IgnoreQueryFilters().Where(a => a.ClinicaId == c.Id)
+                .ExecuteUpdateAsync(u => u.SetProperty(a => a.PilotoAte, DateTime.UtcNow.AddDays(-1)));
+        var dono = await api.ComoAsync(c.Dono.Email);
+        var tela = (await dono.GetFromJsonAsync<DaClinica>("/api/plano"))!;
+        Assert.Equal("piloto_vencido", tela.Resumo.Estado);
+        Assert.False(tela.Resumo.EnviaAutomatico);
+        Assert.Equal(HttpStatusCode.OK, (await dono.GetAsync("/api/pacientes")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await dono.GetAsync("/api/painel/fila-do-dia")).StatusCode);
+    }
+}
+
+/// <summary>Sem `Cobranca:Ligada`: o webhook "não existe" e nenhuma cobrança nasce.</summary>
+public sealed class ApiSemCobranca() : ApiDeTeste(new() { ["Cobranca:Ligada"] = "false" });
+
+[Collection("banco")]
+public sealed class CobrancaDesligadaHttpTests(ApiSemCobranca api) : IClassFixture<ApiSemCobranca>
+{
+    [Fact]
+    public async Task COBRANCA_DESLIGADA_NAO_COBRA_E_O_WEBHOOK_NAO_EXISTE()
+    {
+        var bytes = Encoding.UTF8.GetBytes("{\"referencia\":\"x\",\"valorCentavos\":1,\"situacao\":\"paga\"}");
+        var p = new HttpRequestMessage(HttpMethod.Post, "/api/webhook/cobranca") { Content = new ByteArrayContent(bytes) };
+        p.Headers.Add(AssinaturaWebhookCobranca.Cabecalho, AssinaturaWebhookCobranca.Calcular(bytes, ApiDeTeste.SegredoCobranca));
+        Assert.Equal(HttpStatusCode.NotFound, (await api.CreateClient().SendAsync(p)).StatusCode);
+
+        var c = await Semente.ClinicaAsync("PlDesl");
+        var dono = await api.ComoAsync(c.Dono.Email);
+        var r = await dono.PostAsync("/api/plano/cobrancas", null);
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+    }
+}
+
+public sealed class VigenciaDoPlanoTests
+{
+    private static readonly DateTime Agora = new(2027, 3, 1, 12, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void ESTADOS_DO_PLANO()
+    {
+        AssinaturaClinica A(SituacaoAssinatura s, DateTime? piloto = null, DateTime? pago = null) =>
+            new() { Situacao = s, PilotoAte = piloto, PagoAte = pago };
+
+        Assert.Equal(EstadoDoPlano.Piloto, VigenciaDoPlano.Estado(A(SituacaoAssinatura.Piloto), Agora));
+        Assert.Equal(EstadoDoPlano.Piloto, VigenciaDoPlano.Estado(A(SituacaoAssinatura.Piloto, Agora.AddSeconds(1)), Agora));
+        Assert.Equal(EstadoDoPlano.PilotoVencido, VigenciaDoPlano.Estado(A(SituacaoAssinatura.Piloto, Agora), Agora));
+        Assert.Equal(EstadoDoPlano.EmDia, VigenciaDoPlano.Estado(A(SituacaoAssinatura.Ativa, pago: Agora.AddDays(1)), Agora));
+        Assert.Equal(EstadoDoPlano.EmAtraso, VigenciaDoPlano.Estado(A(SituacaoAssinatura.Ativa, pago: Agora.AddDays(-4)), Agora));
+        Assert.Equal(EstadoDoPlano.Vencido, VigenciaDoPlano.Estado(A(SituacaoAssinatura.Ativa, pago: Agora.AddDays(-6)), Agora));
+        Assert.Equal(EstadoDoPlano.Vencido, VigenciaDoPlano.Estado(A(SituacaoAssinatura.Ativa), Agora));
+        Assert.Equal(EstadoDoPlano.Cancelado, VigenciaDoPlano.Estado(null, Agora));
+
+        Assert.True(VigenciaDoPlano.EnviaAutomatico(EstadoDoPlano.EmAtraso));
+        Assert.False(VigenciaDoPlano.EnviaAutomatico(EstadoDoPlano.PilotoVencido));
+        Assert.False(VigenciaDoPlano.EnviaAutomatico(EstadoDoPlano.Vencido));
+    }
+
+    [Fact]
+    public void ASSINATURA_DO_WEBHOOK_EM_TEMPO_CONSTANTE()
+    {
+        var corpo = Encoding.UTF8.GetBytes("{}");
+        var certa = AssinaturaWebhookCobranca.Calcular(corpo, "segredo");
+        Assert.True(AssinaturaWebhookCobranca.Confere(corpo, certa, "segredo"));
+        Assert.False(AssinaturaWebhookCobranca.Confere(corpo, certa, "outro"));
+        Assert.False(AssinaturaWebhookCobranca.Confere(corpo, null, "segredo"));
+        Assert.False(AssinaturaWebhookCobranca.Confere(corpo, certa, ""));
+        Assert.False(AssinaturaWebhookCobranca.Confere(Encoding.UTF8.GetBytes("{ }"), certa, "segredo"));
+    }
+}

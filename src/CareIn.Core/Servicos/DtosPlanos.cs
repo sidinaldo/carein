@@ -1,0 +1,50 @@
+using CareIn.Core.Planos;
+
+namespace CareIn.Core.Servicos;
+
+// ===================== PLANOS E COBRANÇA (FASE 4, BLOCO 5) =====================
+
+/// <summary>Um plano do catálogo, como o operador vê e edita. `PrecoMensalCentavos` nulo = sem preço
+/// definido (não se cobra).</summary>
+public sealed record PlanoDto(
+    long Id, string Codigo, string Nome, string? Descricao, bool Gratuito, int? PrecoMensalCentavos,
+    bool WhatsappOficial, int LimiteConexoes, bool Ativo, int Clinicas);
+
+public sealed record DadosPlano(
+    string? Codigo, string? Nome, string? Descricao, bool Gratuito, int? PrecoMensalCentavos,
+    bool WhatsappOficial, int LimiteConexoes, bool Ativo = true);
+
+/// <summary>O plano de uma clínica, resumido (lista do operador e tela da clínica).
+/// `VenceEm` é a data local da clínica ("aaaa-mm-dd"); nula = sem prazo definido.</summary>
+public sealed record PlanoDaClinicaResumo(
+    string Plano, string Codigo, bool Gratuito, string Estado, string? VenceEm, bool EnviaAutomatico, bool Avisar);
+
+/// <summary>O operador põe a clínica num plano. No piloto, `PilotoAte` é o ÚLTIMO dia do piloto
+/// (data local da clínica, "aaaa-mm-dd"); vale até o fim desse dia. Nulo = sem prazo.</summary>
+public sealed record DefinicaoPlanoDaClinica(long PlanoId, string? PilotoAte);
+
+public sealed record CobrancaDto(long Id, int ValorCentavos, string Situacao, string CriadaEm, string? PagaEm, string? UrlPagamento);
+
+/// <summary>A tela "Plano" da clínica (só o dono).</summary>
+public sealed record PlanoDaClinicaDto(
+    PlanoDaClinicaResumo Resumo, string? Descricao, int? PrecoMensalCentavos, bool WhatsappOficial, int LimiteConexoes,
+    bool PodePagar, string? Aviso, IReadOnlyList<CobrancaDto> Cobrancas);
+
+public enum ResultadoPagamento { Liberado, JaProcessado, ReferenciaDesconhecida, ValorDivergente, Ignorado }
+
+public interface IServicoPlanos
+{
+    // ---- operador (sem clínica no contexto)
+    Task<IReadOnlyList<PlanoDto>> ListarPlanosAsync(CancellationToken ct);
+    Task<PlanoDto> CriarPlanoAsync(DadosPlano dados, CancellationToken ct);
+    Task<PlanoDto> AlterarPlanoAsync(long planoId, DadosPlano dados, CancellationToken ct);
+    Task<PlanoDaClinicaResumo> DefinirPlanoDaClinicaAsync(long clinicaId, DefinicaoPlanoDaClinica definicao, string? ip, CancellationToken ct);
+    Task<IReadOnlyDictionary<long, PlanoDaClinicaResumo>> ResumosAsync(IReadOnlyCollection<long> clinicaIds, CancellationToken ct);
+
+    // ---- clínica (dono)
+    Task<PlanoDaClinicaDto> DaClinicaAsync(CancellationToken ct);
+    Task<CobrancaDto> NovaCobrancaAsync(string? ip, CancellationToken ct);
+
+    // ---- webhook (sem clínica: a cobrança diz de quem é)
+    Task<ResultadoPagamento> ProcessarPagamentoAsync(AvisoDePagamento aviso, string? ip, CancellationToken ct);
+}

@@ -759,9 +759,8 @@ public class ServicoConexoes(
     public const string SemVaga =
         "A clínica já usa todos os números de WhatsApp que tem direito. Fale com o suporte do CareIn para aumentar.";
 
-    private Task<int> LimiteAsync(CancellationToken ct) =>
-        db.Clinicas.AsNoTracking().Where(c => c.Id == contexto.ClinicaId)
-            .Select(c => c.LimiteConexoes).FirstAsync(ct);
+    /// <summary>O teto: o ajuste do operador (`clinicas.limite_conexoes`), ou o do plano.</summary>
+    private Task<int> LimiteAsync(CancellationToken ct) => LeituraDoPlano.LimiteConexoesAsync(db, contexto.ClinicaId, ct);
 
     /// <summary>O teto da clínica (decisão do Muse: 5 por padrão, só o operador aumenta). Conferido
     /// ANTES de qualquer chamada ao provedor — no oficial, antes de gastar o código da Meta.</summary>

@@ -100,4 +100,8 @@ public static class AcoesTrilha
     public const string EncarregadoAlterado = "encarregado_alterado";
     public const string PacienteCriado = "paciente_criado";
     public const string PacienteAlterado = "paciente_alterado";
+    public const string PlanoDaClinicaAlterado = "plano_alterado";
+    public const string CobrancaCriada = "cobranca_criada";
+    public const string CobrancaPaga = "cobranca_paga";
+    public const string CobrancaRecusada = "cobranca_recusada";
 }

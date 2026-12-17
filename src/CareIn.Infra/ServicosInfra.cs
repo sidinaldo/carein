@@ -139,6 +139,8 @@ public static class ServicosInfra
         services.AddScoped<IServicoPrivacidade, ServicoPrivacidade>();
         services.AddScoped<IServicoOperador, ServicoOperador>();
         services.AddScoped<IServicoProntuario, ServicoProntuario>();
+        services.AddScoped<IServicoPlanos, ServicoPlanos>();
+        services.TryAddSingleton<CareIn.Core.Planos.IGatewayCobranca, GatewayNaoConfigurado>();
         services.AddScoped<ChavesDoProntuario>();
         services.AddSingleton<ArmazenamentoProntuario>();
         return services;
