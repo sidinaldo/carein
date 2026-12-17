@@ -5,3 +5,8 @@
 .plano .tabela { margin-top: 12px; }
 .plano .assinar { border-top: 1px solid var(--cor-borda, #e5e7eb); padding-top: 12px; margin-top: 12px; max-width: 420px; }
 .plano .assinar .fraco { margin-top: 8px; }
+.plano .periodos { display: grid; gap: 6px; margin: 4px 0 12px; }
+.plano .aviso-plano p { margin: 0 0 6px; }
+.plano .aviso-plano .btn { margin-right: 8px; }
+.plano .periodos label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: normal; }
+.plano .periodos input[type=radio] { width: auto; height: auto; margin: 0; box-shadow: none; flex: none; }

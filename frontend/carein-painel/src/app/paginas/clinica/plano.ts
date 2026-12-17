@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { concat, last } from 'rxjs';
 import { PlanoServico, ESTADOS_PLANO, diaBr, reais } from '../../nucleo/servicos/plano.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
-import { CobrancaPlano, PlanoDaClinica } from '../../nucleo/modelos';
+import { CancelamentoPlano, CobrancaPlano, Periodicidade, PlanoDaClinica } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { dataBr } from '../lgpd/lgpd';
 
@@ -21,6 +21,9 @@ export class PlanoClinica implements OnInit {
   plano = signal<PlanoDaClinica | null>(null);
   documento = signal('');
   assinando = signal(false);
+  periodicidade = signal<Periodicidade>('mensal');
+  cancelamento = signal<CancelamentoPlano | null>(null);
+  cancelando = signal(false);
 
   ngOnInit() { this.carregar(); }
   carregar() {
@@ -35,8 +38,8 @@ export class PlanoClinica implements OnInit {
     if (!p || !this.documento().trim()) { this.toast.erro('Informe o CPF ou CNPJ de quem paga.'); return; }
     this.assinando.set(true);
     const passos = this.documento().trim() === (p.documentoCobranca ?? '')
-      ? this.servico.assinar()
-      : concat(this.servico.documento(this.documento().trim()), this.servico.assinar());
+      ? this.servico.assinar(this.periodicidade())
+      : concat(this.servico.documento(this.documento().trim()), this.servico.assinar(this.periodicidade()));
     passos.pipe(last()).subscribe({
       next: c => {
         this.assinando.set(false);
@@ -47,6 +50,23 @@ export class PlanoClinica implements OnInit {
       error: e => { this.assinando.set(false); this.carregar(); this.toast.erro(erroAo(e, 'assinar o plano')); }
     });
   }
+
+  simularCancelamento() {
+    this.servico.simularCancelamento().subscribe({
+      next: c => this.cancelamento.set(c),
+      error: e => this.toast.erro(erroAo(e, 'simular o cancelamento'))
+    });
+  }
+
+  confirmarCancelamento() {
+    this.cancelando.set(true);
+    this.servico.cancelar().subscribe({
+      next: c => { this.cancelando.set(false); this.cancelamento.set(c); this.toast.sucesso('Assinatura cancelada.'); this.carregar(); },
+      error: e => { this.cancelando.set(false); this.toast.erro(erroAo(e, 'cancelar a assinatura')); }
+    });
+  }
+
+  nomePeriodicidade(p: Periodicidade) { return p === 'anual_12x' ? 'anual em 12x' : p === 'anual_a_vista' ? 'anual à vista' : 'mensal'; }
 
   estado(e: string) { return ESTADOS_PLANO[e] ?? e; }
   dia(s: string | null) { return diaBr(s); }

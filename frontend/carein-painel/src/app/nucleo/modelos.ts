@@ -494,11 +494,13 @@ export interface PlanoCatalogo {
   id: number; codigo: string; nome: string; descricao: string | null; gratuito: boolean; precoMensalCentavos: number | null;
   whatsappOficial: boolean; limiteConexoes: number; ativo: boolean; clinicas: number; limiteProfissionais: number | null;
   profissionaisIncluidos: number | null; precoProfissionalAdicionalCentavos: number | null; precoAnualParcelaCentavos: number | null;
+  precoAnualProfissionalAdicionalCentavos: number | null;
 }
 export interface DadosPlano {
   codigo?: string; nome: string; descricao: string | null; gratuito: boolean; precoMensalCentavos: number | null;
   whatsappOficial: boolean; limiteConexoes: number; ativo: boolean; limiteProfissionais: number | null;
   profissionaisIncluidos: number | null; precoProfissionalAdicionalCentavos: number | null; precoAnualParcelaCentavos: number | null;
+  precoAnualProfissionalAdicionalCentavos: number | null;
 }
 export interface CobrancaPlano { id: number; valorCentavos: number; situacao: 'pendente' | 'paga' | 'cancelada'; criadaEm: string; pagaEm: string | null; urlPagamento: string | null; venceEm: string | null; }
 export interface PlanoDaClinica {
@@ -508,4 +510,11 @@ export interface PlanoDaClinica {
   limiteProfissionais: number | null; profissionaisAtivos: number;
   profissionaisIncluidos: number | null; precoProfissionalAdicionalCentavos: number | null; precoAnualParcelaCentavos: number | null;
   valorMensalCentavos: number | null; valorContratadoCentavos: number | null;
+  precoAnualProfissionalAdicionalCentavos: number | null; valorParcelaAnualCentavos: number | null; valorAnualAVistaCentavos: number | null;
+  periodicidade: Periodicidade;
+}
+export type Periodicidade = 'mensal' | 'anual_12x' | 'anual_a_vista';
+export interface CancelamentoPlano {
+  periodicidade: Periodicidade; mesesUsados: number; valorCheioCentavos: number; valorPagoCentavos: number;
+  cobrarCentavos: number; devolverCentavos: number; usaAte: string | null; cancelado: boolean;
 }

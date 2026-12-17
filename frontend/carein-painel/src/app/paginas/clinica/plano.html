@@ -30,12 +30,34 @@
             <input id="pdoc" name="documento" inputmode="numeric" maxlength="18" autocomplete="off"
               [ngModel]="documento()" (ngModelChange)="documento.set($event)" placeholder="000.000.000-00" />
           </div>
+          <div class="periodos" role="radiogroup" aria-label="Forma de pagamento">
+            <label class="em-linha"><input type="radio" name="periodicidade" value="mensal" [checked]="periodicidade() === 'mensal'" (change)="periodicidade.set('mensal')" />
+              Mensal: {{ valor(p.valorMensalCentavos) }} por mês</label>
+            @if (p.valorParcelaAnualCentavos !== null) {
+              <label class="em-linha"><input type="radio" name="periodicidade" value="anual_12x" [checked]="periodicidade() === 'anual_12x'" (change)="periodicidade.set('anual_12x')" />
+                Anual em 12x de {{ valor(p.valorParcelaAnualCentavos) }}</label>
+              <label class="em-linha"><input type="radio" name="periodicidade" value="anual_a_vista" [checked]="periodicidade() === 'anual_a_vista'" (change)="periodicidade.set('anual_a_vista')" />
+                Anual à vista: {{ valor(p.valorAnualAVistaCentavos) }}</label>
+            }
+          </div>
           <button type="button" class="btn" [disabled]="assinando()" (click)="assinar()">Assinar plano</button>
-          <p class="fraco">Mensalidade de {{ valor(p.valorMensalCentavos) }}, paga por Pix, boleto ou cartão na página do Asaas. Os avisos de vencimento chegam por e-mail.</p>
+          <p class="fraco">Pix, boleto ou cartão, na página do Asaas. Os avisos de vencimento chegam por e-mail.
+            @if (p.valorParcelaAnualCentavos !== null) { No anual, cancelar antes de 12 meses não tem multa: perde só o desconto dos meses usados (no à vista, o restante é devolvido). }</p>
         </div>
       }
       @if (p.assinado) {
-        <p class="fraco">Assinatura mensal ativa{{ p.documentoCobranca ? ' em nome de ' + p.documentoCobranca : '' }}. Pix, boleto ou cartão, à sua escolha em cada mensalidade.</p>
+        <p class="fraco">Assinatura {{ nomePeriodicidade(p.periodicidade) }} ativa{{ p.documentoCobranca ? ' em nome de ' + p.documentoCobranca : '' }}. Pix, boleto ou cartão, à sua escolha em cada cobrança.</p>
+        @if (cancelamento(); as c) {
+          <div class="aviso-plano">
+            <p>Se cancelar agora, a clínica usa o plano até <strong>{{ dia(c.usaAte) }}</strong>; nada é apagado e não há multa.</p>
+            @if (c.cobrarCentavos > 0) { <p>No anual em 12x você perde o desconto dos {{ c.mesesUsados }} mês(es) usados: uma cobrança de <strong>{{ valor(c.cobrarCentavos) }}</strong>.</p> }
+            @if (c.devolverCentavos > 0) { <p>Os {{ c.mesesUsados }} mês(es) usados contam pelo preço mensal; devolvemos <strong>{{ valor(c.devolverCentavos) }}</strong>.</p> }
+            <button type="button" class="btn btn-perigo" [disabled]="cancelando()" (click)="confirmarCancelamento()">Confirmar cancelamento</button>
+            <button type="button" class="btn btn-neutro" (click)="cancelamento.set(null)">Voltar</button>
+          </div>
+        } @else {
+          <button type="button" class="btn btn-neutro btn-pequeno" (click)="simularCancelamento()">Cancelar assinatura</button>
+        }
       }
       @if (p.cobrancas.length) {
         <table class="tabela">

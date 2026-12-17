@@ -27,7 +27,8 @@ describe('Plano da clínica', () => {
     resumo: { plano: 'Piloto', codigo: 'piloto', gratuito: true, estado: 'piloto_vencido', venceEm: '2027-03-31', enviaAutomatico: false, avisar: true },
     descricao: null, precoMensalCentavos: null, whatsappOficial: false, limiteConexoes: 5, podePagar: false,
     aviso: 'O piloto terminou. Lembretes pararam.', cobrancas: [], documentoCobranca: null, assinado: false, limiteProfissionais: null, profissionaisAtivos: 1,
-    profissionaisIncluidos: null, precoProfissionalAdicionalCentavos: null, precoAnualParcelaCentavos: null, valorMensalCentavos: null, valorContratadoCentavos: null
+    profissionaisIncluidos: null, precoProfissionalAdicionalCentavos: null, precoAnualParcelaCentavos: null, valorMensalCentavos: null, valorContratadoCentavos: null,
+    precoAnualProfissionalAdicionalCentavos: null, valorParcelaAnualCentavos: null, valorAnualAVistaCentavos: null, periodicidade: 'mensal'
   };
 
   it('piloto encerrado: mostra o aviso do servidor, automático parado e nada a pagar', async () => {
@@ -57,6 +58,38 @@ describe('Plano da clínica', () => {
     expect(el.textContent).toMatch(/Anual: 12x de R\$\s?212,00/);
   });
 
+  it('anual: oferece 12x e à vista com os valores do servidor e simula o cancelamento antes de cancelar', async () => {
+    const assinadoAnual: PlanoDaClinica = { ...base, resumo: { ...base.resumo, plano: 'Clínica', codigo: 'clinica', gratuito: false, estado: 'em_dia', enviaAutomatico: true, avisar: false },
+      precoMensalCentavos: 24900, valorMensalCentavos: 24900, precoAnualParcelaCentavos: 21200, valorParcelaAnualCentavos: 21200, valorAnualAVistaCentavos: 254400,
+      assinado: true, periodicidade: 'anual_12x', documentoCobranca: '529.982.247-25', aviso: null };
+    const el = await abrir(assinadoAnual);
+    expect(el.textContent).toContain('Assinatura anual em 12x ativa');
+    (Array.from(el.querySelectorAll('button')).find(b => b.textContent?.includes('Cancelar assinatura')) as HTMLButtonElement).click();
+    http.expectOne(r => r.method === 'GET' && r.url === `${API}/plano/cancelamento`).flush({ periodicidade: 'anual_12x', mesesUsados: 3,
+      valorCheioCentavos: 74700, valorPagoCentavos: 63600, cobrarCentavos: 11100, devolverCentavos: 0, usaAte: '2027-03-20', cancelado: false });
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(el.textContent).toContain('20/03/2027');
+    expect(el.textContent).toMatch(/perde o desconto dos 3 mês\(es\) usados: uma cobrança de R\$\s?111,00/);
+    (Array.from(el.querySelectorAll('button')).find(b => b.textContent?.includes('Confirmar cancelamento')) as HTMLButtonElement).click();
+    http.expectOne(r => r.method === 'POST' && r.url === `${API}/plano/cancelamento`).flush({ periodicidade: 'anual_12x', mesesUsados: 3,
+      valorCheioCentavos: 74700, valorPagoCentavos: 63600, cobrarCentavos: 11100, devolverCentavos: 0, usaAte: '2027-03-20', cancelado: true });
+    http.expectOne(`${API}/plano`).flush({ ...assinadoAnual, assinado: false });
+  });
+
+  it('assinar no anual à vista mostra as três formas e manda a escolhida', async () => {
+    const el = await abrir({ ...base, resumo: { ...base.resumo, plano: 'Clínica', codigo: 'clinica', gratuito: false, estado: 'vencido', enviaAutomatico: false, avisar: false },
+      precoMensalCentavos: 24900, valorMensalCentavos: 24900, precoAnualParcelaCentavos: 21200, valorParcelaAnualCentavos: 21200, valorAnualAVistaCentavos: 254400,
+      podePagar: true, documentoCobranca: '529.982.247-25', aviso: null });
+    expect(el.textContent).toMatch(/Anual em 12x de R\$\s?212,00/);
+    expect(el.textContent).toMatch(/Anual à vista: R\$\s?2\.544,00/);
+    (el.querySelector('input[value=anual_a_vista]') as HTMLInputElement).click();
+    (Array.from(el.querySelectorAll('button')).find(b => b.textContent?.includes('Assinar plano')) as HTMLButtonElement).click();
+    const ass = http.expectOne(`${API}/plano/assinatura`);
+    expect(ass.request.body).toEqual({ periodicidade: 'anual_a_vista' });
+    ass.flush(null);
+    http.expectOne(`${API}/plano`).flush({ ...base });
+  });
+
   it('mostra os profissionais ativos contra o limite do plano', async () => {
     const el = await abrir({ ...base, limiteProfissionais: 2, profissionaisAtivos: 3 });
     expect(el.textContent).toContain('3 de 2');
@@ -75,7 +108,9 @@ describe('Plano da clínica', () => {
     const doc = http.expectOne(`${API}/plano/documento-cobranca`);
     expect(doc.request.body).toEqual({ documento: '11.222.333/0001-81' });
     doc.flush(null);
-    http.expectOne(`${API}/plano/assinatura`).flush({ id: 1, valorCentavos: 19900, situacao: 'pendente', criadaEm: '2026-12-17 10:00', pagaEm: null,
+    const ass = http.expectOne(`${API}/plano/assinatura`);
+    expect(ass.request.body).toEqual({ periodicidade: 'mensal' });
+    ass.flush({ id: 1, valorCentavos: 19900, situacao: 'pendente', criadaEm: '2026-12-17 10:00', pagaEm: null,
       urlPagamento: 'https://sandbox.asaas.com/i/pay_1', venceEm: '2026-12-20' });
     expect(window.open).toHaveBeenCalledWith('https://sandbox.asaas.com/i/pay_1', '_blank', 'noopener');
     http.expectOne(`${API}/plano`).flush({ ...pago, podePagar: false, assinado: true, documentoCobranca: '11.222.333/0001-81',

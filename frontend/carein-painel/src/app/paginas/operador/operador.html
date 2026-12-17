@@ -60,7 +60,8 @@
                 <td>{{ p.limiteConexoes }}</td>
                 <td>{{ p.limiteProfissionais !== null ? 'até ' + p.limiteProfissionais : p.profissionaisIncluidos !== null ? p.profissionaisIncluidos + ' incluídos' : 'sem limite' }}
                   @if (p.precoProfissionalAdicionalCentavos !== null) { <span class="fraco pequeno"> · +{{ valor(p.precoProfissionalAdicionalCentavos) }} cada adicional</span> }</td>
-                <td>{{ p.precoAnualParcelaCentavos !== null ? valor(p.precoAnualParcelaCentavos) : '—' }}</td>
+                <td>{{ p.precoAnualParcelaCentavos !== null ? valor(p.precoAnualParcelaCentavos) : '—' }}
+                  @if (p.precoAnualProfissionalAdicionalCentavos !== null) { <span class="fraco pequeno"> · +{{ valor(p.precoAnualProfissionalAdicionalCentavos) }} adicional</span> }</td>
                 <td>{{ p.clinicas }}</td>
                 <td class="num"><button type="button" class="btn btn-neutro btn-pequeno" (click)="editarPlano(p)">Editar</button></td>
               </tr>
@@ -86,6 +87,7 @@
           <label class="campo"><span>Profissional adicional por mês (R$)</span><input name="adicional" [(ngModel)]="adicionalReais" placeholder="em branco = sem adicional" /></label>
           @if (!e.gratuito) {
             <label class="campo"><span>Anual: valor de cada uma das 12 parcelas (R$)</span><input name="anual" [(ngModel)]="anualReais" placeholder="em branco = sem anual" /></label>
+            <label class="campo"><span>Anual: profissional adicional por mês (R$)</span><input name="adicionalAnual" [(ngModel)]="adicionalAnualReais" placeholder="em branco = o mesmo do mensal" /></label>
           }
           <label class="em-linha"><input type="checkbox" name="ativo" [ngModel]="e.ativo" (ngModelChange)="campoPlano('ativo', $event)" /> Ativo (desmarcado = arquivado: sai da escolha, quem já está continua)</label>
           <p class="fraco pequeno">Sem preço, o plano não cobra. Mudar recursos vale na hora para todas as clínicas do plano; mudar o preço vale para quem assinar depois (quem já assinou mantém o valor contratado).</p>
