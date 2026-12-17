@@ -22,6 +22,10 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
 
+# A pasta das mídias recebidas, já do usuário `app`: o volume nomeado herda o dono na primeira
+# montagem. Sem isto o volume nasce do root e o download de mídia falha (o /health acusa).
+RUN mkdir -p /dados/midias && chown app:app /dados/midias
+
 # Usuário sem privilégio, já presente na imagem oficial.
 USER app
 EXPOSE 8080

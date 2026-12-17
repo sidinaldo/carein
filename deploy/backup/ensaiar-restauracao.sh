@@ -51,8 +51,32 @@ gatilho=$(contar "$ENSAIO" "SELECT count(*) FROM pg_trigger WHERE tgname = 'tg_e
 echo "-- gatilho da trilha: $gatilho"
 [ "$gatilho" = "1" ] || { echo "   ERRO: o gatilho da trilha não voltou." >&2; FALHOU=1; }
 
+# ------------------------------------------------------------------ a Evolution (bloco 6)
+# O dump dela é do MESMO momento (mesmo carimbo no nome). Restaura num database descartável e
+# confere que a tabela das instâncias voltou; a sessão tem de abrir e listar.
+CARIMBO=$(basename "$ARQUIVO" .dump.enc); CARIMBO=${CARIMBO#carein-}
+DUMP_EVO="$(dirname "$ARQUIVO")/evolution-$CARIMBO.dump.enc"
+if [ -f "$DUMP_EVO" ]; then
+    trap 'psql -q -d postgres -c "DROP DATABASE IF EXISTS carein_ensaio WITH (FORCE)" || true; psql -q -d postgres -c "DROP DATABASE IF EXISTS evolution_ensaio WITH (FORCE)" || true' EXIT
+    DONO_DESTINO=evolution restore.sh "$DUMP_EVO" evolution_ensaio
+    prod=$(contar evolution "SELECT count(*) FROM \"Instance\"")
+    ensaio=$(contar evolution_ensaio "SELECT count(*) FROM \"Instance\"")
+    echo "-- evolution.Instance: produção $prod, restaurado $ensaio"
+    if [ "$ensaio" -gt "$prod" ]; then echo "   ERRO: restaurado tem mais instâncias que a produção." >&2; FALHOU=1; fi
+    if [ "$prod" -gt 0 ] && [ "$ensaio" -eq 0 ]; then echo "   ERRO: a Evolution tem instâncias e o restaurado não." >&2; FALHOU=1; fi
+elif psql -X -A -t -d postgres -c "SELECT 1 FROM pg_database WHERE datname='evolution'" | grep -q 1; then
+    echo "   ERRO: existe o database evolution e não há dump dele junto de $ARQUIVO." >&2; FALHOU=1
+fi
+
+SESSOES_ENC="$(dirname "$ARQUIVO")/evolution-sessoes-$CARIMBO.tar.enc"
+if [ -f "$SESSOES_ENC" ]; then
+    n=$(openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_SENHA -in "$SESSOES_ENC" | tar -tzf - | wc -l)
+    echo "-- sessões da Evolution: $n entrada(s) no arquivo"
+    [ "$n" -ge 1 ] || { echo "   ERRO: o arquivo de sessões não abre." >&2; FALHOU=1; }
+fi
+
 if [ "$FALHOU" -ne 0 ]; then
     echo; echo "ENSAIO FALHOU: o backup $ARQUIVO NÃO restaura como deveria." >&2
     exit 1
 fi
-echo; echo "Ensaio ok: $ARQUIVO restaura. (database $ENSAIO apagado ao sair)"
+echo; echo "Ensaio ok: $ARQUIVO restaura. (databases de ensaio apagados ao sair)"

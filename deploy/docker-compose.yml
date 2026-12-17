@@ -8,7 +8,9 @@
 #  só a 22. É sobre a AUSÊNCIA de outra entrada que o `ConfiarProxyReverso: true` se apoia: com
 #  uma porta publicada, qualquer um forjaria o cabeçalho de IP e escaparia do rate limit.
 #
-#  Fase 1: a Evolution entra aqui, com database e usuário próprios e SEM hostname público.
+#  Fase 1 (bloco 6): a Evolution entra aqui, com database e usuário próprios, SEM porta e SEM
+#  hostname público. Ela fica só na rede `interna`, onde o `cloudflared` não está: mesmo um
+#  hostname errado no painel do Tunnel não alcança o painel da Evolution (`/manager`).
 # ==========================================================================================
 
 name: carein
@@ -55,7 +57,81 @@ services:
       # O IP real atrás do Cloudflare. Sem isto o rate limit colapsa num balde só.
       RateLimit__ConfiarProxyReverso: "true"
       RateLimit__CabecalhoIpReal: ${RATE_LIMIT_CABECALHO_IP:-CF-Connecting-IP}
+      # O canal QR: a Evolution DO CAREIN, pela rede interna. A chave só existe aqui e no contêiner
+      # dela — nunca no painel, nunca no navegador.
+      Evolution__BaseUrl: http://carein-evolution:8080
+      Evolution__ApiKey: ${EVOLUTION_API_KEY:?}
+      Evolution__SegredoWebhook: ${EVOLUTION_SEGREDO_WEBHOOK:?}
+      # Mídia recebida: volume privado, fora da imagem. Retenção curta (Midia:RetencaoDias, 30).
+      Midia__Pasta: /dados/midias
+      Midia__RetencaoDias: ${MIDIA_RETENCAO_DIAS:-30}
+    volumes:
+      - midias:/dados/midias
     networks: [borda, interna]
+
+  # ------------------------------------------------------------------ WhatsApp por QR
+  evolution:
+    # ⚠️ VERSÃO FIXADA, pela tag E pelo digest: nunca `latest`. Atualizar é decisão, com teste do QR
+    # e do webhook antes — a Evolution muda o formato dos eventos entre versões.
+    image: evoapicloud/evolution-api:v2.3.7@sha256:1bd8afc4a6cf48822e6cf02469aeae7bd35a12a6b616eacd1291926307f4d339
+    container_name: carein-evolution
+    restart: unless-stopped
+    mem_limit: ${LIMITE_EVOLUTION:-1g}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SERVER_TYPE: http
+      SERVER_PORT: "8080"
+      SERVER_URL: http://carein-evolution:8080
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?}
+      # A Evolution não fala com ninguém de fora além do WhatsApp.
+      TELEMETRY_ENABLED: "false"
+      DEL_INSTANCE: "false"
+      CONFIG_SESSION_PHONE_CLIENT: CareIn
+      CONFIG_SESSION_PHONE_NAME: Chrome
+      LOG_LEVEL: ERROR,WARN
+      LOG_BAILEYS: error
+      LOG_COLOR: "false"
+
+      # Banco PRÓPRIO (database e usuário `evolution`, CONNECT cruzado revogado — 02-evolution.sh).
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_DB_PASSWORD:?}@db:5432/evolution?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: carein_evolution
+
+      # RETENÇÃO CURTA: a Evolution guarda só a instância (a sessão do número). Mensagem, contato,
+      # conversa, etiqueta e histórico NÃO ficam nela — a conversa é do CareIn, no banco do CareIn,
+      # com isolamento e trilha. A mídia é pedida a ela na hora (o CareIn manda a mensagem inteira).
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "false"
+      DATABASE_SAVE_MESSAGE_UPDATE: "false"
+      DATABASE_SAVE_DATA_CONTACTS: "false"
+      DATABASE_SAVE_DATA_CHATS: "false"
+      DATABASE_SAVE_DATA_LABELS: "false"
+      DATABASE_SAVE_DATA_HISTORIC: "false"
+      DATABASE_SAVE_IS_ON_WHATSAPP: "false"
+      # Nada de mídia em S3 nem de fila externa: nenhum outro lugar recebe dado do paciente.
+      S3_ENABLED: "false"
+      RABBITMQ_ENABLED: "false"
+      SQS_ENABLED: "false"
+      WEBSOCKET_ENABLED: "false"
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+
+      # Webhook GLOBAL para a API, pela rede interna, com o segredo do CareIn (conferido em tempo
+      # constante antes de ler o corpo). Só os eventos que o CareIn trata.
+      WEBHOOK_GLOBAL_ENABLED: "true"
+      WEBHOOK_GLOBAL_URL: http://carein-api:8080/api/webhook/evolution?token=${EVOLUTION_SEGREDO_WEBHOOK:?}
+      WEBHOOK_GLOBAL_WEBHOOK_BY_EVENTS: "false"
+      WEBHOOK_EVENTS_MESSAGES_UPSERT: "true"
+      WEBHOOK_EVENTS_MESSAGES_UPDATE: "true"
+      WEBHOOK_EVENTS_CONNECTION_UPDATE: "true"
+    volumes:
+      # A sessão do número. É credencial: entra no backup, cifrada.
+      - evolution_instances:/evolution/instances
+    # SEM `ports:` e fora da rede `borda`: só a API a alcança.
+    networks: [interna]
 
   # ------------------------------------------------------------------ banco
   db:
@@ -67,6 +143,7 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       CAREIN_DB_PASSWORD: ${CAREIN_DB_PASSWORD:?}
+      EVOLUTION_DB_PASSWORD: ${EVOLUTION_DB_PASSWORD:?}
     volumes:
       - pg:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
@@ -107,9 +184,13 @@ services:
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
       R2_BUCKET_BACKUP: ${R2_BUCKET_BACKUP:-}
       BACKUP_PUSH_URL: ${BACKUP_PUSH_URL:-}
+      # O database da Evolution também é dado de saúde (a sessão do número da clínica).
+      BANCOS_BACKUP: carein evolution
     volumes:
       # A cópia quente precisa de volume: sem ele, todo deploy recria o contêiner e leva os dumps.
       - backup_local:/tmp/backup
+      # Só leitura: o backup copia a sessão da Evolution, nunca a altera.
+      - evolution_instances:/origem/evolution_instances:ro
     networks: [interna]
 
 networks:
@@ -123,3 +204,7 @@ volumes:
     name: carein_pg
   backup_local:
     name: carein_backup_local
+  midias:
+    name: carein_midias
+  evolution_instances:
+    name: carein_evolution_instances

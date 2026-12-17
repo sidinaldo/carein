@@ -5,8 +5,8 @@
 # ⚠️ RODA UMA VEZ SÓ: o entrypoint do Postgres executa `/docker-entrypoint-initdb.d/*` apenas com o
 # volume VAZIO. Trocar senha depois é `ALTER USER ... PASSWORD ...` à mão (ver README).
 #
-# A Evolution (Fase 1) ganha database e usuário PRÓPRIOS aqui, com CONNECT cruzado revogado, como no
-# Nexora — comprometer o contêiner dela não pode dar acesso aos dados das clínicas.
+# A Evolution (Fase 1) ganha database e usuário PRÓPRIOS no `02-evolution.sh`, com CONNECT cruzado
+# revogado — comprometer o contêiner dela não pode dar acesso aos dados das clínicas.
 
 set -euo pipefail
 
