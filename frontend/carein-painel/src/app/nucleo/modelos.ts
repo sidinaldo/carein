@@ -446,3 +446,23 @@ export interface PrivacidadePaciente {
   naoQuerMensagem: boolean; historico: Consentimento[]; solicitacoes: SolicitacaoTitular[]; podeAnonimizar: boolean; motivoNaoAnonimiza: string | null;
 }
 export interface Encarregado { nome: string | null; contato: string | null; }
+
+// ===================== OPERADOR SOFTIO (FASE 4, BLOCO 6) =====================
+/** A clínica vista pelo operador: cliente, equipe, WhatsApp. Nada de paciente. Sem plano: os planos
+ *  ainda não existem (a tela diz "sem plano definido"). */
+export interface ClinicaDoOperador {
+  id: number; nome: string; slug: string; bloqueada: boolean; bloqueadaEm: string | null; motivoBloqueio: string | null;
+  criadaEm: string; usuarios: number; convitesPendentes: number; ultimoAcessoEm: string | null;
+  whatsapp: { numeros: number; conectados: number; limite: number; oficialLiberado: boolean; alertasCriticos: number };
+}
+export interface UsuarioDoOperador {
+  id: number; nome: string; email: string; papel: string; ativo: boolean; convitePendente: boolean;
+  conviteExpiraEm: string | null; ultimoAcessoEm: string | null;
+}
+export interface ConexaoDoOperador { id: number; nome: string; canal: string; status: string; statusEm: string | null; qualidade: string | null; }
+export interface DetalheClinicaOperador {
+  clinica: ClinicaDoOperador; fusoHorario: string; portalAtivo: boolean;
+  usuarios: UsuarioDoOperador[]; conexoes: ConexaoDoOperador[]; metricas: MetricasPainel;
+  ultimosEventosDoOperador: { quando: string; acao: string; alvo: string | null }[];
+}
+export interface ConviteDoOperador { usuarioId: number; token: string; expiraEm: string; }

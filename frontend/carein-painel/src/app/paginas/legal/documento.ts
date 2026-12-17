@@ -21,7 +21,8 @@ export function paragrafos(texto: string): string[] {
         <h1>Documento indisponível</h1><p class="fraco">{{ erro() }}</p>
       }
     </main>`,
-  styles: [`.documento { max-width: 760px; margin: 0 auto; padding: 40px 24px; line-height: 1.6; white-space: pre-line; }`]
+  styles: [`:host { display: block; height: 100vh; overflow-y: auto; }
+    .documento { max-width: 760px; margin: 0 auto; padding: 40px 24px; line-height: 1.6; white-space: pre-line; }`]
 })
 export class DocumentoPublico implements OnInit {
   private servico = inject(LgpdServico);

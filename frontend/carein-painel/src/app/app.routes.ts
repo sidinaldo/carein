@@ -11,6 +11,7 @@ export const routes: Routes = [
   { path: 'termos', data: { tipo: 'termos_uso' }, loadComponent: () => import('./paginas/legal/documento').then(m => m.DocumentoPublico) },
   { path: 'privacidade', data: { tipo: 'politica_privacidade' }, loadComponent: () => import('./paginas/legal/documento').then(m => m.DocumentoPublico) },
   { path: 'aceite', canActivate: [guardaAutenticado], loadComponent: () => import('./paginas/legal/aceite').then(m => m.AceiteLegalPagina) },
+  { path: 'operador', loadComponent: () => import('./paginas/operador/operador').then(m => m.OperadorPagina) },
   { path: 'tv', loadComponent: () => import('./paginas/tv/tv').then(m => m.TelaTvPagina) },
   { path: 'agendar/:slug', loadComponent: () => import('./paginas/portal/portal').then(m => m.Portal) },
   {

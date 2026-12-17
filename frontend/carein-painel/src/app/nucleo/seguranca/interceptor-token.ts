@@ -14,7 +14,10 @@ export const interceptorToken: HttpInterceptorFn = (req, next) => {
 
   // O portal público nunca leva token: a clínica dele vem do endereço, não de quem está logado.
   const ehPortal = req.url.includes('/api/portal/');
-  const ehPublico = ehPortal || req.url.includes('/auth/login') || req.url.includes('/api/tv/');
+  // A área do operador usa a chave dele (X-Chave-Admin), nunca o token de quem está logado na clínica;
+  // e o 401 dela é "chave errada", não sessão vencida.
+  const ehOperador = req.url.includes('/api/admin/');
+  const ehPublico = ehPortal || ehOperador || req.url.includes('/auth/login') || req.url.includes('/api/tv/');
   const token = ehPublico ? null : auth.token;
   const requisicao = token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
 

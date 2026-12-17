@@ -1,3 +1,4 @@
+:host { display: block; height: 100vh; overflow-y: auto; } /* body não rola (styles.css): tela sem shell rola sozinha */
 .aceite { max-width: 820px; margin: 0 auto; padding: 32px 24px; }
 .cartao { margin: 16px 0; }
 .texto { max-height: 280px; overflow: auto; padding: 0 16px; border-bottom: 1px solid var(--cor-borda); white-space: pre-line; line-height: 1.55; }
