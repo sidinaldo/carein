@@ -2,8 +2,12 @@ using System.Globalization;
 
 namespace CareIn.Core.Whatsapp;
 
-/// <summary>O teto de mídia do canal, copiado do Nexora. A lista fechada de tipos (o que a clínica
-/// guarda do que o paciente manda) entra com a recepção de mídia, no bloco 5.</summary>
+/// <summary>O teto de mídia do canal, copiado do Nexora, e a LISTA FECHADA de tipos que a clínica
+/// guarda do que chega pelo WhatsApp (decisão do Muse: limite de tamanho e de tipo).
+///
+/// ⚠️ O TIPO É O DO CONTEÚDO, NÃO O ANUNCIADO. O mime do webhook e o nome do arquivo vêm de quem
+/// mandou; o que decide é a assinatura dos primeiros bytes (`DetectarTipo`). Um executável chamado
+/// "exame.pdf" não tem o cabeçalho de PDF e é recusado.</summary>
 public static class ValidadorMidia
 {
     /// <summary>16 MB — o próprio teto do WhatsApp para mídia. Adotar o mesmo limite evita recusar
@@ -25,4 +29,47 @@ public static class ValidadorMidia
     public static string Megas(long bytes) =>
         (Math.Ceiling(bytes * 10.0 / (1024 * 1024)) / 10.0)
             .ToString("0.#", CultureInfo.GetCultureInfo("pt-BR"));
+
+    /// <summary>O que entra: foto, áudio (inclusive nota de voz), vídeo e PDF — exame, receita,
+    /// pedido médico. Documento do Office, compactado e o resto ficam de fora.</summary>
+    public static readonly IReadOnlyList<string> TiposPermitidos =
+    [
+        "image/jpeg", "image/png", "image/webp",
+        "audio/ogg", "audio/mpeg", "audio/mp4", "audio/amr",
+        "video/mp4", "video/3gpp",
+        "application/pdf"
+    ];
+
+    public const string TipoNaoPermitido =
+        "Este tipo de arquivo não é guardado pelo CareIn. Aceitos: foto, áudio, vídeo e PDF.";
+
+    /// <summary>O tipo pelo conteúdo, entre os permitidos, ou nulo. `anunciado` só desempata o que a
+    /// assinatura não separa (o contêiner MP4 serve a áudio e a vídeo).</summary>
+    public static string? DetectarTipo(ReadOnlySpan<byte> b, string? anunciado)
+    {
+        static bool Em(ReadOnlySpan<byte> b, int inicio, string ascii)
+        {
+            if (b.Length < inicio + ascii.Length) return false;
+            for (var i = 0; i < ascii.Length; i++)
+                if (b[inicio + i] != (byte)ascii[i]) return false;
+            return true;
+        }
+
+        if (b.Length >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) return "image/jpeg";
+        if (b.Length >= 8 && b[0] == 0x89 && Em(b, 1, "PNG\r\n")) return "image/png";
+        if (Em(b, 0, "RIFF") && Em(b, 8, "WEBP")) return "image/webp";
+        if (Em(b, 0, "OggS")) return "audio/ogg";
+        if (Em(b, 0, "#!AMR")) return "audio/amr";
+        if (Em(b, 0, "%PDF-")) return "application/pdf";
+        if (Em(b, 0, "ID3") || (b.Length >= 2 && b[0] == 0xFF && (b[1] & 0xE0) == 0xE0)) return "audio/mpeg";
+        if (Em(b, 4, "ftyp"))
+        {
+            if (Em(b, 8, "3gp")) return "video/3gpp";
+            if (Em(b, 8, "M4A") || (Normalizar(anunciado)?.StartsWith("audio/", StringComparison.Ordinal) ?? false))
+                return "audio/mp4";
+            return "video/mp4";
+        }
+
+        return null;
+    }
 }

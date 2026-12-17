@@ -42,6 +42,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<NumeroListaNegra> NumerosListaNegra => Set<NumeroListaNegra>();
     public DbSet<Conversa> Conversas => Set<Conversa>();
     public DbSet<Mensagem> Mensagens => Set<Mensagem>();
+    public DbSet<ArquivoMidia> Midias => Set<ArquivoMidia>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder cfg)
     {
@@ -430,6 +431,11 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 t.HasCheckConstraint("ck_mensagens_direcao", TextosWhatsapp.Direcao.Check("direcao"));
                 t.HasCheckConstraint("ck_mensagens_tipo_midia", TextosWhatsapp.TipoMidia.Check("tipo_midia"));
                 t.HasCheckConstraint("ck_mensagens_ack", "ack IS NULL OR ack BETWEEN 0 AND 4");
+                t.HasCheckConstraint("ck_mensagens_origem",
+                    "origem IS NULL OR " + TextosWhatsapp.Origem.Check("origem"));
+                // Só a saída do CareIn tem origem; a manual sabe quem enviou.
+                t.HasCheckConstraint("ck_mensagens_origem_saida", "origem IS NULL OR direcao = 'saida'");
+                t.HasCheckConstraint("ck_mensagens_tentativas", "tentativas >= 0");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -455,6 +461,27 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.PayloadRaw).HasColumnName("payload_raw").HasColumnType("jsonb");
             e.Property(x => x.CriadoEm).HasColumnName("criado_em");
             e.Property(x => x.GravadaEm).HasColumnName("gravada_em").HasDefaultValueSql("now()");
+            e.Property(x => x.Origem).HasColumnName("origem").HasMaxLength(20)
+                .HasConversion(Texto(TextosWhatsapp.Origem));
+            e.Property(x => x.EnviadaPor).HasColumnName("enviada_por");
+            e.Property(x => x.ModeloId).HasColumnName("modelo_id");
+            e.Property(x => x.EnvioIniciadoEm).HasColumnName("envio_iniciado_em");
+            e.Property(x => x.EnviadaEm).HasColumnName("enviada_em");
+            e.Property(x => x.Tentativas).HasColumnName("tentativas").HasDefaultValue(0);
+            e.Property(x => x.DescartadaEm).HasColumnName("descartada_em");
+
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_mensagens_id_clinica");
+            e.HasOne<Usuario>().WithMany()
+                .HasForeignKey(x => new { x.EnviadaPor, x.ClinicaId })
+                .HasPrincipalKey(u => new { u.Id, u.ClinicaId })
+                .HasConstraintName("fk_mensagens_enviada_por")
+                .OnDelete(DeleteBehavior.Restrict);
+            // O template enviado não some: está no histórico da conversa.
+            e.HasOne<ModeloMensagem>().WithMany()
+                .HasForeignKey(x => new { x.ModeloId, x.ClinicaId })
+                .HasPrincipalKey(m => new { m.Id, m.ClinicaId })
+                .HasConstraintName("fk_mensagens_modelo")
+                .OnDelete(DeleteBehavior.Restrict);
 
             e.HasOne<Conversa>().WithMany()
                 .HasForeignKey(x => new { x.ConversaId, x.ClinicaId })
@@ -475,6 +502,50 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             // A conversa aberta, em ordem.
             e.HasIndex(x => new { x.ClinicaId, x.ConversaId, x.CriadoEm })
                 .HasDatabaseName("ix_mensagens_conversa");
+        });
+
+        // ==================================================================== midias
+        mb.Entity<ArquivoMidia>(e =>
+        {
+            e.ToTable("midias", t =>
+            {
+                t.HasCheckConstraint("ck_midias_estado", TextosWhatsapp.EstadoMidia.Check("estado"));
+                t.HasCheckConstraint("ck_midias_tamanho", "tamanho_bytes IS NULL OR tamanho_bytes > 0");
+                t.HasCheckConstraint("ck_midias_tentativas", "tentativas >= 0");
+                // Baixada = tem arquivo, retenção e prova de integridade.
+                t.HasCheckConstraint("ck_midias_baixada",
+                    "estado <> 'baixada' OR (chave IS NOT NULL AND expira_em IS NOT NULL AND sha256 IS NOT NULL)");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.MensagemId).HasColumnName("mensagem_id");
+            e.Property(x => x.Estado).HasColumnName("estado").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosWhatsapp.EstadoMidia));
+            e.Property(x => x.Mime).HasColumnName("mime").HasMaxLength(120);
+            e.Property(x => x.TamanhoBytes).HasColumnName("tamanho_bytes");
+            e.Property(x => x.Sha256).HasColumnName("sha256").HasMaxLength(64);
+            e.Property(x => x.Chave).HasColumnName("chave").HasMaxLength(200);
+            e.Property(x => x.Tentativas).HasColumnName("tentativas").HasDefaultValue(0);
+            e.Property(x => x.ProximaTentativaEm).HasColumnName("proxima_tentativa_em");
+            e.Property(x => x.Erro).HasColumnName("erro").HasMaxLength(500);
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.BaixadaEm).HasColumnName("baixada_em");
+            e.Property(x => x.ExpiraEm).HasColumnName("expira_em");
+            e.Property(x => x.ApagadaEm).HasColumnName("apagada_em");
+
+            e.HasOne<Mensagem>().WithMany()
+                .HasForeignKey(x => new { x.MensagemId, x.ClinicaId })
+                .HasPrincipalKey(m => new { m.Id, m.ClinicaId })
+                .HasConstraintName("fk_midias_mensagem")
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => x.MensagemId).IsUnique().HasDatabaseName("uq_midias_mensagem");
+            // O baixador e a limpeza leem por estado, sem clínica (rodam fora de requisição).
+            e.HasIndex(x => new { x.Estado, x.ProximaTentativaEm }).HasDatabaseName("ix_midias_fila")
+                .HasFilter("estado = 'pendente'");
+            e.HasIndex(x => x.ExpiraEm).HasDatabaseName("ix_midias_retencao")
+                .HasFilter("estado = 'baixada'");
         });
     }
 

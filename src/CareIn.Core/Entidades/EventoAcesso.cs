@@ -38,4 +38,9 @@ public static class AcoesTrilha
     public const string ConexaoCriada = "conexao_criada";
     public const string ConexaoRemovida = "conexao_removida";
     public const string ConexaoCredenciais = "conexao_credenciais";
+    public const string OptOutIncluido = "opt_out_incluido";
+    public const string OptOutRemovido = "opt_out_removido";
+    public const string ModeloSubmetido = "modelo_submetido";
+    public const string ModeloExcluido = "modelo_excluido";
+    public const string MidiaBaixada = "midia_baixada";
 }

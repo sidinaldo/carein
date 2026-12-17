@@ -2,6 +2,7 @@ using CareIn.Core.Servicos;
 using CareIn.Core.Whatsapp;
 using CareIn.Infra.CloudApi;
 using CareIn.Infra.Evolution;
+using CareIn.Infra.Midia;
 using CareIn.Infra.Persistencia;
 using CareIn.Infra.Servicos;
 using CareIn.Infra.Whatsapp;
@@ -31,6 +32,14 @@ public static class ServicosInfra
     /// escolhe o canal pela conexão. A Evolution e o app da Meta são OS DO CAREIN (seções `Evolution`,
     /// `Meta` e `MetaWhatsApp`), nunca os do Nexora.
     /// ==================================================================</summary>
+    /// <summary>O armazenamento PRIVADO das mídias (seção `Midia`).</summary>
+    public static IServiceCollection AdicionarMidia(this IServiceCollection services, OpcoesMidia opcoes)
+    {
+        services.AddSingleton(opcoes);
+        services.AddSingleton<IArmazenamentoMidia, ArmazenamentoMidiaEmDisco>();
+        return services;
+    }
+
     public static IServiceCollection AdicionarWhatsapp(
         this IServiceCollection services, OpcoesEvolution evolution, OpcoesMeta meta, MetaWhatsAppSettings liberacao)
     {
@@ -77,6 +86,14 @@ public static class ServicosInfra
         // Onboarding do número (bloco 4).
         services.AddScoped<IServicoConexoes, ServicoConexoes>();
         services.AddScoped<AlertasWhatsappDoOperador>();
+
+        // Envio, conversas, templates e mídia (bloco 5).
+        services.AddScoped<IDadosEnvio, DadosEnvio>();
+        services.AddScoped<EnviadorMensagem>();
+        services.AddScoped<IServicoConversas, ServicoConversas>();
+        services.AddScoped<IServicoModelos, ServicoModelos>();
+        services.AddScoped<IServicoMidias, ServicoMidias>();
+        services.AddScoped<BaixadorMidias>();
         return services;
     }
 }

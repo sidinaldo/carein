@@ -191,7 +191,12 @@ public class RoteadorWhatsApp(
     {
         var rota = await CloudAsync(instanceName, ct);
         if (rota == null) return await evolution.ObterMidiaAsync(instanceName, waMessageId, mensagemJson, ct);
-        throw AindaNao();
+
+        // Na API oficial, `mensagemJson` é a mensagem do webhook: o anexo é `{tipo}.id`. Receber não é
+        // enviar: o oficial fora do plano baixa o que o paciente mandou do mesmo jeito.
+        var mediaId = IdDaMidiaCloud(mensagemJson)
+            ?? throw new IntegracaoWhatsAppException("A mensagem da Meta não traz o id do anexo.");
+        return await cloud.BaixarMidiaAsync(mediaId, rota.Token, ct);
     }
 
     // ==================================================================== a conexao
@@ -277,6 +282,23 @@ public class RoteadorWhatsApp(
 
     /// <summary>A midia recebida pela Cloud API nao passa por aqui: o processador do webhook dela
     /// baixa pelo id que a Meta mandou. Chegar aqui e engano de quem chamou.</summary>
-    private static IntegracaoWhatsAppException AindaNao() =>
-        new("A mídia recebida pela API oficial é baixada pelo webhook da Meta, não por este caminho.");
+    internal static string? IdDaMidiaCloud(string mensagemJson)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(mensagemJson);
+            var raiz = doc.RootElement;
+            if (!raiz.TryGetProperty("type", out var tipo) || tipo.ValueKind != System.Text.Json.JsonValueKind.String)
+                return null;
+            return raiz.TryGetProperty(tipo.GetString()!, out var no)
+                && no.ValueKind == System.Text.Json.JsonValueKind.Object
+                && no.TryGetProperty("id", out var id) && id.ValueKind == System.Text.Json.JsonValueKind.String
+                ? id.GetString()
+                : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
 }

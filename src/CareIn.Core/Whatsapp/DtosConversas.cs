@@ -1,0 +1,107 @@
+namespace CareIn.Core.Whatsapp;
+
+// ==================================================================== conversas (a recepção)
+
+/// <summary>Uma linha da lista de conversas. `OptOut` = o número pediu para não receber automática.</summary>
+public sealed record ConversaResumoDto(
+    long Id, long ConexaoId, string ConexaoNome, string Canal, string Telefone, string TelefoneFormatado,
+    string? NomePerfil, DateTime UltimaMensagemEm, string? UltimaMensagemDirecao, string? UltimaMensagemPrevia,
+    int NaoLidas, DateTime? AguardandoDesde, bool OptOut);
+
+public sealed record PaginaConversasDto(IReadOnlyList<ConversaResumoDto> Itens, int Pagina, bool TemMais);
+
+/// <summary>A conversa aberta: o cabeçalho, o que dá para enviar AGORA e as mensagens (as mais
+/// recentes; `TemAnteriores` = há mais para trás, pedidas com `antes`).</summary>
+public sealed record ConversaDto(
+    ConversaResumoDto Conversa, EnvioDaConversaDto Envio, IReadOnlyList<MensagemDto> Mensagens, bool TemAnteriores);
+
+/// <summary>A regra de envio já decidida pelo backend — a tela só mostra.
+/// `TextoLivre` falso vem com `Motivo` (janela fechada, oficial fora do plano). `Modelos` são os
+/// templates aprovados da conta (WABA) deste número que dá para mandar à mão.</summary>
+public sealed record EnvioDaConversaDto(
+    bool TextoLivre, string? Motivo, JanelaWhatsapp? Janela, IReadOnlyList<ModeloParaConversaDto> Modelos);
+
+/// <summary>`Previa` = o template preenchido para ESTE paciente: o que ele vai ler.</summary>
+public sealed record ModeloParaConversaDto(long Id, string Nome, string Previa);
+
+/// <summary>`Situacao`: recebida, enviando, enviada, entregue, lida, falhou, incerta, nao_saiu.</summary>
+public sealed record MensagemDto(
+    long Id, string Direcao, string? Texto, DateTime Quando, string Situacao, string? Erro,
+    string? Origem, string? EnviadaPor, string? Modelo, MidiaDto? Midia, bool Historico, DateTime? EditadaEm);
+
+/// <summary>O anexo. `Estado`: anunciada (sem download previsto), pendente, baixada, recusada,
+/// falhou, apagada. `PodeBaixar` só com o arquivo guardado; o download é `GET api/midias/{mensagemId}`.</summary>
+public sealed record MidiaDto(
+    string Tipo, string? Nome, string Estado, string? Mime, long? TamanhoBytes, string? Motivo,
+    DateTime? ExpiraEm, bool PodeBaixar);
+
+public sealed record NovaMensagemTexto(string Texto);
+public sealed record NovaMensagemModelo(long ModeloId);
+
+/// <summary>`Resultado`: enviada, falhou, incerta. A linha fica na conversa nos três casos.</summary>
+public sealed record EnvioDto(long MensagemId, string Resultado, string? Erro);
+
+public sealed record AlteracaoOptOut(bool Ativo, string? Motivo);
+
+public interface IServicoConversas
+{
+    Task<PaginaConversasDto> ListarAsync(int pagina, CancellationToken ct);
+    Task<ConversaDto> ObterAsync(long id, long? antes, CancellationToken ct);
+    Task MarcarLidaAsync(long id, CancellationToken ct);
+    Task<EnvioDto> EnviarTextoAsync(long id, NovaMensagemTexto nova, CancellationToken ct);
+    Task<EnvioDto> EnviarModeloAsync(long id, NovaMensagemModelo nova, CancellationToken ct);
+    Task AlterarOptOutAsync(long id, AlteracaoOptOut alteracao, CancellationToken ct);
+}
+
+// ==================================================================== templates (o dono)
+
+public sealed record NovoModelo(string Nome, string Corpo, string? Idioma, string? WabaId);
+
+/// <summary>Um template na tela. As ações vêm decididas (`PodeEditar`…): a tela só mostra.</summary>
+public sealed record ModeloDto(
+    long Id, string Nome, string Categoria, string Idioma, string Corpo, IReadOnlyList<string> Variaveis,
+    string Status, string StatusRotulo, string StatusTom, string? MotivoRejeicao,
+    string? Qualidade, string? QualidadeTom, DateTime AtualizadoEm,
+    bool PodeEditar, bool PodeSubmeter, bool PodeAtualizar, bool PodeExcluir, string? UsadoPor);
+
+public sealed record NumeroDaContaDto(long ConexaoId, string Nome, string? Numero);
+
+public sealed record ContaDosModelosDto(
+    string WabaId, string Rotulo, IReadOnlyList<NumeroDaContaDto> Numeros, bool SemNumero, string? Aviso,
+    IReadOnlyList<ModeloDto> Modelos);
+
+/// <summary>`VariaveisPermitidas` para a ajuda da tela; `EscolherConta` = há mais de uma conta.</summary>
+public sealed record ModelosDaClinicaDto(
+    bool EscolherConta, IReadOnlyList<string> VariaveisPermitidas, IReadOnlyList<ContaDosModelosDto> Contas);
+
+public interface IServicoModelos
+{
+    Task<ModelosDaClinicaDto> ListarAsync(CancellationToken ct);
+    Task<long> CriarAsync(NovoModelo novo, CancellationToken ct);
+    Task EditarAsync(long id, NovoModelo novo, CancellationToken ct);
+    Task<ModeloDto> SubmeterAsync(long id, CancellationToken ct);
+    Task<ModeloDto> AtualizarAsync(long id, CancellationToken ct);
+    Task ExcluirAsync(long id, CancellationToken ct);
+}
+
+// ==================================================================== mídia
+
+/// <summary>O arquivo para o download autenticado. `Conteudo` é aberto do armazenamento privado.</summary>
+public sealed record ArquivoParaBaixar(Stream Conteudo, string Mime, string NomeArquivo);
+
+public interface IServicoMidias
+{
+    /// <summary>Só da clínica do contexto e só com o arquivo guardado; senão, 404.</summary>
+    Task<ArquivoParaBaixar> AbrirAsync(long mensagemId, CancellationToken ct);
+}
+
+/// <summary>O armazenamento PRIVADO das mídias: fora de pasta servida, chave sorteada, sem extensão.</summary>
+public interface IArmazenamentoMidia
+{
+    /// <summary>Grava e devolve a chave (`{clinica}/{aaaa}/{mm}/{sorteado}`).</summary>
+    Task<string> GravarAsync(long clinicaId, DateTime quando, byte[] conteudo, CancellationToken ct);
+    /// <summary>Nulo quando o arquivo não está lá.</summary>
+    Stream? Abrir(long clinicaId, string chave);
+    /// <summary>Sem erro se já não existia.</summary>
+    void Apagar(long clinicaId, string chave);
+}

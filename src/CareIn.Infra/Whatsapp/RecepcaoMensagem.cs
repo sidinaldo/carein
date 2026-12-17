@@ -110,6 +110,21 @@ public class RecepcaoMensagem(CareInDbContext db, TimeProvider relogio, ILogger 
 
             await AtualizarConversaAsync(conversa, m, texto, ct);
 
+            // O anexo entra na fila do `BaixadorMidias` (decisão do Muse: download assíncrono, fora do
+            // webhook). O do histórico de antes do CareIn não: são meses de arquivos que a clínica não
+            // pediu para guardar.
+            if (m.Midia is not null && !m.Historico)
+            {
+                db.Midias.Add(new ArquivoMidia
+                {
+                    ClinicaId = conexao.ClinicaId,
+                    MensagemId = id.Value,
+                    Estado = EstadoMidia.Pendente,
+                    CriadoEm = relogio.GetUtcNow().UtcDateTime
+                });
+                await db.SaveChangesAsync(ct);
+            }
+
             if (tx is not null) await tx.CommitAsync(ct);
             return id;
         }

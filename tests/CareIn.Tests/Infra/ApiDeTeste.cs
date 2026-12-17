@@ -20,6 +20,9 @@ public class ApiDeTeste : WebApplicationFactory<Program>
     public const string SegredoEvolution = "segredo-do-webhook-da-evolution-de-teste";
     public static readonly string ChaveJwt = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
+    public static readonly string PastaMidia =
+        Path.Combine(Path.GetTempPath(), "carein-testes-midia-" + Environment.ProcessId);
+
     private readonly Dictionary<string, string?> extras;
 
     public ApiDeTeste() : this(null) { }
@@ -46,6 +49,9 @@ public class ApiDeTeste : WebApplicationFactory<Program>
             ["RateLimit:AdminPorHora"] = "1000000",
             ["RateLimit:WebhookPorMinuto"] = "1000000",
             ["Evolution:SegredoWebhook"] = SegredoEvolution,
+            // A rodada de mídia é chamada à mão nos testes; o disco é uma pasta temporária do processo.
+            ["Midia:BaixadorLigado"] = "false",
+            ["Midia:Pasta"] = PastaMidia,
             ["Logging:LogLevel:Default"] = "Warning",
             ["Logging:LogLevel:Microsoft"] = "Critical",
         };

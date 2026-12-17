@@ -156,6 +156,14 @@ public static class TextosWhatsapp
         (Entidades.TipoMidia.Audio, "audio"), (Entidades.TipoMidia.Video, "video"),
         (Entidades.TipoMidia.Documento, "documento"));
 
+    public static readonly MapaDeTexto<OrigemMensagem> Origem = new(
+        (OrigemMensagem.Manual, "manual"), (OrigemMensagem.Automatica, "automatica"));
+
+    public static readonly MapaDeTexto<EstadoMidia> EstadoMidia = new(
+        (Entidades.EstadoMidia.Pendente, "pendente"), (Entidades.EstadoMidia.Baixada, "baixada"),
+        (Entidades.EstadoMidia.Recusada, "recusada"), (Entidades.EstadoMidia.Falhou, "falhou"),
+        (Entidades.EstadoMidia.Apagada, "apagada"));
+
     /// <summary>O rótulo que sai na API: `evolution` | `cloud_api`.</summary>
     public static string ParaApi(this CanalWhatsapp canal) => Canal.Texto(canal);
 
@@ -168,6 +176,27 @@ public enum DirecaoMensagem
 {
     Entrada,
     Saida
+}
+
+/// <summary>Quem fez a mensagem de SAÍDA nascer no CareIn: a recepção (manual) ou uma automática
+/// (lembrete, confirmação — Fase 3). Nulo = veio do webhook: do paciente, ou o eco de algo enviado
+/// pelo próprio celular da clínica.</summary>
+public enum OrigemMensagem
+{
+    Manual,
+    Automatica
+}
+
+/// <summary>Onde o anexo recebido está. `Pendente` espera o baixador; `Baixada` está no armazenamento
+/// privado da clínica até `expira_em`; `Recusada` não entra (tipo ou tamanho fora da lista);
+/// `Falhou` esgotou as tentativas; `Apagada` passou da retenção e o arquivo saiu do disco.</summary>
+public enum EstadoMidia
+{
+    Pendente,
+    Baixada,
+    Recusada,
+    Falhou,
+    Apagada
 }
 
 public enum TipoMidia

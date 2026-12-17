@@ -106,6 +106,8 @@ var evolution = cfg.GetSection("Evolution").Get<OpcoesEvolution>() ?? new Opcoes
 var meta = cfg.GetSection("Meta").Get<OpcoesMeta>() ?? new OpcoesMeta();
 var liberacaoMeta = cfg.GetSection("MetaWhatsApp").Get<MetaWhatsAppSettings>() ?? new MetaWhatsAppSettings();
 builder.Services.AdicionarWhatsapp(evolution, meta, liberacaoMeta);
+var opcoesMidia = cfg.GetSection("Midia").Get<CareIn.Infra.Midia.OpcoesMidia>() ?? new CareIn.Infra.Midia.OpcoesMidia();
+builder.Services.AdicionarMidia(opcoesMidia);
 builder.Services.AddSingleton(cifra);
 builder.Services.AddSingleton(cfg.GetSection("Cadastro").Get<OpcoesCadastro>() ?? new OpcoesCadastro());
 
@@ -114,6 +116,7 @@ builder.Services.AddSingleton<FilaSegundoPlano>();
 builder.Services.AddSingleton<IFilaSegundoPlano>(sp => sp.GetRequiredService<FilaSegundoPlano>());
 builder.Services.AddHostedService<ProcessadorSegundoPlano>();
 builder.Services.AddHostedService<CareIn.Api.Servicos.AgendadorWebhooksMeta>();
+if (opcoesMidia.BaixadorLigado) builder.Services.AddHostedService<CareIn.Api.Servicos.AgendadorMidias>();
 
 builder.Services.AdicionarRateLimit(rateLimit);
 builder.Services.AddHealthChecks().AddDbContextCheck<CareInDbContext>("banco");

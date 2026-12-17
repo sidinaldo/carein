@@ -64,4 +64,24 @@ public class Mensagem : IPertenceAClinica
 
     /// <summary>Quando o CareIn gravou. A diferença para `CriadoEm` é o atraso da entrega.</summary>
     public DateTime GravadaEm { get; set; }
+
+    // ==================================================================== a saída do CareIn (bloco 5)
+    // O protocolo do `EnviadorMensagem`: GRAVA a linha → marca o início → chama o WhatsApp →
+    // confirma (ou registra a falha). A linha que falhou FICA, com o erro: apagar esconderia da
+    // recepção que o paciente não recebeu.
+
+    /// <summary>Nulo = veio do webhook. Preenchido = o CareIn fez esta mensagem nascer.</summary>
+    public OrigemMensagem? Origem { get; set; }
+    /// <summary>Quem da equipe enviou (manual). Nulo na automática.</summary>
+    public long? EnviadaPor { get; set; }
+    /// <summary>O template usado, quando saiu como template.</summary>
+    public long? ModeloId { get; set; }
+    /// <summary>O envio COMEÇOU (antes de chamar o WhatsApp). Com `EnviadaEm` nulo e sem erro, a
+    /// mensagem pode ter chegado sem confirmação — não se reenvia sozinha.</summary>
+    public DateTime? EnvioIniciadoEm { get; set; }
+    public DateTime? EnviadaEm { get; set; }
+    public int Tentativas { get; set; }
+    /// <summary>A automática que NÃO SAIU de propósito (opt-out, oficial fora do plano, janela
+    /// fechada sem template): o motivo fica em `Erro`, e nada foi ao WhatsApp.</summary>
+    public DateTime? DescartadaEm { get; set; }
 }

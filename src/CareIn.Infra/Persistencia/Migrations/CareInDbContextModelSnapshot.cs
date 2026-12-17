@@ -22,6 +22,107 @@ namespace CareIn.Infra.Persistencia.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("CareIn.Core.Entidades.ArquivoMidia", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime?>("ApagadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("apagada_em");
+
+                    b.Property<DateTime?>("BaixadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("baixada_em");
+
+                    b.Property<string>("Chave")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("chave");
+
+                    b.Property<long>("ClinicaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Erro")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("erro");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateTime?>("ExpiraEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expira_em");
+
+                    b.Property<long>("MensagemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("mensagem_id");
+
+                    b.Property<string>("Mime")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("mime");
+
+                    b.Property<DateTime?>("ProximaTentativaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proxima_tentativa_em");
+
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.Property<long?>("TamanhoBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tamanho_bytes");
+
+                    b.Property<int>("Tentativas")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("tentativas");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiraEm")
+                        .HasDatabaseName("ix_midias_retencao")
+                        .HasFilter("estado = 'baixada'");
+
+                    b.HasIndex("MensagemId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_midias_mensagem");
+
+                    b.HasIndex("Estado", "ProximaTentativaEm")
+                        .HasDatabaseName("ix_midias_fila")
+                        .HasFilter("estado = 'pendente'");
+
+                    b.ToTable("midias", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_midias_baixada", "estado <> 'baixada' OR (chave IS NOT NULL AND expira_em IS NOT NULL AND sha256 IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_midias_estado", "estado IN ('pendente', 'baixada', 'recusada', 'falhou', 'apagada')");
+
+                            t.HasCheckConstraint("ck_midias_tamanho", "tamanho_bytes IS NULL OR tamanho_bytes > 0");
+
+                            t.HasCheckConstraint("ck_midias_tentativas", "tentativas >= 0");
+                        });
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.Clinica", b =>
                 {
                     b.Property<long>("Id")
@@ -546,6 +647,10 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
 
+                    b.Property<DateTime?>("DescartadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("descartada_em");
+
                     b.Property<string>("Direcao")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -555,6 +660,18 @@ namespace CareIn.Infra.Persistencia.Migrations
                     b.Property<DateTime?>("EditadaEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("editada_em");
+
+                    b.Property<DateTime?>("EnviadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enviada_em");
+
+                    b.Property<long?>("EnviadaPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("enviada_por");
+
+                    b.Property<DateTime?>("EnvioIniciadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("envio_iniciado_em");
 
                     b.Property<string>("Erro")
                         .HasColumnType("text")
@@ -586,9 +703,24 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("character varying(255)")
                         .HasColumnName("midia_nome");
 
+                    b.Property<long?>("ModeloId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("modelo_id");
+
+                    b.Property<string>("Origem")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("origem");
+
                     b.Property<string>("PayloadRaw")
                         .HasColumnType("jsonb")
                         .HasColumnName("payload_raw");
+
+                    b.Property<int>("Tentativas")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("tentativas");
 
                     b.Property<string>("Texto")
                         .HasColumnType("text")
@@ -611,6 +743,9 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasAlternateKey("Id", "ClinicaId")
+                        .HasName("uq_mensagens_id_clinica");
+
                     b.HasIndex("InstanceName", "WaMessageId")
                         .IsUnique()
                         .HasDatabaseName("uq_mensagens_wa_id")
@@ -624,6 +759,12 @@ namespace CareIn.Infra.Persistencia.Migrations
                             t.HasCheckConstraint("ck_mensagens_ack", "ack IS NULL OR ack BETWEEN 0 AND 4");
 
                             t.HasCheckConstraint("ck_mensagens_direcao", "direcao IN ('entrada', 'saida')");
+
+                            t.HasCheckConstraint("ck_mensagens_origem", "origem IS NULL OR origem IN ('manual', 'automatica')");
+
+                            t.HasCheckConstraint("ck_mensagens_origem_saida", "origem IS NULL OR direcao = 'saida'");
+
+                            t.HasCheckConstraint("ck_mensagens_tentativas", "tentativas >= 0");
 
                             t.HasCheckConstraint("ck_mensagens_tipo_midia", "tipo_midia IN ('nenhum', 'imagem', 'audio', 'video', 'documento')");
                         });
@@ -937,6 +1078,17 @@ namespace CareIn.Infra.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CareIn.Core.Entidades.ArquivoMidia", b =>
+                {
+                    b.HasOne("CareIn.Core.Entidades.Mensagem", null)
+                        .WithMany()
+                        .HasForeignKey("MensagemId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_midias_mensagem");
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.Conexao", b =>
                 {
                     b.HasOne("CareIn.Core.Entidades.Clinica", null)
@@ -1003,6 +1155,20 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_mensagens_conversa");
+
+                    b.HasOne("CareIn.Core.Entidades.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("EnviadaPor", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mensagens_enviada_por");
+
+                    b.HasOne("CareIn.Core.Entidades.ModeloMensagem", null)
+                        .WithMany()
+                        .HasForeignKey("ModeloId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mensagens_modelo");
                 });
 
             modelBuilder.Entity("CareIn.Core.Entidades.ModeloMensagem", b =>
