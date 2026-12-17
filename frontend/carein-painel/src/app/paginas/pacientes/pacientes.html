@@ -69,7 +69,10 @@
                 <h2>{{ d.paciente.nome }} @if (!d.paciente.ativo) { <span class="etiqueta">desativado</span> }</h2>
                 <p class="fraco">Cadastrado em {{ br(d.paciente.criadoEm) }}</p>
               </div>
-              @if (podeEditar()) { <button type="button" class="btn btn-neutro" (click)="editar()">Editar</button> }
+              <div class="acoes-ficha">
+                @if (auth.pode('ler_prontuario')) { <a class="btn" [routerLink]="['/pacientes', d.paciente.id, 'prontuario']">Prontuário</a> }
+                @if (podeEditar()) { <button type="button" class="btn btn-neutro" (click)="editar()">Editar</button> }
+              </div>
             </div>
             <dl class="dados">
               <div><dt>Telefone</dt><dd>{{ d.paciente.telefone ?? '—' }}</dd></div>

@@ -1,0 +1,177 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ProntuarioServico } from '../../nucleo/servicos/prontuario.servico';
+import { AuthServico } from '../../nucleo/servicos/auth.servico';
+import { ToastServico } from '../../nucleo/toast/toast.servico';
+import { CampoAnamnese, ModeloAnamnese, Prontuario, RegistroClinico } from '../../nucleo/modelos';
+import { erroAo } from '../../nucleo/erros';
+import { dataBr } from '../lgpd/lgpd';
+
+export const TIPOS_DOCUMENTO: Record<string, string> = { exame: 'Exame', atestado: 'Atestado', receita: 'Receita', outro: 'Outro' };
+const TIPOS_REGISTRO: Record<string, string> = { anamnese: 'Anamnese', evolucao: 'Evolução', adendo: 'Adendo' };
+
+/** Salva um blob com o nome dado (download autenticado: o arquivo veio pelo HttpClient, com o token). */
+function salvar(b: Blob, nome: string) {
+  const url = URL.createObjectURL(b);
+  const a = document.createElement('a');
+  a.href = url; a.download = nome; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** O prontuário de um paciente (Fase 4, bloco 3). Tudo que é regra (quem lê, quem assina, se o texto
+ *  bate com o selo) vem do servidor; a tela só mostra e pede. */
+@Component({
+  selector: 'app-prontuario',
+  imports: [FormsModule, RouterLink],
+  templateUrl: './prontuario.html',
+  styleUrl: './prontuario.css'
+})
+export class ProntuarioPagina implements OnInit {
+  private servico = inject(ProntuarioServico);
+  private rota = inject(ActivatedRoute);
+  private toast = inject(ToastServico);
+  auth = inject(AuthServico);
+
+  pacienteId = 0;
+  dados = signal<Prontuario | null>(null);
+  recusa = signal('');
+  podeEscrever = computed(() => this.auth.pode('escrever_prontuario'));
+
+  // novo registro
+  novoTipo = signal<'evolucao' | 'anamnese'>('evolucao');
+  novoTexto = '';
+  novaConsulta: number | null = null;
+  modeloId: number | null = null;
+  respostas: Record<string, string | null> = {};
+  enviando = signal(false);
+
+  // edição, adendo e assinatura
+  editando = signal<number | null>(null);
+  textoEdicao = '';
+  respostasEdicao: Record<string, string | null> = {};
+  adendando = signal<number | null>(null);
+  textoAdendo = '';
+  assinando = signal<number | null>(null);
+
+  // documentos
+  arquivo: File | null = null;
+  docTipo = 'exame';
+  docDescricao = '';
+
+  // modelo de anamnese
+  criandoModelo = signal(false);
+  modeloNome = '';
+  modeloCampos: CampoAnamnese[] = [{ chave: '', rotulo: '', tipo: 'texto_longo' }];
+
+  tiposDocumento = Object.entries(TIPOS_DOCUMENTO);
+
+  ngOnInit() {
+    this.pacienteId = Number(this.rota.snapshot.paramMap.get('id'));
+    this.carregar();
+  }
+
+  carregar() {
+    this.servico.abrir(this.pacienteId).subscribe({
+      next: p => this.dados.set(p),
+      error: e => this.recusa.set(erroAo(e, 'abrir o prontuário'))
+    });
+  }
+
+  modelo(): ModeloAnamnese | undefined { return this.dados()?.modelos.find(m => m.id === this.modeloId); }
+
+  criar() {
+    const tipo = this.novoTipo();
+    this.enviando.set(true);
+    const corpo = tipo === 'evolucao'
+      ? { tipo, consultaId: this.novaConsulta, texto: this.novoTexto }
+      : { tipo, consultaId: this.novaConsulta, modeloId: this.modeloId ?? undefined, respostas: this.respostas };
+    this.servico.criar(this.pacienteId, corpo).subscribe({
+      next: () => {
+        this.enviando.set(false);
+        this.novoTexto = ''; this.respostas = {}; this.novaConsulta = null;
+        this.toast.sucesso('Rascunho salvo. Só você vê até assinar.');
+        this.carregar();
+      },
+      error: e => { this.enviando.set(false); this.toast.erro(erroAo(e, 'salvar o registro')); }
+    });
+  }
+
+  editar(r: RegistroClinico) {
+    this.editando.set(r.id);
+    this.textoEdicao = r.texto ?? '';
+    this.respostasEdicao = Object.fromEntries((r.respostas ?? []).map(x => [x.chave, x.valor]));
+  }
+
+  salvarEdicao(r: RegistroClinico) {
+    const corpo = r.tipo === 'evolucao' ? { texto: this.textoEdicao } : { respostas: this.respostasEdicao };
+    this.servico.editar(this.pacienteId, r.id, corpo).subscribe({
+      next: () => { this.editando.set(null); this.carregar(); },
+      error: e => this.toast.erro(erroAo(e, 'salvar o rascunho'))
+    });
+  }
+
+  assinar(r: RegistroClinico) {
+    this.servico.assinar(this.pacienteId, r.id).subscribe({
+      next: () => { this.assinando.set(null); this.toast.sucesso('Assinado. A partir de agora, só adendo.'); this.carregar(); },
+      error: e => this.toast.erro(erroAo(e, 'assinar'))
+    });
+  }
+
+  descartar(r: RegistroClinico) {
+    this.servico.descartar(this.pacienteId, r.id).subscribe({
+      next: () => { this.toast.sucesso('Rascunho descartado.'); this.carregar(); },
+      error: e => this.toast.erro(erroAo(e, 'descartar o rascunho'))
+    });
+  }
+
+  adendar(r: RegistroClinico) {
+    this.servico.adendar(this.pacienteId, r.id, this.textoAdendo).subscribe({
+      next: () => { this.adendando.set(null); this.textoAdendo = ''; this.toast.sucesso('Adendo assinado.'); this.carregar(); },
+      error: e => this.toast.erro(erroAo(e, 'registrar o adendo'))
+    });
+  }
+
+  escolherArquivo(ev: Event) { this.arquivo = (ev.target as HTMLInputElement).files?.[0] ?? null; }
+
+  anexar() {
+    if (!this.arquivo) return;
+    this.servico.anexar(this.pacienteId, this.arquivo, this.docTipo, this.docDescricao).subscribe({
+      next: () => { this.arquivo = null; this.docDescricao = ''; this.toast.sucesso('Documento anexado.'); this.carregar(); },
+      error: e => this.toast.erro(erroAo(e, 'anexar o documento'))
+    });
+  }
+
+  baixar(id: number, tipo: string) {
+    this.servico.baixar(this.pacienteId, id).subscribe({
+      next: b => salvar(b, `${tipo}-${id}`),
+      error: e => this.toast.erro(erroAo(e, 'baixar o documento'))
+    });
+  }
+
+  exportar() {
+    this.servico.exportar(this.pacienteId).subscribe({
+      next: b => salvar(b, `prontuario-paciente-${this.pacienteId}.zip`),
+      error: e => this.toast.erro(erroAo(e, 'exportar o prontuário'))
+    });
+  }
+
+  adicionarCampo() { this.modeloCampos = [...this.modeloCampos, { chave: '', rotulo: '', tipo: 'texto' }]; }
+  removerCampo(i: number) { this.modeloCampos = this.modeloCampos.filter((_, j) => j !== i); }
+
+  salvarModelo() {
+    this.servico.criarModelo({ nome: this.modeloNome, especialidadeId: null, campos: this.modeloCampos, ativo: true }).subscribe({
+      next: m => {
+        this.criandoModelo.set(false); this.modeloNome = ''; this.modeloCampos = [{ chave: '', rotulo: '', tipo: 'texto_longo' }];
+        this.toast.sucesso('Modelo criado.'); this.carregar(); this.modeloId = m.id; this.novoTipo.set('anamnese');
+      },
+      error: e => this.toast.erro(erroAo(e, 'criar o modelo'))
+    });
+  }
+
+  tipo(t: string) { return TIPOS_REGISTRO[t] ?? t; }
+  tipoDoc(t: string) { return TIPOS_DOCUMENTO[t] ?? t; }
+  br(s: string | null) { return s ? dataBr(s) : '—'; }
+  kb(n: number) { return n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`; }
+  simNao(v: string | null) { return v === 'sim' ? 'Sim' : v === 'nao' ? 'Não' : '—'; }
+}

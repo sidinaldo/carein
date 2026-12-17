@@ -54,6 +54,10 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/lgpd/lgpd').then(m => m.LgpdPagina)
       },
       {
+        path: 'pacientes/:id/prontuario', canActivate: [guardaGesto('ler_prontuario')],
+        loadComponent: () => import('./paginas/prontuario/prontuario').then(m => m.ProntuarioPagina)
+      },
+      {
         path: 'pacientes', canActivate: [guardaGesto('ver_pacientes')],
         loadComponent: () => import('./paginas/pacientes/pacientes').then(m => m.Pacientes)
       },

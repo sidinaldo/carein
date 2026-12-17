@@ -25,7 +25,7 @@ export interface UsuarioLogado {
 export type Gesto =
   | 'configurar_clinica' | 'gerenciar_equipe' | 'ver_trilha' | 'gerenciar_conexoes' | 'gerenciar_modelos'
   | 'atender_conversas' | 'gerenciar_cadastros' | 'gerenciar_grade' | 'ver_agenda' | 'agendar'
-  | 'forcar_encaixe' | 'ver_pacientes' | 'gerenciar_pacientes';
+  | 'forcar_encaixe' | 'ver_pacientes' | 'gerenciar_pacientes' | 'ler_prontuario' | 'escrever_prontuario';
 
 export interface MembroEquipe {
   id: number;
@@ -466,3 +466,20 @@ export interface DetalheClinicaOperador {
   ultimosEventosDoOperador: { quando: string; acao: string; alvo: string | null }[];
 }
 export interface ConviteDoOperador { usuarioId: number; token: string; expiraEm: string; }
+
+// ===================== PRONTUÁRIO SIMPLES (FASE 4, BLOCO 3) =====================
+export interface CampoAnamnese { chave: string; rotulo: string; tipo: 'texto' | 'texto_longo' | 'sim_nao'; }
+export interface ModeloAnamnese { id: number; nome: string; especialidadeId: number | null; especialidade: string | null; campos: CampoAnamnese[]; ativo: boolean; }
+export interface RespostaAnamnese { chave: string; rotulo: string; tipo: string; valor: string | null; }
+/** Um registro já decifrado pelo servidor. As ações (editar, assinar, adendar) vêm decididas de lá. */
+export interface RegistroClinico {
+  id: number; tipo: 'anamnese' | 'evolucao' | 'adendo'; estado: 'rascunho' | 'assinado'; consultaId: number | null; consulta: string | null;
+  autor: string; profissional: string; criadoEm: string; assinadoEm: string | null; texto: string | null; modelo: string | null;
+  respostas: RespostaAnamnese[] | null; integridadeOk: boolean; podeEditar: boolean; podeAssinar: boolean; podeAdendar: boolean;
+  adendos: RegistroClinico[];
+}
+export interface DocumentoClinico { id: number; tipo: string; descricao: string; tipoConteudo: string; tamanho: number; enviadoPor: string; enviadoEm: string; }
+export interface Prontuario {
+  pacienteId: number; paciente: string; nascimento: string | null; registros: RegistroClinico[]; documentos: DocumentoClinico[];
+  consultas: { id: number; inicio: string; profissional: string; estado: string }[]; modelos: ModeloAnamnese[];
+}

@@ -1,0 +1,34 @@
+.cabecalho-pagina { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.cabecalho-pagina h1 { margin: 0 0 4px; }
+.colunas { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+.cartao { margin-bottom: 16px; }
+.cartao-topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.abas { display: flex; gap: 4px; }
+.abas button { border: 1px solid var(--cor-borda); background: var(--cor-superficie); padding: 6px 14px; border-radius: 8px; cursor: pointer; font: inherit; }
+.abas button.ativa { background: var(--cor-primaria); color: var(--cor-sobre-primaria); border-color: var(--cor-primaria); }
+textarea, input, select { width: 100%; box-sizing: border-box; }
+select.estreito { width: auto; }
+.linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.linha > input { flex: 1; }
+.linha > textarea { flex-basis: 100%; }
+.fim { justify-content: flex-end; }
+.fim .fraco { margin-right: auto; }
+.campo { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+.campo > span { font-size: 13px; font-weight: 600; }
+.modelo { margin-top: 10px; padding: 12px; border: 1px dashed var(--cor-borda); border-radius: 8px; }
+.registro.rascunho { border-style: dashed; }
+.texto { white-space: pre-line; line-height: 1.6; margin: 0 0 6px; }
+.respostas { margin: 0; display: grid; gap: 8px; }
+.respostas dt { font-size: 12.5px; color: var(--cor-texto-suave); }
+.respostas dd { margin: 0; white-space: pre-line; }
+.adendo { margin-top: 12px; padding: 10px 12px; border-left: 3px solid var(--cor-primaria); background: var(--cor-fundo); border-radius: 0 6px 6px 0; }
+.adendo .texto { margin-top: 4px; }
+.chip { margin-left: 6px; }
+.chip-ok { background: var(--cor-sucesso-fundo); color: var(--cor-sucesso); border-color: var(--cor-sucesso-borda); }
+.chip-aviso { background: var(--cor-aviso-fundo); color: var(--cor-aviso); border-color: var(--cor-aviso-borda); }
+.documento { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--cor-borda); }
+.envio { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.pequeno { font-size: 12.5px; }
+.vazio { padding: 20px 0; }
+@media (max-width: 1000px) { .colunas { grid-template-columns: 1fr; } }
+.topo-registro { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

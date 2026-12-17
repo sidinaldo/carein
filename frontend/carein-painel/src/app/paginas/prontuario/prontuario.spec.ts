@@ -1,0 +1,67 @@
+import { TestBed } from '@angular/core/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ProntuarioPagina } from './prontuario';
+import { AuthServico } from '../../nucleo/servicos/auth.servico';
+import { Prontuario, RegistroClinico } from '../../nucleo/modelos';
+import { API } from '../../nucleo/api-base';
+
+/** O prontuário: mostra o que o servidor manda, só os botões liberados, e o alerta de integridade. */
+describe('Prontuário', () => {
+  let http: HttpTestingController;
+
+  function abrir(gestos: string[]) {
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: new Map([['id', '7']]) } } }]
+    });
+    http = TestBed.inject(HttpTestingController);
+    TestBed.inject(AuthServico).usuario.set({ id: 1, nome: 'Ana', email: 'a@x', papel: 'medico', permissoes: gestos } as never);
+    const f = TestBed.createComponent(ProntuarioPagina);
+    f.detectChanges();
+    return f;
+  }
+  afterEach(() => { http?.verify(); http = undefined as never; });
+
+  const reg: RegistroClinico = {
+    id: 1, tipo: 'evolucao', estado: 'assinado', consultaId: null, consulta: null, autor: 'Ana', profissional: 'Dra. Ana',
+    criadoEm: '2026-12-17 09:00', assinadoEm: '2026-12-17 09:10', texto: 'Cefaleia há 3 dias.', modelo: null, respostas: null,
+    integridadeOk: true, podeEditar: false, podeAssinar: false, podeAdendar: true,
+    adendos: [{ id: 2, tipo: 'adendo', estado: 'assinado', consultaId: null, consulta: null, autor: 'Beto', profissional: 'Dr. Beto',
+      criadoEm: '2026-12-17 10:00', assinadoEm: '2026-12-17 10:00', texto: 'Exame normal.', modelo: null, respostas: null,
+      integridadeOk: true, podeEditar: false, podeAssinar: false, podeAdendar: false, adendos: [] }]
+  };
+  const pront: Prontuario = { pacienteId: 7, paciente: 'Joana', nascimento: null, registros: [reg], documentos: [], consultas: [], modelos: [] };
+
+  it('mostra registro assinado com adendo, sem editar e com o botão de adendo do servidor', async () => {
+    const f = abrir(['ler_prontuario', 'escrever_prontuario']);
+    http.expectOne(`${API}/pacientes/7/prontuario`).flush(pront);
+    await f.whenStable(); f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    expect(el.textContent).toContain('Cefaleia há 3 dias.');
+    expect(el.textContent).toContain('Exame normal.');
+    const botoes = Array.from(el.querySelectorAll('button')).map(b => b.textContent?.trim());
+    expect(botoes).toContain('Adendo');
+    expect(botoes).not.toContain('Editar');
+    expect(botoes).not.toContain('Assinar');
+  });
+
+  it('avisa quando o texto não confere com a assinatura', async () => {
+    const f = abrir(['ler_prontuario']);
+    http.expectOne(`${API}/pacientes/7/prontuario`).flush({ ...pront, registros: [{ ...reg, integridadeOk: false, texto: null, adendos: [] }] });
+    await f.whenStable(); f.detectChanges();
+    expect((f.nativeElement as HTMLElement).textContent).toContain('não confere com a assinatura');
+    // Sem o gesto de escrever: nada de formulário novo.
+    expect((f.nativeElement as HTMLElement).textContent).not.toContain('Salvar rascunho');
+  });
+
+  it('mostra a recusa do servidor (quem não é profissional)', async () => {
+    const f = abrir(['ler_prontuario']);
+    http.expectOne(`${API}/pacientes/7/prontuario`).flush({ erro: 'Só quem está cadastrado como profissional ativo da clínica abre o prontuário.' },
+      { status: 403, statusText: 'Forbidden' });
+    await f.whenStable(); f.detectChanges();
+    expect((f.nativeElement as HTMLElement).textContent).toContain('profissional ativo');
+  });
+});
