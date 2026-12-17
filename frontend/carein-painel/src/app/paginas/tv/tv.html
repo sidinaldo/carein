@@ -1,0 +1,30 @@
+<main class="tv">
+  @if (desligado()) {
+    <div class="desligado">
+      <h1>Painel desligado</h1>
+      <p>Este endereço não está mais ligado a nenhuma clínica. Peça um novo link a quem configura a clínica.</p>
+    </div>
+  } @else if (tela(); as t) {
+    <header><strong>{{ t.clinica }}</strong><span class="relogio">{{ t.agora }}</span></header>
+    <section class="atual" [class.nova]="nova()">
+      @if (t.atual; as a) {
+        <p class="rotulo">Chamando agora</p>
+        <p class="paciente">{{ a.paciente }}</p>
+        <p class="profissional">{{ a.profissional }}</p>
+      } @else {
+        <p class="rotulo">Aguarde ser chamado</p>
+        <p class="profissional">Ninguém chamado ainda hoje.</p>
+      }
+    </section>
+    @if (t.anteriores.length) {
+      <aside>
+        <p class="rotulo">Chamados antes</p>
+        <ul>
+          @for (c of t.anteriores; track c.chave) {
+            <li><span class="hora">{{ c.hora }}</span> <strong>{{ c.paciente }}</strong> <span class="prof">{{ c.profissional }}</span></li>
+          }
+        </ul>
+      </aside>
+    }
+  }
+</main>

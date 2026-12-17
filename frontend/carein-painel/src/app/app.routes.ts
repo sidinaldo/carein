@@ -6,6 +6,8 @@ export const routes: Routes = [
   // O link do convite: público, o token vem no FRAGMENTO (#...), que o navegador nunca manda a servidor.
   { path: 'convite', loadComponent: () => import('./paginas/convite/convite').then(m => m.AceitarConvite) },
   // O portal do paciente: público, sem menu, a clínica vem do endereço.
+  // A TV da sala de espera: pública, sem menu; o token do painel vem no FRAGMENTO (#t=...).
+  { path: 'tv', loadComponent: () => import('./paginas/tv/tv').then(m => m.TelaTvPagina) },
   { path: 'agendar/:slug', loadComponent: () => import('./paginas/portal/portal').then(m => m.Portal) },
   {
     path: '',

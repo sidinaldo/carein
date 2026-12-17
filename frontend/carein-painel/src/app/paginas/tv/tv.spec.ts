@@ -1,0 +1,61 @@
+import { TestBed } from '@angular/core/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TelaTvPagina } from './tv';
+import { TelaTv } from '../../nucleo/modelos';
+import { API } from '../../nucleo/api-base';
+
+/** A TV: token só do fragmento, no corpo; revogado esvazia a tela. */
+describe('Tela da TV', () => {
+  let http: HttpTestingController;
+  let hashAntes = '';
+
+  beforeEach(() => {
+    hashAntes = location.hash;
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => { http?.verify(); http = undefined as never; history.replaceState(null, '', location.pathname + location.search + hashAntes); });
+
+  const tela: TelaTv = {
+    clinica: 'Clínica Demo', agora: '09:12',
+    atual: { chave: '2', paciente: 'Maria S.', profissional: 'Dra. Ana Souza', hora: '09:10' },
+    anteriores: [{ chave: '1', paciente: 'José P.', profissional: 'Dr. Bruno Lima', hora: '09:00' }]
+  };
+
+  it('manda o token do fragmento no corpo e mostra a chamada atual', async () => {
+    history.replaceState(null, '', location.pathname + location.search + '#t=abc123');
+    const f = TestBed.createComponent(TelaTvPagina);
+    f.detectChanges();
+    const req = http.expectOne(`${API}/tv/chamadas`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ token: 'abc123' });
+    expect(req.request.urlWithParams).not.toContain('abc123');
+    req.flush(tela);
+    await f.whenStable(); f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    expect(el.querySelector('.paciente')?.textContent).toContain('Maria S.');
+    expect(el.textContent).toContain('José P.');
+    f.componentInstance.ngOnDestroy();
+  });
+
+  it('token revogado esvazia a tela e para de ler', async () => {
+    history.replaceState(null, '', location.pathname + location.search + '#t=velho');
+    const f = TestBed.createComponent(TelaTvPagina);
+    f.detectChanges();
+    http.expectOne(`${API}/tv/chamadas`).flush({ erro: 'Este painel não está ligado.' }, { status: 404, statusText: 'Not Found' });
+    await f.whenStable(); f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    expect(el.textContent).toContain('Painel desligado');
+    expect(el.querySelector('.paciente')).toBeNull();
+    f.componentInstance.ngOnDestroy();
+  });
+
+  it('sem token no endereço, nem pergunta ao servidor', () => {
+    history.replaceState(null, '', location.pathname + location.search);
+    const f = TestBed.createComponent(TelaTvPagina);
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).textContent).toContain('Painel desligado');
+  });
+});

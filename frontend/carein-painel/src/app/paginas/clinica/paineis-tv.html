@@ -1,0 +1,29 @@
+<div class="cartao bloco">
+  <div class="cartao-topo"><strong>Painel de TV da sala de espera</strong></div>
+  <div class="cartao-corpo">
+    @if (erro()) { <p class="erro">{{ erro() }}</p> }
+    <div class="dica">A TV mostra quem foi chamado, só com o primeiro nome e a inicial do sobrenome, e o profissional. Abra o endereço no navegador da TV. Revogar desliga a TV na hora.</div>
+    <form class="em-linha" (ngSubmit)="criar()">
+      <input name="nome" aria-label="Nome do painel" maxlength="60" [ngModel]="nome()" (ngModelChange)="nome.set($event)" />
+      <button type="submit" class="btn">Criar painel</button>
+    </form>
+    @if (link(); as l) {
+      <div class="link-novo">
+        <p><strong>Endereço da TV</strong> (aparece só agora):</p>
+        <div class="em-linha"><input readonly [value]="l" aria-label="Endereço da TV" class="largo" />
+          <button type="button" class="btn btn-neutro" (click)="copiar()">Copiar</button></div>
+      </div>
+    }
+    @if (paineis().length) {
+      <ul class="lista-simples">
+        @for (p of paineis(); track p.id) {
+          <li [class.inativo]="!p.ativo">
+            <div><strong>{{ p.nome }}</strong>
+              <div class="fraco pequeno">Criado {{ p.criadoEm }} · @if (p.ativo) { {{ p.ultimoAcessoEm ? 'última leitura ' + p.ultimoAcessoEm : 'ainda não aberto' }} } @else { revogado {{ p.revogadoEm }} }</div></div>
+            @if (p.ativo) { <button type="button" class="btn btn-perigo btn-pequeno" (click)="revogar(p)">Revogar</button> }
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</div>

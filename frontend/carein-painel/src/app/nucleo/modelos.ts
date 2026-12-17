@@ -425,3 +425,10 @@ export interface SalaDeEspera {
   data: string; agora: string; aChegar: ItemSalaDeEspera[]; naSala: ItemSalaDeEspera[]; emAtendimento: ItemSalaDeEspera[];
   atendidas: number; faltas: number;
 }
+
+// ===================== PAINEL DE TV (FASE 4, BLOCO 2) =====================
+export interface PainelTv { id: number; nome: string; criadoEm: string; ultimoAcessoEm: string | null; ativo: boolean; revogadoEm: string | null; }
+/** O token só vem aqui, uma vez. */
+export interface PainelTvCriado { painel: PainelTv; token: string; }
+export interface ChamadaTv { chave: string; paciente: string; profissional: string; hora: string; }
+export interface TelaTv { clinica: string; agora: string; atual: ChamadaTv | null; anteriores: ChamadaTv[]; }

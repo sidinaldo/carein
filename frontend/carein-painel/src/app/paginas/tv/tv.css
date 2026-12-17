@@ -1,0 +1,16 @@
+.tv { min-height: 100vh; background: #0f172a; color: #f8fafc; display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: auto 1fr; gap: 3vw; padding: 3vw; box-sizing: border-box; font-size: 2vw; }
+header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; font-size: 2.2vw; color: #cbd5e1; }
+.relogio { font-variant-numeric: tabular-nums; font-size: 3vw; color: #f8fafc; }
+.atual { background: #1e293b; border-radius: 2vw; padding: 4vw; display: flex; flex-direction: column; justify-content: center; transition: background .4s; }
+.atual.nova { background: #1d4ed8; animation: pisca 1s ease-in-out 3; }
+@keyframes pisca { 50% { background: #2563eb; } }
+.rotulo { text-transform: uppercase; letter-spacing: .12em; color: #94a3b8; font-size: 1.5vw; margin: 0 0 1.5vw; }
+.atual .rotulo { color: #bfdbfe; }
+.paciente { font-size: 7vw; font-weight: 700; margin: 0; line-height: 1.1; }
+.profissional { font-size: 3vw; margin: 1.5vw 0 0; color: #e2e8f0; }
+aside ul { list-style: none; margin: 0; padding: 0; }
+aside li { padding: 1.4vw 0; border-top: 1px solid #334155; display: grid; grid-template-columns: auto 1fr; column-gap: 1.2vw; }
+aside .hora { color: #94a3b8; font-variant-numeric: tabular-nums; }
+aside .prof { grid-column: 2; color: #94a3b8; font-size: 1.5vw; }
+.desligado { grid-column: 1 / -1; grid-row: 1 / -1; align-self: center; text-align: center; color: #cbd5e1; }
+.desligado h1 { font-size: 4vw; color: #f8fafc; }
