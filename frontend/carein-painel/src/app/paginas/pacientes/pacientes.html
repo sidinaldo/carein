@@ -98,6 +98,8 @@
           </div>
         </div>
 
+        <app-privacidade-paciente [pacienteId]="d.paciente.id" [nome]="d.paciente.nome" [mudou]="recarregar" />
+
         @if (d.conversas !== null) {
           <div class="cartao">
             <div class="cartao-corpo">

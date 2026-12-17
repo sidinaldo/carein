@@ -41,7 +41,13 @@ describe('Pacientes', () => {
       conversas: [{ id: 3, conexaoNome: 'Recepção', ultimaMensagemEm: '2026-12-17T10:00:00Z' }]
     });
     f.detectChanges();
+    http.expectOne(`${API}/pacientes/7/privacidade`).flush({
+      naoQuerMensagem: true, historico: [{ acao: 'nao_quer_mensagem', motivo: null, usuario: 'Rita', quando: '2026-12-17 09:00' }],
+      solicitacoes: [], podeAnonimizar: false, motivoNaoAnonimiza: null
+    });
+    f.detectChanges();
     const texto: string = f.nativeElement.textContent;
+    expect(texto).toContain('pediu para não receber');
     expect(texto).toContain('Júlia Souza');
     expect(texto).toContain('11/03/2030 09:00');
     expect(texto).toContain('Confirmada');

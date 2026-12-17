@@ -1,0 +1,20 @@
+.cartao { margin-bottom: 16px; }
+.linha { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.em-linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+input, select, textarea { font: inherit; padding: 6px 10px; border: 1px solid var(--cor-borda); border-radius: 8px; background: var(--cor-superficie); color: var(--cor-texto); }
+.novo { padding: 12px; border: 1px solid var(--cor-borda); border-radius: 10px; margin-bottom: 12px; }
+.grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+.grade label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.grade .largo { grid-column: 1 / -1; }
+.pedido { padding: 12px 0; border-top: 1px solid var(--cor-borda); }
+.pedido.vencido { background: #fef2f2; padding-left: 8px; padding-right: 8px; border-radius: 6px; }
+.cab { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.chip { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--cor-borda); }
+.chip[data-estado=aberta] { border-color: #f59e0b; color: #b45309; }
+.chip[data-estado=atendida] { border-color: #16a34a; color: #15803d; }
+.chip.vencida { border-color: #dc2626; color: #b91c1c; }
+.resposta { flex: 1; min-width: 280px; }
+.pequeno { font-size: 12.5px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+td { padding: 6px 4px; border-top: 1px solid var(--cor-borda); }
+@media (max-width: 800px) { .grade { grid-template-columns: 1fr; } }

@@ -14,7 +14,7 @@ export const interceptorToken: HttpInterceptorFn = (req, next) => {
 
   // O portal público nunca leva token: a clínica dele vem do endereço, não de quem está logado.
   const ehPortal = req.url.includes('/api/portal/');
-  const ehPublico = ehPortal || req.url.includes('/auth/login');
+  const ehPublico = ehPortal || req.url.includes('/auth/login') || req.url.includes('/api/tv/');
   const token = ehPublico ? null : auth.token;
   const requisicao = token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
 
@@ -24,6 +24,8 @@ export const interceptorToken: HttpInterceptorFn = (req, next) => {
         auth.limpar();
         router.navigate(['/entrar']);
       }
+      // LGPD: versão nova dos termos publicada no meio da sessão. A API recusa tudo até o aceite.
+      if (e.status === 403 && e.error?.aceitePendente === true) router.navigate(['/aceite']);
       return throwError(() => e);
     })
   );

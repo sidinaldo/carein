@@ -1,0 +1,86 @@
+<div class="pagina">
+  <div class="topo">
+    <h1>Privacidade (LGPD)</h1>
+    <p class="sub fraco">A clínica é a controladora dos dados dos pacientes. Aqui ficam os pedidos dos titulares e o encarregado.
+      <a routerLink="/privacidade" target="_blank">Política de privacidade</a> · <a routerLink="/termos" target="_blank">Termos de uso</a></p>
+  </div>
+
+  <section class="cartao">
+    <div class="cartao-topo linha">
+      <strong>Pedidos dos titulares</strong>
+      <div class="em-linha">
+        <select aria-label="Situação" [ngModel]="filtro()" (ngModelChange)="filtrar($event)">
+          <option value="aberta">Abertos</option><option value="atendida">Atendidos</option>
+          <option value="recusada">Recusados</option><option value="">Todos</option>
+        </select>
+        @if (!novo()) { <button type="button" class="btn" (click)="abrirNovo()">Registrar pedido</button> }
+      </div>
+    </div>
+    <div class="cartao-corpo">
+      @if (novo(); as n) {
+        <form class="novo" (ngSubmit)="registrar()">
+          <p class="dica">Registre o pedido que chegou por telefone, balcão ou WhatsApp. O prazo de resposta é de 15 dias.</p>
+          <div class="grade">
+            <label>Nome de quem pediu<input name="nome" [ngModel]="n.nome" (ngModelChange)="campo('nome', $event)" maxlength="120" /></label>
+            <label>Contato para resposta<input name="contato" [ngModel]="n.contato" (ngModelChange)="campo('contato', $event)" maxlength="200" /></label>
+            <label>Pedido<select name="tipo" [ngModel]="n.tipo" (ngModelChange)="campo('tipo', $event)">
+              @for (t of tipos; track t[0]) { <option [value]="t[0]">{{ t[1] }}</option> }</select></label>
+            <label class="largo">Detalhe<textarea name="detalhe" rows="2" maxlength="1000" [ngModel]="n.detalhe" (ngModelChange)="campo('detalhe', $event)"></textarea></label>
+          </div>
+          @if (n.pacienteId) { <p class="fraco pequeno">Ligado ao cadastro do paciente.</p> }
+          <div class="em-linha"><button type="submit" class="btn">Registrar</button>
+            <button type="button" class="btn btn-neutro" (click)="novo.set(null)">Cancelar</button></div>
+        </form>
+      }
+      @for (p of pedidos(); track p.id) {
+        <div class="pedido" [class.vencido]="p.vencida">
+          <div class="cab">
+            <strong>{{ p.nome }}</strong> <span class="chip">{{ tipo(p.tipo) }}</span>
+            <span class="chip" [attr.data-estado]="p.estado">{{ estado(p.estado) }}</span>
+            @if (p.vencida) { <span class="chip vencida">Prazo vencido</span> }
+            @if (p.pacienteId) { <a class="pequeno" [routerLink]="['/pacientes']" [queryParams]="{ id: p.pacienteId }">ver paciente</a> }
+          </div>
+          <div class="fraco pequeno">Recebido {{ br(p.recebidaEm) }} · responder até {{ br(p.prazoEm) }}@if (p.contato) { · {{ p.contato }} }</div>
+          @if (p.detalhe) { <p class="pequeno">{{ p.detalhe }}</p> }
+          @if (p.resposta) { <p class="pequeno"><strong>Resposta:</strong> {{ p.resposta }}</p> }
+          @if (p.estado === 'aberta' && auth.pode('configurar_clinica')) {
+            <div class="em-linha">
+              <input class="resposta" placeholder="Resposta dada ao titular (obrigatória ao recusar)" maxlength="1000"
+                [ngModel]="respostas()[p.id] ?? ''" (ngModelChange)="resposta(p.id, $event)" [ngModelOptions]="{ standalone: true }" />
+              <button type="button" class="btn btn-pequeno" (click)="concluir(p, true)">Atendido</button>
+              <button type="button" class="btn btn-neutro btn-pequeno" (click)="concluir(p, false)">Recusar</button>
+            </div>
+          }
+        </div>
+      } @empty { <p class="fraco">Nenhum pedido aqui.</p> }
+    </div>
+  </section>
+
+  <section class="cartao">
+    <div class="cartao-topo"><strong>Encarregado pelo tratamento de dados</strong></div>
+    <div class="cartao-corpo">
+      @if (auth.pode('configurar_clinica')) {
+        <form class="em-linha" (ngSubmit)="salvarEncarregado()">
+          <input name="enome" aria-label="Nome do encarregado" placeholder="Nome" maxlength="120" [ngModel]="encarregado().nome ?? ''" (ngModelChange)="campoEncarregado('nome', $event)" />
+          <input name="econtato" aria-label="Contato do encarregado" placeholder="E-mail ou telefone" maxlength="200" [ngModel]="encarregado().contato ?? ''" (ngModelChange)="campoEncarregado('contato', $event)" />
+          <button type="submit" class="btn btn-neutro">Salvar</button>
+        </form>
+      } @else {
+        <p>{{ encarregado().nome ? encarregado().nome + ' · ' + encarregado().contato : 'Ainda não indicado pela clínica.' }}</p>
+      }
+    </div>
+  </section>
+
+  @if (auth.pode('configurar_clinica')) {
+    <section class="cartao">
+      <div class="cartao-topo"><strong>Aceites dos termos na clínica</strong></div>
+      <div class="cartao-corpo">
+        @if (aceites().length) {
+          <table><tbody>
+            @for (a of aceites(); track $index) { <tr><td>{{ a.usuario }}</td><td class="fraco">{{ a.papel }}</td><td>{{ a.tipo }}</td><td>v{{ a.versao }}</td><td class="fraco">{{ a.aceitoEm }}</td></tr> }
+          </tbody></table>
+        } @else { <p class="fraco">Nenhum aceite registrado ainda (os documentos são publicados pela SoftIO).</p> }
+      </div>
+    </section>
+  }
+</div>

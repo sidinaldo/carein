@@ -22,6 +22,9 @@
       @if (auth.pode('ver_pacientes')) {
         <li><a routerLink="/pacientes" routerLinkActive="ativo">Pacientes</a></li>
       }
+      @if (auth.pode('ver_pacientes')) {
+        <li><a routerLink="/privacidade-lgpd" routerLinkActive="ativo">Privacidade (LGPD)</a></li>
+      }
       @if (auth.pode('agendar')) {
         <li><a routerLink="/lista-espera" routerLinkActive="ativo">Lista de espera</a></li>
       }

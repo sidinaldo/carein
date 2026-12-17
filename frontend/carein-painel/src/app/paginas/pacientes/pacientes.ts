@@ -6,6 +6,7 @@ import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { DadosPaciente, PacienteDetalhe, PacienteResumo } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { PrivacidadePacienteSecao } from './privacidade-paciente';
 
 interface FormPaciente {
   id: number | null; nome: string; telefone: string; email: string; dataNascimento: string; cpf: string;
@@ -14,7 +15,7 @@ interface FormPaciente {
 
 const ESTADOS: Record<string, string> = {
   agendada: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', remarcada: 'Remarcada',
-  faltou: 'Faltou', atendida: 'Atendida'
+  faltou: 'Faltou', atendida: 'Atendida', aguardando: 'Na sala de espera', em_atendimento: 'Em atendimento'
 };
 
 /** PACIENTES (Fase 2, bloco 6): busca rápida da recepção (nome sem acento, pedaço do telefone ou CPF),
@@ -22,7 +23,7 @@ const ESTADOS: Record<string, string> = {
  *  `?id=`, ou num cadastro novo vindo da conversa com `?novo=1&telefone=&nome=`. */
 @Component({
   selector: 'app-pacientes',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, PrivacidadePacienteSecao],
   templateUrl: './pacientes.html',
   styleUrl: './pacientes.css'
 })
@@ -66,6 +67,9 @@ export class Pacientes implements OnInit, OnDestroy {
       error: e => { this.toast.erro(erroAo(e, 'buscar pacientes')); this.buscando.set(false); }
     });
   }
+
+  /** A seção de privacidade avisa quando mudou o cadastro (anonimização): a ficha e a busca releem. */
+  recarregar = () => { const id = this.ficha()?.paciente?.id; if (id) this.abrir(id); this.buscar(); };
 
   abrir(id: number) {
     this.form.set(null);

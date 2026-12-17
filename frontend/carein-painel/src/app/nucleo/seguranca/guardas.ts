@@ -3,6 +3,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 import { AuthServico } from '../servicos/auth.servico';
 import { ConexaoServico } from '../servicos/conexao.servico';
+import { LgpdServico } from '../servicos/lgpd.servico';
 import { Gesto } from '../modelos';
 
 /** A tela de um gesto: só abre para quem o servidor diz que pode. Quem recusa de verdade é a
@@ -35,4 +36,13 @@ export const guardaTemplates: CanActivateFn = () => {
   return conexoes.listar().pipe(
     map(r => r.templatesVisiveis ? true : barrar),
     catchError(() => of(barrar)));
+};
+
+/** LGPD: com documento vigente sem aceite, a pessoa vai para o aceite antes de entrar. Quem recusa
+ *  de verdade é o filtro da API; aqui só se evita a tela cheia de 403. Falha de rede deixa passar. */
+export const guardaAceite: CanActivateFn = () => {
+  const router = inject(Router);
+  return inject(LgpdServico).pendencias().pipe(
+    map(p => p.pendentes.length ? router.createUrlTree(['/aceite']) : true),
+    catchError(() => of(true)));
 };

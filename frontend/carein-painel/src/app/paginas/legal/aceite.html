@@ -1,0 +1,22 @@
+<main class="aceite">
+  <h1>Antes de continuar</h1>
+  <p class="fraco">Olá, {{ auth.usuario()?.nome }}. Há documentos novos ou atualizados do CareIn. Leia e marque cada um para seguir.</p>
+  @if (erro()) { <p class="erro">{{ erro() }}</p> }
+  @for (d of pendentes(); track d.id) {
+    <section class="cartao">
+      <div class="cartao-topo"><strong>{{ nome(d.tipo) }}</strong> <span class="fraco pequeno">versão {{ d.versao }} · {{ d.publicadoEm }}</span></div>
+      <div class="texto">
+        <h2>{{ d.titulo }}</h2>
+        @for (p of paragrafos(d.conteudo); track $index) { <p>{{ p }}</p> }
+      </div>
+      <label class="marca"><input type="checkbox" [checked]="marcados().has(d.id)" (change)="marcar(d.id, $any($event.target).checked)" />
+        <span>Li e aceito {{ nome(d.tipo).toLowerCase() }} (versão {{ d.versao }})</span></label>
+    </section>
+  }
+  @if (carregado()) {
+    <div class="acoes">
+      <button type="button" class="btn" [disabled]="!todos() || enviando()" (click)="aceitar()">Aceitar e continuar</button>
+      <button type="button" class="btn btn-neutro" (click)="auth.sair()">Sair</button>
+    </div>
+  }
+</main>

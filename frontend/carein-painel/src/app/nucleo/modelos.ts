@@ -432,3 +432,17 @@ export interface PainelTv { id: number; nome: string; criadoEm: string; ultimoAc
 export interface PainelTvCriado { painel: PainelTv; token: string; }
 export interface ChamadaTv { chave: string; paciente: string; profissional: string; hora: string; }
 export interface TelaTv { clinica: string; agora: string; atual: ChamadaTv | null; anteriores: ChamadaTv[]; }
+
+// ===================== LGPD MÍNIMA (FASE 4, BLOCO 4) =====================
+export interface DocumentoLegal { id: number; tipo: string; versao: string; titulo: string; conteudo: string; publicadoEm: string; }
+export interface PendenciasLegais { pendentes: DocumentoLegal[]; }
+export interface AceiteLegal { usuario: string; papel: string; tipo: string; versao: string; aceitoEm: string; }
+export interface Consentimento { acao: string; motivo: string | null; usuario: string | null; quando: string; }
+export interface SolicitacaoTitular {
+  id: number; pacienteId: number | null; nome: string; contato: string | null; tipo: string; estado: string; detalhe: string | null;
+  resposta: string | null; recebidaEm: string; prazoEm: string; vencida: boolean; concluidaEm: string | null;
+}
+export interface PrivacidadePaciente {
+  naoQuerMensagem: boolean; historico: Consentimento[]; solicitacoes: SolicitacaoTitular[]; podeAnonimizar: boolean; motivoNaoAnonimiza: string | null;
+}
+export interface Encarregado { nome: string | null; contato: string | null; }

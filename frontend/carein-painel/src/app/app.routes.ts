@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { guardaAutenticado, guardaDono, guardaGesto, guardaRecepcao, guardaTemplates } from './nucleo/seguranca/guardas';
+import { guardaAceite, guardaAutenticado, guardaDono, guardaGesto, guardaRecepcao, guardaTemplates } from './nucleo/seguranca/guardas';
 
 export const routes: Routes = [
   { path: 'entrar', loadComponent: () => import('./paginas/login/login').then(m => m.Login) },
@@ -7,11 +7,15 @@ export const routes: Routes = [
   { path: 'convite', loadComponent: () => import('./paginas/convite/convite').then(m => m.AceitarConvite) },
   // O portal do paciente: público, sem menu, a clínica vem do endereço.
   // A TV da sala de espera: pública, sem menu; o token do painel vem no FRAGMENTO (#t=...).
+  // LGPD: termos e privacidade são públicos; o aceite pede sessão, mas fica fora do menu.
+  { path: 'termos', data: { tipo: 'termos_uso' }, loadComponent: () => import('./paginas/legal/documento').then(m => m.DocumentoPublico) },
+  { path: 'privacidade', data: { tipo: 'politica_privacidade' }, loadComponent: () => import('./paginas/legal/documento').then(m => m.DocumentoPublico) },
+  { path: 'aceite', canActivate: [guardaAutenticado], loadComponent: () => import('./paginas/legal/aceite').then(m => m.AceiteLegalPagina) },
   { path: 'tv', loadComponent: () => import('./paginas/tv/tv').then(m => m.TelaTvPagina) },
   { path: 'agendar/:slug', loadComponent: () => import('./paginas/portal/portal').then(m => m.Portal) },
   {
     path: '',
-    canActivate: [guardaAutenticado],
+    canActivate: [guardaAutenticado, guardaAceite],
     loadComponent: () => import('./layout/shell/shell').then(m => m.Shell),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
@@ -43,6 +47,10 @@ export const routes: Routes = [
       {
         path: 'sala-de-espera', canActivate: [guardaGesto('ver_agenda')],
         loadComponent: () => import('./paginas/sala-de-espera/sala-de-espera').then(m => m.SalaDeEsperaPagina)
+      },
+      {
+        path: 'privacidade-lgpd', canActivate: [guardaGesto('ver_pacientes')],
+        loadComponent: () => import('./paginas/lgpd/lgpd').then(m => m.LgpdPagina)
       },
       {
         path: 'pacientes', canActivate: [guardaGesto('ver_pacientes')],

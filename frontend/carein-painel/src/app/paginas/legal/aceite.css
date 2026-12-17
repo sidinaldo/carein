@@ -1,0 +1,9 @@
+.aceite { max-width: 820px; margin: 0 auto; padding: 32px 24px; }
+.cartao { margin: 16px 0; }
+.texto { max-height: 280px; overflow: auto; padding: 0 16px; border-bottom: 1px solid var(--cor-borda); white-space: pre-line; line-height: 1.55; }
+.texto h2 { font-size: 16px; margin: 12px 0; }
+.marca { display: flex; gap: 10px; align-items: center; justify-content: flex-start; padding: 12px 16px; font-weight: 500; }
+.marca input { width: auto; flex: none; margin: 0; }
+.marca span { flex: 1; text-align: left; }
+.acoes { display: flex; gap: 8px; margin-top: 16px; }
+.pequeno { font-size: 12.5px; margin-left: 8px; }
