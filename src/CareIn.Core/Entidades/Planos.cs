@@ -42,6 +42,11 @@ public class Plano
     /// <summary>Quantos números de WhatsApp (conexões) o plano dá.</summary>
     public int LimiteConexoes { get; set; } = 5;
 
+    /// <summary>Quantos profissionais ATIVOS a clínica pode ter. NULO = sem limite (o piloto). Preço do
+    /// Sidinaldo (2026-12-17): R$ 149 até 2 profissionais, R$ 249 até 5.</summary>
+    public int? LimiteProfissionais { get; set; }
+    public const int LimiteProfissionaisMaximo = 500;
+
     /// <summary>Arquivar em vez de apagar: quem já está no plano continua nele.</summary>
     public bool Ativo { get; set; } = true;
 

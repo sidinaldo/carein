@@ -217,6 +217,64 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         Assert.Equal(["cancelada", "pendente"], tela.Cobrancas.Select(x => x.Situacao).Order());
     }
 
+    private sealed record Prof(long Id, string Nome, string Cor, int DuracaoPadraoMinutos, bool Ativo);
+    private sealed record Limites(int? LimiteProfissionais, int ProfissionaisAtivos);
+
+    [Fact]
+    public async Task CATALOGO_NASCE_COM_OS_PRECOS_DO_SIDINALDO()
+    {
+        var r = await Operador(HttpMethod.Get, "/api/admin/operador/planos");
+        var cat = (await r.Content.ReadFromJsonAsync<List<PlanoCat>>())!;
+        Assert.Equal(14900, cat.Single(p => p.Codigo == "ate-2-profissionais").PrecoMensalCentavos);
+        Assert.Equal(24900, cat.Single(p => p.Codigo == "ate-5-profissionais").PrecoMensalCentavos);
+        await using var db = BancoTeste.NovoContexto(new ContextoMutavel());
+        var limites = await db.Planos.Where(p => p.Codigo.StartsWith("ate-")).OrderBy(p => p.Codigo).Select(p => p.LimiteProfissionais).ToListAsync();
+        Assert.Equal([2, 5], limites);
+    }
+
+    [Fact]
+    public async Task PLANO_LIMITA_OS_PROFISSIONAIS_ATIVOS_E_DESATIVAR_SEMPRE_PODE()
+    {
+        var c = await Semente.ClinicaAsync("PlProf");
+        var dono = await api.ComoAsync(c.Dono.Email);
+        var plano = await PlanoPagoAsync(14900);
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/planos/{plano.Id}", new
+        {
+            codigo = plano.Codigo, nome = plano.Nome, descricao = "Teste", gratuito = false, precoMensalCentavos = 14900,
+            whatsappOficial = false, limiteConexoes = 5, ativo = true, limiteProfissionais = 2
+        })).EnsureSuccessStatusCode();
+
+        int Ativos() { using var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Id }); return db.Profissionais.Count(p => p.Ativo); }
+        // No piloto não há limite: a clínica pode ter quantos quiser (e quem já estava fica ao trocar de plano).
+        while (Ativos() < 3)
+            (await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Prof " + Guid.NewGuid().ToString("N")[..6] })).EnsureSuccessStatusCode();
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/plano", new { planoId = plano.Id })).EnsureSuccessStatusCode();
+        Assert.Equal(3, Ativos());
+
+        var tela = (await dono.GetFromJsonAsync<Limites>("/api/plano"))!;
+        Assert.Equal((2, 3), (tela.LimiteProfissionais, tela.ProfissionaisAtivos));
+
+        var r = await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Dr. Excedente" });
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+        Assert.Contains("até 2 profissionais", (await r.Content.ReadFromJsonAsync<Recusa>())!.Erro);
+
+        // Desativar sempre pode; com 2 ativos ainda não cabe um novo.
+        var lista = (await dono.GetFromJsonAsync<List<Prof>>("/api/profissionais"))!;
+        var um = lista.First(p => p.Ativo);
+        (await dono.PutAsJsonAsync($"/api/profissionais/{um.Id}", new { nome = um.Nome, duracaoPadraoMinutos = um.DuracaoPadraoMinutos, cor = um.Cor, ativo = false })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Dr. Excedente" })).StatusCode);
+        // Reativar acima do limite é recusado; editar um ativo continua livre.
+        Assert.Equal(HttpStatusCode.Conflict, (await dono.PutAsJsonAsync($"/api/profissionais/{um.Id}",
+            new { nome = um.Nome, duracaoPadraoMinutos = um.DuracaoPadraoMinutos, cor = um.Cor, ativo = true })).StatusCode);
+        var outro = lista.First(p => p.Ativo && p.Id != um.Id);
+        (await dono.PutAsJsonAsync($"/api/profissionais/{outro.Id}", new { nome = outro.Nome + " Silva", duracaoPadraoMinutos = 40, cor = outro.Cor, ativo = true })).EnsureSuccessStatusCode();
+        // Com 1 ativo, cabe mais um.
+        var dois = lista.First(p => p.Ativo && p.Id != um.Id && p.Id != outro.Id);
+        (await dono.PutAsJsonAsync($"/api/profissionais/{dois.Id}", new { nome = dois.Nome, duracaoPadraoMinutos = dois.DuracaoPadraoMinutos, cor = dois.Cor, ativo = false })).EnsureSuccessStatusCode();
+        (await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Dr. Cabe" })).EnsureSuccessStatusCode();
+        Assert.Equal(2, Ativos());
+    }
+
     [Fact]
     public async Task VENCIDO_CONTINUA_ACESSANDO_AGENDA_E_CADASTRO()
     {

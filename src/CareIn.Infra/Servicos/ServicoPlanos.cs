@@ -87,7 +87,10 @@ public sealed class ServicoPlanos(
         plano.Gratuito = d.Gratuito;
         plano.PrecoMensalCentavos = d.PrecoMensalCentavos;
         plano.WhatsappOficial = d.WhatsappOficial;
+        if (d.LimiteProfissionais is < 1 or > Plano.LimiteProfissionaisMaximo)
+            throw new RegraDeNegocioException($"O limite de profissionais vai de 1 a {Plano.LimiteProfissionaisMaximo}, ou fica em branco (sem limite).");
         plano.LimiteConexoes = d.LimiteConexoes;
+        plano.LimiteProfissionais = d.LimiteProfissionais;
         plano.Ativo = d.Ativo;
         plano.AtualizadoEm = Agora;
     }
@@ -101,7 +104,7 @@ public sealed class ServicoPlanos(
     }
 
     private static PlanoDto Dto(Plano p, int clinicas) =>
-        new(p.Id, p.Codigo, p.Nome, p.Descricao, p.Gratuito, p.PrecoMensalCentavos, p.WhatsappOficial, p.LimiteConexoes, p.Ativo, clinicas);
+        new(p.Id, p.Codigo, p.Nome, p.Descricao, p.Gratuito, p.PrecoMensalCentavos, p.WhatsappOficial, p.LimiteConexoes, p.Ativo, clinicas, p.LimiteProfissionais);
 
     // ==================================================================== plano da clínica (operador)
     public async Task<PlanoDaClinicaResumo> DefinirPlanoDaClinicaAsync(
@@ -202,11 +205,12 @@ public sealed class ServicoPlanos(
         var (assinatura, plano, fuso) = await DoContextoAsync(ct);
         var resumo = Resumo(assinatura, plano, fuso);
         var cobrancas = await db.Cobrancas.AsNoTracking().OrderByDescending(c => c.CriadaEm).Take(12).ToListAsync(ct);
+        var ativos = await db.Profissionais.AsNoTracking().CountAsync(x => x.Ativo, ct);
         return new PlanoDaClinicaDto(resumo, plano.Descricao, plano.PrecoMensalCentavos, plano.WhatsappOficial,
             plano.LimiteConexoes, CobrancaLigada && plano.Cobravel && assinatura.AssinaturaNoGateway is null, Aviso(resumo),
             cobrancas.Select(c => Dto(c, fuso)).ToList(),
             assinatura.DocumentoCobranca is { } doc ? DocumentoFiscal.Formatar(doc) : null,
-            assinatura.AssinaturaNoGateway is not null);
+            assinatura.AssinaturaNoGateway is not null, plano.LimiteProfissionais, ativos);
     }
 
     public const string SemDocumento = "Informe o CNPJ ou CPF de quem paga antes de assinar.";
@@ -394,6 +398,10 @@ public static class LeituraDoPlano
         var (_, plano) = await DaClinicaAsync(db, clinicaId, ct);
         return plano?.LimiteConexoes ?? Clinica.LimiteConexoesPadrao;
     }
+
+    /// <summary>Quantos profissionais ativos o plano da clínica permite (nulo = sem limite).</summary>
+    public static async Task<int?> LimiteProfissionaisAsync(CareInDbContext db, long clinicaId, CancellationToken ct) =>
+        (await DaClinicaAsync(db, clinicaId, ct)).Plano?.LimiteProfissionais;
 
     public static async Task<(AssinaturaClinica? Assinatura, Plano? Plano)> DaClinicaAsync(
         CareInDbContext db, long clinicaId, CancellationToken ct)

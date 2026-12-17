@@ -2544,6 +2544,10 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("limite_conexoes");
 
+                    b.Property<int?>("LimiteProfissionais")
+                        .HasColumnType("integer")
+                        .HasColumnName("limite_profissionais");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -2569,6 +2573,8 @@ namespace CareIn.Infra.Persistencia.Migrations
                             t.HasCheckConstraint("ck_planos_codigo", "codigo ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");
 
                             t.HasCheckConstraint("ck_planos_limite_conexoes", "limite_conexoes between 1 and 50");
+
+                            t.HasCheckConstraint("ck_planos_limite_profissionais", "limite_profissionais is null or limite_profissionais between 1 and 500");
 
                             t.HasCheckConstraint("ck_planos_preco", "(gratuito and preco_mensal_centavos is null) or (not gratuito and (preco_mensal_centavos is null or preco_mensal_centavos > 0))");
                         });

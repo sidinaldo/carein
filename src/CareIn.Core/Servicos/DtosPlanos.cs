@@ -8,11 +8,11 @@ namespace CareIn.Core.Servicos;
 /// definido (não se cobra).</summary>
 public sealed record PlanoDto(
     long Id, string Codigo, string Nome, string? Descricao, bool Gratuito, int? PrecoMensalCentavos,
-    bool WhatsappOficial, int LimiteConexoes, bool Ativo, int Clinicas);
+    bool WhatsappOficial, int LimiteConexoes, bool Ativo, int Clinicas, int? LimiteProfissionais = null);
 
 public sealed record DadosPlano(
     string? Codigo, string? Nome, string? Descricao, bool Gratuito, int? PrecoMensalCentavos,
-    bool WhatsappOficial, int LimiteConexoes, bool Ativo = true);
+    bool WhatsappOficial, int LimiteConexoes, bool Ativo = true, int? LimiteProfissionais = null);
 
 /// <summary>O plano de uma clínica, resumido (lista do operador e tela da clínica).
 /// `VenceEm` é a data local da clínica ("aaaa-mm-dd"); nula = sem prazo definido.</summary>
@@ -29,7 +29,8 @@ public sealed record CobrancaDto(long Id, int ValorCentavos, string Situacao, st
 /// <summary>A tela "Plano" da clínica (só o dono).</summary>
 public sealed record PlanoDaClinicaDto(
     PlanoDaClinicaResumo Resumo, string? Descricao, int? PrecoMensalCentavos, bool WhatsappOficial, int LimiteConexoes,
-    bool PodePagar, string? Aviso, IReadOnlyList<CobrancaDto> Cobrancas, string? DocumentoCobranca = null, bool Assinado = false);
+    bool PodePagar, string? Aviso, IReadOnlyList<CobrancaDto> Cobrancas, string? DocumentoCobranca = null, bool Assinado = false,
+    int? LimiteProfissionais = null, int ProfissionaisAtivos = 0);
 
 /// <summary>O CPF ou CNPJ de quem paga, que o Asaas exige.</summary>
 public sealed record DocumentoDeCobranca(string? Documento);

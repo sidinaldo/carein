@@ -92,7 +92,8 @@ public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContex
             p.Especialidades.Add(new ProfissionalEspecialidade { EspecialidadeId = eid });
 
         db.Profissionais.Add(p);
-        await SalvarAsync(AcoesTrilha.ProfissionalCriado, () => $"profissional:{p.Id}", "Já existe um profissional com esse nome.", ct);
+        await SalvarAsync(AcoesTrilha.ProfissionalCriado, () => $"profissional:{p.Id}", "Já existe um profissional com esse nome.", ct,
+            c => VagaNoPlanoAsync(null, c));
         return await ProfissionalAsync(p.Id, ct);
     }
 
@@ -108,6 +109,7 @@ public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContex
         p.DuracaoPadraoMinutos = Duracao(a.DuracaoPadraoMinutos);
         p.Cor = Cor(a.Cor);
         p.UsuarioId = await UsuarioLivreAsync(a.UsuarioId, id, ct);
+        var reativando = a.Ativo && !p.Ativo;
         p.Ativo = a.Ativo;
         p.AtualizadoEm = Agora();
 
@@ -118,9 +120,26 @@ public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContex
         foreach (var eid in novas.Where(e => !atuais.Contains(e)))
             p.Especialidades.Add(new ProfissionalEspecialidade { EspecialidadeId = eid });
 
-        await SalvarAsync(AcoesTrilha.ProfissionalAlterado, () => $"profissional:{p.Id}", "Já existe um profissional com esse nome.", ct);
+        await SalvarAsync(AcoesTrilha.ProfissionalAlterado, () => $"profissional:{p.Id}", "Já existe um profissional com esse nome.", ct,
+            reativando ? c => VagaNoPlanoAsync(p.Id, c) : null);
         return await ProfissionalAsync(p.Id, ct);
     }
+
+    /// <summary>O plano limita os profissionais ATIVOS (R$ 149 até 2, R$ 249 até 5). Conferido dentro da
+    /// transação, com trava por clínica, para dois cadastros simultâneos não passarem do limite.
+    /// Desativar sempre pode; quem já estava ativo quando o plano mudou continua ativo.</summary>
+    private async Task VagaNoPlanoAsync(long? alem, CancellationToken ct)
+    {
+        var limite = await LeituraDoPlano.LimiteProfissionaisAsync(db, contexto.ClinicaId, ct);
+        if (limite is null) return;
+        await db.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(7301, {(int)contexto.ClinicaId})", ct);
+        var ativos = await db.Profissionais.AsNoTracking().CountAsync(x => x.Ativo && x.Id != (alem ?? 0), ct);
+        if (ativos >= limite)
+            throw new RegraDeNegocioException(LimiteDeProfissionais(limite.Value), conflito: true);
+    }
+
+    public static string LimiteDeProfissionais(int limite) =>
+        $"O plano da clínica vai até {limite} profissionais ativos. Desative um profissional ou fale com o CareIn para mudar de plano.";
 
     // ==================================================================== tipos de consulta
     public async Task<IReadOnlyList<TipoConsultaDto>> TiposConsultaAsync(bool incluirInativos, CancellationToken ct) =>
@@ -219,12 +238,14 @@ public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContex
         if (existe) throw new RegraDeNegocioException(erro, conflito: true);
     }
 
-    private async Task SalvarAsync(string acao, Func<string> alvo, string erroNomeRepetido, CancellationToken ct)
+    private async Task SalvarAsync(string acao, Func<string> alvo, string erroNomeRepetido, CancellationToken ct,
+        Func<CancellationToken, Task>? conferir = null)
     {
         try
         {
             // Primeiro grava para ter o id; a trilha vai na mesma transação do segundo SaveChanges.
             await using var tx = await db.Database.BeginTransactionAsync(ct);
+            if (conferir is not null) await conferir(ct);
             await db.SaveChangesAsync(ct);
             ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, acao, alvo());
             await db.SaveChangesAsync(ct);
