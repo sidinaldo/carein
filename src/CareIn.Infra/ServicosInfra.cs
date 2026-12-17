@@ -55,6 +55,15 @@ public static class ServicosInfra
         return services;
     }
 
+    /// <summary>O endereço base da Evolution, ou null quando `Evolution:BaseUrl` está vazio ou inválido.
+    /// Sem endereço o canal QR fica desligado (a subida avisa no log), e o cliente ainda precisa ser
+    /// criado: quem o recebe por injeção (o baixador de mídias, a saúde) não pode quebrar por isso.</summary>
+    private static Uri? EnderecoDaEvolution(OpcoesEvolution evolution) =>
+        Uri.TryCreate(evolution.BaseUrl?.Trim().TrimEnd('/') + "/", UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            ? uri
+            : null;
+
     public static IServiceCollection AdicionarWhatsapp(
         this IServiceCollection services, OpcoesEvolution evolution, OpcoesMeta meta, MetaWhatsAppSettings liberacao)
     {
@@ -65,13 +74,13 @@ public static class ServicosInfra
         // A saúde pergunta à Evolution com a mesma chave, mas por um cliente próprio e curto.
         services.AddHttpClient(SaudeDaEvolution.NomeDoCliente, http =>
         {
-            http.BaseAddress = new Uri(evolution.BaseUrl.TrimEnd('/') + "/");
+            http.BaseAddress = EnderecoDaEvolution(evolution);
             http.DefaultRequestHeaders.Add("apikey", evolution.ApiKey);
             http.Timeout = TimeSpan.FromSeconds(5);
         });
         services.AddHttpClient<ClienteEvolution>(http =>
         {
-            http.BaseAddress = new Uri(evolution.BaseUrl.TrimEnd('/') + "/");
+            http.BaseAddress = EnderecoDaEvolution(evolution);
             http.DefaultRequestHeaders.Add("apikey", evolution.ApiKey);
             http.Timeout = TimeSpan.FromSeconds(30);
         });
