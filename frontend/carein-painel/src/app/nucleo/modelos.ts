@@ -270,3 +270,15 @@ export interface ContaDosModelos {
 export interface ModelosDaClinica { escolherConta: boolean; variaveisPermitidas: string[]; contas: ContaDosModelos[]; }
 
 export interface NovoModelo { nome: string; corpo: string; idioma?: string | null; wabaId?: string | null; }
+
+// ===================== Cadastros do núcleo clínico (Fase 2, bloco 2) =====================
+export interface Especialidade { id: number; nome: string; ativa: boolean; }
+export interface Profissional {
+  id: number; nome: string; registro: string | null; duracaoPadraoMinutos: number; cor: string; ativo: boolean;
+  usuarioId: number | null; usuarioNome: string | null; especialidades: { id: number; nome: string }[];
+}
+export interface ProfissionalEdicao {
+  nome: string; registro: string | null; duracaoPadraoMinutos: number; cor: string;
+  especialidadeIds: number[]; usuarioId: number | null; ativo: boolean;
+}
+export interface TipoConsulta { id: number; nome: string; duracaoMinutos: number; precoReferencia: number | null; ativo: boolean; }
