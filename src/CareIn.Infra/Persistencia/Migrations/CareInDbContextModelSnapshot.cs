@@ -61,6 +61,10 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("character varying(60)")
                         .HasColumnName("slug");
 
+                    b.Property<bool>("WhatsappOficialLiberado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("whatsapp_oficial_liberado");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Slug")

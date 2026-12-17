@@ -1,8 +1,13 @@
 using CareIn.Core.Servicos;
+using CareIn.Core.Whatsapp;
+using CareIn.Infra.CloudApi;
+using CareIn.Infra.Evolution;
 using CareIn.Infra.Persistencia;
 using CareIn.Infra.Servicos;
+using CareIn.Infra.Whatsapp;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace CareIn.Infra;
 
@@ -17,6 +22,50 @@ public static class ServicosInfra
         services.AddScoped<IServicoEquipe, ServicoEquipe>();
         services.AddScoped<IServicoCadastro, ServicoCadastro>();
         services.AddScoped<IServicoTrilha, ServicoTrilha>();
+        return services;
+    }
+
+    /// <summary>===================== O CANAL WHATSAPP =====================
+    ///
+    /// Os dois clientes, com o roteador na frente: quem pede `IClienteWhatsApp` recebe o roteador, que
+    /// escolhe o canal pela conexão. A Evolution e o app da Meta são OS DO CAREIN (seções `Evolution`,
+    /// `Meta` e `MetaWhatsApp`), nunca os do Nexora.
+    /// ==================================================================</summary>
+    public static IServiceCollection AdicionarWhatsapp(
+        this IServiceCollection services, OpcoesEvolution evolution, OpcoesMeta meta, MetaWhatsAppSettings liberacao)
+    {
+        services.AddSingleton(evolution);
+        services.AddSingleton(meta);
+        services.AddSingleton<IOptions<MetaWhatsAppSettings>>(Options.Create(liberacao));
+
+        services.AddHttpClient<ClienteEvolution>(http =>
+        {
+            http.BaseAddress = new Uri(evolution.BaseUrl.TrimEnd('/') + "/");
+            http.DefaultRequestHeaders.Add("apikey", evolution.ApiKey);
+            http.Timeout = TimeSpan.FromSeconds(30);
+        });
+        // Sem redirecionamento automático (como no Nexora): o destino é validado por nós, não pelo
+        // que a resposta mandar seguir — o token vai no cabeçalho e não pode ir para um terceiro.
+        services.AddHttpClient<IClienteCloudApi, ClienteCloudApi>(http =>
+            {
+                http.BaseAddress = new Uri("https://graph.facebook.com/");
+                http.Timeout = TimeSpan.FromSeconds(30);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+                MaxConnectionsPerServer = 8
+            });
+
+        services.AddScoped<IDireitoWhatsappOficial, DireitoWhatsappOficialDaClinica>();
+        services.AddScoped<IClienteWhatsApp, RoteadorWhatsApp>();
+        services.AddScoped<ISaidaDaAutomatica, SaidaDaAutomatica>();
+        services.AddSingleton<IWhatsAppConnectionPolicy, WhatsAppConnectionPolicy>();
+
+        services.AddSingleton<SinalWebhooksMeta>();
+        services.AddScoped<IRecepcaoWebhookMeta, RecepcaoWebhookMeta>();
+        services.AddScoped<SincronizadorModelos>();
+        services.AddScoped<ServicoEstadoMeta>();
         return services;
     }
 }

@@ -25,6 +25,13 @@ public sealed class FiltroRegraDeNegocio(ILogger<FiltroRegraDeNegocio> log) : IE
                 Responder(ctx, ex.Conflito ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest, ex.Message);
                 break;
 
+            // O WhatsApp (Evolution ou Meta) falhou ou recusou: 502, o upstream falhou, não nós. A frase
+            // já é para gente; o detalhe técnico ficou no log do cliente HTTP.
+            case IntegracaoWhatsAppException ex:
+                log.LogWarning("Integração WhatsApp: {Mensagem}", ex.Message);
+                Responder(ctx, StatusCodes.Status502BadGateway, ex.Message);
+                break;
+
             case NaoEncontradoException ex:
                 Responder(ctx, StatusCodes.Status404NotFound, ex.Message);
                 break;

@@ -64,6 +64,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.FusoHorario).HasColumnName("fuso_horario").IsRequired().HasMaxLength(60)
                 .HasDefaultValue(Clinica.FusoPadrao);
             e.Property(x => x.Ativa).HasColumnName("ativa");
+            e.Property(x => x.WhatsappOficialLiberado).HasColumnName("whatsapp_oficial_liberado");
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.HasIndex(x => x.Slug).IsUnique().HasDatabaseName("uq_clinicas_slug");
 

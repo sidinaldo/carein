@@ -52,4 +52,23 @@ public sealed class ServicoCadastro(CareInDbContext db, TimeProvider relogio) : 
 
         return new ClinicaCriada(clinica.Id, slug, dono.Id);
     }
+
+    /// <summary>Sem clínica no contexto (rota do operador): a clínica vem EXPLÍCITA, com
+    /// `IgnoreQueryFilters`. Registra na trilha da própria clínica quem mudou e para quê.</summary>
+    public async Task<WhatsappOficialDaClinica> AlterarWhatsappOficialAsync(
+        long clinicaId, bool liberado, string? ip, CancellationToken ct)
+    {
+        var clinica = await db.Clinicas.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.Id == clinicaId, ct)
+                      ?? throw new NaoEncontradoException("Clínica não encontrada.");
+
+        if (clinica.WhatsappOficialLiberado != liberado)
+        {
+            clinica.WhatsappOficialLiberado = liberado;
+            ServicoTrilha.Registrar(db, relogio, clinica.Id, null, AcoesTrilha.WhatsappOficialAlterado,
+                liberado ? "whatsapp_oficial:ligado" : "whatsapp_oficial:desligado", ip);
+            await db.SaveChangesAsync(ct);
+        }
+
+        return new WhatsappOficialDaClinica(clinica.Id, clinica.WhatsappOficialLiberado);
+    }
 }

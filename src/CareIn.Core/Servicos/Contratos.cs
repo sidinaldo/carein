@@ -17,6 +17,11 @@ public interface IServicoEquipe
 public interface IServicoCadastro
 {
     Task<ClinicaCriada> CriarClinicaAsync(NovaClinica nova, string? ip, CancellationToken ct);
+
+    /// <summary>Só o operador do CareIn: liga ou desliga o WhatsApp oficial da clínica. Clínica que
+    /// não existe = `NaoEncontradoException`.</summary>
+    Task<WhatsappOficialDaClinica> AlterarWhatsappOficialAsync(
+        long clinicaId, bool liberado, string? ip, CancellationToken ct);
 }
 
 public interface IServicoTrilha

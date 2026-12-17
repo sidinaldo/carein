@@ -25,4 +25,19 @@ public sealed class AdminController(IServicoCadastro cadastro, OpcoesCadastro op
         var criada = await cadastro.CriarClinicaAsync(nova, RateLimitingConfig.Ip(HttpContext), ct);
         return StatusCode(StatusCodes.Status201Created, criada);
     }
+
+    /// <summary>Liga ou desliga o WhatsApp oficial de uma clínica. SÓ O OPERADOR: a clínica enxerga o
+    /// estado (em `api/auth/eu`), mas não tem rota para mudá-lo — é recurso pago, com custo na Meta.</summary>
+    [HttpPut("clinicas/{id:long}/whatsapp-oficial")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingConfig.PolCadastro)]
+    public async Task<ActionResult<WhatsappOficialDaClinica>> AlterarWhatsappOficial(
+        long id, AlteracaoWhatsappOficial alteracao, [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(opcoes.ChaveAdministracao)) return NotFound();
+        if (!ChaveAdmin.Confere(chave, opcoes.ChaveAdministracao)) return Unauthorized(new { erro = "Chave inválida." });
+
+        return await cadastro.AlterarWhatsappOficialAsync(id, alteracao.Liberado, RateLimitingConfig.Ip(HttpContext), ct);
+    }
 }

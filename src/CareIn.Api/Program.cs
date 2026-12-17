@@ -7,6 +7,8 @@ using CareIn.Core;
 using CareIn.Core.Seguranca;
 using CareIn.Core.Servicos;
 using CareIn.Infra;
+using CareIn.Infra.CloudApi;
+using CareIn.Infra.Evolution;
 using CareIn.Infra.Persistencia;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -97,6 +99,13 @@ builder.Services.AddScoped<ContextoDeFundo>();
 builder.Services.AddScoped<IContextoClinica, ContextoClinicaHttp>();
 
 builder.Services.AdicionarInfra(conexao);
+
+// O canal WhatsApp: a Evolution e o app da Meta DO CAREIN. Vazios, o canal fica desligado (o código
+// sobe mesmo assim), e a subida avisa no log — nada do Nexora é lido daqui.
+var evolution = cfg.GetSection("Evolution").Get<OpcoesEvolution>() ?? new OpcoesEvolution();
+var meta = cfg.GetSection("Meta").Get<OpcoesMeta>() ?? new OpcoesMeta();
+var liberacaoMeta = cfg.GetSection("MetaWhatsApp").Get<MetaWhatsAppSettings>() ?? new MetaWhatsAppSettings();
+builder.Services.AdicionarWhatsapp(evolution, meta, liberacaoMeta);
 builder.Services.AddSingleton(cifra);
 builder.Services.AddSingleton(cfg.GetSection("Cadastro").Get<OpcoesCadastro>() ?? new OpcoesCadastro());
 
@@ -128,6 +137,15 @@ var app = builder.Build();
 
 if (rateLimit.ConfiarProxyReverso) app.UseForwardedHeaders();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
+
+// O canal que não está configurado sobe desligado, e quem subiu precisa saber disso pelo log.
+var logCanal = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("CareIn.Whatsapp");
+if (!evolution.Configurada)
+    logCanal.LogWarning("Evolution sem Evolution:BaseUrl/Evolution:ApiKey: o WhatsApp por QR está desligado.");
+else if (string.IsNullOrWhiteSpace(evolution.SegredoWebhook))
+    logCanal.LogWarning("Evolution sem Evolution:SegredoWebhook: o webhook do QR recusará toda entrega.");
+foreach (var aviso in ServicoEstadoMeta.Avisos(ServicoEstadoMeta.Configuracao(meta, liberacaoMeta)))
+    logCanal.LogWarning("{Aviso}", aviso);
 
 app.UseExceptionHandler();
 app.UseCors();

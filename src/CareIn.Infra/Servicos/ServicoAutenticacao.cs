@@ -83,5 +83,5 @@ public sealed class ServicoAutenticacao(
             Resumo(usuario.Clinica));
     }
 
-    private static ClinicaResumo Resumo(Clinica c) => new(c.Id, c.Nome, c.Slug, c.FusoHorario);
+    private static ClinicaResumo Resumo(Clinica c) => new(c.Id, c.Nome, c.Slug, c.FusoHorario, c.WhatsappOficialLiberado);
 }

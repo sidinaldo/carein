@@ -6,7 +6,8 @@ namespace CareIn.Core.Servicos;
 
 public sealed record PedidoLogin(string Email, string Senha);
 
-public sealed record ClinicaResumo(long Id, string Nome, string Slug, string FusoHorario);
+/// <summary>`WhatsappOficialLiberado`: a clínica ENXERGA o estado, mas não o muda (só o operador).</summary>
+public sealed record ClinicaResumo(long Id, string Nome, string Slug, string FusoHorario, bool WhatsappOficialLiberado);
 
 public sealed record UsuarioLogado(long Id, string Nome, string Email, string Papel, ClinicaResumo Clinica);
 
@@ -27,5 +28,10 @@ public sealed record NovoPapel(string Papel);
 public sealed record NovaClinica(string Nome, string Slug, string? FusoHorario, string NomeDono, string EmailDono, string SenhaDono);
 
 public sealed record ClinicaCriada(long ClinicaId, string Slug, long DonoId);
+
+/// <summary>O operador liga ou desliga o WhatsApp oficial de uma clínica.</summary>
+public sealed record AlteracaoWhatsappOficial(bool Liberado);
+
+public sealed record WhatsappOficialDaClinica(long ClinicaId, bool Liberado);
 
 public sealed record EventoTrilha(long Id, long? UsuarioId, string Acao, string? Alvo, string? Ip, DateTime Quando);

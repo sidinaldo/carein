@@ -33,4 +33,5 @@ public static class AcoesTrilha
     public const string ClinicaCriada = "clinica_criada";
     public const string UsuarioCriado = "usuario_criado";
     public const string PapelAlterado = "papel_alterado";
+    public const string WhatsappOficialAlterado = "whatsapp_oficial_alterado";
 }

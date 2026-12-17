@@ -16,5 +16,13 @@ public class Clinica
     public string FusoHorario { get; set; } = FusoPadrao;
 
     public bool Ativa { get; set; } = true;
+
+    /// <summary>O WhatsApp oficial (Cloud API) liberado para ENVIAR. Desligado por padrão: o número
+    /// oficial recebe, não envia, e a tela de templates some (ver `OficialForaDoPlano`).
+    ///
+    /// ⚠️ SÓ O OPERADOR DO CAREIN LIGA (rota de administração, `X-Chave-Admin`), nunca a própria
+    /// clínica: é recurso pago, com custo na Meta. A clínica só enxerga o estado. Quando houver plano
+    /// comercial, esta chave passa a derivar do plano — a regra de envio não muda.</summary>
+    public bool WhatsappOficialLiberado { get; set; }
     public DateTime CriadoEm { get; set; }
 }

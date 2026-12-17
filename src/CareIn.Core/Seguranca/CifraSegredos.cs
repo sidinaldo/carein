@@ -16,6 +16,12 @@ public sealed class OpcoesCifra
 public static class FinalidadeSegredo
 {
     public const string Teste = "teste";
+
+    /// <summary>O token de acesso da Graph API de uma conexão oficial (`conexoes.access_token_cifrado`).</summary>
+    public const string AccessToken = "whatsapp.access_token";
+
+    /// <summary>O app secret da Meta de uma conexão do modo avançado (`conexoes.app_secret_cifrado`).</summary>
+    public const string AppSecret = "whatsapp.app_secret";
 }
 
 /// <summary>===================== SEGREDO CIFRADO EM REPOUSO (do Nexora) =====================
