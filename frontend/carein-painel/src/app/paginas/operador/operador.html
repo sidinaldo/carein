@@ -50,7 +50,7 @@
       <div class="cartao-topo"><h2>Planos</h2><button type="button" class="btn btn-neutro btn-pequeno" (click)="novoPlano()">Novo plano</button></div>
       <div class="tabela-rolagem">
         <table class="tabela">
-          <thead><tr><th>Plano</th><th>Preço</th><th>WhatsApp oficial</th><th>Números</th><th>Clínicas</th><th></th></tr></thead>
+          <thead><tr><th>Plano</th><th>Preço</th><th>WhatsApp oficial</th><th>Números</th><th>Profissionais</th><th>Clínicas</th><th></th></tr></thead>
           <tbody>
             @for (p of planos(); track p.id) {
               <tr>
@@ -58,6 +58,7 @@
                 <td>{{ p.gratuito ? 'gratuito' : valor(p.precoMensalCentavos) }}</td>
                 <td>{{ p.whatsappOficial ? 'sim' : 'não' }}</td>
                 <td>{{ p.limiteConexoes }}</td>
+                <td>{{ p.limiteProfissionais ?? 'sem limite' }}</td>
                 <td>{{ p.clinicas }}</td>
                 <td class="num"><button type="button" class="btn btn-neutro btn-pequeno" (click)="editarPlano(p)">Editar</button></td>
               </tr>
@@ -78,8 +79,9 @@
           }
           <label class="em-linha"><input type="checkbox" name="oficial" [ngModel]="e.whatsappOficial" (ngModelChange)="campoPlano('whatsappOficial', $event)" /> WhatsApp oficial incluído</label>
           <label class="campo"><span>Números de WhatsApp</span><input type="number" min="1" max="50" name="limite" [ngModel]="e.limiteConexoes" (ngModelChange)="campoPlano('limiteConexoes', $event)" /></label>
+          <label class="campo"><span>Profissionais ativos</span><input type="number" min="1" max="500" name="limiteProf" [ngModel]="e.limiteProfissionais" (ngModelChange)="campoPlano('limiteProfissionais', $event)" placeholder="em branco = sem limite" /></label>
           <label class="em-linha"><input type="checkbox" name="ativo" [ngModel]="e.ativo" (ngModelChange)="campoPlano('ativo', $event)" /> Ativo (desmarcado = arquivado: sai da escolha, quem já está continua)</label>
-          <p class="fraco pequeno">Sem preço, o plano não cobra. Mudar recursos vale na hora para todas as clínicas do plano; mudar o preço vale para as próximas cobranças.</p>
+          <p class="fraco pequeno">Sem preço, o plano não cobra. Mudar recursos vale na hora para todas as clínicas do plano; mudar o preço vale para quem assinar depois (quem já assinou mantém o valor contratado).</p>
           <div class="linha">
             <button type="submit" class="btn btn-pequeno" [disabled]="ocupado()">Salvar plano</button>
             <button type="button" class="btn btn-neutro btn-pequeno" (click)="editando.set(null)">Cancelar</button>

@@ -26,7 +26,7 @@ describe('Plano da clínica', () => {
   const base: PlanoDaClinica = {
     resumo: { plano: 'Piloto', codigo: 'piloto', gratuito: true, estado: 'piloto_vencido', venceEm: '2027-03-31', enviaAutomatico: false, avisar: true },
     descricao: null, precoMensalCentavos: null, whatsappOficial: false, limiteConexoes: 5, podePagar: false,
-    aviso: 'O piloto terminou. Lembretes pararam.', cobrancas: [], documentoCobranca: null, assinado: false
+    aviso: 'O piloto terminou. Lembretes pararam.', cobrancas: [], documentoCobranca: null, assinado: false, limiteProfissionais: null, profissionaisAtivos: 1
   };
 
   it('piloto encerrado: mostra o aviso do servidor, automático parado e nada a pagar', async () => {
@@ -44,6 +44,12 @@ describe('Plano da clínica', () => {
     expect(el.textContent).toContain('Assinar plano');
     expect(el.textContent).toContain('Pix, boleto ou cartão');
     expect(el.textContent).toMatch(/R\$\s?199,00/);
+  });
+
+  it('mostra os profissionais ativos contra o limite do plano', async () => {
+    const el = await abrir({ ...base, limiteProfissionais: 2, profissionaisAtivos: 3 });
+    expect(el.textContent).toContain('3 de 2');
+    expect(el.textContent).toContain('acima do plano');
   });
 
   it('assinar: grava o CPF/CNPJ, assina no servidor e mostra o vencimento da mensalidade', async () => {

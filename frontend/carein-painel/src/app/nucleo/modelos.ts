@@ -492,15 +492,16 @@ export interface PlanoDaClinicaResumo {
 }
 export interface PlanoCatalogo {
   id: number; codigo: string; nome: string; descricao: string | null; gratuito: boolean; precoMensalCentavos: number | null;
-  whatsappOficial: boolean; limiteConexoes: number; ativo: boolean; clinicas: number;
+  whatsappOficial: boolean; limiteConexoes: number; ativo: boolean; clinicas: number; limiteProfissionais: number | null;
 }
 export interface DadosPlano {
   codigo?: string; nome: string; descricao: string | null; gratuito: boolean; precoMensalCentavos: number | null;
-  whatsappOficial: boolean; limiteConexoes: number; ativo: boolean;
+  whatsappOficial: boolean; limiteConexoes: number; ativo: boolean; limiteProfissionais: number | null;
 }
 export interface CobrancaPlano { id: number; valorCentavos: number; situacao: 'pendente' | 'paga' | 'cancelada'; criadaEm: string; pagaEm: string | null; urlPagamento: string | null; venceEm: string | null; }
 export interface PlanoDaClinica {
   resumo: PlanoDaClinicaResumo; descricao: string | null; precoMensalCentavos: number | null; whatsappOficial: boolean; limiteConexoes: number;
   podePagar: boolean; aviso: string | null; cobrancas: CobrancaPlano[];
   documentoCobranca: string | null; assinado: boolean;
+  limiteProfissionais: number | null; profissionaisAtivos: number;
 }

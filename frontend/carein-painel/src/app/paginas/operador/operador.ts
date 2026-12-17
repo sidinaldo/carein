@@ -133,13 +133,14 @@ export class OperadorPagina {
 
   novoPlano() {
     this.precoReais = '';
-    this.editando.set({ id: null, codigo: '', nome: '', descricao: null, gratuito: false, precoMensalCentavos: null, whatsappOficial: true, limiteConexoes: 5, ativo: true });
+    this.editando.set({ id: null, codigo: '', nome: '', descricao: null, gratuito: false, precoMensalCentavos: null, whatsappOficial: true, limiteConexoes: 5, ativo: true, limiteProfissionais: null });
   }
 
   editarPlano(p: PlanoCatalogo) {
     this.precoReais = p.precoMensalCentavos === null ? '' : (p.precoMensalCentavos / 100).toFixed(2).replace('.', ',');
     this.editando.set({ id: p.id, nome: p.nome, descricao: p.descricao, gratuito: p.gratuito, precoMensalCentavos: p.precoMensalCentavos,
-      whatsappOficial: p.whatsappOficial, limiteConexoes: p.limiteConexoes, ativo: p.ativo });
+      whatsappOficial: p.whatsappOficial, limiteConexoes: p.limiteConexoes, ativo: p.ativo,
+      limiteProfissionais: p.limiteProfissionais });
   }
 
   salvarCatalogo() {
@@ -148,7 +149,8 @@ export class OperadorPagina {
     const texto = this.precoReais.trim().replace(/\./g, '').replace(',', '.');
     const preco = e.gratuito || !texto ? null : Math.round(Number(texto) * 100);
     if (preco !== null && !(preco > 0)) { this.toast.erro('Preço inválido. Deixe em branco enquanto não houver preço.'); return; }
-    const dados: DadosPlano = { ...e, precoMensalCentavos: preco, limiteConexoes: Number(e.limiteConexoes) };
+    const prof = e.limiteProfissionais === null || String(e.limiteProfissionais).trim() === '' ? null : Number(e.limiteProfissionais);
+    const dados: DadosPlano = { ...e, precoMensalCentavos: preco, limiteConexoes: Number(e.limiteConexoes), limiteProfissionais: prof };
     const pedido = e.id === null ? this.servico.criarPlano(dados) : this.servico.alterarPlano(e.id, dados);
     this.ocupado.set(true);
     pedido.subscribe({

@@ -11,6 +11,8 @@
       <ul class="itens">
         <li>{{ p.resumo.gratuito ? 'Vale até' : 'Pago até' }}: <strong>{{ p.resumo.venceEm ? dia(p.resumo.venceEm) : 'sem prazo definido' }}</strong></li>
         <li>Números de WhatsApp: até {{ p.limiteConexoes }}</li>
+        <li>Profissionais ativos: {{ p.limiteProfissionais === null ? p.profissionaisAtivos + ' (sem limite)' : p.profissionaisAtivos + ' de ' + p.limiteProfissionais }}
+          @if (p.limiteProfissionais !== null && p.profissionaisAtivos > p.limiteProfissionais) { <span class="fraco"> · acima do plano: os atuais continuam, novos só depois de desativar</span> }</li>
         <li>WhatsApp oficial no plano: {{ p.whatsappOficial ? 'sim' : 'não (pode ser liberado pelo CareIn)' }}</li>
         <li>Lembretes e mensagens automáticas: <strong>{{ p.resumo.enviaAutomatico ? 'saindo' : 'parados' }}</strong></li>
       </ul>
