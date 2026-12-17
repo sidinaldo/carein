@@ -127,6 +127,8 @@ public static class ServicosInfra
         services.AddScoped<ServicoListaEspera>();
         services.AddScoped<IServicoListaEspera>(sp => sp.GetRequiredService<ServicoListaEspera>());
         services.AddScoped<ProcessadorListaEspera>();
+        // Painel da recepção (bloco 5).
+        services.AddScoped<IServicoPainel, ServicoPainel>();
         return services;
     }
 }
