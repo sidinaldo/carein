@@ -4,7 +4,7 @@ import { KeyValuePipe } from '@angular/common';
 import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
 import { DIAS_SEMANA, GradeServico, RECORRENCIAS, TIPOS_BLOQUEIO } from '../../nucleo/servicos/grade.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
-import { Bloqueio, DisponibilidadeDoDia, ExcecaoGrade, Feriado, Horario, NovoBloqueio, Profissional } from '../../nucleo/modelos';
+import { Bloqueio, DisponibilidadeDoDia, ExcecaoGrade, Feriado, Horario, NovoBloqueio, OfertaDeHorarios, Profissional, TipoConsulta } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 
 type Aba = 'semana' | 'excecoes' | 'bloqueios' | 'feriados';
@@ -36,6 +36,9 @@ export class GradePagina implements OnInit {
   semana = signal<Horario[][]>([[], [], [], [], [], [], []]);
   diaTeste = signal('');
   teste = signal<DisponibilidadeDoDia | null>(null);
+  oferta = signal<OfertaDeHorarios | null>(null);
+  tipos_ = signal<TipoConsulta[]>([]);
+  tipoTeste = signal<number | null>(null);
 
   excecoes = signal<ExcecaoGrade[]>([]);
   excData = signal('');
@@ -55,6 +58,7 @@ export class GradePagina implements OnInit {
       next: p => { this.profissionais.set(p); if (p.length) this.escolher(p[0].id); },
       error: e => this.toast.erro(erroAo(e, 'carregar os profissionais'))
     });
+    this.cadastros.tipos(false).subscribe({ next: t => this.tipos_.set(t), error: () => {} });
     this.carregarBloqueios();
     this.carregarFeriados();
   }
@@ -62,6 +66,7 @@ export class GradePagina implements OnInit {
   escolher(id: number) {
     this.profissionalId.set(Number(id));
     this.teste.set(null);
+    this.oferta.set(null);
     this.servico.grade(Number(id)).subscribe({
       next: g => {
         const s: Horario[][] = [[], [], [], [], [], [], []];
@@ -106,6 +111,10 @@ export class GradePagina implements OnInit {
     this.servico.disponibilidade(prof, this.diaTeste()).subscribe({
       next: d => this.teste.set(d),
       error: e => this.toast.erro(erroAo(e, 'ver o dia'))
+    });
+    this.servico.horarios(prof, this.diaTeste(), this.tipoTeste()).subscribe({
+      next: o => this.oferta.set(o),
+      error: e => this.toast.erro(erroAo(e, 'calcular os horários'))
     });
   }
 

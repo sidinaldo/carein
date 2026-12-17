@@ -22,6 +22,12 @@ public class Clinica
     public string? EmailContato { get; set; }
     public string? Endereco { get; set; }
 
+    /// <summary>Antecedência mínima para marcar, em minutos (Fase 2, motor de slots): horário que
+    /// começa antes de `agora + antecedência` não é oferecido. 0 = a recepção marca até em cima da
+    /// hora. Vai até 7 dias.</summary>
+    public int AntecedenciaMinimaMinutos { get; set; }
+    public const int AntecedenciaMaximaMinutos = 7 * 24 * 60;
+
     /// <summary>O WhatsApp oficial (Cloud API) liberado para ENVIAR. Desligado por padrão: o número
     /// oficial recebe, não envia, e a tela de templates some (ver `OficialForaDoPlano`).
     ///

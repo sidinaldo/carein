@@ -22,6 +22,7 @@ describe('Grade', () => {
     const f = TestBed.createComponent(GradePagina);
     f.detectChanges();
     http.expectOne(r => r.url === `${API}/profissionais`).flush([{ id: 3, nome: 'Dra. A', especialidades: [] }]);
+    http.expectOne(r => r.url === `${API}/tipos-consulta`).flush([]);
     http.expectOne(`${API}/bloqueios`).flush([]);
     http.expectOne(r => r.url === `${API}/feriados`).flush([]);
     http.expectOne(`${API}/profissionais/3/grade`).flush({ profissionalId: 3, turnos: [{ diaSemana: 1, inicio: '08:00', fim: '12:00' }] });

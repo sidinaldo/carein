@@ -27,6 +27,12 @@ public sealed class ServicoClinica(CareInDbContext db, IContextoClinica contexto
         clinica.Telefone = Opcional(a.Telefone, 30, "telefone");
         clinica.EmailContato = string.IsNullOrWhiteSpace(a.EmailContato) ? null : Validacao.Email(a.EmailContato);
         clinica.Endereco = Opcional(a.Endereco, 300, "endereço");
+        if (a.AntecedenciaMinimaMinutos is { } antecedencia)
+        {
+            if (antecedencia < 0 || antecedencia > Clinica.AntecedenciaMaximaMinutos)
+                throw new RegraDeNegocioException("A antecedência mínima vai de 0 a 7 dias.");
+            clinica.AntecedenciaMinimaMinutos = antecedencia;
+        }
 
         ServicoTrilha.Registrar(db, relogio, clinica.Id, contexto.UsuarioId, AcoesTrilha.ClinicaAlterada, $"clinica:{clinica.Slug}");
         await db.SaveChangesAsync(ct);
@@ -66,5 +72,5 @@ public sealed class ServicoClinica(CareInDbContext db, IContextoClinica contexto
     }
 
     private static DadosClinica Dto(Clinica c) =>
-        new(c.Id, c.Nome, c.Slug, c.FusoHorario, c.Telefone, c.EmailContato, c.Endereco);
+        new(c.Id, c.Nome, c.Slug, c.FusoHorario, c.Telefone, c.EmailContato, c.Endereco, c.AntecedenciaMinimaMinutos);
 }

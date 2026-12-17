@@ -15,7 +15,7 @@ namespace CareIn.Infra.Servicos;
 /// sai em hora LOCAL da clínica; bloqueio vira instante UTC aqui, com o fuso dela. A conta de "o que
 /// sobra no dia" é das funções puras de `Core.Tempo` — este serviço só carrega e entrega.
 /// ======================================================================</summary>
-public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, TimeProvider relogio) : IServicoGrade
+public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, TimeProvider relogio, LeitorDeAgenda leitor) : IServicoGrade
 {
     private const int MaxTurnosPorDia = 6;
 
@@ -220,31 +220,9 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
     {
         await ProfissionalAsync(profissionalId, ct);
         var dia = Data(data);
-        var fuso = await FusoAsync(ct);
-
-        var grade = await db.GradeTurnos.AsNoTracking().Where(g => g.ProfissionalId == profissionalId)
-            .Select(g => new { g.DiaSemana, g.Inicio, g.Fim }).ToListAsync(ct);
-        var excecao = await db.ExcecoesGrade.AsNoTracking().Include(e => e.Turnos)
-            .FirstOrDefaultAsync(e => e.ProfissionalId == profissionalId && e.Data == dia, ct);
-        var feriado = await db.Feriados.AsNoTracking().FirstOrDefaultAsync(f => f.Data == dia, ct);
-
-        var deLocal = dia.ToDateTime(TimeOnly.MinValue);
-        var ateLocal = deLocal.AddDays(1);
-        var fimUtc = HorarioDaClinica.ParaUtc(ateLocal, fuso);
-        var inicioUtc = HorarioDaClinica.ParaUtc(deLocal, fuso);
-        var candidatos = await db.Bloqueios.AsNoTracking()
-            .Where(b => b.ProfissionalId == profissionalId || b.ProfissionalId == null)
-            .Where(b => b.Inicio < fimUtc && (b.Fim > inicioUtc || b.Recorrencia != RecorrenciaBloqueio.Nenhuma))
-            .ToListAsync(ct);
-        var bloqueios = candidatos.SelectMany(b =>
-            Bloqueios.Ocorrencias(b.Inicio, b.Fim, b.Recorrencia, b.RecorrenteAte, fuso, deLocal, ateLocal)).ToList();
-
-        var turnosExcecao = excecao?.Turnos.Select(t => (t.Inicio, t.Fim)).ToList();
-        var turnos = Disponibilidade.TurnosDoDia(dia, grade.Select(g => (g.DiaSemana, g.Inicio, g.Fim)), turnosExcecao);
-        var livre = feriado is null ? Disponibilidade.Livre(turnos, bloqueios) : [];
-
-        return new DisponibilidadeDoDia(Texto(dia), feriado is not null, feriado?.Nome, excecao is not null,
-            turnos.Select(Horario).ToList(), livre.Select(Horario).ToList());
+        var d = (await leitor.DiasAsync(profissionalId, dia, dia, await leitor.FusoAsync(ct), ct))[0];
+        return new DisponibilidadeDoDia(Texto(dia), d.Feriado is not null, d.Feriado, d.Excecao,
+            d.Turnos.Select(Horario).ToList(), d.Livre.Select(Horario).ToList());
     }
 
     // ==================================================================== apoio

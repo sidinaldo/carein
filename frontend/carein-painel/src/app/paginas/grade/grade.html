@@ -58,6 +58,10 @@
             <p class="fraco pequeno">Mostra a grade daquele dia já com exceção, feriado e bloqueios aplicados.</p>
             <div class="linha">
               <input type="date" [ngModel]="diaTeste()" (ngModelChange)="diaTeste.set($event)" aria-label="Dia" />
+              <select [ngModel]="tipoTeste()" (ngModelChange)="tipoTeste.set($event)" aria-label="Tipo de consulta">
+                <option [ngValue]="null">Duração padrão do profissional</option>
+                @for (t of tipos_(); track t.id) { <option [ngValue]="t.id">{{ t.nome }} ({{ t.duracaoMinutos }} min)</option> }
+              </select>
               <button type="button" class="btn btn-neutro" (click)="verDia()" [disabled]="!diaTeste()">Ver</button>
             </div>
             @if (teste(); as d) {
@@ -67,6 +71,12 @@
                   @if (d.excecao) { <span class="selo selo-info">Exceção</span> }</div>
                 <div class="pequeno">Turnos: {{ faixas(d.turnos) }}</div>
                 <div class="pequeno">Livre para marcar: {{ faixas(d.livre) }}</div>
+                @if (oferta(); as o) {
+                  <div class="pequeno" style="margin-top: 8px">Horários oferecidos ({{ o.duracaoMinutos }} min@if (o.antecedenciaMinimaMinutos) {, antecedência {{ o.antecedenciaMinimaMinutos }} min}):</div>
+                  <div class="horarios">
+                    @for (h of o.dias[0].horarios; track h.inicio) { <span class="etiqueta">{{ h.inicio }}</span> } @empty { <span class="fraco pequeno">nenhum</span> }
+                  </div>
+                }
               </div>
             }
           </div>

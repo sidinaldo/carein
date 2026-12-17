@@ -44,7 +44,8 @@ export class ClinicaPagina implements OnInit {
     const d = this.dados();
     if (!d) return;
     this.salvando.set(true);
-    this.servico.alterar({ nome: d.nome, fusoHorario: d.fusoHorario, telefone: d.telefone, emailContato: d.emailContato, endereco: d.endereco })
+    this.servico.alterar({ nome: d.nome, fusoHorario: d.fusoHorario, telefone: d.telefone, emailContato: d.emailContato, endereco: d.endereco,
+      antecedenciaMinimaMinutos: Number(d.antecedenciaMinimaMinutos) || 0 })
       .subscribe({
         next: novo => {
           this.dados.set(novo); this.salvando.set(false); this.toast.sucesso('Dados da clínica salvos.');

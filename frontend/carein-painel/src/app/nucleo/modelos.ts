@@ -47,6 +47,7 @@ export interface PermissoesDoMembro { usuarioId: number; papel: string; editavel
 export interface DadosClinica {
   id: number; nome: string; slug: string; fusoHorario: string;
   telefone: string | null; emailContato: string | null; endereco: string | null;
+  antecedenciaMinimaMinutos: number;
 }
 export interface PassoOnboarding { codigo: string; titulo: string; feito: boolean; }
 export interface Onboarding { passos: PassoOnboarding[]; concluido: boolean; }
@@ -296,5 +297,6 @@ export interface NovoBloqueio {
   profissionalId: number | null; tipo: string; inicio: string; fim: string; motivo: string | null;
   recorrencia: string; recorrenteAte: string | null;
 }
+export interface OfertaDeHorarios { profissionalId: number; duracaoMinutos: number; antecedenciaMinimaMinutos: number; dias: { data: string; horarios: Horario[] }[]; }
 export interface Feriado { id: number; data: string; nome: string; }
 export interface DisponibilidadeDoDia { data: string; feriado: boolean; nomeFeriado: string | null; excecao: boolean; turnos: Horario[]; livre: Horario[]; }

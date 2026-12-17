@@ -100,3 +100,14 @@ public interface IServicoGrade
 
     Task<DisponibilidadeDoDia> DisponibilidadeAsync(long profissionalId, string data, CancellationToken ct);
 }
+
+/// <summary>O motor de slots exposto (Fase 2, bloco 4): oferta de horários e conferência de um
+/// horário pedido. Só leitura, `VerAgenda`.</summary>
+public interface IServicoHorarios
+{
+    /// <summary>`tipoConsultaId` dá a duração; sem ele, vale a padrão do profissional. No máximo 31 dias.</summary>
+    Task<OfertaDeHorarios> HorariosAsync(long profissionalId, long? tipoConsultaId, string de, string? ate, CancellationToken ct);
+
+    /// <summary>`inicio` em hora local (AAAA-MM-DDTHH:mm).</summary>
+    Task<ConferenciaDeHorario> ConferirAsync(long profissionalId, long? tipoConsultaId, string inicio, CancellationToken ct);
+}

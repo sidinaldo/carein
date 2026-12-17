@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API } from '../api-base';
-import { Bloqueio, DisponibilidadeDoDia, ExcecaoGrade, Feriado, Grade, Horario, NovoBloqueio, TurnoSemanal } from '../modelos';
+import { Bloqueio, DisponibilidadeDoDia, ExcecaoGrade, Feriado, Grade, Horario, NovoBloqueio, OfertaDeHorarios, TurnoSemanal } from '../modelos';
 
 /** Grade, exceções, bloqueios e feriados. Toda hora é local da clínica, em texto; o servidor converte. */
 @Injectable({ providedIn: 'root' })
@@ -23,6 +23,13 @@ export class GradeServico {
   }
   disponibilidade(prof: number, data: string): Observable<DisponibilidadeDoDia> {
     return this.http.get<DisponibilidadeDoDia>(`${API}/profissionais/${prof}/disponibilidade`, { params: { data } });
+  }
+
+  /** O motor de slots: horários livres na duração do tipo (ou a padrão do profissional). */
+  horarios(prof: number, de: string, tipoConsultaId?: number | null): Observable<OfertaDeHorarios> {
+    const params: Record<string, string | number> = { de };
+    if (tipoConsultaId) params['tipoConsultaId'] = tipoConsultaId;
+    return this.http.get<OfertaDeHorarios>(`${API}/profissionais/${prof}/horarios`, { params });
   }
 
   bloqueios(): Observable<Bloqueio[]> { return this.http.get<Bloqueio[]>(`${API}/bloqueios`); }

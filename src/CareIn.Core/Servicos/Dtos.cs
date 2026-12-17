@@ -44,8 +44,10 @@ public sealed record GestoDaPessoa(string Permissao, bool DoPapel, bool Efetiva,
 public sealed record PermissoesDoMembro(long UsuarioId, string Papel, bool Editavel, IReadOnlyList<GestoDaPessoa> Gestos);
 
 public sealed record DadosClinica(long Id, string Nome, string Slug, string FusoHorario,
-    string? Telefone, string? EmailContato, string? Endereco);
-public sealed record AlteracaoClinica(string Nome, string FusoHorario, string? Telefone, string? EmailContato, string? Endereco);
+    string? Telefone, string? EmailContato, string? Endereco, int AntecedenciaMinimaMinutos);
+/// <summary>`AntecedenciaMinimaMinutos` nulo = mantém a atual.</summary>
+public sealed record AlteracaoClinica(string Nome, string FusoHorario, string? Telefone, string? EmailContato, string? Endereco,
+    int? AntecedenciaMinimaMinutos = null);
 
 public sealed record PassoOnboarding(string Codigo, string Titulo, bool Feito);
 public sealed record OnboardingDto(IReadOnlyList<PassoOnboarding> Passos, bool Concluido);

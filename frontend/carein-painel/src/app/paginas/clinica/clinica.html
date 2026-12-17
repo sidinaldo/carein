@@ -48,6 +48,11 @@
           <input id="kend" name="endereco" [ngModel]="d.endereco" (ngModelChange)="campo('endereco', $event)" maxlength="300" />
         </div>
         <div class="campo">
+          <label for="kante">Antecedência mínima para marcar (minutos)</label>
+          <input id="kante" name="antecedencia" type="number" min="0" max="10080" step="5" [ngModel]="d.antecedenciaMinimaMinutos" (ngModelChange)="campo('antecedenciaMinimaMinutos', $event)" />
+          <div class="dica">Horário que começa antes de agora + antecedência não é oferecido. 0 = marca até em cima da hora.</div>
+        </div>
+        <div class="campo">
           <label>Endereço do portal</label>
           <p class="fraco">/agendar/{{ d.slug }} <small>(muda só pelo suporte do CareIn)</small></p>
         </div>

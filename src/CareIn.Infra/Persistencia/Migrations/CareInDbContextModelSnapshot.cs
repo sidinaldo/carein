@@ -207,6 +207,12 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
 
+                    b.Property<int>("AntecedenciaMinimaMinutos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("antecedencia_minima_minutos");
+
                     b.Property<bool>("Ativa")
                         .HasColumnType("boolean")
                         .HasColumnName("ativa");
@@ -270,6 +276,8 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     b.ToTable("clinicas", null, t =>
                         {
+                            t.HasCheckConstraint("ck_clinicas_antecedencia", "antecedencia_minima_minutos between 0 and 10080");
+
                             t.HasCheckConstraint("ck_clinicas_limite_conexoes", "limite_conexoes between 1 and 50");
 
                             t.HasCheckConstraint("ck_clinicas_slug", "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");

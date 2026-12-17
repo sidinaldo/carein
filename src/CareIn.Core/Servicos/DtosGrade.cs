@@ -27,3 +27,14 @@ public sealed record ImportacaoFeriados(int Ano);
 /// depois de feriado e bloqueios.</summary>
 public sealed record DisponibilidadeDoDia(string Data, bool Feriado, string? NomeFeriado, bool Excecao,
     IReadOnlyList<Horario> Turnos, IReadOnlyList<Horario> Livre);
+
+// ===================== MOTOR DE SLOTS (FASE 2, BLOCO 4) =====================
+public sealed record HorariosDoDia(string Data, IReadOnlyList<Horario> Horarios);
+/// <summary>Os horários livres de um profissional num intervalo de dias, já na duração pedida.</summary>
+public sealed record OfertaDeHorarios(long ProfissionalId, int DuracaoMinutos, int AntecedenciaMinimaMinutos,
+    IReadOnlyList<HorariosDoDia> Dias);
+
+public sealed record ConflitoDto(string Motivo, string Descricao, Horario? Com);
+/// <summary>A conferência de um horário pedido: `Livre` = cabe sem encaixe; senão, os conflitos para a
+/// recepção decidir (forçar é gesto próprio, e fica na trilha).</summary>
+public sealed record ConferenciaDeHorario(bool Livre, IReadOnlyList<ConflitoDto> Conflitos);

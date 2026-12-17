@@ -1,0 +1,59 @@
+using CareIn.Core.Entidades;
+using CareIn.Core.Tempo;
+using CareIn.Infra.Persistencia;
+using Microsoft.EntityFrameworkCore;
+
+namespace CareIn.Infra.Servicos;
+
+/// <summary>Um dia do profissional, já carregado e em hora local: o que as funções puras precisam.</summary>
+public sealed record DiaCarregado(DateOnly Data, IReadOnlyList<IntervaloLocal> Turnos, bool Excecao, string? Feriado,
+    IReadOnlyList<IntervaloLocal> Bloqueios)
+{
+    public IReadOnlyList<IntervaloLocal> Livre =>
+        Feriado is null ? Disponibilidade.Livre(Turnos, Bloqueios) : [];
+}
+
+/// <summary>Carrega do banco, de uma vez para um intervalo de dias, grade, exceções, feriados e
+/// bloqueios (expandidos na recorrência) de um profissional. Só leitura, pela clínica do contexto.
+/// Quem decide o que fazer com o dia são as funções puras (`Disponibilidade`, `MotorDeSlots`).</summary>
+public sealed class LeitorDeAgenda(CareInDbContext db)
+{
+    public async Task<string> FusoAsync(CancellationToken ct) =>
+        await db.Clinicas.AsNoTracking().Select(c => c.FusoHorario).FirstOrDefaultAsync(ct)
+        ?? throw new Core.Servicos.NaoEncontradoException();
+
+    public async Task<IReadOnlyList<DiaCarregado>> DiasAsync(long profissionalId, DateOnly de, DateOnly ate, string fuso, CancellationToken ct)
+    {
+        var grade = (await db.GradeTurnos.AsNoTracking().Where(g => g.ProfissionalId == profissionalId)
+            .Select(g => new { g.DiaSemana, g.Inicio, g.Fim }).ToListAsync(ct))
+            .Select(g => (g.DiaSemana, g.Inicio, g.Fim)).ToList();
+        var excecoes = await db.ExcecoesGrade.AsNoTracking().Include(e => e.Turnos)
+            .Where(e => e.ProfissionalId == profissionalId && e.Data >= de && e.Data <= ate)
+            .ToDictionaryAsync(e => e.Data, ct);
+        var feriados = await db.Feriados.AsNoTracking().Where(f => f.Data >= de && f.Data <= ate)
+            .ToDictionaryAsync(f => f.Data, f => f.Nome, ct);
+
+        var deLocal = de.ToDateTime(TimeOnly.MinValue);
+        var ateLocal = ate.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        var inicioUtc = HorarioDaClinica.ParaUtc(deLocal, fuso);
+        var fimUtc = HorarioDaClinica.ParaUtc(ateLocal, fuso);
+        var candidatos = await db.Bloqueios.AsNoTracking()
+            .Where(b => b.ProfissionalId == profissionalId || b.ProfissionalId == null)
+            .Where(b => b.Inicio < fimUtc && (b.Fim > inicioUtc || b.Recorrencia != RecorrenciaBloqueio.Nenhuma))
+            .ToListAsync(ct);
+        var bloqueios = candidatos.SelectMany(b =>
+            Bloqueios.Ocorrencias(b.Inicio, b.Fim, b.Recorrencia, b.RecorrenteAte, fuso, deLocal, ateLocal)).ToList();
+
+        var dias = new List<DiaCarregado>();
+        for (var d = de; d <= ate; d = d.AddDays(1))
+        {
+            excecoes.TryGetValue(d, out var excecao);
+            var turnos = Disponibilidade.TurnosDoDia(d, grade, excecao?.Turnos.Select(t => (t.Inicio, t.Fim)).ToList());
+            var inicioDia = d.ToDateTime(TimeOnly.MinValue);
+            var doDia = new IntervaloLocal(inicioDia, inicioDia.AddDays(1));
+            dias.Add(new DiaCarregado(d, turnos, excecao is not null, feriados.GetValueOrDefault(d),
+                bloqueios.Where(b => b.Cruza(doDia)).ToList()));
+        }
+        return dias;
+    }
+}

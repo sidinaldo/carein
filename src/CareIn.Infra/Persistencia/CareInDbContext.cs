@@ -74,6 +74,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 t.HasCheckConstraint("ck_clinicas_slug", "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");
                 t.HasCheckConstraint("ck_clinicas_limite_conexoes",
                     $"limite_conexoes between 1 and {Clinica.LimiteConexoesMaximo}");
+                t.HasCheckConstraint("ck_clinicas_antecedencia",
+                    $"antecedencia_minima_minutos between 0 and {Clinica.AntecedenciaMaximaMinutos}");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -85,6 +87,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.Telefone).HasColumnName("telefone").HasMaxLength(30);
             e.Property(x => x.EmailContato).HasColumnName("email_contato").HasMaxLength(200);
             e.Property(x => x.Endereco).HasColumnName("endereco").HasMaxLength(300);
+            e.Property(x => x.AntecedenciaMinimaMinutos).HasColumnName("antecedencia_minima_minutos").HasDefaultValue(0);
             e.Property(x => x.WhatsappOficialLiberado).HasColumnName("whatsapp_oficial_liberado");
             e.Property(x => x.LimiteConexoes).HasColumnName("limite_conexoes")
                 .HasDefaultValue(Clinica.LimiteConexoesPadrao);
