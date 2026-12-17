@@ -51,6 +51,11 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<Especialidade> Especialidades => Set<Especialidade>();
     public DbSet<ProfissionalEspecialidade> ProfissionaisEspecialidades => Set<ProfissionalEspecialidade>();
     public DbSet<TipoConsulta> TiposConsulta => Set<TipoConsulta>();
+    public DbSet<GradeTurno> GradeTurnos => Set<GradeTurno>();
+    public DbSet<ExcecaoGrade> ExcecoesGrade => Set<ExcecaoGrade>();
+    public DbSet<ExcecaoGradeTurno> ExcecoesGradeTurnos => Set<ExcecaoGradeTurno>();
+    public DbSet<Bloqueio> Bloqueios => Set<Bloqueio>();
+    public DbSet<Feriado> Feriados => Set<Feriado>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder cfg)
     {
@@ -592,6 +597,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
         });
 
         ConfigurarNucleoClinico(mb);
+        ConfigurarGrade(mb);
     }
 
     /// <summary>===================== NÚCLEO CLÍNICO (FASE 2) =====================
@@ -704,6 +710,126 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.HasIndex("ClinicaId", "NomeChave").IsUnique().HasDatabaseName("uq_tipos_consulta_nome");
             e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
                 .HasConstraintName("fk_tipos_consulta_clinica").OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    /// <summary>===================== GRADE, EXCEÇÕES, BLOQUEIOS E FERIADOS (FASE 2, BLOCO 3) =====================
+    /// Turno em `time` (hora de parede no fuso da clínica), múltiplo de 5 minutos, início antes do
+    /// fim. Bloqueio em instante UTC. Tudo aponta para `(id, clinica_id)` do profissional.
+    /// ======================================================================</summary>
+    private static void ConfigurarGrade(ModelBuilder mb)
+    {
+        const string turnoValido =
+            "inicio < fim AND extract(minute from inicio)::int % 5 = 0 AND extract(minute from fim)::int % 5 = 0 " +
+            "AND extract(second from inicio) = 0 AND extract(second from fim) = 0";
+
+        // ==================================================================== grade_turnos
+        mb.Entity<GradeTurno>(e =>
+        {
+            e.ToTable("grade_turnos", t =>
+            {
+                t.HasCheckConstraint("ck_grade_turnos_dia", "dia_semana between 0 and 6");
+                t.HasCheckConstraint("ck_grade_turnos_horario", turnoValido);
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.ProfissionalId).HasColumnName("profissional_id");
+            e.Property(x => x.DiaSemana).HasColumnName("dia_semana").HasColumnType("smallint");
+            e.Property(x => x.Inicio).HasColumnName("inicio");
+            e.Property(x => x.Fim).HasColumnName("fim");
+            e.HasIndex(x => new { x.ProfissionalId, x.DiaSemana }).HasDatabaseName("ix_grade_turnos_profissional_dia");
+            e.HasOne<Profissional>().WithMany()
+                .HasForeignKey(x => new { x.ProfissionalId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_grade_turnos_profissional").OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ==================================================================== excecoes_grade
+        mb.Entity<ExcecaoGrade>(e =>
+        {
+            e.ToTable("excecoes_grade");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.ProfissionalId).HasColumnName("profissional_id");
+            e.Property(x => x.Data).HasColumnName("data");
+            e.Property(x => x.Motivo).HasColumnName("motivo").HasMaxLength(200);
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_excecoes_grade_id_clinica");
+            e.HasIndex(x => new { x.ProfissionalId, x.Data }).IsUnique().HasDatabaseName("uq_excecoes_grade_dia");
+            e.HasOne<Profissional>().WithMany()
+                .HasForeignKey(x => new { x.ProfissionalId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_excecoes_grade_profissional").OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Turnos).WithOne()
+                .HasForeignKey(x => new { x.ExcecaoId, x.ClinicaId })
+                .HasPrincipalKey(x => new { x.Id, x.ClinicaId })
+                .HasConstraintName("fk_excecoes_grade_turnos_excecao").OnDelete(DeleteBehavior.Cascade);
+        });
+
+        mb.Entity<ExcecaoGradeTurno>(e =>
+        {
+            e.ToTable("excecoes_grade_turnos", t => t.HasCheckConstraint("ck_excecoes_grade_turnos_horario", turnoValido));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.ExcecaoId).HasColumnName("excecao_id");
+            e.Property(x => x.Inicio).HasColumnName("inicio");
+            e.Property(x => x.Fim).HasColumnName("fim");
+            e.HasIndex(x => x.ExcecaoId).HasDatabaseName("ix_excecoes_grade_turnos_excecao");
+        });
+
+        // ==================================================================== bloqueios
+        mb.Entity<Bloqueio>(e =>
+        {
+            e.ToTable("bloqueios", t =>
+            {
+                t.HasCheckConstraint("ck_bloqueios_tipo", TextosGrade.Tipo.Check("tipo"));
+                t.HasCheckConstraint("ck_bloqueios_recorrencia", TextosGrade.Recorrencia.Check("recorrencia"));
+                t.HasCheckConstraint("ck_bloqueios_periodo", "inicio < fim");
+                // Ocorrência maior que o próprio passo se sobreporia a si mesma.
+                t.HasCheckConstraint("ck_bloqueios_recorrencia_duracao",
+                    "recorrencia = 'nenhuma' OR (recorrencia = 'semanal' AND fim - inicio <= interval '7 days') " +
+                    "OR (recorrencia = 'anual' AND fim - inicio <= interval '365 days')");
+                t.HasCheckConstraint("ck_bloqueios_recorrente_ate", "recorrente_ate IS NULL OR recorrencia <> 'nenhuma'");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.ProfissionalId).HasColumnName("profissional_id");
+            e.Property(x => x.Tipo).HasColumnName("tipo").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosGrade.Tipo));
+            e.Property(x => x.Inicio).HasColumnName("inicio");
+            e.Property(x => x.Fim).HasColumnName("fim");
+            e.Property(x => x.Motivo).HasColumnName("motivo").HasMaxLength(200);
+            e.Property(x => x.Recorrencia).HasColumnName("recorrencia").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosGrade.Recorrencia));
+            e.Property(x => x.RecorrenteAte).HasColumnName("recorrente_ate");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.CriadoPor).HasColumnName("criado_por");
+            e.HasIndex(x => new { x.ClinicaId, x.Inicio }).HasDatabaseName("ix_bloqueios_clinica_inicio");
+            e.HasOne<Profissional>().WithMany()
+                .HasForeignKey(x => new { x.ProfissionalId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_bloqueios_profissional").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_bloqueios_clinica").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ==================================================================== feriados
+        mb.Entity<Feriado>(e =>
+        {
+            e.ToTable("feriados");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.Data).HasColumnName("data");
+            e.Property(x => x.Nome).HasColumnName("nome").IsRequired().HasMaxLength(80);
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.HasIndex(x => new { x.ClinicaId, x.Data }).IsUnique().HasDatabaseName("uq_feriados_dia");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_feriados_clinica").OnDelete(DeleteBehavior.Restrict);
         });
     }
 

@@ -77,3 +77,26 @@ public interface IServicoCadastrosClinicos
     Task<TipoConsultaDto> CriarTipoConsultaAsync(NovoTipoConsulta novo, CancellationToken ct);
     Task<TipoConsultaDto> AlterarTipoConsultaAsync(long id, AlteracaoTipoConsulta alteracao, CancellationToken ct);
 }
+
+/// <summary>Grade semanal, exceções de um dia, bloqueios e feriados (Fase 2, bloco 3). Ler é
+/// `VerAgenda`; alterar é `GerenciarGrade`, conferido na rota.</summary>
+public interface IServicoGrade
+{
+    Task<GradeDto> GradeAsync(long profissionalId, CancellationToken ct);
+    Task<GradeDto> AlterarGradeAsync(long profissionalId, AlteracaoGrade alteracao, CancellationToken ct);
+
+    Task<IReadOnlyList<ExcecaoDto>> ExcecoesAsync(long profissionalId, string? de, string? ate, CancellationToken ct);
+    Task<ExcecaoDto> DefinirExcecaoAsync(long profissionalId, string data, DefinicaoExcecao definicao, CancellationToken ct);
+    Task RemoverExcecaoAsync(long profissionalId, string data, CancellationToken ct);
+
+    Task<IReadOnlyList<BloqueioDto>> BloqueiosAsync(long? profissionalId, CancellationToken ct);
+    Task<BloqueioDto> CriarBloqueioAsync(NovoBloqueio novo, CancellationToken ct);
+    Task RemoverBloqueioAsync(long id, CancellationToken ct);
+
+    Task<IReadOnlyList<FeriadoDto>> FeriadosAsync(int? ano, CancellationToken ct);
+    Task<FeriadoDto> CriarFeriadoAsync(NovoFeriado novo, CancellationToken ct);
+    Task<IReadOnlyList<FeriadoDto>> ImportarFeriadosAsync(int ano, CancellationToken ct);
+    Task RemoverFeriadoAsync(long id, CancellationToken ct);
+
+    Task<DisponibilidadeDoDia> DisponibilidadeAsync(long profissionalId, string data, CancellationToken ct);
+}

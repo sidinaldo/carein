@@ -55,4 +55,11 @@ public static class AcoesTrilha
     public const string EspecialidadeAlterada = "especialidade_alterada";
     public const string TipoConsultaCriado = "tipo_consulta_criado";
     public const string TipoConsultaAlterado = "tipo_consulta_alterado";
+    public const string GradeAlterada = "grade_alterada";
+    public const string ExcecaoGradeAlterada = "excecao_grade_alterada";
+    public const string ExcecaoGradeRemovida = "excecao_grade_removida";
+    public const string BloqueioCriado = "bloqueio_criado";
+    public const string BloqueioRemovido = "bloqueio_removido";
+    public const string FeriadoCriado = "feriado_criado";
+    public const string FeriadoRemovido = "feriado_removido";
 }
