@@ -41,6 +41,11 @@ Sem `CLOUDFLARE_TUNNEL_TOKEN` ele sobe tudo menos a borda (útil para ensaiar nu
 - **Backup**: o database `evolution` e a sessão (`carein_evolution_instances`, montado só leitura) vão
   cifrados com a mesma `BACKUP_SENHA`. A sessão é credencial do número: trate o backup como dado de
   saúde. As mídias recebidas (`carein_midias`) também entram, com a mesma retenção de 30 dias.
+- **Prontuário (Fase 4)**: os documentos ficam em `carein_prontuario`, já cifrados pela chave da
+  clínica, e entram INTEIROS no backup (retenção de 20 anos, nada se apaga). O conteúdo do banco e dos
+  arquivos só abre com a `PRONTUARIO_CHAVE_MESTRA`, que fica no gerenciador de senhas SEPARADA do
+  backup e da `SEGREDOS_CHAVE_CIFRA`. Restaurar documentos: `restaurar-midias.sh` com
+  `-v carein_prontuario:/restauro` e o arquivo `prontuario-<carimbo>.tar.enc` do mesmo carimbo do dump.
 - **Saúde**: o `/health` da API checa banco, Evolution e mídia. Evolution fora = `Degraded` (a API
   segue servindo; o deploy avisa). O motivo vai para o log, nunca para a resposta.
 - **Log**: JSON, uma linha por evento. `whatsapp.envio` e `whatsapp.recebimento` trazem clínica,

@@ -53,7 +53,14 @@ public enum Permissao
     VerPacientes,
 
     /// <summary>Cadastrar e editar pacientes.</summary>
-    GerenciarPacientes
+    GerenciarPacientes,
+
+    /// <summary>Ler o prontuário (Fase 4). ⚠️ NÃO SE DELEGA, e a RECEPÇÃO NUNCA TEM: além do papel, o
+    /// serviço exige que a pessoa seja um PROFISSIONAL ativo da clínica. Toda leitura vai à trilha.</summary>
+    LerProntuario,
+
+    /// <summary>Escrever anamnese e evolução, assinar, adendar, anexar documento. Mesmas travas.</summary>
+    EscreverProntuario
 }
 
 /// <summary>===================== QUEM PODE O QUÊ, NUM LUGAR SÓ =====================
@@ -83,7 +90,10 @@ public static class Permissoes
             [Permissao.Agendar] = [PapelUsuario.Dono, PapelUsuario.Recepcionista],
             [Permissao.ForcarEncaixe] = [PapelUsuario.Dono, PapelUsuario.Recepcionista],
             [Permissao.VerPacientes] = [PapelUsuario.Dono, PapelUsuario.Recepcionista, PapelUsuario.Medico],
-            [Permissao.GerenciarPacientes] = [PapelUsuario.Dono, PapelUsuario.Recepcionista]
+            [Permissao.GerenciarPacientes] = [PapelUsuario.Dono, PapelUsuario.Recepcionista],
+            // O dono que atende é profissional (o serviço confere o vínculo); a recepção, nunca.
+            [Permissao.LerProntuario] = [PapelUsuario.Dono, PapelUsuario.Medico],
+            [Permissao.EscreverProntuario] = [PapelUsuario.Dono, PapelUsuario.Medico]
         };
 
     /// <summary>Os gestos que o dono liga ou desliga POR PESSOA. Os dois que faltam

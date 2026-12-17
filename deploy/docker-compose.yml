@@ -51,6 +51,10 @@ services:
         Host=db;Port=5432;Database=carein;Username=carein;Password=${CAREIN_DB_PASSWORD:?}
       Jwt__Chave: ${JWT_CHAVE:?}
       Segredos__ChaveCifra: ${SEGREDOS_CHAVE_CIFRA:?}
+      # Prontuário (Fase 4): chave MESTRA própria, separada da de segredos. A anterior só na troca.
+      Prontuario__ChaveMestra: ${PRONTUARIO_CHAVE_MESTRA:?}
+      Prontuario__ChaveMestraAnterior: ${PRONTUARIO_CHAVE_MESTRA_ANTERIOR:-}
+      Prontuario__Pasta: /dados/prontuario
       Cadastro__ChaveAdministracao: ${CADASTRO_CHAVE_ADMIN:?}
       # ⚠️ É ARRAY: sem o `__0` o CORS fica vazio e o painel inteiro cai com erro de "rede".
       Cors__Origens__0: ${CAREIN_PUBLIC_PANEL_URL:?}
@@ -69,6 +73,8 @@ services:
       Midia__RetencaoDias: ${MIDIA_RETENCAO_DIAS:-30}
     volumes:
       - midias:/dados/midias
+      # Documentos do prontuário (cifrados): volume privado, retenção de 20 anos — nunca apagado.
+      - prontuario:/dados/prontuario
     networks: [borda, interna]
 
   # ------------------------------------------------------------------ WhatsApp por QR
@@ -196,6 +202,7 @@ services:
       # Só leitura: o backup copia a sessão da Evolution, nunca a altera.
       - evolution_instances:/origem/evolution_instances:ro
       - midias:/origem/midias:ro
+      - prontuario:/origem/prontuario:ro
     networks: [interna]
 
 networks:
@@ -211,5 +218,7 @@ volumes:
     name: carein_backup_local
   midias:
     name: carein_midias
+  prontuario:
+    name: carein_prontuario
   evolution_instances:
     name: carein_evolution_instances

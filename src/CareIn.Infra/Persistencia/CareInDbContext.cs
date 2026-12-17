@@ -32,6 +32,10 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public long ClinicaDoFiltro => _contexto.ClinicaId;
 
     public DbSet<Clinica> Clinicas => Set<Clinica>();
+    public DbSet<ChaveProntuario> ChavesProntuario => Set<ChaveProntuario>();
+    public DbSet<ModeloAnamnese> ModelosAnamnese => Set<ModeloAnamnese>();
+    public DbSet<RegistroClinico> RegistrosClinicos => Set<RegistroClinico>();
+    public DbSet<DocumentoClinico> DocumentosClinicos => Set<DocumentoClinico>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<UsuarioPermissao> PermissoesDeUsuario => Set<UsuarioPermissao>();
     public DbSet<EventoAcesso> EventosAcesso => Set<EventoAcesso>();
@@ -1206,6 +1210,121 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.HasOne<Paciente>().WithMany().HasForeignKey(x => new { x.PacienteId, x.ClinicaId })
                 .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
                 .HasConstraintName("fk_solicitacoes_titular_paciente").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ==================================================================== prontuário (Fase 4, bloco 3)
+        // Retenção de 20 anos: toda FK é RESTRICT (apagar clínica, paciente ou usuário falha enquanto
+        // houver prontuário) e os triggers da migration Prontuario recusam mudar o assinado.
+        mb.Entity<ChaveProntuario>(e =>
+        {
+            e.ToTable("chaves_prontuario", t => t.HasCheckConstraint("ck_chaves_prontuario_versao", "versao >= 1"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.Versao).HasColumnName("versao");
+            e.Property(x => x.ChaveEmbrulhada).HasColumnName("chave_embrulhada").IsRequired().HasMaxLength(200);
+            e.Property(x => x.CriadaEm).HasColumnName("criada_em");
+            e.HasIndex(x => new { x.ClinicaId, x.Versao }).IsUnique().HasDatabaseName("uq_chaves_prontuario_versao");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_chaves_prontuario_clinica").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        mb.Entity<ModeloAnamnese>(e =>
+        {
+            e.ToTable("modelos_anamnese");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.Nome).HasColumnName("nome").IsRequired().HasMaxLength(120);
+            e.Property(x => x.EspecialidadeId).HasColumnName("especialidade_id");
+            e.Property(x => x.CamposJson).HasColumnName("campos").HasColumnType("jsonb").IsRequired();
+            e.Property(x => x.Ativo).HasColumnName("ativo");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em");
+            e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_modelos_anamnese_clinica").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Especialidade>().WithMany().HasForeignKey(x => new { x.EspecialidadeId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_modelos_anamnese_especialidade").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        mb.Entity<RegistroClinico>(e =>
+        {
+            e.ToTable("registros_clinicos", t =>
+            {
+                t.HasCheckConstraint("ck_registros_clinicos_tipo", TextosProntuario.TipoRegistro.Check("tipo"));
+                t.HasCheckConstraint("ck_registros_clinicos_estado", TextosProntuario.Estado.Check("estado"));
+                // Adendo aponta para um original; os outros não apontam. (Ele nasce assinado pelo serviço, na
+                // mesma transação: a linha entra, ganha o id que amarra a cifra, e é selada.)
+                t.HasCheckConstraint("ck_registros_clinicos_adendo", "(tipo = 'adendo') = (registro_origem_id is not null)");
+                t.HasCheckConstraint("ck_registros_clinicos_assinatura",
+                    "(estado = 'assinado') = (assinado_em is not null and hash_assinatura is not null)");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.PacienteId).HasColumnName("paciente_id");
+            e.Property(x => x.ConsultaId).HasColumnName("consulta_id");
+            e.Property(x => x.Tipo).HasColumnName("tipo").IsRequired().HasMaxLength(20).HasConversion(Texto(TextosProntuario.TipoRegistro));
+            e.Property(x => x.RegistroOrigemId).HasColumnName("registro_origem_id");
+            e.Property(x => x.Estado).HasColumnName("estado").IsRequired().HasMaxLength(20).HasConversion(Texto(TextosProntuario.Estado));
+            e.Property(x => x.AutorId).HasColumnName("autor_id");
+            e.Property(x => x.ProfissionalId).HasColumnName("profissional_id");
+            e.Property(x => x.Conteudo).HasColumnName("conteudo").IsRequired();
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em");
+            e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em");
+            e.Property(x => x.AssinadoEm).HasColumnName("assinado_em");
+            e.Property(x => x.HashAssinatura).HasColumnName("hash_assinatura").HasMaxLength(64);
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_registros_clinicos_id_clinica");
+            e.HasIndex(x => new { x.ClinicaId, x.PacienteId, x.CriadoEm }).HasDatabaseName("ix_registros_clinicos_paciente");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_registros_clinicos_clinica").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Paciente>().WithMany().HasForeignKey(x => new { x.PacienteId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_registros_clinicos_paciente").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Consulta>().WithMany().HasForeignKey(x => new { x.ConsultaId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_registros_clinicos_consulta").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<RegistroClinico>().WithMany().HasForeignKey(x => new { x.RegistroOrigemId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_registros_clinicos_origem").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => new { x.AutorId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_registros_clinicos_autor").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Profissional>().WithMany().HasForeignKey(x => new { x.ProfissionalId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_registros_clinicos_profissional").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        mb.Entity<DocumentoClinico>(e =>
+        {
+            e.ToTable("documentos_clinicos", t => t.HasCheckConstraint("ck_documentos_clinicos_tipo", TextosProntuario.TipoDocumento.Check("tipo")));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.PacienteId).HasColumnName("paciente_id");
+            e.Property(x => x.Tipo).HasColumnName("tipo").IsRequired().HasMaxLength(20).HasConversion(Texto(TextosProntuario.TipoDocumento));
+            e.Property(x => x.Descricao).HasColumnName("descricao").IsRequired().HasMaxLength(DocumentoClinico.MaxDescricao);
+            e.Property(x => x.TipoConteudo).HasColumnName("tipo_conteudo").IsRequired().HasMaxLength(60);
+            e.Property(x => x.Tamanho).HasColumnName("tamanho");
+            e.Property(x => x.ArquivoChave).HasColumnName("arquivo_chave").IsRequired().HasMaxLength(80);
+            e.Property(x => x.ChaveVersao).HasColumnName("chave_versao");
+            e.Property(x => x.HashConteudo).HasColumnName("hash_conteudo").IsRequired().HasMaxLength(64);
+            e.Property(x => x.EnviadoPor).HasColumnName("enviado_por");
+            e.Property(x => x.ProfissionalId).HasColumnName("profissional_id");
+            e.Property(x => x.EnviadoEm).HasColumnName("enviado_em");
+            e.HasIndex(x => new { x.ClinicaId, x.PacienteId }).HasDatabaseName("ix_documentos_clinicos_paciente");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_documentos_clinicos_clinica").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Paciente>().WithMany().HasForeignKey(x => new { x.PacienteId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_documentos_clinicos_paciente").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => new { x.EnviadoPor, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_documentos_clinicos_usuario").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Profissional>().WithMany().HasForeignKey(x => new { x.ProfissionalId, x.ClinicaId })
+                .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
+                .HasConstraintName("fk_documentos_clinicos_profissional").OnDelete(DeleteBehavior.Restrict);
         });
 
         // ==================================================================== lista de espera (Fase 3, bloco 4)

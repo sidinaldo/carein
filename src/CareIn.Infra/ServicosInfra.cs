@@ -138,6 +138,9 @@ public static class ServicosInfra
         services.AddScoped<IServicoLegal, ServicoLegal>();
         services.AddScoped<IServicoPrivacidade, ServicoPrivacidade>();
         services.AddScoped<IServicoOperador, ServicoOperador>();
+        services.AddScoped<IServicoProntuario, ServicoProntuario>();
+        services.AddScoped<ChavesDoProntuario>();
+        services.AddSingleton<ArmazenamentoProntuario>();
         return services;
     }
 }

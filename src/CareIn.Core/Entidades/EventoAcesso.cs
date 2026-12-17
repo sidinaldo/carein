@@ -88,6 +88,13 @@ public static class AcoesTrilha
     public const string PacienteExportado = "paciente_exportado";
     public const string PacienteAnonimizado = "paciente_anonimizado";
     public const string ClinicaBloqueada = "clinica_bloqueada";
+    public const string ProntuarioLido = "prontuario_lido";
+    public const string ProntuarioAssinado = "prontuario_assinado";
+    public const string ProntuarioAdendo = "prontuario_adendo";
+    public const string ProntuarioDocumentoEnviado = "prontuario_documento_enviado";
+    public const string ProntuarioDocumentoBaixado = "prontuario_documento_baixado";
+    public const string ProntuarioExportado = "prontuario_exportado";
+    public const string ModeloAnamneseAlterado = "modelo_anamnese_alterado";
     public const string ClinicaDesbloqueada = "clinica_desbloqueada";
     public const string ConviteReenviadoPeloOperador = "convite_reenviado_operador";
     public const string EncarregadoAlterado = "encarregado_alterado";

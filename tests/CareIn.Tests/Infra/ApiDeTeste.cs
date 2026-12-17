@@ -23,6 +23,10 @@ public class ApiDeTeste : WebApplicationFactory<Program>
     public static readonly string PastaMidia =
         Path.Combine(Path.GetTempPath(), "carein-testes-midia-" + Environment.ProcessId);
 
+    public static readonly string PastaProntuario =
+        Path.Combine(Path.GetTempPath(), "carein-testes-prontuario-" + Environment.ProcessId);
+    public static readonly string ChaveMestraProntuario = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
     private readonly Dictionary<string, string?> extras;
 
     public ApiDeTeste() : this(null) { }
@@ -57,6 +61,8 @@ public class ApiDeTeste : WebApplicationFactory<Program>
             ["Midia:BaixadorLigado"] = "false",
             ["Lembretes:RodadaLigada"] = "false",
             ["Midia:Pasta"] = PastaMidia,
+            ["Prontuario:Pasta"] = PastaProntuario,
+            ["Prontuario:ChaveMestra"] = ChaveMestraProntuario,
             ["Logging:LogLevel:Default"] = "Warning",
             ["Logging:LogLevel:Microsoft"] = "Critical",
         };

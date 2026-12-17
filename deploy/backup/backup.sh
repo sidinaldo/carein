@@ -21,6 +21,7 @@ BANCOS="${BANCOS_BACKUP:-carein}"
 SESSOES="${ORIGEM_SESSOES:-/origem/evolution_instances}"
 MIDIAS="${ORIGEM_MIDIAS:-/origem/midias}"
 MIDIA_RETENCAO_DIAS="${MIDIA_RETENCAO_DIAS:-30}"
+PRONTUARIO="${ORIGEM_PRONTUARIO:-/origem/prontuario}"
 
 : "${BACKUP_SENHA:?BACKUP_SENHA ausente — sem ela o backup sairia em claro}"
 : "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD ausente}"
@@ -68,6 +69,16 @@ if [ -d "$MIDIAS" ]; then
     echo "[$(date +%T)] mídias recebidas: $(wc -l < "$LISTA") arquivo(s) dos últimos $MIDIA_RETENCAO_DIAS dias"
     tar -C "$MIDIAS" -czf - -T "$LISTA" | cifrar > "$ARQUIVO"
     rm -f "$LISTA"
+    GERADOS+=("$ARQUIVO")
+fi
+
+# Os documentos do prontuário: INTEIROS, sem janela (retenção de 20 anos). Já estão cifrados pela
+# chave da clínica; o backup cifra de novo. Restaure com restaurar-midias.sh apontando o volume
+# carein_prontuario. ⚠️ Sem a PRONTUARIO_CHAVE_MESTRA, o que volta não abre.
+if [ -d "$PRONTUARIO" ]; then
+    ARQUIVO="$DESTINO/prontuario-$D.tar.enc"
+    echo "[$(date +%T)] documentos do prontuário: $(find "$PRONTUARIO" -type f ! -name '*.parcial' | wc -l) arquivo(s)"
+    tar -C "$PRONTUARIO" --exclude='*.parcial' -czf - . | cifrar > "$ARQUIVO"
     GERADOS+=("$ARQUIVO")
 fi
 

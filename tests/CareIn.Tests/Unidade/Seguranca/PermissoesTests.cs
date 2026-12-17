@@ -31,7 +31,11 @@ public sealed class PermissoesTests
     {
         Assert.Equal(["atender_conversas", "gerenciar_grade", "ver_agenda", "agendar", "forcar_encaixe", "ver_pacientes", "gerenciar_pacientes"],
             Permissoes.NaApiPara(PapelUsuario.Recepcionista));
-        Assert.Equal(["ver_agenda", "ver_pacientes"], Permissoes.NaApiPara(PapelUsuario.Medico));
+        Assert.Equal(["ver_agenda", "ver_pacientes", "ler_prontuario", "escrever_prontuario"], Permissoes.NaApiPara(PapelUsuario.Medico));
+        // A recepção nunca tem prontuário, nem por exceção forjada no banco (não se delega).
+        var forjada = new Dictionary<Permissao, bool> { [Permissao.LerProntuario] = true, [Permissao.EscreverProntuario] = true };
+        Assert.False(Permissoes.Pode(PapelUsuario.Recepcionista, Permissao.LerProntuario, forjada));
+        Assert.False(Permissoes.Pode(PapelUsuario.Recepcionista, Permissao.EscreverProntuario, forjada));
     }
 
     [Theory]

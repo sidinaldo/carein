@@ -49,6 +49,10 @@ if (jwt.Chave.Length < 32)
         "Jwt:Chave precisa de ao menos 32 caracteres. Em dev: dotnet user-secrets set \"Jwt:Chave\" \"...\" --project src/CareIn.Api");
 
 var cifra = new CifraSegredos(cfg.GetSection("Segredos").Get<OpcoesCifra>() ?? new OpcoesCifra());
+// O prontuário tem chave MESTRA própria (Fase 4, bloco 3), separada da de segredos. Falta = não sobe.
+//   dotnet user-secrets set "Prontuario:ChaveMestra" "$(openssl rand -base64 32)" --project src/CareIn.Api
+var opcoesProntuario = cfg.GetSection("Prontuario").Get<OpcoesProntuario>() ?? new OpcoesProntuario();
+var cifraProntuario = new CifraProntuario(opcoesProntuario);
 var rateLimit = cfg.GetSection("RateLimit").Get<OpcoesRateLimit>() ?? new OpcoesRateLimit();
 
 // ===================== API =====================
@@ -134,6 +138,8 @@ builder.Services.AdicionarWhatsapp(evolution, meta, liberacaoMeta);
 var opcoesMidia = cfg.GetSection("Midia").Get<CareIn.Infra.Midia.OpcoesMidia>() ?? new CareIn.Infra.Midia.OpcoesMidia();
 builder.Services.AdicionarMidia(opcoesMidia);
 builder.Services.AddSingleton(cifra);
+builder.Services.AddSingleton(opcoesProntuario);
+builder.Services.AddSingleton(cifraProntuario);
 builder.Services.AddSingleton(cfg.GetSection("Cadastro").Get<OpcoesCadastro>() ?? new OpcoesCadastro());
 
 // ===================== FILA, LIMITES, SAÚDE, CORS =====================
