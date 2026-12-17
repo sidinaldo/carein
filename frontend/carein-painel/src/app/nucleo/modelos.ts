@@ -323,3 +323,22 @@ export interface DadosPaciente {
   observacao: string | null; ativo?: boolean | null;
 }
 export interface PacienteDaConversa { id: number; nome: string; }
+
+// ===================== Consultas (Fase 2, blocos 5 e 7) — horas locais da clínica =====================
+export type EstadoConsulta = 'agendada' | 'confirmada' | 'cancelada' | 'remarcada' | 'faltou' | 'atendida';
+export interface Consulta {
+  id: number; profissionalId: number; profissionalNome: string; profissionalCor: string;
+  pacienteId: number; pacienteNome: string; pacienteTelefone: string | null;
+  tipoConsultaId: number | null; tipoConsultaNome: string | null;
+  inicio: string; fim: string; estado: EstadoConsulta | string; encaixe: boolean; observacao: string | null;
+  origemId: number | null; remarcadaParaId: number | null; retornoDeId: number | null; retornoAte: string | null;
+}
+export interface EventoConsulta { de: string | null; para: string; motivo: string | null; usuarioNome: string | null; quando: string; }
+export interface ConsultaDetalhe { consulta: Consulta; historico: EventoConsulta[]; }
+export interface NovaConsulta {
+  profissionalId: number; pacienteId: number | null; paciente: { nome: string; telefone: string | null } | null;
+  tipoConsultaId: number | null; inicio: string; observacao: string | null; forcarEncaixe: boolean; retornoDeId: number | null;
+}
+export interface Remarcacao { inicio: string; profissionalId: number | null; tipoConsultaId: number | null; motivo: string | null; forcarEncaixe: boolean; }
+/** O 409 de conflito de agenda: a frase e os motivos, para a tela oferecer "forçar encaixe" a quem pode. */
+export interface ConflitoDeAgenda { motivo: string; descricao: string; com: Horario | null; }

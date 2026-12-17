@@ -33,6 +33,10 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/cadastros/cadastros').then(m => m.Cadastros)
       },
       {
+        path: 'agenda', canActivate: [guardaGesto('ver_agenda')],
+        loadComponent: () => import('./paginas/agenda/agenda').then(m => m.Agenda)
+      },
+      {
         path: 'pacientes', canActivate: [guardaGesto('ver_pacientes')],
         loadComponent: () => import('./paginas/pacientes/pacientes').then(m => m.Pacientes)
       },

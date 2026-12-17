@@ -26,8 +26,8 @@ namespace CareIn.Infra.Servicos;
 ///
 /// A recepção marca sem a antecedência mínima (ela é para o autoagendamento do paciente, Fase 3).
 /// ======================================================================</summary>
-public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contexto, TimeProvider relogio, LeitorDeAgenda leitor)
-    : IServicoConsultas
+public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contexto, TimeProvider relogio, LeitorDeAgenda leitor,
+    IAvisosAoVivo avisos) : IServicoConsultas
 {
     public const int MaxDiasNaLista = 42;
     public const int MaxObservacao = 500;
@@ -93,6 +93,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         Trilha(AcoesTrilha.ConsultaMarcada, $"consulta:{nova.Id}");
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, nova.ProfissionalId);
         return (await DtosAsync([nova], await leitor.FusoAsync(ct), ct))[0];
     }
 
@@ -128,6 +129,8 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         Trilha(AcoesTrilha.ConsultaRemarcada, $"consulta:{antiga.Id}->{nova.Id}");
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, antiga.ProfissionalId);
+        if (nova.ProfissionalId != antiga.ProfissionalId) await avisos.AgendaMudouAsync(contexto.ClinicaId, nova.ProfissionalId);
         return (await DtosAsync([nova], await leitor.FusoAsync(ct), ct))[0];
     }
 
@@ -153,6 +156,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         db.ConsultasEventos.Add(Evento(c.Id, de, para, motivo));
         Trilha(AcoesTrilha.ConsultaEstadoAlterado, $"consulta:{c.Id}:{EstadosDaConsulta.Nome(para)}");
         await SalvarConcorrenteAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
         return (await DtosAsync([c], await leitor.FusoAsync(ct), ct))[0];
     }
 
@@ -178,6 +182,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         c.AtualizadoEm = Agora();
         Trilha(AcoesTrilha.RetornoIndicado, $"consulta:{c.Id}:{i.PrazoDias}d");
         await SalvarConcorrenteAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
         return (await DtosAsync([c], fuso, ct))[0];
     }
 

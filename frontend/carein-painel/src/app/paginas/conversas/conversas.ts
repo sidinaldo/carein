@@ -3,6 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
+import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
+import { Subscription, merge } from 'rxjs';
 import { ConversaServico } from '../../nucleo/servicos/conversa.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { ConversaAberta, ConversaResumo, MensagemDaConversa } from '../../nucleo/modelos';
@@ -27,7 +29,8 @@ export const ROTULO_SITUACAO: Record<string, string> = {
  *  Quem decide o que dá para mandar é o servidor (`envio`): texto livre, ou o motivo de não poder
  *  (janela de 24h fechada, oficial fora do plano) e os templates aprovados. A tela só desenha.
  *
- *  Sem tempo real nesta fase: a lista e a conversa aberta são relidas a cada 15 s. */
+ *  Ao vivo (Fase 2, bloco 7): o servidor avisa pelo SignalR quando algo muda, e a lista e a conversa
+ *  aberta são relidas. Sem polling. */
 @Component({
   selector: 'app-conversas',
   imports: [FormsModule, DatePipe, RouterLink],
@@ -56,18 +59,19 @@ export class Conversas implements OnInit, OnDestroy {
   enviando = signal(false);
 
   readonly rotulo = ROTULO_SITUACAO;
-  private relogio?: ReturnType<typeof setInterval>;
+  private aoVivo = inject(AoVivoServico);
+  private inscricao?: Subscription;
 
   ngOnInit() {
     this.carregarLista();
     // Vindo da ficha do paciente: abre a conversa pedida.
     const id = Number(this.rota.snapshot.queryParamMap.get('id'));
     if (id) this.abrirPorId(id);
-    this.relogio = setInterval(() => this.atualizar(), 15_000);
+    this.inscricao = merge(this.aoVivo.conversas$, this.aoVivo.reconectou$).subscribe(() => this.atualizar());
   }
 
   ngOnDestroy() {
-    if (this.relogio) clearInterval(this.relogio);
+    this.inscricao?.unsubscribe();
   }
 
   private atualizar() {

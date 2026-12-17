@@ -27,7 +27,8 @@ public class ServicoConversas(
     IContextoClinica contexto,
     TimeProvider relogio,
     IDireitoWhatsappOficial direitos,
-    EnviadorMensagem enviador) : IServicoConversas
+    EnviadorMensagem enviador,
+    IAvisosAoVivo avisos) : IServicoConversas
 {
     public const int TamanhoPagina = 30;
     public const int MensagensPorVez = 50;
@@ -211,6 +212,7 @@ public class ServicoConversas(
         var n = await db.Conversas.Where(c => c.Id == id)
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.NaoLidas, 0), ct);
         if (n == 0) throw new NaoEncontradoException("Conversa não encontrada.");
+        await avisos.ConversasMudaramAsync(contexto.ClinicaId);
     }
 
     // ==================================================================== enviar

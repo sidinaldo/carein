@@ -114,6 +114,10 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ContextoDeFundo>();
 builder.Services.AddScoped<IContextoClinica, ContextoClinicaHttp>();
 
+// Ao vivo (Fase 2, bloco 7): o SignalR troca o polling de 15 s. Registrado ANTES da infra, que só
+// põe o aviso nulo quando ninguém registrou outro.
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<CareIn.Core.IAvisosAoVivo, CareIn.Api.AoVivo.AvisosSignalR>();
 builder.Services.AdicionarInfra(conexao);
 
 // O canal WhatsApp: a Evolution e o app da Meta DO CAREIN. Vazios, o canal fica desligado (o código
@@ -177,6 +181,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
+app.MapHub<CareIn.Api.AoVivo.HubClinica>(CareIn.Api.AoVivo.HubClinica.Caminho);
 app.MapHealthChecks("/health").AllowAnonymous();
 
 app.Run();

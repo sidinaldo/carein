@@ -1,3 +1,4 @@
+using CareIn.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using CareIn.Core.Entidades;
@@ -23,7 +24,8 @@ public class ProcessadorWebhookCloudApi(
     CareInDbContext db,
     TimeProvider relogio,
     ILogger<ProcessadorWebhookCloudApi> log,
-    EventosDaConta eventosDaConta) : IProcessadorWebhookMeta
+    EventosDaConta eventosDaConta,
+    IAvisosAoVivo? avisos = null) : IProcessadorWebhookMeta
 {
     // Coexistência: os campos do app WhatsApp Business ao lado da Cloud API.
     public const string CampoEcos = "smb_message_echoes";
@@ -70,6 +72,7 @@ public class ProcessadorWebhookCloudApi(
                 if (linha.Campo == CampoEcos) await EcosAsync(conexao, linha.Payload, ct);
                 else if (linha.Campo == CampoHistorico) await HistoricoAsync(conexao, linha, ct);
                 else await AgendaAsync(conexao, linha.Payload, ct);
+                await Avisar(conexao);
                 return;
 
             // Os outros campos inscritos param aqui, sem erro: erro faria a Meta reenviar e, depois,
@@ -86,7 +89,10 @@ public class ProcessadorWebhookCloudApi(
 
         foreach (var status in evento.Status)
             await AtualizarStatusAsync(conexao, status, ct);
+        await Avisar(conexao);
     }
+
+    private Task Avisar(Conexao conexao) => avisos?.ConversasMudaramAsync(conexao.ClinicaId) ?? Task.CompletedTask;
 
     // ==================================================================== mensagem recebida
     private async Task ReceberAsync(

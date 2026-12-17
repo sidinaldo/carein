@@ -16,7 +16,7 @@ namespace CareIn.Infra.Servicos;
 /// sobra no dia" é das funções puras de `Core.Tempo` — este serviço só carrega e entrega.
 /// ======================================================================</summary>
 public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, TimeProvider relogio, LeitorDeAgenda leitor,
-    VerificadorDeConflitos verificador) : IServicoGrade
+    VerificadorDeConflitos verificador, IAvisosAoVivo avisos) : IServicoGrade
 {
     private const int MaxTurnosPorDia = 6;
 
@@ -49,6 +49,7 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
             $"profissional:{profissionalId}");
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, profissionalId);
         return await GradeAsync(profissionalId, ct) with
         {
             ConsultasAfetadas = await verificador.AfetadasAsync(profissionalId, await HojeAsync(ct), null, ct)
@@ -87,6 +88,7 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
             $"profissional:{profissionalId}:{Texto(dia)}");
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, profissionalId);
         return Dto(excecao) with { ConsultasAfetadas = await verificador.AfetadasAsync(profissionalId, dia, dia, ct) };
     }
 
@@ -100,6 +102,7 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
         ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.ExcecaoGradeRemovida,
             $"profissional:{profissionalId}:{Texto(dia)}");
         await db.SaveChangesAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, profissionalId);
     }
 
     // ==================================================================== bloqueios
@@ -155,6 +158,7 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
         await db.SaveChangesAsync(ct);
         ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.BloqueioCriado, $"bloqueio:{b.Id}");
         await db.SaveChangesAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, b.ProfissionalId);
         // Nada se cancela: a lista volta para a recepção remarcar. Recorrente = até o horizonte.
         var afetadas = await verificador.AfetadasAsync(b.ProfissionalId, DateOnly.FromDateTime(inicio),
             recorrencia == RecorrenciaBloqueio.Nenhuma ? DateOnly.FromDateTime(fim) : null, ct);
@@ -167,6 +171,7 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
         db.Bloqueios.Remove(b);
         ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.BloqueioRemovido, $"bloqueio:{id}");
         await db.SaveChangesAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, b.ProfissionalId);
     }
 
     // ==================================================================== feriados
@@ -195,6 +200,7 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
         }
         ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.FeriadoCriado, $"feriado:{Texto(dia)}");
         await db.SaveChangesAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, null);
         return new FeriadoDto(f.Id, Texto(f.Data), f.Nome, await verificador.AfetadasAsync(null, dia, dia, ct));
     }
 
@@ -211,6 +217,7 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
         db.Feriados.AddRange(novos);
         ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.FeriadoCriado, $"feriados:nacionais:{ano}");
         await db.SaveChangesAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, null);
         var lista = new List<FeriadoDto>();
         foreach (var f in novos)
             lista.Add(new FeriadoDto(f.Id, Texto(f.Data), f.Nome, await verificador.AfetadasAsync(null, f.Data, f.Data, ct)));
@@ -223,6 +230,7 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
         db.Feriados.Remove(f);
         ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.FeriadoRemovido, $"feriado:{Texto(f.Data)}");
         await db.SaveChangesAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, null);
     }
 
     // ==================================================================== o dia montado

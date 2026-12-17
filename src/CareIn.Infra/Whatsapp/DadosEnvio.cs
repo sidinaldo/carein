@@ -1,3 +1,4 @@
+using CareIn.Core;
 using CareIn.Core.Entidades;
 using CareIn.Core.Whatsapp;
 using CareIn.Infra.Persistencia;
@@ -7,7 +8,7 @@ namespace CareIn.Infra.Whatsapp;
 
 /// <summary>O banco do `EnviadorMensagem`. A clínica vem EXPLÍCITA na `NovaSaida` (a automática roda
 /// fora de requisição, com o contexto em 0): toda consulta usa `IgnoreQueryFilters()` + a clínica.</summary>
-public sealed class DadosEnvio(CareInDbContext db, TimeProvider relogio) : IDadosEnvio
+public sealed class DadosEnvio(CareInDbContext db, TimeProvider relogio, IAvisosAoVivo? avisos = null) : IDadosEnvio
 {
     private DateTime Agora => relogio.GetUtcNow().UtcDateTime;
 
@@ -48,6 +49,7 @@ public sealed class DadosEnvio(CareInDbContext db, TimeProvider relogio) : IDado
 
         if (tx is not null) await tx.CommitAsync(ct);
         db.Entry(linha).State = EntityState.Detached;
+        await Avisar(saida.ClinicaId);
         return linha.Id;
     }
 
@@ -81,18 +83,34 @@ public sealed class DadosEnvio(CareInDbContext db, TimeProvider relogio) : IDado
             .SetProperty(m => m.Erro, (string?)null), ct);
 
         if (tx is not null) await tx.CommitAsync(ct);
+        await Avisar(nossa.ClinicaId);
     }
 
-    public Task RegistrarFalhaAsync(long mensagemId, string erro, CancellationToken ct) =>
-        Linha(mensagemId).Where(m => m.EnviadaEm == null).ExecuteUpdateAsync(s => s
+    public async Task RegistrarFalhaAsync(long mensagemId, string erro, CancellationToken ct)
+    {
+        await Linha(mensagemId).Where(m => m.EnviadaEm == null).ExecuteUpdateAsync(s => s
             .SetProperty(m => m.Erro, erro)
             .SetProperty(m => m.Ack, (short)0), ct);
+        await AvisarDaMensagem(mensagemId, ct);
+    }
 
-    public Task DescartarAsync(long mensagemId, string motivo, CancellationToken ct) =>
-        Linha(mensagemId).ExecuteUpdateAsync(s => s
+    public async Task DescartarAsync(long mensagemId, string motivo, CancellationToken ct)
+    {
+        await Linha(mensagemId).ExecuteUpdateAsync(s => s
             .SetProperty(m => m.Erro, motivo)
             .SetProperty(m => m.DescartadaEm, Agora)
             .SetProperty(m => m.Ack, (short?)null), ct);
+        await AvisarDaMensagem(mensagemId, ct);
+    }
+
+    private Task Avisar(long clinicaId) => avisos?.ConversasMudaramAsync(clinicaId) ?? Task.CompletedTask;
+
+    private async Task AvisarDaMensagem(long mensagemId, CancellationToken ct)
+    {
+        if (avisos is null) return;
+        var clinica = await Linha(mensagemId).Select(m => m.ClinicaId).FirstOrDefaultAsync(ct);
+        if (clinica != 0) await avisos.ConversasMudaramAsync(clinica);
+    }
 
     private IQueryable<Mensagem> Linha(long id) => db.Mensagens.IgnoreQueryFilters().Where(m => m.Id == id);
 }

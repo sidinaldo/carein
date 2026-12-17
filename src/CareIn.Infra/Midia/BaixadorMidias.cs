@@ -1,3 +1,4 @@
+using CareIn.Core;
 using System.Security.Cryptography;
 using System.Text.Json;
 using CareIn.Core.Entidades;
@@ -32,7 +33,8 @@ public class BaixadorMidias(
     IArmazenamentoMidia armazenamento,
     OpcoesMidia opcoes,
     TimeProvider relogio,
-    ILogger<BaixadorMidias> log)
+    ILogger<BaixadorMidias> log,
+    IAvisosAoVivo? avisos = null)
 {
     public const int Lote = 10;
 
@@ -77,6 +79,8 @@ public class BaixadorMidias(
                 log.LogWarning(ex, "Mídia {Id} (clínica {Clinica}): a tentativa {N} falhou.", c.Id, c.ClinicaId, tentativa);
                 await FalharAsync(c.Id, c.ClinicaId, tentativa, "Erro inesperado ao baixar o anexo.", ct);
             }
+            // O anexo mudou de estado (baixado, recusado, falhou): a conversa aberta relê.
+            await (avisos?.ConversasMudaramAsync(c.ClinicaId) ?? Task.CompletedTask);
         }
 
         return pegas;

@@ -1,4 +1,6 @@
+using CareIn.Core;
 using CareIn.Core.Servicos;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using CareIn.Core.Whatsapp;
 using CareIn.Infra.CloudApi;
 using CareIn.Infra.Evolution;
@@ -18,6 +20,8 @@ public static class ServicosInfra
     {
         services.AddDbContext<CareInDbContext>(o => o.UseNpgsql(conexao));
         services.AddSingleton(TimeProvider.System);
+        // A API troca pelo SignalR; sem ela (jobs, testes de unidade), ninguém escuta.
+        services.TryAddSingleton<IAvisosAoVivo, AvisosNulos>();
 
         services.AddScoped<IServicoAutenticacao, ServicoAutenticacao>();
         services.AddScoped<IServicoEquipe, ServicoEquipe>();

@@ -1,0 +1,403 @@
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
+import { Subscription, forkJoin, merge, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
+import { ConsultasServico } from '../../nucleo/servicos/consultas.servico';
+import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
+import { GradeServico } from '../../nucleo/servicos/grade.servico';
+import { PacientesServico } from '../../nucleo/servicos/pacientes.servico';
+import { AuthServico } from '../../nucleo/servicos/auth.servico';
+import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
+import { ToastServico } from '../../nucleo/toast/toast.servico';
+import {
+  ConflitoDeAgenda, Consulta, ConsultaDetalhe, NovaConsulta, OfertaDeHorarios, PacienteResumo, Profissional, TipoConsulta
+} from '../../nucleo/modelos';
+import { erroAo } from '../../nucleo/erros';
+
+type Visao = 'dia' | 'semana';
+
+/** Uma coluna da grade: um profissional num dia. */
+export interface Coluna { chave: string; titulo: string; subtitulo: string; data: string; profissionalId: number; cor: string; }
+
+/** Um bloco desenhado: posição em minutos desde o topo e a faixa (encaixes lado a lado). */
+interface Bloco { consulta: Consulta; topo: number; altura: number; faixa: number; faixas: number; }
+
+interface Marcacao {
+  coluna: Coluna; hora: string; tipoId: number | null; observacao: string;
+  busca: string; resultados: PacienteResumo[]; paciente: PacienteResumo | null;
+  novo: boolean; novoNome: string; novoTelefone: string; retornoDeId: number | null;
+}
+
+interface Remarcando { consulta: Consulta; coluna: Coluna; hora: string; motivo: string; }
+
+type Painel =
+  | { tipo: 'marcar'; m: Marcacao }
+  | { tipo: 'consulta'; d: ConsultaDetalhe }
+  | { tipo: 'remarcar'; r: Remarcando };
+
+const PX_POR_MIN = 1.2;
+const PASSO = 15;
+const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const ESTADOS: Record<string, string> = {
+  agendada: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', remarcada: 'Remarcada', faltou: 'Faltou', atendida: 'Atendida'
+};
+
+/** ===================== A AGENDA DA RECEPÇÃO (Fase 2, bloco 7) =====================
+ *  Dia (todos os profissionais lado a lado) ou semana (um profissional). Os horários livres vêm do
+ *  motor de slots; clicar num deles marca. Clicar fora deles também abre a marcação: o servidor diz
+ *  o conflito e, a quem pode, oferece o encaixe. Arrastar uma consulta remarca, com confirmação.
+ *
+ *  A tela não decide nada: conflito, encaixe, estado e permissão são do servidor. Ao vivo pelo
+ *  SignalR — outra recepcionista marcou, a grade relê.
+ *  ====================================================================================== */
+@Component({
+  selector: 'app-agenda',
+  imports: [FormsModule, RouterLink, NgTemplateOutlet],
+  templateUrl: './agenda.html',
+  styleUrl: './agenda.css'
+})
+export class Agenda implements OnInit, OnDestroy {
+  private consultas_ = inject(ConsultasServico);
+  private cadastros = inject(CadastrosServico);
+  private grade = inject(GradeServico);
+  private pacientes = inject(PacientesServico);
+  private aoVivo = inject(AoVivoServico);
+  private toast = inject(ToastServico);
+  auth = inject(AuthServico);
+
+  visao = signal<Visao>('dia');
+  data = signal(hojeLocal());
+  profissionais = signal<Profissional[]>([]);
+  tipos = signal<TipoConsulta[]>([]);
+  /** Semana: o profissional. Dia: filtro (null = todos). */
+  profissionalId = signal<number | null>(null);
+  tipoId = signal<number | null>(null);
+
+  consultas = signal<Consulta[]>([]);
+  livres = signal<Record<string, { inicio: string; fim: string }[]>>({});
+  carregando = signal(false);
+  painel = signal<Painel | null>(null);
+  conflitos = signal<ConflitoDeAgenda[]>([]);
+  erroPainel = signal('');
+  enviando = signal(false);
+  arrastando = signal<Consulta | null>(null);
+  alvoArraste = signal<{ chave: string; minutos: number } | null>(null);
+
+  podeAgendar = computed(() => this.auth.pode('agendar'));
+  aoVivoLigado = computed(() => this.aoVivo.conectado());
+  podeEncaixe = computed(() => this.auth.pode('forcar_encaixe'));
+  podeCadastrar = computed(() => this.auth.pode('gerenciar_pacientes'));
+
+  colunas = computed<Coluna[]>(() => {
+    const profs = this.profissionais();
+    if (this.visao() === 'semana') {
+      const p = profs.find(x => x.id === this.profissionalId()) ?? profs[0];
+      if (!p) return [];
+      const seg = inicioDaSemana(this.data());
+      return Array.from({ length: 7 }, (_, i) => {
+        const d = somarDias(seg, i);
+        return { chave: `${p.id}|${d}`, titulo: `${DIAS[diaDaSemana(d)]} ${d.slice(8)}/${d.slice(5, 7)}`, subtitulo: p.nome, data: d, profissionalId: p.id, cor: p.cor };
+      });
+    }
+    const filtro = this.profissionalId();
+    return profs.filter(p => filtro === null || p.id === filtro)
+      .map(p => ({ chave: `${p.id}|${this.data()}`, titulo: p.nome, subtitulo: '', data: this.data(), profissionalId: p.id, cor: p.cor }));
+  });
+
+  /** A faixa de horas desenhada: do primeiro ao último horário com algo, com folga; 07h–19h no vazio. */
+  faixa = computed(() => {
+    let ini = 7 * 60, fim = 19 * 60;
+    const mins: number[] = [];
+    for (const lista of Object.values(this.livres())) for (const h of lista) mins.push(paraMin(h.inicio), paraMin(h.fim));
+    for (const c of this.consultas()) mins.push(paraMin(c.inicio.slice(11)), paraMin(c.fim.slice(11)) || 24 * 60);
+    if (mins.length) { ini = Math.min(ini, Math.floor(Math.min(...mins) / 60) * 60); fim = Math.max(fim, Math.ceil(Math.max(...mins) / 60) * 60); }
+    return { ini, fim };
+  });
+  horas = computed(() => {
+    const { ini, fim } = this.faixa();
+    const r: string[] = [];
+    for (let m = ini; m < fim; m += 60) r.push(deMin(m));
+    return r;
+  });
+  alturaTotal = computed(() => (this.faixa().fim - this.faixa().ini) * PX_POR_MIN);
+  celulas = computed(() => {
+    const { ini, fim } = this.faixa();
+    const r: number[] = [];
+    for (let m = ini; m < fim; m += PASSO) r.push(m);
+    return r;
+  });
+
+  /** As consultas que ocupam, por coluna, com as faixas dos encaixes lado a lado. */
+  blocos = computed(() => {
+    const porColuna: Record<string, Bloco[]> = {};
+    const ini = this.faixa().ini;
+    for (const col of this.colunas()) {
+      const lista = this.consultas()
+        .filter(c => c.profissionalId === col.profissionalId && c.inicio.slice(0, 10) === col.data && ocupa(c.estado))
+        .sort((a, b) => a.inicio.localeCompare(b.inicio));
+      const blocos: Bloco[] = [];
+      let grupo: Bloco[] = [];
+      let fimGrupo = -1;
+      for (const c of lista) {
+        const t = paraMin(c.inicio.slice(11)), f = c.fim.slice(0, 10) === col.data ? paraMin(c.fim.slice(11)) : 24 * 60;
+        if (t >= fimGrupo) { fecharGrupo(grupo); grupo = []; }
+        const usadas = new Set(grupo.filter(b => b.topo + b.altura > (t - ini) * PX_POR_MIN).map(b => b.faixa));
+        let faixa = 0;
+        while (usadas.has(faixa)) faixa++;
+        const b: Bloco = { consulta: c, topo: (t - ini) * PX_POR_MIN, altura: Math.max((f - t) * PX_POR_MIN, 18), faixa, faixas: 1 };
+        grupo.push(b); blocos.push(b);
+        fimGrupo = Math.max(fimGrupo, f);
+      }
+      fecharGrupo(grupo);
+      porColuna[col.chave] = blocos;
+    }
+    return porColuna as Record<string, Bloco[] | undefined>;
+  });
+
+  private inscricao?: Subscription;
+  private espera?: ReturnType<typeof setTimeout>;
+
+  ngOnInit() {
+    this.cadastros.profissionais(false).subscribe({
+      next: p => { this.profissionais.set(p); if (!this.profissionalId() && this.visao() === 'semana' && p.length) this.profissionalId.set(p[0].id); this.carregar(); },
+      error: e => this.toast.erro(erroAo(e, 'carregar os profissionais'))
+    });
+    this.cadastros.tipos(false).subscribe({ next: t => this.tipos.set(t), error: () => { } });
+    this.inscricao = merge(this.aoVivo.agenda$, this.aoVivo.reconectou$).subscribe(p => {
+      const visiveis = new Set(this.colunas().map(c => c.profissionalId));
+      if (p === undefined || p === null || visiveis.has(p as number)) this.carregar(true);
+    });
+  }
+  ngOnDestroy() { this.inscricao?.unsubscribe(); if (this.espera) clearTimeout(this.espera); }
+
+  // ==================================================================== navegação
+  mudarVisao(v: Visao) {
+    this.visao.set(v);
+    if (v === 'semana' && this.profissionalId() === null && this.profissionais().length) this.profissionalId.set(this.profissionais()[0].id);
+    this.carregar();
+  }
+  mudarProfissional(id: number | null) { this.profissionalId.set(id); this.carregar(); }
+  mudarTipo(id: number | null) { this.tipoId.set(id); this.carregar(); }
+  mudarData(d: string) { if (d) { this.data.set(d); this.carregar(); } }
+  andar(sentido: number) { this.data.set(somarDias(this.data(), sentido * (this.visao() === 'semana' ? 7 : 1))); this.carregar(); }
+  hoje() { this.data.set(hojeLocal()); this.carregar(); }
+
+  titulo = computed(() => {
+    if (this.visao() === 'dia') return `${DIAS[diaDaSemana(this.data())]}, ${br(this.data())}`;
+    const seg = inicioDaSemana(this.data());
+    return `Semana de ${br(seg)} a ${br(somarDias(seg, 6))}`;
+  });
+
+  carregar(silencioso = false) {
+    const cols = this.colunas();
+    if (!cols.length) { this.consultas.set([]); this.livres.set({}); return; }
+    const de = cols[0].data, ate = cols[cols.length - 1].data;
+    const profIds = [...new Set(cols.map(c => c.profissionalId))];
+    if (!silencioso) this.carregando.set(true);
+    const semana = this.visao() === 'semana';
+    forkJoin({
+      consultas: this.consultas_.listar(de, ate, semana ? profIds[0] : null),
+      ofertas: forkJoin(profIds.map(id => this.grade.horarios(id, de, this.tipoId(), ate)
+        .pipe(catchError(() => of<OfertaDeHorarios | null>(null)))))
+    }).subscribe({
+      next: ({ consultas, ofertas }) => {
+        const livres: Record<string, { inicio: string; fim: string }[]> = {};
+        for (const o of ofertas) if (o) for (const d of o.dias) livres[`${o.profissionalId}|${d.data}`] = d.horarios;
+        this.consultas.set(consultas);
+        this.livres.set(livres);
+        this.carregando.set(false);
+      },
+      error: e => { this.carregando.set(false); this.toast.erro(erroAo(e, 'carregar a agenda')); }
+    });
+  }
+
+  // ==================================================================== desenho
+  topo(hora: string) { return (paraMin(hora) - this.faixa().ini) * PX_POR_MIN; }
+  altura(ini: string, fim: string) { return (paraMin(fim) - paraMin(ini)) * PX_POR_MIN; }
+  px(minutos: number) { return (minutos - this.faixa().ini) * PX_POR_MIN; }
+  livresDe(col: Coluna) { return this.livres()[col.chave] ?? []; }
+  estado(e: string) { return ESTADOS[e] ?? e; }
+  hora(texto: string) { return texto.slice(11, 16); }
+  br(d: string) { return br(d); }
+  brHora(t: string) { return `${br(t.slice(0, 10))} ${t.slice(11, 16)}`; }
+  deMin(m: number) { return deMin(m); }
+
+  // ==================================================================== marcar
+  abrirMarcacao(col: Coluna, hora: string, retorno?: Consulta) {
+    if (!this.podeAgendar()) return;
+    this.conflitos.set([]); this.erroPainel.set('');
+    this.painel.set({ tipo: 'marcar', m: {
+      coluna: col, hora, tipoId: retorno?.tipoConsultaId ?? this.tipoId(), observacao: '', busca: '', resultados: [],
+      paciente: retorno ? { id: retorno.pacienteId, nome: retorno.pacienteNome, telefone: retorno.pacienteTelefone, dataNascimento: null, ativo: true } : null,
+      novo: false, novoNome: '', novoTelefone: '', retornoDeId: retorno?.id ?? null
+    } });
+  }
+  clicarCelula(col: Coluna, minutos: number) { this.abrirMarcacao(col, deMin(minutos)); }
+
+  campoMarcacao<K extends keyof Marcacao>(campo: K, valor: Marcacao[K]) {
+    const p = this.painel();
+    if (p?.tipo !== 'marcar') return;
+    this.painel.set({ tipo: 'marcar', m: { ...p.m, [campo]: valor } });
+    if (campo === 'busca') {
+      if (this.espera) clearTimeout(this.espera);
+      this.espera = setTimeout(() => this.buscarPaciente(String(valor)), 250);
+    }
+  }
+  mudarDiaDaMarcacao(data: string) {
+    const p = this.painel();
+    if (p?.tipo !== 'marcar' || !data) return;
+    const c = p.m.coluna;
+    this.painel.set({ tipo: 'marcar', m: { ...p.m, coluna: { ...c, data, chave: `${c.profissionalId}|${data}` } } });
+  }
+  private buscarPaciente(termo: string) {
+    if (termo.trim().length < 2) { this.campoMarcacaoSemBusca('resultados', []); return; }
+    this.pacientes.buscar(termo.trim()).subscribe({ next: r => this.campoMarcacaoSemBusca('resultados', r.slice(0, 8)), error: () => { } });
+  }
+  private campoMarcacaoSemBusca<K extends keyof Marcacao>(campo: K, valor: Marcacao[K]) {
+    const p = this.painel();
+    if (p?.tipo === 'marcar') this.painel.set({ tipo: 'marcar', m: { ...p.m, [campo]: valor } });
+  }
+  escolherPaciente(p: PacienteResumo | null) {
+    const atual = this.painel();
+    if (atual?.tipo !== 'marcar') return;
+    this.painel.set({ tipo: 'marcar', m: { ...atual.m, paciente: p, resultados: [], busca: '' } });
+  }
+
+  marcar(forcar = false) {
+    const p = this.painel();
+    if (p?.tipo !== 'marcar') return;
+    const m = p.m;
+    const pedido: NovaConsulta = {
+      profissionalId: m.coluna.profissionalId,
+      pacienteId: m.novo ? null : (m.paciente?.id ?? null),
+      paciente: m.novo ? { nome: m.novoNome, telefone: m.novoTelefone.trim() || null } : null,
+      tipoConsultaId: m.tipoId, inicio: `${m.coluna.data}T${m.hora}`, observacao: m.observacao.trim() || null,
+      forcarEncaixe: forcar, retornoDeId: m.retornoDeId
+    };
+    this.enviar(this.consultas_.marcar(pedido), c => `Consulta de ${c.pacienteNome} marcada${c.encaixe ? ' como encaixe' : ''}.`, 'marcar a consulta');
+  }
+
+  // ==================================================================== consulta
+  abrirConsulta(c: Consulta) {
+    this.conflitos.set([]); this.erroPainel.set('');
+    this.consultas_.obter(c.id).subscribe({
+      next: d => this.painel.set({ tipo: 'consulta', d }),
+      error: e => this.toast.erro(erroAo(e, 'abrir a consulta'))
+    });
+  }
+  mudarEstado(estado: string, motivo: string | null = null) {
+    const p = this.painel();
+    if (p?.tipo !== 'consulta') return;
+    this.consultas_.mudarEstado(p.d.consulta.id, estado, motivo).subscribe({
+      next: c => { this.toast.sucesso(`Consulta ${this.estado(c.estado).toLowerCase()}.`); this.abrirConsulta(c); this.carregar(true); },
+      error: e => this.erroPainel.set(erroAo(e, 'mudar a consulta'))
+    });
+  }
+  indicarRetorno(dias: number) {
+    const p = this.painel();
+    if (p?.tipo !== 'consulta' || !dias) return;
+    this.consultas_.indicarRetorno(p.d.consulta.id, Number(dias)).subscribe({
+      next: c => { this.toast.sucesso(`Retorno até ${br(c.retornoAte!)}.`); this.abrirConsulta(c); },
+      error: e => this.erroPainel.set(erroAo(e, 'indicar o retorno'))
+    });
+  }
+  marcarRetorno() {
+    const p = this.painel();
+    if (p?.tipo !== 'consulta') return;
+    const c = p.d.consulta;
+    const prof = this.profissionais().find(x => x.id === c.profissionalId);
+    const data = c.retornoAte ?? c.inicio.slice(0, 10);
+    this.abrirMarcacao({ chave: `${c.profissionalId}|${data}`, titulo: c.profissionalNome, subtitulo: '', data, profissionalId: c.profissionalId, cor: prof?.cor ?? c.profissionalCor }, '08:00', c);
+  }
+  /** Remarcar pelo painel (sem arrastar): escolhe dia e hora. */
+  remarcarPeloPainel(data: string, hora: string) {
+    const p = this.painel();
+    if (p?.tipo !== 'consulta' || !data || !hora) return;
+    const c = p.d.consulta;
+    this.painel.set({ tipo: 'remarcar', r: {
+      consulta: c, hora, motivo: '',
+      coluna: { chave: `${c.profissionalId}|${data}`, titulo: c.profissionalNome, subtitulo: '', data, profissionalId: c.profissionalId, cor: c.profissionalCor }
+    } });
+  }
+
+  // ==================================================================== arrastar para remarcar
+  podeArrastar(c: Consulta) { return this.podeAgendar() && (c.estado === 'agendada' || c.estado === 'confirmada'); }
+  comecarArraste(ev: DragEvent, c: Consulta) {
+    if (!this.podeArrastar(c)) { ev.preventDefault(); return; }
+    this.arrastando.set(c);
+    ev.dataTransfer?.setData('text/plain', String(c.id));
+    if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
+  }
+  sobre(ev: DragEvent, col: Coluna) {
+    if (!this.arrastando()) return;
+    ev.preventDefault();
+    this.alvoArraste.set({ chave: col.chave, minutos: this.minutosDoEvento(ev) });
+  }
+  soltar(ev: DragEvent, col: Coluna) {
+    const c = this.arrastando();
+    ev.preventDefault();
+    this.arrastando.set(null); this.alvoArraste.set(null);
+    if (!c) return;
+    const hora = deMin(this.minutosDoEvento(ev));
+    if (col.data === c.inicio.slice(0, 10) && hora === c.inicio.slice(11, 16) && col.profissionalId === c.profissionalId) return;
+    this.conflitos.set([]); this.erroPainel.set('');
+    this.painel.set({ tipo: 'remarcar', r: { consulta: c, coluna: col, hora, motivo: '' } });
+  }
+  fimArraste() { this.arrastando.set(null); this.alvoArraste.set(null); }
+  private minutosDoEvento(ev: DragEvent) {
+    const alvo = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    const y = ev.clientY - alvo.top;
+    return this.faixa().ini + Math.max(0, Math.floor(y / PX_POR_MIN / PASSO) * PASSO);
+  }
+
+  confirmarRemarcacao(forcar = false) {
+    const p = this.painel();
+    if (p?.tipo !== 'remarcar') return;
+    const r = p.r;
+    const outroProf = r.coluna.profissionalId !== r.consulta.profissionalId;
+    this.enviar(this.consultas_.remarcar(r.consulta.id, {
+      inicio: `${r.coluna.data}T${r.hora}`, profissionalId: outroProf ? r.coluna.profissionalId : null,
+      tipoConsultaId: outroProf ? null : r.consulta.tipoConsultaId, motivo: r.motivo.trim() || null, forcarEncaixe: forcar
+    }), c => `Remarcada para ${this.brHora(c.inicio)}${c.encaixe ? ' (encaixe)' : ''}.`, 'remarcar a consulta');
+  }
+  campoRemarcacao(motivo: string) {
+    const p = this.painel();
+    if (p?.tipo === 'remarcar') this.painel.set({ tipo: 'remarcar', r: { ...p.r, motivo } });
+  }
+
+  // ==================================================================== envio comum
+  private enviar(pedido: ReturnType<ConsultasServico['marcar']>, sucesso: (c: Consulta) => string, acao: string) {
+    this.enviando.set(true); this.conflitos.set([]); this.erroPainel.set('');
+    pedido.subscribe({
+      next: c => { this.enviando.set(false); this.toast.sucesso(sucesso(c)); this.painel.set(null); this.carregar(true); },
+      error: e => {
+        this.enviando.set(false);
+        this.erroPainel.set(erroAo(e, acao));
+        const conflitos = (e as { error?: { conflitos?: ConflitoDeAgenda[] } })?.error?.conflitos;
+        this.conflitos.set(Array.isArray(conflitos) ? conflitos : []);
+      }
+    });
+  }
+  /** "Forçar encaixe" só faz sentido quando o motivo é agenda (não passado) e a pessoa tem o gesto. */
+  ofereceEncaixe = computed(() => this.podeEncaixe() && this.conflitos().length > 0 && !this.conflitos().some(c => c.motivo === 'passado'));
+  fechar() { this.painel.set(null); this.conflitos.set([]); this.erroPainel.set(''); }
+}
+
+// ==================================================================== datas em texto (hora local da clínica)
+function fecharGrupo(grupo: Bloco[]) {
+  const n = grupo.reduce((m, b) => Math.max(m, b.faixa + 1), 1);
+  for (const b of grupo) b.faixas = n;
+}
+function ocupa(estado: string) { return estado !== 'cancelada' && estado !== 'remarcada'; }
+export function paraMin(h: string) { const [a, b] = h.split(':').map(Number); return a * 60 + (b || 0); }
+export function deMin(m: number) { return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
+function hojeLocal() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+export function somarDias(d: string, n: number) {
+  const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10);
+}
+function diaDaSemana(d: string) { return new Date(d + 'T12:00:00Z').getUTCDay(); }
+/** A semana começa na segunda. */
+export function inicioDaSemana(d: string) { const w = diaDaSemana(d); return somarDias(d, w === 0 ? -6 : 1 - w); }
+function br(d: string) { return `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`; }

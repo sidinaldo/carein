@@ -1,3 +1,4 @@
+using CareIn.Core;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -26,7 +27,8 @@ public class ProcessadorEventoEvolution(
     CareInDbContext db,
     IClienteWhatsApp whatsapp,
     TimeProvider relogio,
-    ILogger<ProcessadorEventoEvolution> log) : IProcessadorWebhookEvolution
+    ILogger<ProcessadorEventoEvolution> log,
+    IAvisosAoVivo? avisos = null) : IProcessadorWebhookEvolution
 {
     private RecepcaoMensagem? recepcao;
     private RecepcaoMensagem Recepcao => recepcao ??= new RecepcaoMensagem(db, relogio, log);
@@ -74,9 +76,11 @@ public class ProcessadorEventoEvolution(
         {
             case "messages.upsert":
                 await ProcessarMensagemAsync(conexao, ev, payloadCru, ct);
+                await (avisos?.ConversasMudaramAsync(conexao.ClinicaId) ?? Task.CompletedTask);
                 break;
             case "messages.update":
                 await ProcessarAckAsync(conexao, ev, ct);
+                await (avisos?.ConversasMudaramAsync(conexao.ClinicaId) ?? Task.CompletedTask);
                 break;
             case "connection.update":
                 await ProcessarConexaoAsync(conexao, ev, ct);
