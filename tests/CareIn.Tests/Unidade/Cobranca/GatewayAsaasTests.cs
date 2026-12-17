@@ -140,4 +140,19 @@ public class GatewayAsaasTests
         var est = falso.Pedidos[^1];
         Assert.Equal((HttpMethod.Post, "/v3/payments/pay_9/refund", 123.45m), (est.Metodo, est.Caminho, est.Corpo!.Value.GetProperty("value").GetDecimal()));
     }
+
+    [Fact]
+    public async Task NAO_RENOVAR_DEFINE_O_FIM_E_CREDITO_MUDA_O_VALOR_DA_COBRANCA_EM_ABERTO()
+    {
+        var (g, falso) = Novo();
+        await g.DefinirFimAsync("sub_1", new DateOnly(2027, 12, 31), default);
+        var fim = falso.Pedidos[^1];
+        Assert.Equal((HttpMethod.Post, "/v3/subscriptions/sub_1", "2027-12-31"),
+            (fim.Metodo, fim.Caminho, fim.Corpo!.Value.GetProperty("endDate").GetString()));
+        Assert.False(fim.Corpo!.Value.TryGetProperty("value", out _));
+
+        await g.AlterarValorPagamentoAsync("pay_2", 226900, default);
+        var pg = falso.Pedidos[^1];
+        Assert.Equal((HttpMethod.Post, "/v3/payments/pay_2", 2269.00m), (pg.Metodo, pg.Caminho, pg.Corpo!.Value.GetProperty("value").GetDecimal()));
+    }
 }

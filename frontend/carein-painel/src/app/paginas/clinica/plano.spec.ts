@@ -120,4 +120,56 @@ describe('Plano da clínica', () => {
     expect(el.textContent).toContain('20/12/2026');
     expect(el.textContent).not.toContain('Assinar plano');
   });
+  const anualVista: PlanoDaClinica = { ...base, resumo: { ...base.resumo, plano: 'Clínica', codigo: 'clinica', gratuito: false, estado: 'em_dia', enviaAutomatico: true, avisar: false },
+    precoMensalCentavos: 24900, valorMensalCentavos: 24900, precoAnualParcelaCentavos: 21200, valorParcelaAnualCentavos: 21200, valorAnualAVistaCentavos: 254400,
+    assinado: true, periodicidade: 'anual_a_vista', documentoCobranca: '529.982.247-25', aviso: null,
+    planoId: 2, cicloFim: '2027-12-16', renovacaoCancelada: false, trocaParaMensalEm: null, creditoCentavos: 0 };
+  const botao = (el: HTMLElement, texto: string) =>
+    Array.from(el.querySelectorAll('button')).find(b => b.textContent?.includes(texto)) as HTMLButtonElement;
+
+  it('anual: mostra a renovação automática e "não renovar" pede confirmação antes de chamar o servidor', async () => {
+    const el = await abrir({ ...anualVista, creditoCentavos: 27500 });
+    expect(el.textContent).toContain('vai até 16/12/2027 e renova sozinho por mais 12 meses');
+    expect(el.textContent).toMatch(/Crédito de R\$\s?275,00/);
+    botao(el, 'Não renovar').click();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(el.textContent).toContain('nada é apagado');
+    expect(el.textContent).toMatch(/crédito de R\$\s?275,00 é devolvido/);
+    http.expectNone(`${API}/plano/renovacao`);
+    botao(el, 'Confirmar').click();
+    http.expectOne(r => r.method === 'DELETE' && r.url === `${API}/plano/renovacao`).flush({ ...anualVista, renovacaoCancelada: true });
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(el.textContent).toContain('não será renovado');
+    expect(botao(el, 'Não renovar')).toBeUndefined();
+  });
+
+  it('anual: passar para o mensal fica agendado para o dia seguinte ao fim do ano', async () => {
+    const el = await abrir(anualVista);
+    botao(el, 'Passar para o mensal').click();
+    await fixture.whenStable(); fixture.detectChanges();
+    botao(el, 'Confirmar').click();
+    const r = http.expectOne(r => r.method === 'PUT' && r.url === `${API}/plano/periodicidade`);
+    expect(r.request.body).toEqual({ periodicidade: 'mensal' });
+    r.flush({ ...anualVista, trocaParaMensalEm: '2027-12-17' });
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(el.textContent).toMatch(/a partir de 17\/12\/2027 passa para o mensal \(R\$\s?249,00 por mês\)/);
+  });
+
+  it('upgrade: lista os planos maiores do servidor, mostra a diferença e só troca depois de confirmar', async () => {
+    const el = await abrir({ ...anualVista, resumo: { ...anualVista.resumo, plano: 'Consultório', codigo: 'consultorio' }, planoId: 1 });
+    botao(el, 'Mudar para um plano maior').click();
+    http.expectOne(`${API}/plano/upgrades`).flush([{ id: 2, nome: 'Clínica', descricao: null, porMesCentavos: 21200, diferencaMesCentavos: 8500,
+      meses: 8, diferencaCentavos: 68000, whatsappOficial: true, limiteConexoes: 3, limiteProfissionais: null }]);
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(el.textContent).toMatch(/Clínica · R\$\s?212,00 por parcela do anual/);
+    botao(el, 'Mudar para Clínica').click();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(el.textContent).toMatch(/8 mês\(es\) que faltam.*uma cobrança de R\$\s?680,00/);
+    botao(el, 'Confirmar troca').click();
+    const r = http.expectOne(r => r.method === 'PUT' && r.url === `${API}/plano/troca`);
+    expect(r.request.body).toEqual({ planoId: 2 });
+    r.flush(anualVista);
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(el.textContent).toContain('Mudar para um plano maior');
+  });
 });

@@ -616,6 +616,8 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         Assert.Equal(24900, a.ValorContratadoCentavos);
     }
 
+    private sealed record Upgrade(long Id, string Nome, int PorMesCentavos, int DiferencaMesCentavos, int Meses, int DiferencaCentavos);
+
     [Fact]
     public async Task UPGRADE_VALE_NA_HORA_COM_A_DIFERENCA_PROPORCIONAL_E_DOWNGRADE_SO_NO_FIM()
     {
@@ -629,6 +631,12 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         await VoltarCicloAsync(clinica, DateTime.UtcNow.AddMonths(-4).AddDays(-3));
         var gw = api.Services.GetRequiredService<GatewayDeTeste>();
         var cliente = (await AssinaturaAsync(clinica)).ClienteNoGateway;
+
+        // A lista de upgrade mostra o maior com a diferença de hoje (e não mostra o atual).
+        var opcoes = (await dono.GetFromJsonAsync<List<Upgrade>>("/api/plano/upgrades"))!;
+        var op = opcoes.Single(o => o.Id == maior.Id);
+        Assert.Equal((21200, 8500, 8, 8 * 8500), (op.PorMesCentavos, op.DiferencaMesCentavos, op.Meses, op.DiferencaCentavos));
+        Assert.DoesNotContain(opcoes, o => o.Id == menor.Id);
 
         var r = await dono.PutAsJsonAsync("/api/plano/troca", new { planoId = maior.Id });
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
@@ -647,6 +655,7 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         Assert.Equal(HttpStatusCode.Conflict, volta.StatusCode);
         Assert.Contains("fim do período", (await volta.Content.ReadFromJsonAsync<Recusa>())!.Erro);
         Assert.Equal(HttpStatusCode.NotFound, (await dono.PutAsJsonAsync("/api/plano/troca", new { planoId = 999999999L })).StatusCode);
+        Assert.DoesNotContain((await dono.GetFromJsonAsync<List<Upgrade>>("/api/plano/upgrades"))!, o => o.Id == menor.Id || o.Id == maior.Id);
     }
 
     [Fact]

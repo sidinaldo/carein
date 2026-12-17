@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { concat, last } from 'rxjs';
 import { PlanoServico, ESTADOS_PLANO, diaBr, reais } from '../../nucleo/servicos/plano.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
-import { CancelamentoPlano, CobrancaPlano, Periodicidade, PlanoDaClinica } from '../../nucleo/modelos';
+import { CancelamentoPlano, CobrancaPlano, OpcaoUpgrade, Periodicidade, PlanoDaClinica } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { dataBr } from '../lgpd/lgpd';
 
@@ -24,6 +24,11 @@ export class PlanoClinica implements OnInit {
   periodicidade = signal<Periodicidade>('mensal');
   cancelamento = signal<CancelamentoPlano | null>(null);
   cancelando = signal(false);
+  /** Ação do anual esperando confirmação: não renovar ou passar ao mensal. */
+  confirmarAnual = signal<'nao_renovar' | 'mensal' | null>(null);
+  upgrades = signal<OpcaoUpgrade[] | null>(null);
+  escolhido = signal<OpcaoUpgrade | null>(null);
+  ocupado = signal(false);
 
   ngOnInit() { this.carregar(); }
   carregar() {
@@ -63,6 +68,42 @@ export class PlanoClinica implements OnInit {
     this.servico.cancelar().subscribe({
       next: c => { this.cancelando.set(false); this.cancelamento.set(c); this.toast.sucesso('Assinatura cancelada.'); this.carregar(); },
       error: e => { this.cancelando.set(false); this.toast.erro(erroAo(e, 'cancelar a assinatura')); }
+    });
+  }
+
+  anual(p: PlanoDaClinica) { return p.periodicidade !== 'mensal'; }
+
+  executarAnual() {
+    const acao = this.confirmarAnual();
+    if (!acao) return;
+    this.ocupado.set(true);
+    const pedido = acao === 'nao_renovar' ? this.servico.cancelarRenovacao() : this.servico.passarParaMensal();
+    pedido.subscribe({
+      next: p => {
+        this.ocupado.set(false); this.confirmarAnual.set(null); this.plano.set(p);
+        this.toast.sucesso(acao === 'nao_renovar' ? 'Renovação cancelada.' : 'Mensal agendado para o fim do ano.');
+      },
+      error: e => { this.ocupado.set(false); this.toast.erro(erroAo(e, acao === 'nao_renovar' ? 'cancelar a renovação' : 'passar para o mensal')); }
+    });
+  }
+
+  verUpgrades() {
+    this.servico.upgrades().subscribe({
+      next: l => { this.upgrades.set(l); this.escolhido.set(null); },
+      error: e => this.toast.erro(erroAo(e, 'listar os planos'))
+    });
+  }
+
+  confirmarUpgrade() {
+    const o = this.escolhido();
+    if (!o) return;
+    this.ocupado.set(true);
+    this.servico.trocarPlano(o.id).subscribe({
+      next: p => {
+        this.ocupado.set(false); this.escolhido.set(null); this.upgrades.set(null); this.plano.set(p);
+        this.toast.sucesso(`Plano trocado para ${o.nome}.`);
+      },
+      error: e => { this.ocupado.set(false); this.toast.erro(erroAo(e, 'trocar de plano')); }
     });
   }
 

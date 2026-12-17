@@ -47,6 +47,58 @@
       }
       @if (p.assinado) {
         <p class="fraco">Assinatura {{ nomePeriodicidade(p.periodicidade) }} ativa{{ p.documentoCobranca ? ' em nome de ' + p.documentoCobranca : '' }}. Pix, boleto ou cartão, à sua escolha em cada cobrança.</p>
+        @if (p.creditoCentavos) {
+          <p class="credito">Crédito de <strong>{{ valor(p.creditoCentavos) }}</strong> de profissional que saiu: abate na próxima cobrança.</p>
+        }
+        @if (anual(p) && p.cicloFim) {
+          <div class="anual">
+            @if (p.trocaParaMensalEm) {
+              <p>O ano em curso vai até <strong>{{ dia(p.cicloFim) }}</strong>; a partir de <strong>{{ dia(p.trocaParaMensalEm) }}</strong> passa para o mensal ({{ valor(p.valorMensalCentavos) }} por mês).</p>
+            } @else if (p.renovacaoCancelada) {
+              <p>O ano em curso vai até <strong>{{ dia(p.cicloFim) }}</strong> e <strong>não será renovado</strong>.</p>
+            } @else {
+              <p>O ano em curso vai até <strong>{{ dia(p.cicloFim) }}</strong> e renova sozinho por mais 12 meses. Avisamos 30 e 7 dias antes.</p>
+              @if (confirmarAnual(); as acao) {
+                <div class="aviso-plano">
+                  @if (acao === 'nao_renovar') {
+                    <p>O plano vale até {{ dia(p.cicloFim) }} e não renova. Depois disso, lembretes e mensagens automáticas param; nada é apagado.</p>
+                  } @else {
+                    <p>O anual vale até {{ dia(p.cicloFim) }}; depois a clínica passa para o mensal de {{ valor(p.valorMensalCentavos) }}. Nada muda antes disso.</p>
+                  }
+                  @if (p.creditoCentavos) { <p>O crédito de {{ valor(p.creditoCentavos) }} é devolvido.</p> }
+                  <button type="button" class="btn" [disabled]="ocupado()" (click)="executarAnual()">Confirmar</button>
+                  <button type="button" class="btn btn-neutro" (click)="confirmarAnual.set(null)">Voltar</button>
+                </div>
+              } @else {
+                <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmarAnual.set('nao_renovar')">Não renovar</button>
+                <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmarAnual.set('mensal')">Passar para o mensal no fim do ano</button>
+              }
+            }
+          </div>
+        }
+        @if (upgrades(); as lista) {
+          <div class="upgrades">
+            @if (!lista.length) { <p class="fraco">Não há plano maior disponível agora.</p> }
+            @for (o of lista; track o.id) {
+              <div class="opcao" [class.escolhida]="escolhido()?.id === o.id">
+                <p><strong>{{ o.nome }}</strong> · {{ valor(o.porMesCentavos) }} {{ anual(p) ? 'por parcela do anual' : 'por mês' }}
+                  <span class="fraco"> · até {{ o.limiteConexoes }} números{{ o.whatsappOficial ? ', WhatsApp oficial' : '' }}{{ o.limiteProfissionais !== null ? ', até ' + o.limiteProfissionais + ' profissionais' : '' }}</span></p>
+                @if (escolhido()?.id === o.id) {
+                  <div class="aviso-plano">
+                    <p>Vale agora. A diferença de {{ valor(o.diferencaMesCentavos) }} por mês pelos {{ o.meses }} mês(es) que faltam do período pago (o mês atual conta inteiro): uma cobrança de <strong>{{ valor(o.diferencaCentavos) }}</strong>@if (p.creditoCentavos) {, com o crédito abatido}. As próximas já vêm no plano novo.</p>
+                    <button type="button" class="btn" [disabled]="ocupado()" (click)="confirmarUpgrade()">Confirmar troca</button>
+                    <button type="button" class="btn btn-neutro" (click)="escolhido.set(null)">Voltar</button>
+                  </div>
+                } @else {
+                  <button type="button" class="btn btn-pequeno" (click)="escolhido.set(o)">Mudar para {{ o.nome }}</button>
+                }
+              </div>
+            }
+            <p class="fraco">Para um plano menor, a troca vale no fim do período pago: fale com o CareIn.</p>
+          </div>
+        } @else {
+          <button type="button" class="btn btn-neutro btn-pequeno" (click)="verUpgrades()">Mudar para um plano maior</button>
+        }
         @if (cancelamento(); as c) {
           <div class="aviso-plano">
             <p>Se cancelar agora, a clínica usa o plano até <strong>{{ dia(c.usaAte) }}</strong>; nada é apagado e não há multa.</p>

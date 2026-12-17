@@ -58,6 +58,11 @@ public sealed record DocumentoDeCobranca(string? Documento);
 
 public enum ResultadoPagamento { Liberado, JaProcessado, ReferenciaDesconhecida, ValorDivergente, Ignorado }
 
+/// <summary>Um plano maior: valor por mês (ou parcela do anual) com os profissionais de hoje, e a
+/// diferença cobrada agora pelos meses que faltam do período pago (mês em curso conta inteiro).</summary>
+public sealed record OpcaoUpgradeDto(long Id, string Nome, string? Descricao, int PorMesCentavos, int DiferencaMesCentavos,
+    int Meses, int DiferencaCentavos, bool WhatsappOficial, int LimiteConexoes, int? LimiteProfissionais);
+
 public interface IServicoPlanos
 {
     // ---- operador (sem clínica no contexto)
@@ -76,6 +81,8 @@ public interface IServicoPlanos
     Task<PlanoDaClinicaDto> CancelarRenovacaoAsync(string? ip, CancellationToken ct);
     Task<PlanoDaClinicaDto> TrocarPeriodicidadeAsync(string? periodicidade, string? ip, CancellationToken ct);
     Task<PlanoDaClinicaDto> TrocarPlanoAsync(long planoId, string? ip, CancellationToken ct);
+    /// <summary>Planos maiores para onde a clínica assinada pode ir agora, com o valor por mês/parcela e a diferença de hoje.</summary>
+    Task<IReadOnlyList<OpcaoUpgradeDto>> UpgradesAsync(CancellationToken ct);
 
     /// <summary>Profissional ativo entrou ou saiu: se a clínica já assinou um plano com profissional
     /// adicional, a assinatura no gateway passa a cobrar o valor novo (e as mensalidades em aberto).</summary>

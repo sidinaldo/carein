@@ -627,6 +627,26 @@ public sealed class ServicoPlanos(
         return await DaClinicaAsync(ct);
     }
 
+    public async Task<IReadOnlyList<OpcaoUpgradeDto>> UpgradesAsync(CancellationToken ct)
+    {
+        var (assinatura, atual, _) = await DoContextoAsync(ct);
+        if (!CobrancaLigada || assinatura.AssinaturaNoGateway is null) return [];
+        var tipo = assinatura.Periodicidade;
+        var ativos = await db.Profissionais.AsNoTracking().CountAsync(x => x.Ativo, ct);
+        int? PorMes(Plano p) => tipo == Periodicidade.Mensal ? p.ValorMensalCentavos(ativos) : p.ValorParcelaAnualCentavos(ativos);
+        if (PorMes(atual) is not { } hoje) return [];
+        var meses = AcertoDoAnual.MesesRestantes(Agora, assinatura.PagoAte);
+        var planos = await db.Planos.AsNoTracking().Where(p => p.Ativo && p.Id != atual.Id).OrderBy(p => p.Id).ToListAsync(ct);
+        return planos
+            .Where(p => p.Cobravel && (p.LimiteProfissionais is not { } teto || ativos <= teto))
+            .Select(p => (p, porMes: PorMes(p)))
+            .Where(x => x.porMes is { } v && v > hoje)
+            .Select(x => new OpcaoUpgradeDto(x.p.Id, x.p.Nome, x.p.Descricao, x.porMes!.Value, x.porMes!.Value - hoje, meses,
+                (x.porMes!.Value - hoje) * meses, x.p.WhatsappOficial, x.p.LimiteConexoes, x.p.LimiteProfissionais))
+            .OrderBy(x => x.PorMesCentavos)
+            .ToList();
+    }
+
     /// <summary>O último dia (local) do ano contratado: a assinatura do gateway não gera nada depois dele.</summary>
     private static DateOnly UltimoDiaDoCiclo(DateTime inicioUtc, string fuso) =>
         DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(inicioUtc.AddMonths(12), fuso)).AddDays(-1);

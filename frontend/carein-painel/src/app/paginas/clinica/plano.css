@@ -10,3 +10,9 @@
 .plano .aviso-plano .btn { margin-right: 8px; }
 .plano .periodos label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: normal; }
 .plano .periodos input[type=radio] { width: auto; height: auto; margin: 0; box-shadow: none; flex: none; }
+.plano .credito { background: #eaf6ee; border-left: 3px solid #2e8b57; padding: 8px 12px; border-radius: 4px; margin: 8px 0; }
+.plano .anual, .plano .upgrades { border-top: 1px solid var(--cor-borda, #e5e7eb); padding-top: 10px; margin: 10px 0; }
+.plano .anual p { margin: 0 0 8px; }
+.plano .anual > .btn, .plano .upgrades .btn { margin-right: 8px; }
+.plano .opcao { padding: 8px 0; border-bottom: 1px dashed var(--cor-borda, #e5e7eb); }
+.plano .opcao p { margin: 0 0 6px; }

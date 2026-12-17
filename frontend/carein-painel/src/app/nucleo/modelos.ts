@@ -512,6 +512,13 @@ export interface PlanoDaClinica {
   valorMensalCentavos: number | null; valorContratadoCentavos: number | null;
   precoAnualProfissionalAdicionalCentavos: number | null; valorParcelaAnualCentavos: number | null; valorAnualAVistaCentavos: number | null;
   periodicidade: Periodicidade;
+  /** Anual: último dia do ano em curso; se a renovação foi cancelada; dia em que passa ao mensal; crédito a abater. */
+  planoId?: number; cicloFim?: string | null; renovacaoCancelada?: boolean; trocaParaMensalEm?: string | null; creditoCentavos?: number;
+}
+/** Plano maior para o upgrade: valor por mês (ou parcela) e a diferença cobrada agora pelos meses que faltam. */
+export interface OpcaoUpgrade {
+  id: number; nome: string; descricao: string | null; porMesCentavos: number; diferencaMesCentavos: number; meses: number;
+  diferencaCentavos: number; whatsappOficial: boolean; limiteConexoes: number; limiteProfissionais: number | null;
 }
 export type Periodicidade = 'mensal' | 'anual_12x' | 'anual_a_vista';
 export interface CancelamentoPlano {

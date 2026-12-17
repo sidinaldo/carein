@@ -49,6 +49,10 @@ public sealed class PlanoController(IServicoPlanos planos) : ControllerBase
     public Task<PlanoDaClinicaDto> Periodicidade(PedidoPeriodicidade corpo, CancellationToken ct) =>
         planos.TrocarPeriodicidadeAsync(corpo.Periodicidade, RateLimitingConfig.Ip(HttpContext), ct);
 
+    /// <summary>Planos maiores disponíveis para o upgrade, com a diferença de hoje.</summary>
+    [HttpGet("upgrades")]
+    public Task<IReadOnlyList<OpcaoUpgradeDto>> Upgrades(CancellationToken ct) => planos.UpgradesAsync(ct);
+
     /// <summary>Upgrade de plano: vale na hora, com a diferença proporcional.</summary>
     [HttpPut("troca")]
     public Task<PlanoDaClinicaDto> Trocar(PedidoTrocaDePlano corpo, CancellationToken ct) =>
