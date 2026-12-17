@@ -1,0 +1,32 @@
+using CareIn.Core.Entidades;
+using CareIn.Tests.Infra;
+using Microsoft.EntityFrameworkCore;
+
+namespace CareIn.Tests.Integracao;
+
+/// <summary>A guarda para as tabelas que ainda vão nascer: toda entidade do modelo é de tenant
+/// (`IPertenceAClinica`, com filtro) ou está na lista curta e explícita das que não são. Uma
+/// entidade nova sem a interface quebra este teste — e obriga a decidir, por escrito, por quê.</summary>
+[Collection("banco")]
+public sealed class ModeloIsolamentoTests
+{
+    /// <summary>As únicas entidades que não carregam `clinica_id`. A `Clinica` filtra por `Id`.
+    /// Catálogo global (planos, Fase 4) entra aqui, com o motivo ao lado.</summary>
+    private static readonly HashSet<Type> ForaDoTenant = [typeof(Clinica)];
+
+    [Fact]
+    public void TODA_ENTIDADE_TEM_FILTRO_DE_CLINICA_OU_ESTA_NA_LISTA_EXPLICITA()
+    {
+        using var db = BancoTeste.NovoContexto(new ContextoMutavel());
+
+        foreach (var tipo in db.Model.GetEntityTypes())
+        {
+            var deTenant = typeof(IPertenceAClinica).IsAssignableFrom(tipo.ClrType);
+            Assert.True(deTenant || ForaDoTenant.Contains(tipo.ClrType),
+                $"{tipo.ClrType.Name} não implementa IPertenceAClinica nem está na lista ForaDoTenant.");
+            Assert.True(tipo.GetDeclaredQueryFilters().Any(), $"{tipo.ClrType.Name} está sem filtro global.");
+            if (deTenant)
+                Assert.Equal("clinica_id", tipo.FindProperty(nameof(IPertenceAClinica.ClinicaId))!.GetColumnName());
+        }
+    }
+}

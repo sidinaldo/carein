@@ -1,0 +1,55 @@
+using CareIn.Core.Entidades;
+using CareIn.Core.Seguranca;
+using CareIn.Core.Servicos;
+using CareIn.Core.Tempo;
+using CareIn.Infra.Persistencia;
+using Microsoft.EntityFrameworkCore;
+
+namespace CareIn.Infra.Servicos;
+
+/// <summary>Cria uma clínica e o dono dela. Roda SEM clínica no contexto (quem chama é a equipe
+/// do CareIn, pela chave de administração), então tudo é gravado com a clínica explícita.</summary>
+public sealed class ServicoCadastro(CareInDbContext db, TimeProvider relogio) : IServicoCadastro
+{
+    public async Task<ClinicaCriada> CriarClinicaAsync(NovaClinica nova, string? ip, CancellationToken ct)
+    {
+        var nome = Validacao.Nome(nova.Nome, "nome da clínica");
+        var slug = Validacao.Slug(nova.Slug);
+        var fuso = string.IsNullOrWhiteSpace(nova.FusoHorario) ? Clinica.FusoPadrao : nova.FusoHorario.Trim();
+        if (!HorarioDaClinica.FusoValido(fuso))
+            throw new RegraDeNegocioException("Fuso horário desconhecido. Use o nome IANA, como America/Fortaleza.");
+        var nomeDono = Validacao.Nome(nova.NomeDono, "nome do dono");
+        var emailDono = Validacao.Email(nova.EmailDono);
+        var senha = Validacao.Senha(nova.SenhaDono);
+
+        if (await db.Clinicas.IgnoreQueryFilters().AnyAsync(c => c.Slug == slug, ct))
+            throw new RegraDeNegocioException("Já existe uma clínica com este endereço.", conflito: true);
+        if (await db.Usuarios.IgnoreQueryFilters().AnyAsync(u => u.Email == emailDono, ct))
+            throw new RegraDeNegocioException("Este e-mail já tem acesso ao CareIn.", conflito: true);
+
+        var agora = relogio.GetUtcNow().UtcDateTime;
+        await using var transacao = await db.Database.BeginTransactionAsync(ct);
+
+        var clinica = new Clinica { Nome = nome, Slug = slug, FusoHorario = fuso, Ativa = true, CriadoEm = agora };
+        db.Clinicas.Add(clinica);
+        await db.SaveChangesAsync(ct);
+
+        var dono = new Usuario
+        {
+            ClinicaId = clinica.Id,
+            Nome = nomeDono,
+            Email = emailDono,
+            Papel = PapelUsuario.Dono,
+            SenhaHash = HashSenha.Gerar(senha),
+            CriadoEm = agora
+        };
+        db.Usuarios.Add(dono);
+        await db.SaveChangesAsync(ct);
+
+        ServicoTrilha.Registrar(db, relogio, clinica.Id, null, AcoesTrilha.ClinicaCriada, $"clinica:{slug}", ip);
+        await db.SaveChangesAsync(ct);
+        await transacao.CommitAsync(ct);
+
+        return new ClinicaCriada(clinica.Id, slug, dono.Id);
+    }
+}

@@ -1,0 +1,144 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using CareIn.Api;
+using CareIn.Api.Seguranca;
+using CareIn.Api.Servicos;
+using CareIn.Core;
+using CareIn.Core.Seguranca;
+using CareIn.Core.Servicos;
+using CareIn.Infra;
+using CareIn.Infra.Persistencia;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.Tokens;
+
+var builder = WebApplication.CreateBuilder(args);
+var cfg = builder.Configuration;
+
+// ===================== CONFIGURAÇÃO CONFERIDA NO BOOT =====================
+// Segredos vêm do user-secrets em dev e do `.env` em produção — nunca do appsettings versionado:
+//   dotnet user-secrets set "ConnectionStrings:CareIn" "Host=localhost;Database=carein_dev;Username=postgres;Password=..." --project src/CareIn.Api
+//   dotnet user-secrets set "Jwt:Chave" "$(openssl rand -hex 32)" --project src/CareIn.Api
+//   dotnet user-secrets set "Segredos:ChaveCifra" "$(openssl rand -base64 32)" --project src/CareIn.Api
+// Faltando qualquer um, a API NÃO sobe — melhor do que subir fraca e descobrir em produção.
+var conexao = cfg.GetConnectionString("CareIn")
+    ?? throw new InvalidOperationException(
+        "Falta a connection string 'CareIn'. Em dev: dotnet user-secrets set \"ConnectionStrings:CareIn\" \"...\" --project src/CareIn.Api");
+
+var jwt = cfg.GetSection("Jwt").Get<OpcoesJwt>() ?? new OpcoesJwt();
+if (jwt.Chave.Length < 32)
+    throw new InvalidOperationException(
+        "Jwt:Chave precisa de ao menos 32 caracteres. Em dev: dotnet user-secrets set \"Jwt:Chave\" \"...\" --project src/CareIn.Api");
+
+var cifra = new CifraSegredos(cfg.GetSection("Segredos").Get<OpcoesCifra>() ?? new OpcoesCifra());
+var rateLimit = cfg.GetSection("RateLimit").Get<OpcoesRateLimit>() ?? new OpcoesRateLimit();
+
+// ===================== API =====================
+builder.Services.AddControllers(o => o.Filters.Add<FiltroRegraDeNegocio>())
+    .AddJsonOptions(o =>
+    {
+        o.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+    })
+    // O 400 automático sai no mesmo formato de toda recusa da API: { erro }.
+    .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = _ =>
+        new BadRequestObjectResult(new
+        {
+            erro = "Algum campo veio num formato que o sistema não entende. Confira os dados e tente de novo."
+        }));
+builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
+
+// ===================== AUTENTICAÇÃO =====================
+builder.Services.AddSingleton(jwt);
+builder.Services.AddSingleton<GeradorToken>();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(o =>
+    {
+        // Os claims chegam com o nome que o GeradorToken escreveu. Ver `ClaimsDoToken`.
+        o.MapInboundClaims = false;
+        o.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwt.Emissor,
+            ValidAudience = jwt.Audiencia,
+            IssuerSigningKey = GeradorToken.Chave(jwt),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            NameClaimType = ClaimsDoToken.Nome,
+            RoleClaimType = ClaimsDoToken.Papel,
+            ClockSkew = TimeSpan.FromMinutes(1)
+        };
+        o.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = ConferenciaDeSessao.AoValidarTokenAsync,
+            // O SignalR (Fase 2: recepção e painel) não manda Authorization no WebSocket — o token
+            // vem na query string. Fica pronto aqui porque é a parte que se esquece.
+            OnMessageReceived = ctx =>
+            {
+                var token = ctx.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments("/hub"))
+                    ctx.Token = token;
+                return Task.CompletedTask;
+            }
+        };
+    });
+builder.Services.AddAuthorization(Politicas.Registrar);
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<ConferenciaDeSessao>();
+builder.Services.AddScoped<IEsquecerSessao>(sp => sp.GetRequiredService<ConferenciaDeSessao>());
+
+// ===================== CONTEXTO DE CLÍNICA =====================
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ContextoDeFundo>();
+builder.Services.AddScoped<IContextoClinica, ContextoClinicaHttp>();
+
+builder.Services.AdicionarInfra(conexao);
+builder.Services.AddSingleton(cifra);
+builder.Services.AddSingleton(cfg.GetSection("Cadastro").Get<OpcoesCadastro>() ?? new OpcoesCadastro());
+
+// ===================== FILA, LIMITES, SAÚDE, CORS =====================
+builder.Services.AddSingleton<FilaSegundoPlano>();
+builder.Services.AddSingleton<IFilaSegundoPlano>(sp => sp.GetRequiredService<FilaSegundoPlano>());
+builder.Services.AddHostedService<ProcessadorSegundoPlano>();
+
+builder.Services.AdicionarRateLimit(rateLimit);
+builder.Services.AddHealthChecks().AddDbContextCheck<CareInDbContext>("banco");
+
+var origens = cfg.GetSection("Cors:Origens").Get<string[]>() ?? [];
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origens).AllowAnyHeader().AllowAnyMethod()));
+
+if (rateLimit.ConfiarProxyReverso)
+{
+    // ⚠️ Só com o Tunnel como ÚNICA entrada (nenhuma porta publicada). Ver deploy/docker-compose.yml.
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        if (!string.IsNullOrWhiteSpace(rateLimit.CabecalhoIpReal))
+            o.ForwardedForHeaderName = rateLimit.CabecalhoIpReal;
+        o.KnownIPNetworks.Clear();
+        o.KnownProxies.Clear();
+    });
+}
+
+var app = builder.Build();
+
+if (rateLimit.ConfiarProxyReverso) app.UseForwardedHeaders();
+if (app.Environment.IsDevelopment()) app.MapOpenApi();
+
+app.UseExceptionHandler();
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
+
+app.MapControllers();
+app.MapHealthChecks("/health").AllowAnonymous();
+
+app.Run();
+
+/// <summary>Visível para o `WebApplicationFactory` dos testes.</summary>
+public partial class Program;

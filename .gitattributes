@@ -1,0 +1,13 @@
+# Shell script SEMPRE em LF, mesmo em clone no Windows (lição do Nexora): com CRLF o bash lê o
+# `\r` como parte do comando, e o init do Postgres falha no primeiro boot sem ninguém ver.
+*.sh   text eol=lf
+Dockerfile text eol=lf
+crontab    text eol=lf
+*.yml      text eol=lf
+*.yaml     text eol=lf
+
+# Todo o resto também em LF no repositório; o Git decide o que é binário.
+* text=auto eol=lf
+
+# A solution do Visual Studio fica em CRLF.
+*.sln text eol=crlf

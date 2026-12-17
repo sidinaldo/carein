@@ -1,0 +1,32 @@
+namespace CareIn.Core.Servicos;
+
+public interface IServicoAutenticacao
+{
+    Task<RespostaLogin> EntrarAsync(PedidoLogin pedido, string? ip, CancellationToken ct);
+    Task<UsuarioLogado> EuAsync(CancellationToken ct);
+}
+
+public interface IServicoEquipe
+{
+    Task<IReadOnlyList<MembroEquipe>> ListarAsync(CancellationToken ct);
+    Task<MembroEquipe> ObterAsync(long id, CancellationToken ct);
+    Task<MembroEquipe> CriarAsync(NovoMembro novo, CancellationToken ct);
+    Task<MembroEquipe> MudarPapelAsync(long id, NovoPapel novo, CancellationToken ct);
+}
+
+public interface IServicoCadastro
+{
+    Task<ClinicaCriada> CriarClinicaAsync(NovaClinica nova, string? ip, CancellationToken ct);
+}
+
+public interface IServicoTrilha
+{
+    Task<IReadOnlyList<EventoTrilha>> RecentesAsync(int quantidade, CancellationToken ct);
+}
+
+/// <summary>Quem muda o acesso de alguém (papel, desativação) avisa aqui para a guarda de sessão
+/// em memória da Api esquecer a pessoa, e a mudança valer na hora.</summary>
+public interface IEsquecerSessao
+{
+    void Esquecer(long usuarioId);
+}

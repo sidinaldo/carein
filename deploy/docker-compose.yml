@@ -1,0 +1,125 @@
+# ==========================================================================================
+#  CAREIN — PRODUÇÃO. VPS única, Docker Compose, entrada só pelo Cloudflare Tunnel.
+#  (Adaptado do deploy do Nexora. Nada é compartilhado com ele: rede, volumes, banco e segredos
+#  são do CareIn.)
+#
+#  ⚠️ A REGRA QUE ORGANIZA ESTE ARQUIVO: NENHUM `ports:`.
+#  Quem fala com a internet é o `cloudflared`, de dentro para fora. O firewall da VPS deixa entrar
+#  só a 22. É sobre a AUSÊNCIA de outra entrada que o `ConfiarProxyReverso: true` se apoia: com
+#  uma porta publicada, qualquer um forjaria o cabeçalho de IP e escaparia do rate limit.
+#
+#  Fase 1: a Evolution entra aqui, com database e usuário próprios e SEM hostname público.
+# ==========================================================================================
+
+name: carein
+
+services:
+  # ------------------------------------------------------------------ a borda
+  cloudflared:
+    image: cloudflare/cloudflared:2025.8.1
+    container_name: carein_cloudflared
+    restart: unless-stopped
+    mem_limit: ${LIMITE_CLOUDFLARED:-128m}
+    command: tunnel --no-autoupdate run
+    environment:
+      # Pelo ambiente, nunca no `command` (apareceria no `ps aux` e no `docker inspect`).
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - api
+    networks: [borda]
+    # Sobe só com `--profile borda` (o deploy.sh liga quando há token). Assim dá para ensaiar o
+    # deploy inteiro numa máquina sem Tunnel.
+    profiles: [borda]
+
+  # ------------------------------------------------------------------ aplicação
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: carein-api:latest
+    container_name: carein-api          # é este nome que o hostname do Tunnel procura
+    restart: unless-stopped
+    mem_limit: ${LIMITE_API:-1g}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__CareIn: >-
+        Host=db;Port=5432;Database=carein;Username=carein;Password=${CAREIN_DB_PASSWORD:?}
+      Jwt__Chave: ${JWT_CHAVE:?}
+      Segredos__ChaveCifra: ${SEGREDOS_CHAVE_CIFRA:?}
+      Cadastro__ChaveAdministracao: ${CADASTRO_CHAVE_ADMIN:?}
+      # ⚠️ É ARRAY: sem o `__0` o CORS fica vazio e o painel inteiro cai com erro de "rede".
+      Cors__Origens__0: ${CAREIN_PUBLIC_PANEL_URL:?}
+      # O IP real atrás do Cloudflare. Sem isto o rate limit colapsa num balde só.
+      RateLimit__ConfiarProxyReverso: "true"
+      RateLimit__CabecalhoIpReal: ${RATE_LIMIT_CABECALHO_IP:-CF-Connecting-IP}
+    networks: [borda, interna]
+
+  # ------------------------------------------------------------------ banco
+  db:
+    image: postgres:17-alpine
+    container_name: carein-db
+    restart: unless-stopped
+    mem_limit: ${LIMITE_DB:-2g}
+    # SEM `ports:`. O isolamento entre clínicas vive na aplicação: uma conexão direta ignora tudo.
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      CAREIN_DB_PASSWORD: ${CAREIN_DB_PASSWORD:?}
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    # Calibrado para uma VPS de 4–8 GB. `effective_cache_size` não aloca nada: é dica ao planejador.
+    command: >-
+      postgres
+      -c shared_buffers=512MB
+      -c effective_cache_size=2GB
+      -c work_mem=8MB
+      -c maintenance_work_mem=128MB
+      -c max_connections=60
+    # 64 MB (o default do Docker) estoura com consulta paralela: "could not resize shared memory".
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [interna]
+
+  # ------------------------------------------------------------------ backup
+  backup:
+    build: ./backup
+    image: carein-backup:latest
+    container_name: carein_backup
+    restart: unless-stopped
+    mem_limit: ${LIMITE_BACKUP:-256m}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      # ⚠️ SEM ELA O SCRIPT RECUSA RODAR: o dump tem dado de paciente.
+      BACKUP_SENHA: ${BACKUP_SENHA:?}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET_BACKUP: ${R2_BUCKET_BACKUP:-}
+      BACKUP_PUSH_URL: ${BACKUP_PUSH_URL:-}
+    volumes:
+      # A cópia quente precisa de volume: sem ele, todo deploy recria o contêiner e leva os dumps.
+      - backup_local:/tmp/backup
+    networks: [interna]
+
+networks:
+  borda:
+    name: carein_borda
+  interna:
+    name: carein_interna
+
+volumes:
+  pg:
+    name: carein_pg
+  backup_local:
+    name: carein_backup_local

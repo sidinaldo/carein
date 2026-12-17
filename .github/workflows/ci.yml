@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Contra Postgres REAL: filtro global, CHECK, FK composta e gatilho não existem em memória.
+  backend:
+    name: backend (.NET + Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '.config/dotnet-tools.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet restore CareIn.sln
+      # Warnings já são erro (Directory.Build.props).
+      - run: dotnet build CareIn.sln --no-restore
+      - name: Testes
+        env:
+          CAREIN_TESTE_CONN: Host=localhost;Port=5432;Database=carein_teste;Username=postgres;Password=postgres
+        run: dotnet test CareIn.sln --no-build --verbosity normal
+
+  deploy:
+    name: deploy (compose + scripts)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Variáveis de mentira, só para interpolar
+        working-directory: deploy
+        run: grep -oE '\$\{[A-Z_0-9]+:\?\}' docker-compose.yml | tr -d '${:?}' | sort -u | sed 's/$/=x/' > .env.ci
+      - name: O compose é válido
+        working-directory: deploy
+        run: docker compose --env-file .env.ci config -q
+      # Nenhum serviço publica porta: a única entrada é o Tunnel.
+      - name: Nenhuma porta publicada
+        working-directory: deploy
+        run: |
+          if docker compose --env-file .env.ci --profile borda config | grep -q 'published:'; then
+            echo "::error::Algum serviço publica porta."; exit 1
+          fi
+      - name: Scripts executáveis, em LF e com sintaxe válida
+        run: |
+          RUIM=$(git ls-files -s 'deploy/*.sh' 'deploy/**/*.sh' | awk '$1 != "100755" {print $4}')
+          [ -z "$RUIM" ] || { echo "::error::Sem bit de executável: $RUIM (git update-index --chmod=+x)"; exit 1; }
+          if find deploy -name '*.sh' -exec file {} + | grep CRLF; then echo "::error::Script com CRLF"; exit 1; fi
+          for f in $(find deploy -name '*.sh'); do bash -n "$f"; done
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          shellcheck -e SC1091 $(find deploy -name '*.sh')

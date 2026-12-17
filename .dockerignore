@@ -1,0 +1,19 @@
+# bin/obj do host quebram o build dentro do contêiner (RID e caminhos diferentes).
+**/bin/
+**/obj/
+**/node_modules/
+**/.vs/
+**/.vscode/
+**/.idea/
+.git/
+.github/
+docs/
+tests/
+frontend/
+deploy/
+*.md
+docker-compose*.yml
+Dockerfile
+.dockerignore
+.env
+.env.*

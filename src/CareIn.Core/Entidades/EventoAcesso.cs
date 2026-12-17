@@ -1,0 +1,36 @@
+namespace CareIn.Core.Entidades;
+
+/// <summary>===================== A TRILHA DE ACESSO =====================
+///
+/// Quem fez o quê, em qual clínica, quando. Nasce na Fase 0 porque o prontuário da Fase 4 depende
+/// dela (LGPD e CFM pedem saber quem abriu cada ficha) — e trilha que começa depois tem buraco.
+///
+/// ⚠️ SÓ INSERE. O `CareInDbContext` recusa alterar ou apagar um evento.
+/// ======================================================================</summary>
+public class EventoAcesso : IPertenceAClinica
+{
+    public long Id { get; set; }
+    public long ClinicaId { get; set; }
+
+    /// <summary>Quem fez. Nulo quando não há pessoa (sistema, ou e-mail sem conta).</summary>
+    public long? UsuarioId { get; set; }
+
+    /// <summary>Ver <see cref="AcoesTrilha"/>.</summary>
+    public string Acao { get; set; } = null!;
+
+    /// <summary>Sobre o quê, livre e curto: "usuario:42". Nunca dado clínico nem senha.</summary>
+    public string? Alvo { get; set; }
+
+    public string? Ip { get; set; }
+    public DateTime Quando { get; set; }
+}
+
+public static class AcoesTrilha
+{
+    public const string LoginOk = "login_ok";
+    public const string LoginFalhou = "login_falhou";
+    public const string LoginBloqueado = "login_bloqueado";
+    public const string ClinicaCriada = "clinica_criada";
+    public const string UsuarioCriado = "usuario_criado";
+    public const string PapelAlterado = "papel_alterado";
+}

@@ -1,0 +1,21 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.idea/
+.vscode/
+TestResults/
+
+## Segredos — nunca no git
+.env
+deploy/.env
+deploy/.migrations.sql
+*.pfx
+appsettings.*.local.json
+
+## Front (quando entrar)
+node_modules/
+dist/
+.angular/

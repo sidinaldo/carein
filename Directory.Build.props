@@ -1,0 +1,11 @@
+<Project>
+  <!-- Vale para todos os projetos da solution: uma fonte só para framework e checagens. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Comentários XML viram documentação, mas não exigimos em tudo. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+</Project>

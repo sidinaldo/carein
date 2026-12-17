@@ -1,0 +1,22 @@
+@api = http://localhost:5080
+
+### Saúde
+GET {{api}}/health
+
+### Criar clínica (chave em user-secrets: Cadastro:ChaveAdministracao)
+POST {{api}}/api/admin/clinicas
+Content-Type: application/json
+X-Chave-Admin: {{chaveAdmin}}
+
+{ "nome": "Clínica Teste", "slug": "clinica-teste", "nomeDono": "Dona Teste", "emailDono": "dona@teste.local", "senhaDono": "troque-esta-senha" }
+
+### Login
+# @name login
+POST {{api}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "dona@teste.local", "senha": "troque-esta-senha" }
+
+### Equipe
+GET {{api}}/api/equipe
+Authorization: Bearer {{login.response.body.token}}
