@@ -47,6 +47,13 @@ public static class ServicosInfra
         services.AddSingleton(meta);
         services.AddSingleton<IOptions<MetaWhatsAppSettings>>(Options.Create(liberacao));
 
+        // A saúde pergunta à Evolution com a mesma chave, mas por um cliente próprio e curto.
+        services.AddHttpClient(SaudeDaEvolution.NomeDoCliente, http =>
+        {
+            http.BaseAddress = new Uri(evolution.BaseUrl.TrimEnd('/') + "/");
+            http.DefaultRequestHeaders.Add("apikey", evolution.ApiKey);
+            http.Timeout = TimeSpan.FromSeconds(5);
+        });
         services.AddHttpClient<ClienteEvolution>(http =>
         {
             http.BaseAddress = new Uri(evolution.BaseUrl.TrimEnd('/') + "/");

@@ -18,6 +18,21 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;
 
+// ===================== LOG ESTRUTURADO =====================
+// Fora do desenvolvimento, uma linha JSON por evento, com os campos (clínica, conexão, mensagem)
+// separados — é o que o `docker logs` guarda e o que se filtra depois. NUNCA texto de mensagem,
+// telefone ou segredo: só ids.
+if (!builder.Environment.IsDevelopment())
+{
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole(o =>
+    {
+        o.IncludeScopes = true;
+        o.UseUtcTimestamp = true;
+        o.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+    });
+}
+
 // ===================== CONFIGURAÇÃO CONFERIDA NO BOOT =====================
 // Segredos vêm do user-secrets em dev e do `.env` em produção — nunca do appsettings versionado:
 //   dotnet user-secrets set "ConnectionStrings:CareIn" "Host=localhost;Database=carein_dev;Username=postgres;Password=..." --project src/CareIn.Api
@@ -119,7 +134,10 @@ builder.Services.AddHostedService<CareIn.Api.Servicos.AgendadorWebhooksMeta>();
 if (opcoesMidia.BaixadorLigado) builder.Services.AddHostedService<CareIn.Api.Servicos.AgendadorMidias>();
 
 builder.Services.AdicionarRateLimit(rateLimit);
-builder.Services.AddHealthChecks().AddDbContextCheck<CareInDbContext>("banco");
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<CareInDbContext>("banco")
+    .AddCheck<SaudeDaEvolution>("evolution")
+    .AddCheck<SaudeDaMidia>("midia");
 
 var origens = cfg.GetSection("Cors:Origens").Get<string[]>() ?? [];
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origens).AllowAnyHeader().AllowAnyMethod()));

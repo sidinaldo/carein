@@ -51,6 +51,8 @@ public class RecepcaoMensagem(CareInDbContext db, TimeProvider relogio, ILogger 
 {
     private const string PontoDaRecepcao = "recepcao_mensagem";
 
+    public static readonly EventId EventoRecebimento = new(4200, "whatsapp.recebimento");
+
     /// <summary>Devolve o id da mensagem gravada, ou nulo quando ela já existia (reentrega).
     ///
     /// DUAS PRIMEIRAS MENSAGENS AO MESMO TEMPO (BUG do Nexora): o álbum de 3 fotos chega em três
@@ -126,6 +128,12 @@ public class RecepcaoMensagem(CareInDbContext db, TimeProvider relogio, ILogger 
             }
 
             if (tx is not null) await tx.CommitAsync(ct);
+
+            // Log estruturado de recebimento (bloco 6): ids como campos, nunca texto nem telefone.
+            log.LogInformation(EventoRecebimento,
+                "Mensagem {Direcao} gravada: clínica {ClinicaId}, conexão {ConexaoId}, conversa {ConversaId}, mensagem {MensagemId}, anexo {Anexo}, histórico {Historico}.",
+                m.Entrada ? "recebida" : "eco", conexao.ClinicaId, conexao.Id, conversa.Id, id.Value,
+                m.Midia?.Tipo.ToString() ?? "nenhum", m.Historico);
             return id;
         }
         finally

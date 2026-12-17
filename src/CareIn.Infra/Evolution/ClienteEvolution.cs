@@ -62,7 +62,7 @@ public class ClienteEvolution(HttpClient http, ILogger<ClienteEvolution> log) : 
             // Nao lancamos: a mensagem PROVAVELMENTE foi enviada (HTTP 2xx). Falhar aqui faria o
             // envio ser tentado de novo e o contato receber duas vezes. Registramos o envio sem
             // o id — o custo e nao conseguir casar o ACK depois.
-            log.LogWarning("Evolution respondeu 2xx mas sem key.id. Corpo: {Corpo}", corpo);
+            log.LogWarning("Evolution respondeu 2xx mas sem key.id ({Tamanho} bytes de corpo).", corpo.Length);
             return "";
         }
 
@@ -95,15 +95,25 @@ public class ClienteEvolution(HttpClient http, ILogger<ClienteEvolution> log) : 
 
     private IntegracaoWhatsAppException EnvioRecusado(HttpResponseMessage resposta, string corpo)
     {
-        log.LogWarning("A Evolution recusou o envio: {Codigo} {Corpo}", (int)resposta.StatusCode, corpo);
+        log.LogWarning("A Evolution recusou o envio: {Codigo} {Corpo}", (int)resposta.StatusCode, CorpoParaLog(corpo));
         return new IntegracaoWhatsAppException(
             $"O WhatsApp recusou o envio (erro {(int)resposta.StatusCode}). Tente de novo; "
           + "se continuar, confira se o número está conectado.");
     }
 
+    /// <summary>O corpo de erro da Evolution vai para o log só como pista (bloco 6): cortado em 300
+    /// caracteres e com toda sequência de 8+ dígitos mascarada — ali costumam vir o número do
+    /// paciente e o JID. O log não é lugar de dado de saúde.</summary>
+    public static string CorpoParaLog(string? corpo)
+    {
+        if (string.IsNullOrEmpty(corpo)) return "";
+        var curto = corpo.Length > 300 ? corpo[..300] + "…" : corpo;
+        return System.Text.RegularExpressions.Regex.Replace(curto, @"\d{8,}", "<numero>");
+    }
+
     private IntegracaoWhatsAppException ConexaoRecusada(string oQue, HttpResponseMessage resposta, string corpo)
     {
-        log.LogWarning("A Evolution recusou {OQue}: {Codigo} {Corpo}", oQue, (int)resposta.StatusCode, corpo);
+        log.LogWarning("A Evolution recusou {OQue}: {Codigo} {Corpo}", oQue, (int)resposta.StatusCode, CorpoParaLog(corpo));
         return new IntegracaoWhatsAppException(
             $"Não foi possível {oQue} agora (erro {(int)resposta.StatusCode}). Tente de novo em alguns minutos.");
     }
@@ -278,7 +288,7 @@ public class ClienteEvolution(HttpClient http, ILogger<ClienteEvolution> log) : 
         if (!resp.IsSuccessStatusCode)
         {
             log.LogWarning("Evolution recusou a midia {Id}: {Codigo} {Corpo}",
-                waMessageId, (int)resp.StatusCode, json);
+                waMessageId, (int)resp.StatusCode, CorpoParaLog(json));
             return null;
         }
 

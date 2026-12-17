@@ -97,7 +97,8 @@ public sealed class EnvioEConversasDbTests
     }
 
     /// <summary>Tudo de verdade (roteador, dados, decisão da automática) menos a rede.</summary>
-    private static Montagem Montar(Semente.ClinicaSemeada clinica, Usuario? quem = null)
+    private static Montagem Montar(Semente.ClinicaSemeada clinica, Usuario? quem = null,
+        Microsoft.Extensions.Logging.ILogger<EnviadorMensagem>? log = null)
     {
         var usuario = quem ?? clinica.Recepcionista;
         var ctx = new ContextoMutavel { ClinicaId = clinica.Id, UsuarioId = usuario.Id, Papel = usuario.Papel };
@@ -107,7 +108,7 @@ public sealed class EnvioEConversasDbTests
         var direitos = new DireitoWhatsappOficialDaClinica(db);
         var roteador = new RoteadorWhatsApp(db, evolution.Cliente(), cloud, CifraDeTeste.Cifra, direitos);
         var enviador = new EnviadorMensagem(new DadosEnvio(db, Relogio), roteador,
-            new SaidaDaAutomatica(db, Relogio, direitos), NullLogger<EnviadorMensagem>.Instance);
+            new SaidaDaAutomatica(db, Relogio, direitos), log ?? NullLogger<EnviadorMensagem>.Instance);
         return new Montagem(db, evolution, cloud, enviador,
             new ServicoConversas(db, ctx, Relogio, direitos, enviador));
     }
@@ -116,6 +117,49 @@ public sealed class EnvioEConversasDbTests
     {
         await using var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = clinicaId });
         return await db.Mensagens.Where(m => m.ConversaId == conversaId).OrderBy(m => m.Id).ToListAsync();
+    }
+
+    // ==================================================================== log estruturado (bloco 6)
+    [Fact]
+    public async Task O_LOG_DO_ENVIO_LEVA_CLINICA_CONEXAO_E_MENSAGEM_E_NUNCA_TELEFONE_NEM_TEXTO()
+    {
+        var c = await CenarioAsync("EnvLog", liberado: false, ultimaEntrada: Agora.AddMinutes(-5));
+        var log = new LogDeTeste<EnviadorMensagem>();
+        await using var m = Montar(c.Clinica, log: log);
+
+        var feito = await m.Conversas.EnviarTextoAsync(c.PeloQr.Id, new NovaMensagemTexto("Resultado do exame chegou"), default);
+
+        var linha = Assert.Single(log.Linhas, l => l.Evento.Id == EnviadorMensagem.EventoEnvio.Id);
+        Assert.Equal("whatsapp.envio", linha.Evento.Name);
+        Assert.Equal(c.Clinica.Id, linha.Campos["ClinicaId"]);
+        Assert.Equal(c.Qr.Id, linha.Campos["ConexaoId"]);
+        Assert.Equal(c.PeloQr.Id, linha.Campos["ConversaId"]);
+        Assert.Equal(feito.MensagemId, linha.Campos["MensagemId"]);
+        Assert.Equal("enviada", linha.Campos["Resultado"]);
+
+        foreach (var l in log.Linhas)
+        {
+            var tudo = l.Texto + " " + string.Join(" ", l.Campos.Values);
+            Assert.DoesNotContain("88887777", tudo);
+            Assert.DoesNotContain("exame", tudo);
+        }
+    }
+
+    [Fact]
+    public async Task O_LOG_DO_ENVIO_QUE_FALHA_TAMBEM_TEM_OS_IDS()
+    {
+        var c = await CenarioAsync("EnvLogFalha", liberado: true, ultimaEntrada: Agora.AddMinutes(-5));
+        var log = new LogDeTeste<EnviadorMensagem>();
+        await using var m = Montar(c.Clinica, log: log);
+        m.Cloud.ErroNoEnvio = new IntegracaoWhatsAppException("A Meta recusou o envio.");
+
+        await m.Conversas.EnviarTextoAsync(c.PeloOficial.Id, new NovaMensagemTexto("oi"), default);
+
+        var linha = Assert.Single(log.Linhas, l => l.Evento.Id == EnviadorMensagem.EventoEnvio.Id);
+        Assert.Equal(Microsoft.Extensions.Logging.LogLevel.Warning, linha.Nivel);
+        Assert.Equal(c.Clinica.Id, linha.Campos["ClinicaId"]);
+        Assert.Equal(c.Oficial.Id, linha.Campos["ConexaoId"]);
+        Assert.Equal("falhou", linha.Campos["Resultado"]);
     }
 
     // ==================================================================== QR Code

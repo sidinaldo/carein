@@ -63,7 +63,7 @@ public class EnviadorMensagem(
     public async Task<EnvioFeito> EnviarTextoAsync(NovaSaida saida, string telefone, CancellationToken ct)
     {
         var id = await dados.GravarAsync(saida, ct);
-        return await DispararAsync(id, c => whatsapp.EnviarTextoAsync(saida.InstanceName, telefone, saida.Texto, c), ct);
+        return await DispararAsync(id, saida, c => whatsapp.EnviarTextoAsync(saida.InstanceName, telefone, saida.Texto, c), ct);
     }
 
     /// <summary>Template aprovado. `saida.Texto` é o template JÁ PREENCHIDO — o que o paciente lê.</summary>
@@ -71,7 +71,7 @@ public class EnviadorMensagem(
         NovaSaida saida, string telefone, ModeloParaEnvio modelo, CancellationToken ct)
     {
         var id = await dados.GravarAsync(saida, ct);
-        return await DispararAsync(id, c => whatsapp.EnviarModeloAsync(saida.InstanceName, telefone, modelo, c), ct);
+        return await DispararAsync(id, saida, c => whatsapp.EnviarModeloAsync(saida.InstanceName, telefone, modelo, c), ct);
     }
 
     /// <summary>===================== A AUTOMÁTICA =====================
@@ -89,23 +89,40 @@ public class EnviadorMensagem(
         var id = await dados.GravarAsync(saida, ct);
         if (decisao.Descartada)
         {
-            log.LogInformation("Automática {Finalidade} da conversa {Conversa} não sai: {Motivo}",
-                pedido.Finalidade, conversaId, decisao.Motivo);
+            using (Escopo(id, saida))
+                log.LogInformation(EventoEnvio, "Envio {Resultado}: automática {Finalidade} não sai ({Motivo}).",
+                    "descartada", pedido.Finalidade, decisao.Motivo);
             await dados.DescartarAsync(id, decisao.Motivo!, ct);
             return new EnvioFeito(id, ResultadoEnvio.Descartada, decisao.Motivo);
         }
 
         return decisao.Modelo is { } modelo
-            ? await DispararAsync(id, c => whatsapp.EnviarModeloAsync(instanceName, pedido.Telefone, modelo, c), ct)
-            : await DispararAsync(id, c => whatsapp.EnviarTextoAsync(instanceName, pedido.Telefone, saida.Texto, c), ct);
+            ? await DispararAsync(id, saida, c => whatsapp.EnviarModeloAsync(instanceName, pedido.Telefone, modelo, c), ct)
+            : await DispararAsync(id, saida, c => whatsapp.EnviarTextoAsync(instanceName, pedido.Telefone, saida.Texto, c), ct);
     }
 
     public const string MotivoIncerto =
         "Não deu para confirmar se esta mensagem chegou: a conexão caiu no meio do envio. " +
         "Ela não foi enviada de novo para o paciente não receber duas vezes.";
 
-    private async Task<EnvioFeito> DispararAsync(long id, Func<CancellationToken, Task<string>> postar, CancellationToken ct)
+    /// <summary>O evento do log estruturado de envio (bloco 6): uma linha por mensagem que sai, ou
+    /// que não sai, com clínica, conexão, conversa e mensagem como CAMPOS. Nunca o texto nem o
+    /// telefone do paciente — quem precisa do conteúdo olha a conversa, com login e trilha.</summary>
+    public static readonly EventId EventoEnvio = new(4100, "whatsapp.envio");
+
+    private IDisposable? Escopo(long id, NovaSaida saida) => log.BeginScope(new Dictionary<string, object>
     {
+        ["ClinicaId"] = saida.ClinicaId,
+        ["ConexaoId"] = saida.ConexaoId,
+        ["ConversaId"] = saida.ConversaId,
+        ["MensagemId"] = id,
+        ["Origem"] = saida.Origem.ToString()
+    });
+
+    private async Task<EnvioFeito> DispararAsync(
+        long id, NovaSaida saida, Func<CancellationToken, Task<string>> postar, CancellationToken ct)
+    {
+        using var _ = Escopo(id, saida);
         await dados.IniciarAsync(id, ct);
 
         string waId;
@@ -117,7 +134,7 @@ public class EnviadorMensagem(
         {
             // A falha fica gravada mesmo se a requisição de quem pediu foi cancelada.
             var erro = ex.Incerto ? MotivoIncerto : ex.Message;
-            log.LogWarning("Envio da mensagem {Id} {Como}: {Erro}", id, ex.Incerto ? "incerto" : "falhou", ex.Message);
+            log.LogWarning(EventoEnvio, "Envio {Resultado}: {Erro}", ex.Incerto ? "incerta" : "falhou", ex.Message);
             await dados.RegistrarFalhaAsync(id, erro, CancellationToken.None);
             return new EnvioFeito(id, ex.Incerto ? ResultadoEnvio.Incerta : ResultadoEnvio.Falhou, erro);
         }
@@ -125,6 +142,7 @@ public class EnviadorMensagem(
         // Saiu. Se gravar a confirmação falhar, a linha continua com o início marcado e sem erro:
         // "pode ter chegado", e nada a reenvia.
         await dados.ConfirmarAsync(id, waId, CancellationToken.None);
+        log.LogInformation(EventoEnvio, "Envio {Resultado}.", "enviada");
         return new EnvioFeito(id, ResultadoEnvio.Enviada, null);
     }
 }
