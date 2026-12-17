@@ -8,8 +8,8 @@ RUN apk add --no-cache postgresql17-client rclone openssl curl tzdata bash
 
 ENV TZ=America/Fortaleza
 
-COPY backup.sh restore.sh ensaiar-restauracao.sh /usr/local/bin/
+COPY backup.sh restore.sh ensaiar-restauracao.sh restaurar-midias.sh /usr/local/bin/
 COPY crontab /etc/crontabs/root
-RUN chmod +x /usr/local/bin/backup.sh /usr/local/bin/restore.sh /usr/local/bin/ensaiar-restauracao.sh
+RUN chmod +x /usr/local/bin/backup.sh /usr/local/bin/restore.sh /usr/local/bin/ensaiar-restauracao.sh /usr/local/bin/restaurar-midias.sh
 
 CMD ["crond", "-f", "-d", "8"]

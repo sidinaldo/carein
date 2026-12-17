@@ -186,11 +186,14 @@ services:
       BACKUP_PUSH_URL: ${BACKUP_PUSH_URL:-}
       # O database da Evolution também é dado de saúde (a sessão do número da clínica).
       BANCOS_BACKUP: carein evolution
+      # As mídias recebidas entram com a mesma retenção da API.
+      MIDIA_RETENCAO_DIAS: ${MIDIA_RETENCAO_DIAS:-30}
     volumes:
       # A cópia quente precisa de volume: sem ele, todo deploy recria o contêiner e leva os dumps.
       - backup_local:/tmp/backup
       # Só leitura: o backup copia a sessão da Evolution, nunca a altera.
       - evolution_instances:/origem/evolution_instances:ro
+      - midias:/origem/midias:ro
     networks: [interna]
 
 networks:

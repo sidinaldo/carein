@@ -40,7 +40,7 @@ Sem `CLOUDFLARE_TUNNEL_TOKEN` ele sobe tudo menos a borda (útil para ensaiar nu
   (idempotente; o `deploy.sh` roda de novo a cada deploy), com `CONNECT` cruzado revogado.
 - **Backup**: o database `evolution` e a sessão (`carein_evolution_instances`, montado só leitura) vão
   cifrados com a mesma `BACKUP_SENHA`. A sessão é credencial do número: trate o backup como dado de
-  saúde. As mídias recebidas (`carein_midias`) não entram no backup: a retenção delas é de 30 dias.
+  saúde. As mídias recebidas (`carein_midias`) também entram, com a mesma retenção de 30 dias.
 - **Saúde**: o `/health` da API checa banco, Evolution e mídia. Evolution fora = `Degraded` (a API
   segue servindo; o deploy avisa). O motivo vai para o log, nunca para a resposta.
 - **Log**: JSON, uma linha por evento. `whatsapp.envio` e `whatsapp.recebimento` trazem clínica,
@@ -55,16 +55,19 @@ Sem `CLOUDFLARE_TUNNEL_TOKEN` ele sobe tudo menos a borda (útil para ensaiar nu
 
 ## Backup
 
-- A cada 6 h (cron no contêiner `carein_backup`), `pg_dump` dos databases `carein` e `evolution` e um
-  `tar` da sessão da Evolution, todos cifrados no fluxo com `BACKUP_SENHA`.
+- A cada 6 h (cron no contêiner `carein_backup`), `pg_dump` dos databases `carein` e `evolution`, um
+  `tar` da sessão da Evolution e um das **mídias recebidas** (só as dos últimos `MIDIA_RETENCAO_DIAS`,
+  30), todos cifrados no fluxo com `BACKUP_SENHA` e com o mesmo carimbo no nome.
 - Cópia local de 2 dias no volume `carein_backup_local`; com `R2_*` preenchido, sobe para o R2.
   Retenção no R2 é regra de ciclo de vida do bucket (14 dias); a credencial deve ser só de escrita.
 - Ensaiar quando quiser: `docker compose --env-file deploy/.env -f deploy/docker-compose.yml exec backup ensaiar-restauracao.sh`
   (restaura o dump mais novo em `carein_ensaio` e o da Evolution em `evolution_ensaio`, compara
-  migrations e contagens com a produção, confere o gatilho da trilha, abre o arquivo de sessões e
-  apaga os ensaios).
+  migrations e contagens com a produção, confere o gatilho da trilha, abre o arquivo de sessões,
+  confere que todo anexo baixado do restaurado está no arquivo de mídias e apaga os ensaios).
 - Restaurar a produção: pare a API (`docker compose stop api`) e rode
-  `restore.sh /tmp/backup/<arquivo>.dump.enc carein` dentro do contêiner de backup.
+  `restore.sh /tmp/backup/<arquivo>.dump.enc carein` dentro do contêiner de backup. Depois, as mídias
+  do MESMO carimbo:
+  `docker compose --env-file deploy/.env -f deploy/docker-compose.yml run --rm -v carein_midias:/restauro backup restaurar-midias.sh /tmp/backup/midias-<carimbo>.tar.enc`
 
 ⚠️ Guarde `BACKUP_SENHA` e `SEGREDOS_CHAVE_CIFRA` no gerenciador de senhas: sem elas o backup não volta.
 

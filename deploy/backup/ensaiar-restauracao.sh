@@ -75,6 +75,26 @@ if [ -f "$SESSOES_ENC" ]; then
     [ "$n" -ge 1 ] || { echo "   ERRO: o arquivo de sessões não abre." >&2; FALHOU=1; }
 fi
 
+# As mídias: o arquivo abre, e cada anexo baixado e ainda dentro da retenção no restaurado está
+# nele (o dump e o arquivo têm o mesmo carimbo).
+MIDIAS_ENC="$(dirname "$ARQUIVO")/midias-$CARIMBO.tar.enc"
+if [ -f "$MIDIAS_ENC" ]; then
+    LISTA=$(mktemp)
+    if openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_SENHA -in "$MIDIAS_ENC" \
+           | tar -tzf - | sed 's#^\./##' | grep -v '/$' | sort > "$LISTA"; then
+        esperadas=$(contar "$ENSAIO" "SELECT chave FROM midias WHERE estado = 'baixada' AND expira_em > now() ORDER BY 1")
+        faltam=0
+        for chave in $esperadas; do grep -qxF "$chave" "$LISTA" || faltam=$((faltam + 1)); done
+        echo "-- mídias: $(wc -l < "$LISTA") no arquivo, $(echo "$esperadas" | grep -c . || true) baixada(s) no restaurado, $faltam faltando"
+        [ "$faltam" -eq 0 ] || { echo "   ERRO: há anexo baixado que não está no arquivo de mídias." >&2; FALHOU=1; }
+    else
+        echo "   ERRO: o arquivo de mídias não abre." >&2; FALHOU=1
+    fi
+    rm -f "$LISTA"
+elif [ "$(contar "$ENSAIO" "SELECT count(*) FROM midias WHERE estado = 'baixada'")" -gt 0 ]; then
+    echo "   ERRO: há anexos baixados e não há arquivo de mídias junto de $ARQUIVO." >&2; FALHOU=1
+fi
+
 if [ "$FALHOU" -ne 0 ]; then
     echo; echo "ENSAIO FALHOU: o backup $ARQUIVO NÃO restaura como deveria." >&2
     exit 1

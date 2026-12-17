@@ -9,8 +9,9 @@
 #    apaga backup é credencial que um invasor usa para apagar backup.
 # ⚠️ A SESSÃO DA EVOLUTION É CREDENCIAL: com ela alguém fala pelo número da clínica. Vai cifrada
 #    como o resto, e o volume é montado SÓ LEITURA neste contêiner.
-# As mídias recebidas (volume `carein_midias`) NÃO entram: a retenção delas é curta por decisão, e
-#    um backup de meses de anexos contrariaria isso. Perdido o disco, o texto das conversas fica.
+# As MÍDIAS RECEBIDAS (volume `carein_midias`) entram, cifradas (decisão do Muse: o exame que o
+#    paciente mandou ontem não pode sumir numa restauração), com a MESMA retenção da aplicação:
+#    só arquivos dos últimos MIDIA_RETENCAO_DIAS (30) dias vão para o arquivo.
 
 set -euo pipefail
 
@@ -18,6 +19,8 @@ RETENCAO_LOCAL_DIAS="${RETENCAO_LOCAL_DIAS:-2}"
 DESTINO="${DESTINO_BACKUP:-/tmp/backup}"
 BANCOS="${BANCOS_BACKUP:-carein}"
 SESSOES="${ORIGEM_SESSOES:-/origem/evolution_instances}"
+MIDIAS="${ORIGEM_MIDIAS:-/origem/midias}"
+MIDIA_RETENCAO_DIAS="${MIDIA_RETENCAO_DIAS:-30}"
 
 : "${BACKUP_SENHA:?BACKUP_SENHA ausente — sem ela o backup sairia em claro}"
 : "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD ausente}"
@@ -53,6 +56,18 @@ if [ -d "$SESSOES" ]; then
     ARQUIVO="$DESTINO/evolution-sessoes-$D.tar.enc"
     echo "[$(date +%T)] sessões da Evolution"
     tar -C "$SESSOES" -czf - . | cifrar > "$ARQUIVO"
+    GERADOS+=("$ARQUIVO")
+fi
+
+# As mídias recebidas: a lista sai do `find` com a retenção aplicada, e o `tar` lê dela. Sem
+# arquivo nenhum na janela, o arquivo sai vazio mas existe (o ensaio confere que abre).
+if [ -d "$MIDIAS" ]; then
+    ARQUIVO="$DESTINO/midias-$D.tar.enc"
+    LISTA=$(mktemp)
+    ( cd "$MIDIAS" && find . -type f ! -name '.saude' -mtime "-$MIDIA_RETENCAO_DIAS" ) > "$LISTA"
+    echo "[$(date +%T)] mídias recebidas: $(wc -l < "$LISTA") arquivo(s) dos últimos $MIDIA_RETENCAO_DIAS dias"
+    tar -C "$MIDIAS" -czf - -T "$LISTA" | cifrar > "$ARQUIVO"
+    rm -f "$LISTA"
     GERADOS+=("$ARQUIVO")
 fi
 
