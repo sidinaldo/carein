@@ -4,9 +4,6 @@
 .linha-link { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .linha-link input { flex: 1 1 240px; min-width: 0; }
 .aviso-link { border-color: var(--cor-primaria); }
-.acoes { text-align: right; white-space: nowrap; }
-.acoes .btn + .btn { margin-left: 6px; }
-@media (max-width: 700px) { .acoes .btn + .btn { margin-left: 0; } }
 .email { white-space: nowrap; }
 @media (max-width: 700px) { .email { white-space: normal; overflow-wrap: anywhere; } }
 select.papel { width: auto; min-height: 44px; }
@@ -15,4 +12,9 @@ select.papel { width: auto; min-height: 44px; }
 .gestos li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--cor-borda); }
 .gestos li:first-child { border-top: 0; }
 .nome-gesto { display: flex; flex-direction: column; flex: 1 1 160px; }
-.gestos select { width: 150px; min-height: 44px; }
+.gestos select { width: auto; min-width: 180px; min-height: 44px; flex: 0 0 auto; }
+/* Cabem "Permissões" e "Desativar" lado a lado; um terceiro botão (Novo link) desce. */
+.tabela th, .tabela td { padding-left: 14px; padding-right: 14px; }
+.tabela th:first-child, .tabela td:first-child { padding-left: 20px; }
+.tabela td.acoes { min-width: 212px; }
+@media (max-width: 700px) { .tabela td.acoes { min-width: 0; } .tabela td, .tabela td:first-child { padding-left: 0; padding-right: 0; } }

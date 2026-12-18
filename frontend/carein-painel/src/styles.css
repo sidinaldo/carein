@@ -1005,8 +1005,15 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 .confirmar { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--cor-aviso-borda); background: var(--cor-aviso-area); border-radius: 10px; font-size: 13.5px; display: flex; flex-direction: column; gap: 10px; text-align: left; white-space: normal; }
 .confirmar.perigo { border-color: var(--cor-erro-borda); background: var(--cor-erro-area); }
 .confirmar .linha-acoes { justify-content: flex-start; }
-.tabela td.acoes .confirmar { width: 300px; margin-left: auto; }
-@media (max-width: 700px) { .tabela td.acoes .confirmar { width: auto; flex-basis: 100%; margin-left: 0; } }
+/* Confirmação numa tabela: linha própria logo abaixo, ocupando a largura toda (colspan), para
+   não alargar a célula de ações nem empurrar os botões da linha. */
+.tabela tr.com-confirmar td { border-bottom: 0; }
+.tabela tr.linha-confirmar td { padding-top: 0; }
+.tabela tbody tr.linha-confirmar:hover, .tabela tbody tr.com-confirmar:hover { background: transparent; }
+.tabela tr.linha-confirmar .confirmar { margin: 0 0 0 auto; max-width: 560px; }
+/* Ações de linha quebram para a linha de baixo em vez de alargar a tabela. */
+.tabela td.acoes { text-align: right; }
+.tabela td.acoes > .btn { margin: 3px 0 3px 6px; }
 
 /* ---- tabela que vira cartões no celular (sem rolagem lateral escondida). Cada <td> leva
    data-rotulo com o nome da coluna; a célula de ações não precisa. ---- */
@@ -1019,6 +1026,10 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
   .tabela-cartoes td { padding: 3px 0; border: 0; }
   .tabela-cartoes td[data-rotulo]:not(:first-child)::before { content: attr(data-rotulo); display: block; font-size: 12px; color: var(--cor-texto-suave); margin-top: 6px; }
   .tabela-cartoes td.acoes { text-align: left; white-space: normal; padding-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .tabela-cartoes td.acoes > .btn { margin: 0; }
+  .tabela-cartoes tr.com-confirmar { border-bottom: 0; padding-bottom: 0; }
+  .tabela-cartoes tr.linha-confirmar { display: block; padding-top: 4px; }
+  .tabela-cartoes tr.linha-confirmar .confirmar { max-width: none; margin: 0; }
   .tabela-rolagem > .tabela-cartoes { min-width: 0; }
 }
 

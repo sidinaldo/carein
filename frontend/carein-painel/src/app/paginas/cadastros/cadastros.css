@@ -8,7 +8,6 @@
 .marcas { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .marcas .opcao-marcavel { white-space: nowrap; }
 .cor-prof { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
-.acoes { text-align: right; white-space: nowrap; }
 .etiqueta { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--cor-fundo); border: 1px solid var(--cor-borda); margin: 0 4px 2px 0; }
 .nova-esp { display: flex; flex-wrap: wrap; gap: 8px; }
 .nova-esp input { flex: 1 1 220px; max-width: 360px; }

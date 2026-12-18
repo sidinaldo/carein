@@ -60,7 +60,7 @@
         <thead><tr><th>Pessoa</th><th>Papel</th><th>Situação</th><th><span class="so-leitor">Ações</span></th></tr></thead>
         <tbody>
           @for (m of membros(); track m.id) {
-            <tr [class.inativo]="!m.ativo">
+            <tr [class.inativo]="!m.ativo" [class.com-confirmar]="desativando() === m.id">
               <td data-rotulo="Pessoa"><strong>{{ m.nome }}</strong>@if (ehVoce(m)) { <span class="fraco"> (você)</span> }<br /><small class="fraco email">{{ m.email }}</small></td>
               <td data-rotulo="Papel">
                 <select class="papel" [attr.aria-label]="'Papel de ' + m.nome" [ngModel]="m.papel" (ngModelChange)="mudarPapel(m, $event)" [disabled]="ocupadoId() === m.id">
@@ -84,7 +84,11 @@
                     <button type="button" class="btn btn-pequeno btn-neutro" [disabled]="ocupadoId() === m.id" (click)="alternarAtivo(m)">Reativar</button>
                   }
                 }
-                @if (desativando() === m.id) {
+              </td>
+            </tr>
+            @if (desativando() === m.id) {
+              <tr class="linha-confirmar">
+                <td colspan="4">
                   <div class="confirmar perigo" role="alert">
                     <span>Desativar {{ m.nome }}? A pessoa perde o acesso na hora. Dá para reativar depois.</span>
                     <div class="linha-acoes">
@@ -92,9 +96,9 @@
                       <button type="button" class="btn btn-neutro btn-pequeno" (click)="desativando.set(null)">Cancelar</button>
                     </div>
                   </div>
-                }
-              </td>
-            </tr>
+                </td>
+              </tr>
+            }
           }
         </tbody>
       </table>

@@ -138,17 +138,19 @@
               <thead><tr><th>Dia</th><th>Atende</th><th>Motivo</th><th><span class="so-leitor">Ações</span></th></tr></thead>
               <tbody>
                 @for (x of excecoes(); track x.data) {
-                  <tr>
+                  <tr [class.com-confirmar]="confirmando() === 'x' + x.data">
                     <td data-rotulo="Dia" class="nowrap"><strong>{{ br(x.data) }}</strong> <span class="fraco pequeno">{{ diaDaSemana(x.data) }}</span></td>
                     <td data-rotulo="Atende">{{ faixas(x.turnos) }}</td>
                     <td data-rotulo="Motivo">{{ x.motivo ?? 'Sem motivo' }}</td>
-                    <td class="acoes"><button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set('x' + x.data)">Remover</button>
-                      @if (confirmando() === 'x' + x.data) {
+                    <td class="acoes"><button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set('x' + x.data)">Remover</button></td>
+                  </tr>
+                @if (confirmando() === 'x' + x.data) {
+                  <tr class="linha-confirmar"><td colspan="4">
                         <div class="confirmar perigo" role="alert"><span>Remover a exceção de {{ br(x.data) }}? O dia volta à grade da semana.</span>
                           <div class="linha-acoes"><button type="button" class="btn btn-perigo btn-pequeno" (click)="confirmando.set(null); removerExcecao(x)">Remover</button>
                             <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set(null)">Cancelar</button></div></div>
-                      }</td>
-                  </tr>
+                  </td></tr>
+                }
                 }
               </tbody>
             </table>
@@ -203,19 +205,21 @@
             <thead><tr><th>De quem</th><th>Tipo</th><th>Período</th><th>Repete</th><th>Motivo</th><th><span class="so-leitor">Ações</span></th></tr></thead>
             <tbody>
               @for (b of bloqueios(); track b.id) {
-                <tr>
+                <tr [class.com-confirmar]="confirmando() === 'b' + b.id">
                   <td data-rotulo="De quem">{{ b.profissionalNome ?? 'Clínica inteira' }}</td>
                   <td data-rotulo="Tipo">{{ tipos[b.tipo] }}</td>
                   <td data-rotulo="Período"><span class="nowrap">{{ br(b.inicio) }}</span> até <span class="nowrap">{{ br(b.fim) }}</span></td>
                   <td data-rotulo="Repete">{{ recorrencias[b.recorrencia] }}@if (b.recorrenteAte) { <span class="fraco pequeno"> até {{ br(b.recorrenteAte) }}</span> }</td>
                   <td data-rotulo="Motivo">{{ b.motivo ?? 'Sem motivo' }}</td>
-                  <td class="acoes"><button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set('b' + b.id)">Remover</button>
-                    @if (confirmando() === 'b' + b.id) {
+                  <td class="acoes"><button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set('b' + b.id)">Remover</button></td>
+                </tr>
+              @if (confirmando() === 'b' + b.id) {
+                <tr class="linha-confirmar"><td colspan="6">
                       <div class="confirmar perigo" role="alert"><span>Remover este bloqueio? Os horários voltam a ser oferecidos.</span>
                         <div class="linha-acoes"><button type="button" class="btn btn-perigo btn-pequeno" (click)="confirmando.set(null); removerBloqueio(b)">Remover</button>
                           <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set(null)">Cancelar</button></div></div>
-                    }</td>
-                </tr>
+                </td></tr>
+              }
               }
             </tbody>
           </table>
@@ -245,16 +249,18 @@
             <thead><tr><th>Dia</th><th>Feriado</th><th><span class="so-leitor">Ações</span></th></tr></thead>
             <tbody>
               @for (f of feriados(); track f.id) {
-                <tr>
+                <tr [class.com-confirmar]="confirmando() === 'f' + f.id">
                   <td data-rotulo="Dia" class="nowrap"><strong>{{ br(f.data) }}</strong> <span class="fraco pequeno">{{ diaDaSemana(f.data) }}</span></td>
                   <td data-rotulo="Feriado">{{ f.nome }}</td>
-                  <td class="acoes"><button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set('f' + f.id)">Remover</button>
-                    @if (confirmando() === 'f' + f.id) {
+                  <td class="acoes"><button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set('f' + f.id)">Remover</button></td>
+                </tr>
+              @if (confirmando() === 'f' + f.id) {
+                <tr class="linha-confirmar"><td colspan="3">
                       <div class="confirmar perigo" role="alert"><span>Remover {{ f.nome }}? A agenda volta a oferecer horários em {{ br(f.data) }}.</span>
                         <div class="linha-acoes"><button type="button" class="btn btn-perigo btn-pequeno" (click)="confirmando.set(null); removerFeriado(f)">Remover</button>
                           <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set(null)">Cancelar</button></div></div>
-                    }</td>
-                </tr>
+                </td></tr>
+              }
               }
             </tbody>
           </table>
