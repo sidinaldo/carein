@@ -135,6 +135,13 @@
                 </div>
               }
 
+              @if (c.problema; as problema) {
+                <div class="alerta-meta" role="alert">
+                  <app-situacao estado="tom_perigo" texto="Não deu para conferir" modo="texto" />
+                  <span>{{ problema }}</span>
+                </div>
+              }
+
               @if (c.meta?.alerta; as alerta) {
                 <div class="alerta-meta" role="alert">
                   <span><strong>Aviso da Meta:</strong> {{ alerta }}</span>

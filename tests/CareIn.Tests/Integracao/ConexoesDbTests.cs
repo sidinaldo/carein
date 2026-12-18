@@ -73,6 +73,35 @@ public sealed class ConexoesDbTests
     }
 
     [Fact]
+    public async Task UM_NUMERO_COM_TOKEN_ILEGIVEL_NAO_IMPEDE_A_CONFERENCIA_DOS_OUTROS()
+    {
+        var c = await Semente.ClinicaAsync("ConConfIsola");
+        await LigarOficialAsync(c.Id, true);
+        await using var m = Como(c);
+
+        // O ruim vem primeiro (a conferência anda por id): antes, ele derrubava a lista inteira.
+        var ruim = await m.Servico.CriarAsync(Oficial("Ruim"), default);
+        var bom = await m.Servico.CriarAsync(Oficial("Bom"), default);
+        var linhaRuim = await m.Db.Conexoes.SingleAsync(x => x.Id == ruim);
+        linhaRuim.AccessTokenCifrado = "isto-nao-e-um-segredo-cifrado";
+        var linhaBoa = await m.Db.Conexoes.SingleAsync(x => x.Id == bom);
+        linhaBoa.Status = StatusConexao.Desconectado;
+        await m.Db.SaveChangesAsync();
+
+        var lista = await m.Servico.ConferirAsync(default);
+
+        var itemRuim = lista.Itens.Single(i => i.Id == ruim);
+        Assert.Contains("token da Meta", itemRuim.Problema);
+        Assert.Equal("conectado", itemRuim.Status); // fica como estava: não se inventa queda
+        var itemBom = lista.Itens.Single(i => i.Id == bom);
+        Assert.Null(itemBom.Problema);
+        Assert.Equal("conectado", itemBom.Status); // o bom foi conferido e corrigido
+        await using var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Id });
+        Assert.Equal(StatusConexao.Conectado, (await db.Conexoes.SingleAsync(x => x.Id == bom)).Status);
+        Assert.Null((await m.Servico.ListarAsync(default)).Itens.Single(i => i.Id == ruim).Problema);
+    }
+
+    [Fact]
     public async Task O_OFICIAL_SEM_A_CHAVE_DO_OPERADOR_E_RECUSADO_ANTES_DA_META()
     {
         var c = await Semente.ClinicaAsync("ConOfiNao");

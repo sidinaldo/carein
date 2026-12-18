@@ -101,6 +101,19 @@ describe('Conexao (tela de WhatsApp da clínica)', () => {
     expect(el.querySelector('.conexoes .confirmar')).toBeNull();
   });
 
+  it('número que o provedor recusou mostra o motivo na própria linha, e os outros seguem normais', async () => {
+    const el = await abrirCom(lista({
+      itens: [
+        numero({ id: 1, nome: 'Ruim', problema: 'O token da Meta deste número não pode ser lido.' }),
+        numero({ id: 2, nome: 'Bom', status: 'conectado' })
+      ]
+    }));
+    const linhas = el.querySelectorAll('.conexoes li');
+    expect(linhas[0].textContent).toContain('Não deu para conferir');
+    expect(linhas[0].textContent).toContain('token da Meta');
+    expect(linhas[1].textContent).not.toContain('Não deu para conferir');
+  });
+
   it('o canal não se anuncia como "Conectado" quando o número não está conectado', async () => {
     const el = await abrirCom(lista({ itens: [numero({ status: 'desconectado', numero: null })] }));
     const linha = el.querySelector('.conexoes li')!;
