@@ -41,6 +41,19 @@ describe('Portal', () => {
     expect(f.nativeElement.textContent).toContain('Agenda online indisponível');
   });
 
+  it('especialidade de um profissional só: o total é o do caminho real (1 de 3, 2 de 3)', () => {
+    const f = abrir(clinica({
+      especialidades: [{ id: 7, nome: 'Cardiologia' }, { id: 8, nome: 'Pediatria' }],
+      profissionais: [{ id: 1, nome: 'Dra. Ana', especialidadeIds: [7] }, { id: 2, nome: 'Dr. Bruno', especialidadeIds: [8] }]
+    }));
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.passo-de')?.textContent).toContain('Passo 1 de 3');
+    (Array.from(el.querySelectorAll('.opcao')).find(b => b.textContent!.includes('Cardiologia')) as HTMLButtonElement).click();
+    http.expectOne(r => r.url === `${API}/portal/sol/horarios`).flush({ dias: [] });
+    f.detectChanges();
+    expect(el.querySelector('.passo-de')?.textContent).toContain('Passo 2 de 3');
+  });
+
   it('especialidade, primeiro disponível sem repetir a hora, dados e marcação', () => {
     const f = abrir(clinica());
     const el = f.nativeElement as HTMLElement;

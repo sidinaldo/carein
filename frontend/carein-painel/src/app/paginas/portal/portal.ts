@@ -55,6 +55,8 @@ export class Portal implements OnInit {
   naoEncontrada = signal(false);
   passo = signal<Passo>('especialidade');
   especialidadeId = signal<number | null>(null);
+  /** Já passou pela escolha da especialidade (null em especialidadeId também quer dizer "todos"). */
+  especialidadeEscolhida = signal(false);
   profissionalId = signal<number | null>(null);
   semana = signal('');
   dias = signal<DiaPortal[]>([]);
@@ -80,8 +82,12 @@ export class Portal implements OnInit {
     if (this.remarcacao()) return ['horario', 'dados'];
     const lista: Passo[] = [];
     if (c.especialidades.length > 0) lista.push('especialidade');
-    // Total estável: o passo do profissional conta mesmo quando a especialidade tem um só (aí ele é pulado).
-    if (c.profissionais.length > 1) lista.push('profissional');
+    // O total é o do caminho real: o passo do profissional só conta quando vai aparecer. Antes de
+    // escolher a especialidade, conta se alguma especialidade tem mais de um profissional.
+    const temEscolha = this.especialidadeEscolhida() || c.especialidades.length === 0
+      ? this.profissionaisDaEspecialidade().length > 1
+      : c.especialidades.some(e => this.quantosProfissionais(e.id) > 1);
+    if (temEscolha) lista.push('profissional');
     return [...lista, 'horario', 'dados'];
   });
   readonly numeroDoPasso = computed(() => this.passos().indexOf(this.passo()) + 1);
@@ -140,7 +146,7 @@ export class Portal implements OnInit {
     });
   }
 
-  escolherEspecialidade(id: number | null) { this.especialidadeId.set(id); this.irParaProfissional(); }
+  escolherEspecialidade(id: number | null) { this.especialidadeId.set(id); this.especialidadeEscolhida.set(true); this.irParaProfissional(); }
 
   private irParaProfissional() {
     const lista = this.profissionaisDaEspecialidade();
@@ -210,8 +216,8 @@ export class Portal implements OnInit {
     if (p === 'dados') this.passo.set('horario');
     else if (p === 'horario') {
       if (this.profissionaisDaEspecialidade().length > 1) this.passo.set('profissional');
-      else if (this.clinica()!.especialidades.length > 0) this.passo.set('especialidade');
-    } else if (p === 'profissional' && this.clinica()!.especialidades.length > 0) this.passo.set('especialidade');
+      else if (this.clinica()!.especialidades.length > 0) { this.passo.set('especialidade'); this.especialidadeEscolhida.set(false); }
+    } else if (p === 'profissional' && this.clinica()!.especialidades.length > 0) { this.passo.set('especialidade'); this.especialidadeEscolhida.set(false); }
   }
 
   podeVoltar() {
@@ -241,7 +247,7 @@ export class Portal implements OnInit {
   novaMarcacao() {
     this.remarcacao.set(null); this.linkInvalido.set(false);
     this.feito.set(null); this.escolhido.set(null); this.nome.set(''); this.whatsapp.set('');
-    this.especialidadeId.set(null); this.profissionalId.set(null);
+    this.especialidadeId.set(null); this.especialidadeEscolhida.set(false); this.profissionalId.set(null);
     const c = this.clinica()!;
     this.semana.set(c.hoje);
     if (c.especialidades.length > 0) this.passo.set('especialidade'); else this.irParaProfissional();
