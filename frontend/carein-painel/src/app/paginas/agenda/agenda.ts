@@ -15,6 +15,7 @@ import {
   ConflitoDeAgenda, Consulta, ConsultaDetalhe, NovaConsulta, OfertaDeHorarios, PacienteResumo, Profissional, TipoConsulta
 } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { Situacao, rotuloSituacao } from '../../nucleo/ui/situacao';
 
 type Visao = 'dia' | 'semana';
 
@@ -47,10 +48,6 @@ const ORDEM_LEGENDA = ['solicitada', 'agendada', 'confirmada', 'aguardando', 'em
 const ESTADOS_LEMBRETE: Record<string, string> = {
   pendente: 'Aguardando', enviando: 'Enviando', enviado: 'Enviado', descartado: 'Não sai', falhou: 'Falhou', incerto: 'Incerto'
 };
-const ESTADOS: Record<string, string> = {
-  agendada: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', remarcada: 'Remarcada', faltou: 'Faltou', atendida: 'Atendida', solicitada: 'Pedido do portal',
-  aguardando: 'Na sala de espera', em_atendimento: 'Em atendimento'
-};
 
 /** ===================== A AGENDA DA RECEPÇÃO (Fase 2, bloco 7) =====================
  *  Dia (todos os profissionais lado a lado) ou semana (um profissional). Os horários livres vêm do
@@ -62,7 +59,7 @@ const ESTADOS: Record<string, string> = {
  *  ====================================================================================== */
 @Component({
   selector: 'app-agenda',
-  imports: [FormsModule, RouterLink, NgTemplateOutlet],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, Situacao],
   templateUrl: './agenda.html',
   styleUrl: './agenda.css'
 })
@@ -86,6 +83,8 @@ export class Agenda implements OnInit, OnDestroy {
   consultas = signal<Consulta[]>([]);
   livres = signal<Record<string, { inicio: string; fim: string }[]>>({});
   carregando = signal(false);
+  /** A agenda não carregou: a grade não finge que o dia está vazio. */
+  erroCarga = signal('');
   painel = signal<Painel | null>(null);
   conflitos = signal<ConflitoDeAgenda[]>([]);
   erroPainel = signal('');
@@ -231,8 +230,14 @@ export class Agenda implements OnInit, OnDestroy {
         this.consultas.set(consultas);
         this.livres.set(livres);
         this.carregando.set(false);
+        this.erroCarga.set('');
       },
-      error: e => { this.carregando.set(false); this.toast.erro(erroAo(e, 'carregar a agenda')); }
+      error: e => {
+        this.carregando.set(false);
+        if (silencioso && !this.erroCarga()) { this.toast.erro(erroAo(e, 'atualizar a agenda')); return; }
+        this.consultas.set([]); this.livres.set({});
+        this.erroCarga.set(erroAo(e, 'carregar a agenda'));
+      }
     });
   }
 
@@ -251,6 +256,8 @@ export class Agenda implements OnInit, OnDestroy {
   /** Quantas consultas e livres a coluna tem, para o cabeçalho. */
   contagemDe(col: Coluna) {
     const n = (this.blocos()[col.chave] ?? []).length, l = this.livresDe(col).length;
+    if (this.erroCarga()) return '—';
+    if (!n && !l) return 'Sem horários neste dia';
     return `${n} ${n === 1 ? 'consulta' : 'consultas'}${l ? ` · ${l} ${l === 1 ? 'livre' : 'livres'}` : ''}`;
   }
   /** A linha do "agora": só na coluna de hoje e dentro da faixa desenhada. */
@@ -266,7 +273,7 @@ export class Agenda implements OnInit, OnDestroy {
   altura(ini: string, fim: string) { return (paraMin(fim) - paraMin(ini)) * PX_POR_MIN; }
   px(minutos: number) { return (minutos - this.faixa().ini) * PX_POR_MIN; }
   livresDe(col: Coluna) { return this.livres()[col.chave] ?? []; }
-  estado(e: string) { return ESTADOS[e] ?? e; }
+  estado(e: string) { return rotuloSituacao(e); }
   estadoLembrete(e: string) { return ESTADOS_LEMBRETE[e] ?? e; }
   hora(texto: string) { return texto.slice(11, 16); }
   br(d: string) { return br(d); }

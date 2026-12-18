@@ -36,14 +36,21 @@
     </div>
   </header>
 
-  @if (colunas().length > 0) {
-    <div class="legenda" aria-label="Resumo">
+  @if (colunas().length > 0 && !erroCarga()) {
+    <div class="legenda" role="group" aria-label="Resumo do dia" tabindex="0">
       <span class="total"><strong>{{ resumo().total }}</strong> {{ resumo().total === 1 ? 'consulta' : 'consultas' }}</span>
       @for (e of resumo().estados; track e.estado) {
-        <span class="chip" [attr.data-estado]="e.estado"><i></i>{{ e.rotulo }} <strong>{{ e.n }}</strong></span>
+        <span class="item-legenda"><app-situacao [estado]="e.estado" /><strong>{{ e.n }}</strong></span>
       }
-      @if (resumo().livres) { <span class="chip chip-livre"><i></i>Livres <strong>{{ resumo().livres }}</strong></span> }
+      @if (resumo().livres) { <span class="item-legenda livres"><span class="marca-livre">+</span>Livres<strong>{{ resumo().livres }}</strong></span> }
       @if (podeAgendar()) { <span class="dica-grade fraco pequeno">Clique num horário para marcar · arraste uma consulta para remarcar</span> }
+    </div>
+  }
+
+  @if (erroCarga()) {
+    <div class="erro-carga" role="alert">
+      <span><strong>A agenda não carregou.</strong> {{ erroCarga() }}</span>
+      <button type="button" class="btn btn-neutro" (click)="carregar()">Tentar de novo</button>
     </div>
   }
 
@@ -54,7 +61,7 @@
     </div>
   } @else {
     <div class="grade-agenda" [class.carregando]="carregando()">
-      <div class="cabecalhos" [style.grid-template-columns]="'60px repeat(' + colunas().length + ', minmax(170px, 1fr))'">
+      <div class="cabecalhos" [style.--n]="colunas().length">
         <div class="canto"></div>
         @for (col of colunas(); track col.chave) {
           <div class="cab" [class.hoje]="visao() === 'semana' && col.data === hojeIso()" [style.--cor-prof]="col.cor">
@@ -66,7 +73,7 @@
           </div>
         }
       </div>
-      <div class="corpo" [style.grid-template-columns]="'60px repeat(' + colunas().length + ', minmax(170px, 1fr))'">
+      <div class="corpo" [style.--n]="colunas().length">
         <div class="horas" [style.height.px]="alturaTotal()">
           @for (h of horas(); track h) { <span [style.top.px]="topo(h)">{{ h }}</span> }
         </div>
@@ -87,8 +94,8 @@
                 [style.left]="'calc(' + (b.faixa * 100 / b.faixas) + '% + 3px)'" [style.width]="'calc(' + (100 / b.faixas) + '% - 6px)'"
                 [attr.draggable]="podeArrastar(b.consulta)" (dragstart)="comecarArraste($event, b.consulta)" (dragend)="fimArraste()"
                 (click)="abrirConsulta(b.consulta)" [title]="hora(b.consulta.inicio) + '–' + hora(b.consulta.fim) + ' · ' + b.consulta.pacienteNome + ' · ' + estado(b.consulta.estado)">
-                <span class="linha topo-card"><span class="hora">{{ hora(b.consulta.inicio) }}</span><span class="nome">{{ b.consulta.pacienteNome }}</span><i class="ponto" aria-hidden="true"></i></span>
-                <span class="linha detalhe"><span class="estado-txt">{{ estado(b.consulta.estado) }}</span>@if (b.consulta.tipoConsultaNome) { <span class="sep">·</span>{{ b.consulta.tipoConsultaNome }} }@if (b.consulta.encaixe) { <span class="marca">encaixe</span> }@if (b.consulta.canal === 'portal' && b.consulta.estado !== 'solicitada') { <span class="marca">portal</span> }</span>
+                <span class="linha topo-card"><span class="hora">{{ hora(b.consulta.inicio) }}</span><span class="nome">{{ b.consulta.pacienteNome }}</span>@if (b.altura < 42) { <app-situacao [estado]="b.consulta.estado" modo="so-icone" /> }</span>
+                <span class="linha detalhe"><app-situacao [estado]="b.consulta.estado" modo="texto" />@if (b.consulta.tipoConsultaNome) { <span class="sep">·</span>{{ b.consulta.tipoConsultaNome }} }@if (b.consulta.encaixe) { <span class="marca">encaixe</span> }@if (b.consulta.canal === 'portal' && b.consulta.estado !== 'solicitada') { <span class="marca">portal</span> }</span>
               </button>
             }
             @if (linhaAgora(col); as y) { <div class="agora" [style.top.px]="y" aria-hidden="true"></div> }
@@ -102,16 +109,16 @@
   }
 
   @if (painel(); as p) {
-    <aside class="painel" role="dialog" aria-label="Detalhes">
-      <button type="button" class="fechar" aria-label="Fechar" (click)="fechar()">×</button>
+    <aside class="painel-lateral" role="dialog" aria-label="Detalhes">
+      <button type="button" class="painel-lateral-fechar" aria-label="Fechar" (click)="fechar()">×</button>
       @switch (p.tipo) {
         @case ('marcar') {
-          <div class="painel-topo">
+          <div class="painel-lateral-topo">
             <span class="sobretitulo">Nova marcação</span>
             <h2>{{ p.m.retornoDeId ? 'Marcar retorno' : 'Marcar consulta' }}</h2>
             <p class="quem"><i class="ponto-prof" [style.background]="p.m.coluna.cor"></i>{{ p.m.coluna.subtitulo || p.m.coluna.titulo }}</p>
           </div>
-          <div class="painel-corpo">
+          <div class="painel-lateral-corpo">
             <section class="secao">
               <h3>Quando</h3>
               <div class="duplo">
@@ -165,7 +172,7 @@
             </section>
             <ng-container *ngTemplateOutlet="recusa" />
           </div>
-          <div class="painel-rodape">
+          <div class="painel-lateral-rodape">
             <button type="button" class="btn" [disabled]="enviando()" (click)="marcar()">{{ p.m.retornoDeId ? 'Marcar retorno' : 'Marcar consulta' }}</button>
             @if (ofereceEncaixe()) { <button type="button" class="btn btn-aviso" [disabled]="enviando()" (click)="marcar(true)">Forçar encaixe</button> }
             <button type="button" class="btn btn-neutro" (click)="fechar()">Cancelar</button>
@@ -173,16 +180,16 @@
         }
         @case ('consulta') {
           @let c = p.d.consulta;
-          <div class="painel-topo">
-            <span class="estado" [attr.data-estado]="c.estado"><i></i>{{ estado(c.estado) }}</span>
+          <div class="painel-lateral-topo">
+            <app-situacao [estado]="c.estado" />
             @if (c.encaixe) { <span class="etiqueta">encaixe</span> }
             @if (c.canal === 'portal') { <span class="etiqueta etiqueta-neutra">pelo portal</span> }
             <h2>{{ c.pacienteNome }}</h2>
             <a class="pequeno" [routerLink]="['/pacientes']" [queryParams]="{ id: c.pacienteId }">Ver ficha do paciente →</a>
           </div>
-          <div class="painel-corpo">
-            <dl class="ficha">
-              <div><dt>Quando</dt><dd>{{ brHora(c.inicio) }}–{{ hora(c.fim) }}</dd></div>
+          <div class="painel-lateral-corpo">
+            <dl class="ficha-resumo">
+              <div class="inteira"><dt>Quando</dt><dd>{{ brHora(c.inicio) }}–{{ hora(c.fim) }}</dd></div>
               <div><dt>Profissional</dt><dd><i class="ponto-prof" [style.background]="c.profissionalCor"></i>{{ c.profissionalNome }}</dd></div>
               @if (c.tipoConsultaNome) { <div><dt>Tipo</dt><dd>{{ c.tipoConsultaNome }}</dd></div> }
               @if (c.pacienteTelefone) { <div><dt>Telefone</dt><dd>{{ c.pacienteTelefone }}</dd></div> }
@@ -243,7 +250,7 @@
                 <ul class="historico lembretes">
                   @for (l of p.d.lembretes; track l.tipo) {
                     <li><div class="hist-linha"><strong>{{ l.tipo === 'd1' ? 'Véspera' : '2 horas antes' }}</strong>
-                      <span class="estado lembrete-{{ l.estado }}">{{ estadoLembrete(l.estado) }}</span></div>
+                      <span class="lembrete-pill lembrete-{{ l.estado }}">{{ estadoLembrete(l.estado) }}</span></div>
                       <span class="fraco pequeno">{{ brHora(l.agendadoPara) }}</span>
                       @if (l.motivo) { <div class="pequeno">{{ l.motivo }}</div> }</li>
                   }
@@ -264,11 +271,11 @@
           </div>
         }
         @case ('remarcar') {
-          <div class="painel-topo">
+          <div class="painel-lateral-topo">
             <span class="sobretitulo">Remarcar</span>
             <h2>{{ p.r.consulta.pacienteNome }}</h2>
           </div>
-          <div class="painel-corpo">
+          <div class="painel-lateral-corpo">
             <div class="de-para">
               <div><span class="fraco pequeno">De</span><strong>{{ brHora(p.r.consulta.inicio) }}</strong><span class="pequeno">{{ p.r.consulta.profissionalNome }}</span></div>
               <span class="seta" aria-hidden="true">→</span>
@@ -278,7 +285,7 @@
             <input id="rmot" maxlength="200" placeholder="Ex.: paciente pediu outro horário" [ngModel]="p.r.motivo" (ngModelChange)="campoRemarcacao($event)" />
             <ng-container *ngTemplateOutlet="recusa" />
           </div>
-          <div class="painel-rodape">
+          <div class="painel-lateral-rodape">
             <button type="button" class="btn" [disabled]="enviando()" (click)="confirmarRemarcacao()">Remarcar</button>
             @if (ofereceEncaixe()) { <button type="button" class="btn btn-aviso" [disabled]="enviando()" (click)="confirmarRemarcacao(true)">Forçar encaixe</button> }
             <button type="button" class="btn btn-neutro" (click)="fechar()">Desistir</button>
