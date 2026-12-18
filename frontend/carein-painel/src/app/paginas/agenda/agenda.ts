@@ -37,9 +37,13 @@ type Painel =
   | { tipo: 'consulta'; d: ConsultaDetalhe }
   | { tipo: 'remarcar'; r: Remarcando };
 
-const PX_POR_MIN = 1.2;
+const PX_POR_MIN = 1.6;
 const PASSO = 15;
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const DIAS_LONGOS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+/** A ordem da legenda: do que pede ação da recepção ao que já passou. */
+const ORDEM_LEGENDA = ['solicitada', 'agendada', 'confirmada', 'aguardando', 'em_atendimento', 'atendida', 'faltou'];
 const ESTADOS_LEMBRETE: Record<string, string> = {
   pendente: 'Aguardando', enviando: 'Enviando', enviado: 'Enviado', descartado: 'Não sai', falhou: 'Falhou', incerto: 'Incerto'
 };
@@ -150,7 +154,7 @@ export class Agenda implements OnInit, OnDestroy {
         const usadas = new Set(grupo.filter(b => b.topo + b.altura > (t - ini) * PX_POR_MIN).map(b => b.faixa));
         let faixa = 0;
         while (usadas.has(faixa)) faixa++;
-        const b: Bloco = { consulta: c, topo: (t - ini) * PX_POR_MIN, altura: Math.max((f - t) * PX_POR_MIN, 18), faixa, faixas: 1 };
+        const b: Bloco = { consulta: c, topo: (t - ini) * PX_POR_MIN, altura: Math.max((f - t) * PX_POR_MIN, 22), faixa, faixas: 1 };
         grupo.push(b); blocos.push(b);
         fimGrupo = Math.max(fimGrupo, f);
       }
@@ -160,10 +164,25 @@ export class Agenda implements OnInit, OnDestroy {
     return porColuna as Record<string, Bloco[] | undefined>;
   });
 
+  /** A legenda com a contagem do que está na tela, por estado (só o que aparece na grade). */
+  resumo = computed(() => {
+    const n: Record<string, number> = {};
+    for (const lista of Object.values(this.blocos())) for (const b of lista ?? []) n[b.consulta.estado] = (n[b.consulta.estado] ?? 0) + 1;
+    const estados = ORDEM_LEGENDA.filter(e => n[e]).concat(Object.keys(n).filter(e => !ORDEM_LEGENDA.includes(e)));
+    const livres = this.colunas().reduce((t, c) => t + this.livresDe(c).length, 0);
+    return { total: Object.values(n).reduce((a, b) => a + b, 0), livres, estados: estados.map(e => ({ estado: e, rotulo: this.estado(e), n: n[e] })) };
+  });
+
+  /** Minuto do dia agora, para a linha do "agora". Anda sozinho a cada minuto. */
+  agora = signal(minutoAgora());
+  private relogio?: ReturnType<typeof setInterval>;
+  hojeIso = signal(hojeLocal());
+
   private inscricao?: Subscription;
   private espera?: ReturnType<typeof setTimeout>;
 
   ngOnInit() {
+    this.relogio = setInterval(() => { this.agora.set(minutoAgora()); this.hojeIso.set(hojeLocal()); }, 60_000);
     this.cadastros.profissionais(false).subscribe({
       next: p => { this.profissionais.set(p); if (!this.profissionalId() && this.visao() === 'semana' && p.length) this.profissionalId.set(p[0].id); this.carregar(); },
       error: e => this.toast.erro(erroAo(e, 'carregar os profissionais'))
@@ -174,7 +193,7 @@ export class Agenda implements OnInit, OnDestroy {
       if (p === undefined || p === null || visiveis.has(p as number)) this.carregar(true);
     });
   }
-  ngOnDestroy() { this.inscricao?.unsubscribe(); if (this.espera) clearTimeout(this.espera); }
+  ngOnDestroy() { if (this.relogio) clearInterval(this.relogio); this.inscricao?.unsubscribe(); if (this.espera) clearTimeout(this.espera); }
 
   // ==================================================================== navegação
   mudarVisao(v: Visao) {
@@ -218,6 +237,31 @@ export class Agenda implements OnInit, OnDestroy {
   }
 
   // ==================================================================== desenho
+  /** Título por extenso: "Sexta-feira, 18 de dezembro" / "15 a 21 de dezembro". */
+  tituloLongo = computed(() => {
+    const d = this.data();
+    if (this.visao() === 'dia') return `${DIAS_LONGOS[diaDaSemana(d)]}, ${+d.slice(8)} de ${MESES[+d.slice(5, 7) - 1]}`;
+    const seg = inicioDaSemana(d), dom = somarDias(seg, 6);
+    return seg.slice(5, 7) === dom.slice(5, 7)
+      ? `${+seg.slice(8)} a ${+dom.slice(8)} de ${MESES[+dom.slice(5, 7) - 1]}`
+      : `${+seg.slice(8)} de ${MESES[+seg.slice(5, 7) - 1]} a ${+dom.slice(8)} de ${MESES[+dom.slice(5, 7) - 1]}`;
+  });
+  ano = computed(() => this.data().slice(0, 4));
+  ehHojeNaTela = computed(() => this.colunas().some(c => c.data === this.hojeIso()));
+  /** Quantas consultas e livres a coluna tem, para o cabeçalho. */
+  contagemDe(col: Coluna) {
+    const n = (this.blocos()[col.chave] ?? []).length, l = this.livresDe(col).length;
+    return `${n} ${n === 1 ? 'consulta' : 'consultas'}${l ? ` · ${l} ${l === 1 ? 'livre' : 'livres'}` : ''}`;
+  }
+  /** A linha do "agora": só na coluna de hoje e dentro da faixa desenhada. */
+  linhaAgora(col: Coluna) {
+    const { ini, fim } = this.faixa(), m = this.agora();
+    return col.data === this.hojeIso() && m >= ini && m <= fim ? (m - ini) * PX_POR_MIN : null;
+  }
+  iniciais(nome: string) {
+    const partes = nome.replace(/^(dra?|dr\(a\))\.?\s+/i, '').split(/\s+/).filter(Boolean);
+    return ((partes[0]?.[0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
+  }
   topo(hora: string) { return (paraMin(hora) - this.faixa().ini) * PX_POR_MIN; }
   altura(ini: string, fim: string) { return (paraMin(fim) - paraMin(ini)) * PX_POR_MIN; }
   px(minutos: number) { return (minutos - this.faixa().ini) * PX_POR_MIN; }
@@ -412,6 +456,7 @@ function fecharGrupo(grupo: Bloco[]) {
 function ocupa(estado: string) { return estado !== 'cancelada' && estado !== 'remarcada'; }
 export function paraMin(h: string) { const [a, b] = h.split(':').map(Number); return a * 60 + (b || 0); }
 export function deMin(m: number) { return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
+function minutoAgora() { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
 function hojeLocal() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 export function somarDias(d: string, n: number) {
   const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10);

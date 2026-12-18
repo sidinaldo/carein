@@ -1,41 +1,72 @@
 <div class="pagina agenda">
-  <div class="barra">
+  <header class="barra cartao">
     <div class="nav">
-      <button type="button" class="btn btn-neutro" (click)="andar(-1)" aria-label="Anterior">‹</button>
-      <button type="button" class="btn btn-neutro" (click)="hoje()">Hoje</button>
-      <button type="button" class="btn btn-neutro" (click)="andar(1)" aria-label="Próximo">›</button>
-      <input type="date" aria-label="Dia" [ngModel]="data()" (ngModelChange)="mudarData($event)" />
-      <h1>{{ titulo() }}</h1>
+      <div class="grupo-nav" role="group" aria-label="Navegar">
+        <button type="button" class="icone" (click)="andar(-1)" [attr.aria-label]="visao() === 'dia' ? 'Dia anterior' : 'Semana anterior'">‹</button>
+        <button type="button" class="hoje" (click)="hoje()">Hoje</button>
+        <button type="button" class="icone" (click)="andar(1)" [attr.aria-label]="visao() === 'dia' ? 'Próximo dia' : 'Próxima semana'">›</button>
+      </div>
+      <div class="titulo">
+        <h1>{{ tituloLongo() }}</h1>
+        <span class="fraco pequeno">{{ ano() }}@if (ehHojeNaTela() && visao() === 'dia') { · hoje }</span>
+      </div>
+      <input class="data" type="date" aria-label="Ir para o dia" title="Ir para o dia" [ngModel]="data()" (ngModelChange)="mudarData($event)" />
     </div>
     <div class="filtros">
       <div class="alternar" role="group" aria-label="Visão">
         <button type="button" [class.ativa]="visao() === 'dia'" (click)="mudarVisao('dia')">Dia</button>
         <button type="button" [class.ativa]="visao() === 'semana'" (click)="mudarVisao('semana')">Semana</button>
       </div>
-      <select aria-label="Profissional" [ngModel]="profissionalId()" (ngModelChange)="mudarProfissional($event)">
-        @if (visao() === 'dia') { <option [ngValue]="null">Todos os profissionais</option> }
-        @for (p of profissionais(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
-      </select>
-      <select aria-label="Tipo de consulta" [ngModel]="tipoId()" (ngModelChange)="mudarTipo($event)" title="A duração dos horários livres">
-        <option [ngValue]="null">Duração padrão</option>
-        @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nome }} ({{ t.duracaoMinutos }} min)</option> }
-      </select>
+      <label class="filtro">
+        <span>Profissional</span>
+        <select aria-label="Profissional" [ngModel]="profissionalId()" (ngModelChange)="mudarProfissional($event)">
+          @if (visao() === 'dia') { <option [ngValue]="null">Todos</option> }
+          @for (p of profissionais(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
+        </select>
+      </label>
+      <label class="filtro" title="A duração usada para mostrar os horários livres">
+        <span>Livres para</span>
+        <select aria-label="Tipo de consulta" [ngModel]="tipoId()" (ngModelChange)="mudarTipo($event)">
+          <option [ngValue]="null">Duração padrão</option>
+          @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nome }} ({{ t.duracaoMinutos }} min)</option> }
+        </select>
+      </label>
       <span class="ao-vivo" [class.ligado]="aoVivoLigado()" [title]="aoVivoLigado() ? 'Atualiza sozinha quando alguém mexe na agenda' : 'Reconectando…'">
-        {{ aoVivoLigado() ? 'ao vivo' : 'reconectando' }}</span>
+        {{ aoVivoLigado() ? 'Ao vivo' : 'Reconectando' }}</span>
     </div>
-  </div>
+  </header>
+
+  @if (colunas().length > 0) {
+    <div class="legenda" aria-label="Resumo">
+      <span class="total"><strong>{{ resumo().total }}</strong> {{ resumo().total === 1 ? 'consulta' : 'consultas' }}</span>
+      @for (e of resumo().estados; track e.estado) {
+        <span class="chip" [attr.data-estado]="e.estado"><i></i>{{ e.rotulo }} <strong>{{ e.n }}</strong></span>
+      }
+      @if (resumo().livres) { <span class="chip chip-livre"><i></i>Livres <strong>{{ resumo().livres }}</strong></span> }
+      @if (podeAgendar()) { <span class="dica-grade fraco pequeno">Clique num horário para marcar · arraste uma consulta para remarcar</span> }
+    </div>
+  }
 
   @if (colunas().length === 0) {
-    <p class="fraco">Nenhum profissional ativo. Cadastre quem atende em Cadastros.</p>
+    <div class="vazio cartao">
+      <strong>Nenhum profissional ativo.</strong>
+      <p class="fraco">Cadastre quem atende em <a routerLink="/cadastros">Cadastros</a> para a agenda aparecer.</p>
+    </div>
   } @else {
     <div class="grade-agenda" [class.carregando]="carregando()">
-      <div class="cabecalhos" [style.grid-template-columns]="'56px repeat(' + colunas().length + ', minmax(150px, 1fr))'">
-        <div></div>
+      <div class="cabecalhos" [style.grid-template-columns]="'60px repeat(' + colunas().length + ', minmax(170px, 1fr))'">
+        <div class="canto"></div>
         @for (col of colunas(); track col.chave) {
-          <div class="cab" [style.border-top-color]="col.cor"><strong>{{ col.titulo }}</strong>@if (col.subtitulo) { <span class="fraco pequeno">{{ col.subtitulo }}</span> }</div>
+          <div class="cab" [class.hoje]="visao() === 'semana' && col.data === hojeIso()" [style.--cor-prof]="col.cor">
+            @if (visao() === 'dia') { <span class="avatar">{{ iniciais(col.titulo) }}</span> }
+            <div class="cab-texto">
+              <strong>{{ col.titulo }}</strong>
+              <span class="fraco pequeno">{{ contagemDe(col) }}</span>
+            </div>
+          </div>
         }
       </div>
-      <div class="corpo" [style.grid-template-columns]="'56px repeat(' + colunas().length + ', minmax(150px, 1fr))'">
+      <div class="corpo" [style.grid-template-columns]="'60px repeat(' + colunas().length + ', minmax(170px, 1fr))'">
         <div class="horas" [style.height.px]="alturaTotal()">
           @for (h of horas(); track h) { <span [style.top.px]="topo(h)">{{ h }}</span> }
         </div>
@@ -46,19 +77,21 @@
                 (click)="clicarCelula(col, m)" [title]="podeAgendar() ? 'Marcar às ' + deMin(m) : ''"></div>
             }
             @for (l of livresDe(col); track l.inicio) {
-              <button type="button" class="livre" [style.top.px]="topo(l.inicio)" [style.height.px]="altura(l.inicio, l.fim)"
-                [disabled]="!podeAgendar()" (click)="abrirMarcacao(col, l.inicio)">{{ l.inicio }} livre</button>
+              <button type="button" class="livre" [class.curta]="altura(l.inicio, l.fim) < 30" [style.top.px]="topo(l.inicio) + 1" [style.height.px]="altura(l.inicio, l.fim) - 2"
+                [disabled]="!podeAgendar()" (click)="abrirMarcacao(col, l.inicio)" [attr.aria-label]="'Marcar às ' + l.inicio">
+                <span class="mais">+</span> {{ l.inicio }} <span class="rotulo">livre</span></button>
             }
             @for (b of blocos()[col.chave] ?? []; track b.consulta.id) {
-              <button type="button" class="consulta" [attr.data-estado]="b.consulta.estado" [class.encaixe]="b.consulta.encaixe" [class.curta]="b.altura < 34"
-                [style.top.px]="b.topo" [style.height.px]="b.altura" [style.border-left-color]="b.consulta.profissionalCor"
-                [style.left]="'calc(' + (b.faixa * 100 / b.faixas) + '% + 2px)'" [style.width]="'calc(' + (100 / b.faixas) + '% - 4px)'"
+              <button type="button" class="consulta" [attr.data-estado]="b.consulta.estado" [class.encaixe]="b.consulta.encaixe" [class.curta]="b.altura < 42"
+                [style.top.px]="b.topo + 1" [style.height.px]="b.altura - 2" [style.--cor-prof]="b.consulta.profissionalCor"
+                [style.left]="'calc(' + (b.faixa * 100 / b.faixas) + '% + 3px)'" [style.width]="'calc(' + (100 / b.faixas) + '% - 6px)'"
                 [attr.draggable]="podeArrastar(b.consulta)" (dragstart)="comecarArraste($event, b.consulta)" (dragend)="fimArraste()"
-                (click)="abrirConsulta(b.consulta)">
-                <span class="linha"><strong>{{ hora(b.consulta.inicio) }}</strong> {{ b.consulta.pacienteNome }}</span>
-                <span class="linha pequeno">{{ estado(b.consulta.estado) }}@if (b.consulta.encaixe) { · encaixe }@if (b.consulta.canal === 'portal' && b.consulta.estado !== 'solicitada') { · portal }@if (b.consulta.tipoConsultaNome) { · {{ b.consulta.tipoConsultaNome }} }</span>
+                (click)="abrirConsulta(b.consulta)" [title]="hora(b.consulta.inicio) + '–' + hora(b.consulta.fim) + ' · ' + b.consulta.pacienteNome + ' · ' + estado(b.consulta.estado)">
+                <span class="linha topo-card"><span class="hora">{{ hora(b.consulta.inicio) }}</span><span class="nome">{{ b.consulta.pacienteNome }}</span><i class="ponto" aria-hidden="true"></i></span>
+                <span class="linha detalhe"><span class="estado-txt">{{ estado(b.consulta.estado) }}</span>@if (b.consulta.tipoConsultaNome) { <span class="sep">·</span>{{ b.consulta.tipoConsultaNome }} }@if (b.consulta.encaixe) { <span class="marca">encaixe</span> }@if (b.consulta.canal === 'portal' && b.consulta.estado !== 'solicitada') { <span class="marca">portal</span> }</span>
               </button>
             }
+            @if (linhaAgora(col); as y) { <div class="agora" [style.top.px]="y" aria-hidden="true"></div> }
             @if (alvoArraste()?.chave === col.chave) {
               <div class="alvo" [style.top.px]="px(alvoArraste()!.minutos)">{{ deMin(alvoArraste()!.minutos) }}</div>
             }
@@ -69,130 +102,183 @@
   }
 
   @if (painel(); as p) {
-    <aside class="painel cartao" role="dialog" aria-label="Detalhes">
+    <aside class="painel" role="dialog" aria-label="Detalhes">
       <button type="button" class="fechar" aria-label="Fechar" (click)="fechar()">×</button>
       @switch (p.tipo) {
         @case ('marcar') {
-          <h2>{{ p.m.retornoDeId ? 'Marcar retorno' : 'Marcar consulta' }}</h2>
-          <p class="fraco">{{ p.m.coluna.titulo === p.m.coluna.subtitulo || !p.m.coluna.subtitulo ? p.m.coluna.titulo : p.m.coluna.subtitulo }} · {{ br(p.m.coluna.data) }}</p>
-          <div class="campos">
-            <div class="duplo">
-              <div><label for="mdata">Dia</label><input id="mdata" type="date" [ngModel]="p.m.coluna.data"
-                (ngModelChange)="mudarDiaDaMarcacao($event)" /></div>
-              <div><label for="mhora">Hora</label><input id="mhora" type="time" step="300" [ngModel]="p.m.hora" (ngModelChange)="campoMarcacao('hora', $event)" /></div>
-            </div>
-            <div><label for="mtipo">Tipo</label>
+          <div class="painel-topo">
+            <span class="sobretitulo">Nova marcação</span>
+            <h2>{{ p.m.retornoDeId ? 'Marcar retorno' : 'Marcar consulta' }}</h2>
+            <p class="quem"><i class="ponto-prof" [style.background]="p.m.coluna.cor"></i>{{ p.m.coluna.subtitulo || p.m.coluna.titulo }}</p>
+          </div>
+          <div class="painel-corpo">
+            <section class="secao">
+              <h3>Quando</h3>
+              <div class="duplo">
+                <div><label for="mdata">Dia</label><input id="mdata" type="date" [ngModel]="p.m.coluna.data"
+                  (ngModelChange)="mudarDiaDaMarcacao($event)" /></div>
+                <div><label for="mhora">Hora</label><input id="mhora" type="time" step="300" [ngModel]="p.m.hora" (ngModelChange)="campoMarcacao('hora', $event)" /></div>
+              </div>
+              <label for="mtipo">Tipo de consulta</label>
               <select id="mtipo" [ngModel]="p.m.tipoId" (ngModelChange)="campoMarcacao('tipoId', $event)">
                 <option [ngValue]="null">Duração padrão do profissional</option>
                 @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nome }} ({{ t.duracaoMinutos }} min)</option> }
-              </select></div>
-            <div>
-              <label>Paciente</label>
+              </select>
+            </section>
+
+            <section class="secao">
+              <h3>Paciente</h3>
               @if (p.m.paciente; as pac) {
-                <div class="escolhido"><strong>{{ pac.nome }}</strong> <span class="fraco">{{ pac.telefone }}</span>
-                  @if (!p.m.retornoDeId) { <button type="button" class="link" (click)="escolherPaciente(null)">trocar</button> }</div>
+                <div class="escolhido">
+                  <span class="avatar pequeno-av">{{ iniciais(pac.nome) }}</span>
+                  <div class="escolhido-texto"><strong>{{ pac.nome }}</strong>@if (pac.telefone) { <span class="fraco pequeno">{{ pac.telefone }}</span> }</div>
+                  @if (!p.m.retornoDeId) { <button type="button" class="link" (click)="escolherPaciente(null)">Trocar</button> }
+                </div>
               } @else if (p.m.novo) {
-                <input aria-label="Nome do paciente novo" placeholder="Nome" [ngModel]="p.m.novoNome" (ngModelChange)="campoMarcacao('novoNome', $event)" />
-                <input aria-label="Telefone do paciente novo" placeholder="(84) 98888-7777" [ngModel]="p.m.novoTelefone" (ngModelChange)="campoMarcacao('novoTelefone', $event)" />
-                <button type="button" class="link" (click)="campoMarcacao('novo', false)">buscar um cadastrado</button>
+                <div class="novo-paciente">
+                  <label for="mnome">Nome</label>
+                  <input id="mnome" aria-label="Nome do paciente novo" placeholder="Nome completo" [ngModel]="p.m.novoNome" (ngModelChange)="campoMarcacao('novoNome', $event)" />
+                  <label for="mtel">Telefone (WhatsApp)</label>
+                  <input id="mtel" aria-label="Telefone do paciente novo" placeholder="(84) 98888-7777" [ngModel]="p.m.novoTelefone" (ngModelChange)="campoMarcacao('novoTelefone', $event)" />
+                </div>
+                <button type="button" class="link" (click)="campoMarcacao('novo', false)">← Buscar um paciente cadastrado</button>
               } @else {
-                <input aria-label="Buscar paciente" placeholder="Nome, telefone ou CPF" [ngModel]="p.m.busca" (ngModelChange)="campoMarcacao('busca', $event)" />
+                <div class="busca-paciente">
+                  <svg class="lupa" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <input aria-label="Buscar paciente" placeholder="Nome, telefone ou CPF" [ngModel]="p.m.busca" (ngModelChange)="campoMarcacao('busca', $event)" />
+                </div>
                 @if (p.m.resultados.length) {
                   <ul class="resultados">
                     @for (r of p.m.resultados; track r.id) {
-                      <li><button type="button" (click)="escolherPaciente(r)"><strong>{{ r.nome }}</strong> <span class="fraco">{{ r.telefone }}</span></button></li>
+                      <li><button type="button" (click)="escolherPaciente(r)"><span class="avatar pequeno-av">{{ iniciais(r.nome) }}</span>
+                        <span class="escolhido-texto"><strong>{{ r.nome }}</strong>@if (r.telefone) { <span class="fraco pequeno">{{ r.telefone }}</span> }</span></button></li>
                     }
                   </ul>
                 }
-                @if (podeCadastrar()) { <button type="button" class="link" (click)="campoMarcacao('novo', true)">+ paciente novo</button> }
+                @if (podeCadastrar()) { <button type="button" class="link" (click)="campoMarcacao('novo', true)">+ Cadastrar paciente novo</button> }
               }
-            </div>
-            <div><label for="mobs">Observação</label><input id="mobs" maxlength="500" [ngModel]="p.m.observacao" (ngModelChange)="campoMarcacao('observacao', $event)" /></div>
+            </section>
+
+            <section class="secao">
+              <h3>Observação <span class="fraco opcional">opcional</span></h3>
+              <textarea id="mobs" aria-label="Observação" rows="2" maxlength="500" placeholder="Ex.: trazer exames anteriores" [ngModel]="p.m.observacao" (ngModelChange)="campoMarcacao('observacao', $event)"></textarea>
+            </section>
+            <ng-container *ngTemplateOutlet="recusa" />
           </div>
-          <ng-container *ngTemplateOutlet="recusa" />
-          <div class="linha-acoes">
-            <button type="button" class="btn" [disabled]="enviando()" (click)="marcar()">Marcar</button>
+          <div class="painel-rodape">
+            <button type="button" class="btn" [disabled]="enviando()" (click)="marcar()">{{ p.m.retornoDeId ? 'Marcar retorno' : 'Marcar consulta' }}</button>
             @if (ofereceEncaixe()) { <button type="button" class="btn btn-aviso" [disabled]="enviando()" (click)="marcar(true)">Forçar encaixe</button> }
+            <button type="button" class="btn btn-neutro" (click)="fechar()">Cancelar</button>
           </div>
         }
         @case ('consulta') {
           @let c = p.d.consulta;
-          <h2>{{ c.pacienteNome }}</h2>
-          <p class="fraco">{{ c.profissionalNome }} · {{ brHora(c.inicio) }}–{{ hora(c.fim) }}@if (c.tipoConsultaNome) { · {{ c.tipoConsultaNome }} }</p>
-          <p><span class="estado" [attr.data-estado]="c.estado">{{ estado(c.estado) }}</span>@if (c.encaixe) { <span class="etiqueta">encaixe</span> }
-            @if (c.pacienteTelefone) { <span class="fraco pequeno"> · {{ c.pacienteTelefone }}</span> }</p>
-          @if (c.observacao) { <p class="pequeno">{{ c.observacao }}</p> }
-          @if (c.retornoAte) { <p class="pequeno">Retorno indicado até <strong>{{ br(c.retornoAte) }}</strong></p> }
-          <p class="pequeno"><a [routerLink]="['/pacientes']" [queryParams]="{ id: c.pacienteId }">Ver ficha do paciente</a></p>
+          <div class="painel-topo">
+            <span class="estado" [attr.data-estado]="c.estado"><i></i>{{ estado(c.estado) }}</span>
+            @if (c.encaixe) { <span class="etiqueta">encaixe</span> }
+            @if (c.canal === 'portal') { <span class="etiqueta etiqueta-neutra">pelo portal</span> }
+            <h2>{{ c.pacienteNome }}</h2>
+            <a class="pequeno" [routerLink]="['/pacientes']" [queryParams]="{ id: c.pacienteId }">Ver ficha do paciente →</a>
+          </div>
+          <div class="painel-corpo">
+            <dl class="ficha">
+              <div><dt>Quando</dt><dd>{{ brHora(c.inicio) }}–{{ hora(c.fim) }}</dd></div>
+              <div><dt>Profissional</dt><dd><i class="ponto-prof" [style.background]="c.profissionalCor"></i>{{ c.profissionalNome }}</dd></div>
+              @if (c.tipoConsultaNome) { <div><dt>Tipo</dt><dd>{{ c.tipoConsultaNome }}</dd></div> }
+              @if (c.pacienteTelefone) { <div><dt>Telefone</dt><dd>{{ c.pacienteTelefone }}</dd></div> }
+              @if (c.retornoAte) { <div><dt>Retorno até</dt><dd>{{ br(c.retornoAte) }}</dd></div> }
+            </dl>
+            @if (c.observacao) { <p class="observacao">{{ c.observacao }}</p> }
 
-          @if (c.estado === 'aguardando' || c.estado === 'em_atendimento') {
-            <p class="pequeno"><a routerLink="/sala-de-espera">Abrir a sala de espera</a> para chamar ou encerrar.</p>
-          }
-          @if (c.canal === 'portal') { <p class="pequeno fraco">Marcada pelo paciente na agenda online.</p> }
-          @if (podeAgendar() && c.estado === 'solicitada') {
-            <div class="sub-bloco pedido">
-              <p><strong>Pedido feito pelo portal.</strong> O horário fica guardado até alguém aprovar ou recusar.</p>
-              <div class="em-linha"><button type="button" class="btn" (click)="mudarEstado('agendada')">Aprovar</button>
-                <input #mrec placeholder="Motivo da recusa (opcional)" maxlength="200" />
-                <button type="button" class="btn btn-perigo" (click)="mudarEstado('cancelada', mrec.value || null)">Recusar</button></div>
-            </div>
-          }
-          @if (podeAgendar() && (c.estado === 'agendada' || c.estado === 'confirmada')) {
-            <div class="acoes-estado">
-              @if (ehHoje(c.inicio)) { <button type="button" class="btn" (click)="checkIn()">Chegou</button> }
-              @if (c.estado === 'agendada') { <button type="button" class="btn" (click)="mudarEstado('confirmada')">Confirmar</button> }
-              <button type="button" class="btn btn-neutro" (click)="mudarEstado('atendida')">Atendida</button>
-              <button type="button" class="btn btn-neutro" (click)="mudarEstado('faltou')">Faltou</button>
-            </div>
-            <div class="sub-bloco">
-              <label for="cmot">Cancelar</label>
-              <div class="em-linha"><input id="cmot" #mot placeholder="Motivo (opcional)" maxlength="200" />
-                <button type="button" class="btn btn-perigo" (click)="mudarEstado('cancelada', mot.value || null)">Cancelar consulta</button></div>
-            </div>
-            <div class="sub-bloco">
-              <label>Remarcar para</label>
-              <div class="em-linha"><input type="date" #rd [value]="c.inicio.slice(0, 10)" aria-label="Novo dia" />
-                <input type="time" step="300" #rh [value]="hora(c.inicio)" aria-label="Nova hora" />
-                <button type="button" class="btn btn-neutro" (click)="remarcarPeloPainel(rd.value, rh.value)">Remarcar…</button></div>
-              <p class="fraco pequeno">Ou arraste a consulta na agenda.</p>
-            </div>
-          }
-          @if (c.estado !== 'cancelada' && c.estado !== 'remarcada' && c.estado !== 'faltou' && c.estado !== 'solicitada') {
-            <div class="sub-bloco">
-              <label for="rdias">Retorno em até (dias)</label>
-              <div class="em-linha"><input id="rdias" #rdias type="number" min="1" max="730" value="30" />
-                <button type="button" class="btn btn-neutro" (click)="indicarRetorno(+rdias.value)">Indicar retorno</button>
-                @if (podeAgendar()) { <button type="button" class="btn btn-neutro" (click)="marcarRetorno()">Marcar retorno</button> }</div>
-            </div>
-          }
-          <ng-container *ngTemplateOutlet="recusa" />
-          @if (p.d.lembretes?.length) {
-            <h3>Lembretes</h3>
-            <ul class="historico lembretes">
-              @for (l of p.d.lembretes; track l.tipo) {
-                <li><strong>{{ l.tipo === 'd1' ? 'Véspera' : '2 horas antes' }}</strong>
-                  <span class="fraco"> · {{ brHora(l.agendadoPara) }}</span>
-                  <span class="estado lembrete-{{ l.estado }}">{{ estadoLembrete(l.estado) }}</span>
-                  @if (l.motivo) { <div class="pequeno">{{ l.motivo }}</div> }</li>
-              }
-            </ul>
-          }
-          <h3>Histórico</h3>
-          <ul class="historico">
-            @for (e of p.d.historico; track $index) {
-              <li><strong>{{ estado(e.para) }}</strong> <span class="fraco">{{ brHora(e.quando) }}@if (e.usuarioNome) { · {{ e.usuarioNome }} }@if (e.canal === 'whatsapp') { · pelo WhatsApp } @else if (e.canal === 'portal') { · pelo portal }</span>
-                @if (e.motivo) { <div class="pequeno">{{ e.motivo }}</div> }</li>
+            @if (c.estado === 'aguardando' || c.estado === 'em_atendimento') {
+              <p class="nota"><a routerLink="/sala-de-espera">Abrir a sala de espera</a> para chamar ou encerrar.</p>
             }
-          </ul>
-          @if (c.origemId) { <p class="fraco pequeno">Remarcada da consulta #{{ c.origemId }}.</p> }
+            @if (podeAgendar() && c.estado === 'solicitada') {
+              <div class="pedido">
+                <p><strong>Pedido feito pelo portal.</strong> O horário fica guardado até alguém aprovar ou recusar.</p>
+                <button type="button" class="btn largo" (click)="mudarEstado('agendada')">Aprovar pedido</button>
+                <div class="em-linha"><input #mrec placeholder="Motivo da recusa (opcional)" maxlength="200" />
+                  <button type="button" class="btn btn-perigo" (click)="mudarEstado('cancelada', mrec.value || null)">Recusar</button></div>
+              </div>
+            }
+            @if (podeAgendar() && (c.estado === 'agendada' || c.estado === 'confirmada')) {
+              <section class="secao">
+                <h3>O que aconteceu?</h3>
+                <div class="acoes-estado">
+                  @if (ehHoje(c.inicio)) { <button type="button" class="btn" (click)="checkIn()">Chegou</button> }
+                  @if (c.estado === 'agendada') { <button type="button" class="btn" [class.btn-neutro]="ehHoje(c.inicio)" (click)="mudarEstado('confirmada')">Confirmar</button> }
+                  <button type="button" class="btn btn-neutro" (click)="mudarEstado('atendida')">Atendida</button>
+                  <button type="button" class="btn btn-neutro" (click)="mudarEstado('faltou')">Faltou</button>
+                </div>
+              </section>
+              <details class="dobra">
+                <summary>Remarcar</summary>
+                <div class="duplo">
+                  <div><label for="rdia">Novo dia</label><input id="rdia" type="date" #rd [value]="c.inicio.slice(0, 10)" /></div>
+                  <div><label for="rhora">Nova hora</label><input id="rhora" type="time" step="300" #rh [value]="hora(c.inicio)" /></div>
+                </div>
+                <button type="button" class="btn btn-neutro largo" (click)="remarcarPeloPainel(rd.value, rh.value)">Remarcar…</button>
+                <p class="fraco pequeno">Ou arraste a consulta na agenda.</p>
+              </details>
+              <details class="dobra">
+                <summary>Cancelar consulta</summary>
+                <label for="cmot">Motivo <span class="fraco">(opcional)</span></label>
+                <input id="cmot" #mot placeholder="Ex.: paciente pediu" maxlength="200" />
+                <button type="button" class="btn btn-perigo largo" (click)="mudarEstado('cancelada', mot.value || null)">Cancelar consulta</button>
+              </details>
+            }
+            @if (c.estado !== 'cancelada' && c.estado !== 'remarcada' && c.estado !== 'faltou' && c.estado !== 'solicitada') {
+              <details class="dobra">
+                <summary>Retorno</summary>
+                <label for="rdias">Retorno em até (dias)</label>
+                <div class="em-linha"><input id="rdias" #rdias type="number" min="1" max="730" value="30" />
+                  <button type="button" class="btn btn-neutro" (click)="indicarRetorno(+rdias.value)">Indicar</button></div>
+                @if (podeAgendar()) { <button type="button" class="btn btn-neutro largo" (click)="marcarRetorno()">Marcar retorno agora</button> }
+              </details>
+            }
+            <ng-container *ngTemplateOutlet="recusa" />
+            @if (p.d.lembretes?.length) {
+              <section class="secao">
+                <h3>Lembretes</h3>
+                <ul class="historico lembretes">
+                  @for (l of p.d.lembretes; track l.tipo) {
+                    <li><div class="hist-linha"><strong>{{ l.tipo === 'd1' ? 'Véspera' : '2 horas antes' }}</strong>
+                      <span class="estado lembrete-{{ l.estado }}">{{ estadoLembrete(l.estado) }}</span></div>
+                      <span class="fraco pequeno">{{ brHora(l.agendadoPara) }}</span>
+                      @if (l.motivo) { <div class="pequeno">{{ l.motivo }}</div> }</li>
+                  }
+                </ul>
+              </section>
+            }
+            <section class="secao">
+              <h3>Histórico</h3>
+              <ul class="historico linha-do-tempo">
+                @for (e of p.d.historico; track $index) {
+                  <li [attr.data-estado]="e.para"><strong>{{ estado(e.para) }}</strong>
+                    <div class="fraco pequeno">{{ brHora(e.quando) }}@if (e.usuarioNome) { · {{ e.usuarioNome }} }@if (e.canal === 'whatsapp') { · pelo WhatsApp } @else if (e.canal === 'portal') { · pelo portal }</div>
+                    @if (e.motivo) { <div class="pequeno">{{ e.motivo }}</div> }</li>
+                }
+              </ul>
+              @if (c.origemId) { <p class="fraco pequeno">Remarcada da consulta #{{ c.origemId }}.</p> }
+            </section>
+          </div>
         }
         @case ('remarcar') {
-          <h2>Remarcar {{ p.r.consulta.pacienteNome }}?</h2>
-          <p>De <strong>{{ brHora(p.r.consulta.inicio) }}</strong> ({{ p.r.consulta.profissionalNome }})<br />
-            para <strong>{{ br(p.r.coluna.data) }} {{ p.r.hora }}</strong> ({{ p.r.coluna.subtitulo || p.r.coluna.titulo }})</p>
-          <div><label for="rmot">Motivo</label><input id="rmot" maxlength="200" placeholder="Opcional" [ngModel]="p.r.motivo" (ngModelChange)="campoRemarcacao($event)" /></div>
-          <ng-container *ngTemplateOutlet="recusa" />
-          <div class="linha-acoes">
+          <div class="painel-topo">
+            <span class="sobretitulo">Remarcar</span>
+            <h2>{{ p.r.consulta.pacienteNome }}</h2>
+          </div>
+          <div class="painel-corpo">
+            <div class="de-para">
+              <div><span class="fraco pequeno">De</span><strong>{{ brHora(p.r.consulta.inicio) }}</strong><span class="pequeno">{{ p.r.consulta.profissionalNome }}</span></div>
+              <span class="seta" aria-hidden="true">→</span>
+              <div class="para"><span class="fraco pequeno">Para</span><strong>{{ br(p.r.coluna.data) }} {{ p.r.hora }}</strong><span class="pequeno">{{ p.r.coluna.subtitulo || p.r.coluna.titulo }}</span></div>
+            </div>
+            <label for="rmot">Motivo <span class="fraco">(opcional)</span></label>
+            <input id="rmot" maxlength="200" placeholder="Ex.: paciente pediu outro horário" [ngModel]="p.r.motivo" (ngModelChange)="campoRemarcacao($event)" />
+            <ng-container *ngTemplateOutlet="recusa" />
+          </div>
+          <div class="painel-rodape">
             <button type="button" class="btn" [disabled]="enviando()" (click)="confirmarRemarcacao()">Remarcar</button>
             @if (ofereceEncaixe()) { <button type="button" class="btn btn-aviso" [disabled]="enviando()" (click)="confirmarRemarcacao(true)">Forçar encaixe</button> }
             <button type="button" class="btn btn-neutro" (click)="fechar()">Desistir</button>
