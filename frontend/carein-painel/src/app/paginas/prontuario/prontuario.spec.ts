@@ -64,4 +64,18 @@ describe('Prontuário', () => {
     await f.whenStable(); f.detectChanges();
     expect((f.nativeElement as HTMLElement).textContent).toContain('profissional ativo');
   });
+  it('descartar rascunho pede confirmação antes de chamar o servidor', async () => {
+    const f = abrir(['ler_prontuario', 'escrever_prontuario']);
+    const rascunho = { ...reg, estado: 'rascunho', assinadoEm: null, podeEditar: true, podeAssinar: true, podeAdendar: false, adendos: [] };
+    http.expectOne(`${API}/pacientes/7/prontuario`).flush({ ...pront, registros: [rascunho] });
+    await f.whenStable(); f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    const botao = (t: string) => [...el.querySelectorAll('button')].find(b => b.textContent?.trim() === t) as HTMLButtonElement;
+    botao('Descartar rascunho').click(); f.detectChanges();
+    http.expectNone(r => r.method === 'DELETE');
+    expect(el.textContent).toContain('Descartar este rascunho?');
+    botao('Sim, descartar').click();
+    http.expectOne(r => r.method === 'DELETE').flush(null);
+    http.expectOne(`${API}/pacientes/7/prontuario`).flush({ ...pront, registros: [] });
+  });
 });

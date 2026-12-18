@@ -92,7 +92,7 @@
         </section>
       }
     </div>
-    <p class="rodape fraco">Hoje: {{ s.atendidas }} atendida(s) · {{ s.faltas }} falta(s)@if (nomeProfissional(); as n) { · só {{ n }} }</p>
+    <p class="rodape fraco">Hoje: {{ plural(s.atendidas, 'atendida', 'atendidas') }} · {{ plural(s.faltas, 'falta', 'faltas') }}@if (nomeProfissional(); as n) { · só {{ n }} }</p>
   } @else if (!erro()) {
     <p class="carregando-linha" role="status">Carregando a sala de espera…</p>
   }

@@ -6,6 +6,7 @@ import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { CancelamentoPlano, CobrancaPlano, OpcaoDowngrade, OpcaoUpgrade, Periodicidade, PlanoDaClinica } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { dataBr } from '../lgpd/lgpd';
+import { plural } from '../../nucleo/ui/texto';
 
 /** O plano da clínica, na tela Clínica (Fase 4, bloco 5). Estado, prazo, aviso e o que dá para
  * pagar vêm do servidor. Assinar = mensalidade no Asaas (Pix, boleto ou cartão, à escolha na página dele). */
@@ -158,6 +159,7 @@ export class PlanoClinica implements OnInit {
   nomePeriodicidade(p: Periodicidade) { return p === 'anual_12x' ? 'anual em 12x' : p === 'anual_a_vista' ? 'anual à vista' : 'mensal'; }
 
   estado(e: string) { return ESTADOS_PLANO[e] ?? e; }
+  readonly plural = plural;
   dia(s: string | null) { return diaBr(s); }
   quando(s: string | null) { return s ? dataBr(s) : '—'; }
   valor(c: number | null) { return reais(c); }

@@ -215,7 +215,15 @@ export class Agenda implements OnInit, OnDestroy {
     if (dataPedida && /^\d{4}-\d{2}-\d{2}$/.test(dataPedida)) this.data.set(dataPedida);
     const consultaPedida = Number(q.get('consulta'));
     if (consultaPedida > 0) this.abrirConsulta({ id: consultaPedida } as Consulta);
-    if (q.get('marcar') === '1' && this.podeAgendar()) this.depoisDaCarga = () => this.marcarNoProximoLivre();
+    const pacientePedido = Number(q.get('paciente'));
+    if (q.get('marcar') === '1' && this.podeAgendar()) this.depoisDaCarga = () => {
+      this.marcarNoProximoLivre();
+      // Vindo da ficha do paciente: a marcação já abre com ele escolhido.
+      if (pacientePedido > 0) this.pacientes.obter(pacientePedido).subscribe({
+        next: d => this.escolherPaciente({ id: d.paciente.id, nome: d.paciente.nome, telefone: d.paciente.telefone, dataNascimento: d.paciente.dataNascimento, ativo: d.paciente.ativo }),
+        error: () => { }
+      });
+    };
     this.relogio = setInterval(() => { this.agora.set(minutoAgora()); this.hojeIso.set(hojeLocal()); }, 60_000);
     this.cadastros.profissionais(false).subscribe({
       next: p => { this.profissionais.set(p); if (!this.profissionalId() && this.visao() === 'semana' && p.length) this.profissionalId.set(p[0].id); this.carregar(); },

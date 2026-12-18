@@ -1,117 +1,137 @@
 <div class="pagina prontuario">
-  <div class="cabecalho-pagina">
+  <a class="btn-texto voltar" [routerLink]="['/pacientes']" [queryParams]="{ id: pacienteId }">← {{ dados()?.paciente ?? 'Paciente' }}</a>
+  <header class="cabecalho-pagina">
     <div>
-      <p class="fraco pequeno"><a [routerLink]="['/pacientes']" [queryParams]="{ id: pacienteId }">← Paciente</a></p>
+      <h1>Prontuário@if (dados(); as d) { <span class="nome"> · {{ d.paciente }}</span> }</h1>
       @if (dados(); as d) {
-        <h1>Prontuário · {{ d.paciente }}</h1>
-        <p class="fraco">@if (d.nascimento) { Nascimento {{ br(d.nascimento) }} · } Toda abertura fica registrada na trilha da clínica.</p>
-      } @else { <h1>Prontuário</h1> }
+        <p class="sub fraco">@if (d.nascimento) { Nascimento {{ br(d.nascimento) }} · } Toda abertura fica registrada na trilha da clínica.</p>
+      }
     </div>
-    @if (dados()) { <button type="button" class="btn btn-neutro" (click)="exportar()">Exportar (ZIP)</button> }
-  </div>
+    @if (dados()) { <div class="acoes"><button type="button" class="btn btn-neutro" (click)="exportar()">Exportar (ZIP)</button></div> }
+  </header>
 
   @if (recusa()) {
-    <div class="cartao cartao-corpo"><p class="erro">{{ recusa() }}</p></div>
+    <div class="cartao"><div class="cartao-corpo">
+      <div class="erro-carga" role="alert">
+        <span><strong>O prontuário não abriu.</strong> {{ recusa() }}</span>
+        <a class="btn btn-neutro" [routerLink]="['/pacientes']" [queryParams]="{ id: pacienteId }">Voltar ao paciente</a>
+      </div>
+    </div></div>
+  } @else if (!dados()) {
+    <p class="carregando-linha" role="status">Abrindo o prontuário…</p>
   }
 
   @if (dados(); as d) {
     <div class="colunas">
       <div class="principal">
         @if (podeEscrever()) {
-          <section class="cartao">
+          <section class="cartao novo" aria-labelledby="tit-novo">
             <div class="cartao-topo">
-              <div class="abas">
-                <button type="button" [class.ativa]="novoTipo() === 'evolucao'" (click)="novoTipo.set('evolucao')">Evolução</button>
-                <button type="button" [class.ativa]="novoTipo() === 'anamnese'" (click)="novoTipo.set('anamnese')">Anamnese</button>
+              <h2 id="tit-novo">Novo registro</h2>
+              <div class="segmentado" role="tablist" aria-label="Tipo do registro">
+                <button type="button" role="tab" [attr.aria-selected]="novoTipo() === 'evolucao'" (click)="novoTipo.set('evolucao')">Evolução</button>
+                <button type="button" role="tab" [attr.aria-selected]="novoTipo() === 'anamnese'" (click)="novoTipo.set('anamnese')">Anamnese</button>
               </div>
-              <select [(ngModel)]="novaConsulta" name="consulta" class="estreito">
-                <option [ngValue]="null">Sem consulta ligada</option>
-                @for (c of d.consultas; track c.id) { <option [ngValue]="c.id">{{ br(c.inicio) }} · {{ c.profissional }}</option> }
-              </select>
             </div>
             <div class="cartao-corpo">
+              <div class="campo">
+                <label for="nconsulta">Consulta ligada</label>
+                <select id="nconsulta" [(ngModel)]="novaConsulta" name="consulta">
+                  <option [ngValue]="null">Sem consulta ligada</option>
+                  @for (c of d.consultas; track c.id) { <option [ngValue]="c.id">{{ br(c.inicio) }} · {{ c.profissional }}</option> }
+                </select>
+              </div>
               @if (novoTipo() === 'evolucao') {
-                <textarea name="novoTexto" rows="6" [(ngModel)]="novoTexto" placeholder="Evolução do atendimento"></textarea>
+                <div class="campo">
+                  <label for="ntexto">Evolução do atendimento</label>
+                  <textarea id="ntexto" name="novoTexto" rows="6" [(ngModel)]="novoTexto"></textarea>
+                </div>
               } @else {
-                <div class="linha">
-                  <select name="modelo" [(ngModel)]="modeloId">
-                    <option [ngValue]="null">Escolha o modelo de anamnese</option>
-                    @for (m of d.modelos; track m.id) { <option [ngValue]="m.id">{{ m.nome }}@if (m.especialidade) { · {{ m.especialidade }} }</option> }
-                  </select>
-                  <button type="button" class="btn btn-neutro btn-pequeno" (click)="criandoModelo.set(!criandoModelo())">Novo modelo</button>
+                <div class="campo">
+                  <label for="nmodelo">Modelo de anamnese</label>
+                  <div class="linha">
+                    <select id="nmodelo" name="modelo" [(ngModel)]="modeloId">
+                      <option [ngValue]="null">Escolha o modelo</option>
+                      @for (m of d.modelos; track m.id) { <option [ngValue]="m.id">{{ m.nome }}@if (m.especialidade) { · {{ m.especialidade }} }</option> }
+                    </select>
+                    <button type="button" class="btn btn-neutro" [attr.aria-expanded]="criandoModelo()" (click)="criandoModelo.set(!criandoModelo())">Novo modelo</button>
+                  </div>
                 </div>
                 @if (criandoModelo()) {
                   <div class="modelo">
-                    <input name="modeloNome" [(ngModel)]="modeloNome" placeholder="Nome do modelo (ex.: Clínica geral)" />
+                    <div class="campo"><label for="mnome">Nome do modelo</label>
+                      <input id="mnome" name="modeloNome" [(ngModel)]="modeloNome" placeholder="Ex.: Clínica geral" /></div>
                     @for (c of modeloCampos; track $index; let i = $index) {
                       <div class="linha">
-                        <input [name]="'rot' + i" [(ngModel)]="c.rotulo" placeholder="Pergunta" />
-                        <select [name]="'tipo' + i" [(ngModel)]="c.tipo" class="estreito">
+                        <input [name]="'rot' + i" [(ngModel)]="c.rotulo" placeholder="Pergunta" [attr.aria-label]="'Pergunta ' + (i + 1)" />
+                        <select [name]="'tipo' + i" [(ngModel)]="c.tipo" class="estreito" [attr.aria-label]="'Tipo da pergunta ' + (i + 1)">
                           <option value="texto">Texto curto</option><option value="texto_longo">Texto longo</option><option value="sim_nao">Sim/não</option>
                         </select>
-                        <button type="button" class="btn btn-neutro btn-pequeno" (click)="removerCampo(i)">Tirar</button>
+                        <button type="button" class="btn btn-neutro" (click)="removerCampo(i)" [attr.aria-label]="'Tirar a pergunta ' + (i + 1)">Tirar</button>
                       </div>
                     }
                     <div class="linha">
-                      <button type="button" class="btn btn-neutro btn-pequeno" (click)="adicionarCampo()">Mais um campo</button>
-                      <button type="button" class="btn btn-pequeno" (click)="salvarModelo()">Salvar modelo</button>
+                      <button type="button" class="btn btn-neutro" (click)="adicionarCampo()">+ Pergunta</button>
+                      <button type="button" class="btn" (click)="salvarModelo()">Salvar modelo</button>
                     </div>
                   </div>
                 }
                 @if (modelo(); as m) {
                   @for (c of m.campos; track c.chave) {
-                    <label class="campo"><span>{{ c.rotulo }}</span>
+                    <div class="campo"><label [for]="'r-' + c.chave">{{ c.rotulo }}</label>
                       @switch (c.tipo) {
-                        @case ('texto_longo') { <textarea [name]="'r-' + c.chave" rows="3" [(ngModel)]="respostas[c.chave]"></textarea> }
+                        @case ('texto_longo') { <textarea [id]="'r-' + c.chave" [name]="'r-' + c.chave" rows="3" [(ngModel)]="respostas[c.chave]"></textarea> }
                         @case ('sim_nao') {
-                          <select [name]="'r-' + c.chave" [(ngModel)]="respostas[c.chave]" class="estreito">
+                          <select [id]="'r-' + c.chave" [name]="'r-' + c.chave" [(ngModel)]="respostas[c.chave]" class="estreito">
                             <option [ngValue]="null">—</option><option value="sim">Sim</option><option value="nao">Não</option>
                           </select>
                         }
-                        @default { <input [name]="'r-' + c.chave" [(ngModel)]="respostas[c.chave]" /> }
+                        @default { <input [id]="'r-' + c.chave" [name]="'r-' + c.chave" [(ngModel)]="respostas[c.chave]" /> }
                       }
-                    </label>
+                    </div>
                   }
                 }
               }
-              <div class="linha fim">
-                <span class="fraco pequeno">Fica como rascunho, visível só para você, até assinar.</span>
-                <button type="button" class="btn" [disabled]="enviando()" (click)="criar()">Salvar rascunho</button>
-              </div>
+            </div>
+            <div class="rodape-cartao">
+              <span class="fraco pequeno">Fica como rascunho, visível só para você, até assinar.</span>
+              <button type="button" class="btn" [disabled]="enviando()" (click)="criar()">{{ enviando() ? 'Salvando…' : 'Salvar rascunho' }}</button>
             </div>
           </section>
         }
 
+        <h2 class="titulo-secao">Registros <span class="fraco">({{ d.registros.length }})</span></h2>
         @for (r of d.registros; track r.id) {
-          <article class="cartao registro" [class.rascunho]="r.estado === 'rascunho'">
+          <article class="cartao registro" [class.rascunho]="r.estado === 'rascunho'" [attr.aria-label]="tipo(r.tipo) + ' de ' + r.profissional">
             <div class="cartao-topo">
               <div class="topo-registro">
                 <strong>{{ tipo(r.tipo) }}</strong>
-                @if (r.estado === 'rascunho') { <span class="chip chip-aviso">rascunho</span> } @else { <span class="chip chip-ok">assinado</span> }
-                @if (r.modelo) { <span class="fraco pequeno"> · {{ r.modelo }}</span> }
+                <app-situacao [estado]="r.estado === 'rascunho' ? 'rascunho' : 'assinado'" />
+                @if (r.modelo) { <span class="fraco pequeno">{{ r.modelo }}</span> }
               </div>
               <span class="fraco pequeno">{{ r.profissional }} · @if (r.assinadoEm) { assinado em {{ br(r.assinadoEm) }} } @else { criado em {{ br(r.criadoEm) }} }@if (r.consulta) { · consulta de {{ br(r.consulta) }} }</span>
             </div>
             <div class="cartao-corpo">
               @if (!r.integridadeOk) {
-                <p class="erro">Este registro não confere com a assinatura: o conteúdo foi alterado fora do CareIn. Avise o responsável pela clínica.</p>
+                <p class="erro" role="alert">Este registro não confere com a assinatura: o conteúdo foi alterado fora do CareIn. Avise o responsável pela clínica.</p>
               }
               @if (editando() === r.id) {
-                @if (r.tipo === 'evolucao') { <textarea name="edicao" rows="6" [(ngModel)]="textoEdicao"></textarea> }
-                @else {
+                @if (r.tipo === 'evolucao') {
+                  <div class="campo"><label [for]="'ed-' + r.id">Evolução</label><textarea [id]="'ed-' + r.id" name="edicao" rows="6" [(ngModel)]="textoEdicao"></textarea></div>
+                } @else {
                   @for (c of r.respostas ?? []; track c.chave) {
-                    <label class="campo"><span>{{ c.rotulo }}</span>
+                    <div class="campo"><label [for]="'e-' + c.chave">{{ c.rotulo }}</label>
                       @if (c.tipo === 'sim_nao') {
-                        <select [name]="'e-' + c.chave" [(ngModel)]="respostasEdicao[c.chave]" class="estreito">
+                        <select [id]="'e-' + c.chave" [name]="'e-' + c.chave" [(ngModel)]="respostasEdicao[c.chave]" class="estreito">
                           <option [ngValue]="null">—</option><option value="sim">Sim</option><option value="nao">Não</option>
                         </select>
-                      } @else { <textarea [name]="'e-' + c.chave" rows="2" [(ngModel)]="respostasEdicao[c.chave]"></textarea> }
-                    </label>
+                      } @else { <textarea [id]="'e-' + c.chave" [name]="'e-' + c.chave" rows="2" [(ngModel)]="respostasEdicao[c.chave]"></textarea> }
+                    </div>
                   }
                 }
                 <div class="linha fim">
-                  <button type="button" class="btn btn-neutro btn-pequeno" (click)="editando.set(null)">Cancelar</button>
-                  <button type="button" class="btn btn-pequeno" (click)="salvarEdicao(r)">Salvar rascunho</button>
+                  <button type="button" class="btn btn-neutro" (click)="editando.set(null)">Cancelar</button>
+                  <button type="button" class="btn" (click)="salvarEdicao(r)">Salvar rascunho</button>
                 </div>
               } @else {
                 @if (r.texto !== null) { <p class="texto">{{ r.texto }}</p> }
@@ -133,55 +153,84 @@
               }
 
               @if (editando() !== r.id) {
-                <div class="linha">
-                  @if (r.podeEditar) { <button type="button" class="btn btn-neutro btn-pequeno" (click)="editar(r)">Editar</button> }
-                  @if (r.podeAssinar) {
-                    @if (assinando() === r.id) {
-                      <span class="pequeno">Depois de assinado, não muda mais: correção só por adendo.</span>
-                      <button type="button" class="btn btn-pequeno" (click)="assinar(r)">Confirmar assinatura</button>
-                      <button type="button" class="btn btn-neutro btn-pequeno" (click)="assinando.set(null)">Cancelar</button>
-                    } @else { <button type="button" class="btn btn-pequeno" (click)="assinando.set(r.id)">Assinar</button> }
-                  }
-                  @if (r.podeEditar) { <button type="button" class="btn btn-perigo btn-pequeno" (click)="descartar(r)">Descartar rascunho</button> }
-                  @if (r.podeAdendar) {
-                    @if (adendando() === r.id) {
-                      <textarea name="adendo" rows="3" [(ngModel)]="textoAdendo" placeholder="O adendo nasce assinado e fica sob o original"></textarea>
-                      <button type="button" class="btn btn-pequeno" (click)="adendar(r)">Assinar adendo</button>
-                      <button type="button" class="btn btn-neutro btn-pequeno" (click)="adendando.set(null)">Cancelar</button>
-                    } @else { <button type="button" class="btn btn-neutro btn-pequeno" (click)="adendando.set(r.id)">Adendo</button> }
-                  }
-                </div>
+                @if (assinando() === r.id) {
+                  <div class="confirmar" role="alert">
+                    <span>Depois de assinado, não muda mais: correção só por adendo.</span>
+                    <div class="linha">
+                      <button type="button" class="btn" (click)="assinar(r)">Confirmar assinatura</button>
+                      <button type="button" class="btn btn-neutro" (click)="assinando.set(null)">Cancelar</button>
+                    </div>
+                  </div>
+                } @else if (descartando() === r.id) {
+                  <div class="confirmar perigo" role="alert">
+                    <span><strong>Descartar este rascunho?</strong> O texto se perde.</span>
+                    <div class="linha">
+                      <button type="button" class="btn btn-perigo" (click)="descartar(r)">Sim, descartar</button>
+                      <button type="button" class="btn btn-neutro" (click)="descartando.set(null)">Cancelar</button>
+                    </div>
+                  </div>
+                } @else if (adendando() === r.id) {
+                  <div class="campo"><label [for]="'ad-' + r.id">Adendo</label>
+                    <textarea [id]="'ad-' + r.id" name="adendo" rows="3" [(ngModel)]="textoAdendo"></textarea>
+                    <span class="fraco pequeno">O adendo nasce assinado e fica sob o original.</span></div>
+                  <div class="linha fim">
+                    <button type="button" class="btn btn-neutro" (click)="adendando.set(null)">Cancelar</button>
+                    <button type="button" class="btn" (click)="adendar(r)">Assinar adendo</button>
+                  </div>
+                } @else if (r.podeAssinar || r.podeEditar || r.podeAdendar) {
+                  <div class="linha acoes-registro">
+                    @if (r.podeAssinar) { <button type="button" class="btn" (click)="assinando.set(r.id)">Assinar</button> }
+                    @if (r.podeEditar) { <button type="button" class="btn btn-neutro" (click)="editar(r)">Editar</button> }
+                    @if (r.podeAdendar) { <button type="button" class="btn btn-neutro" (click)="adendando.set(r.id)">Adendo</button> }
+                    @if (r.podeEditar) { <button type="button" class="btn-texto perigo" (click)="descartando.set(r.id)">Descartar rascunho</button> }
+                  </div>
+                }
               }
             </div>
           </article>
         } @empty {
-          <p class="fraco vazio">Nenhum registro assinado ainda.</p>
+          <div class="cartao"><div class="estado-vazio">
+            <strong>Nenhum registro ainda.</strong>
+            @if (podeEscrever()) { <span>Escreva a primeira evolução ou anamnese em “Novo registro”.</span> }
+          </div></div>
         }
       </div>
 
-      <aside class="lateral">
+      <aside class="lado" aria-labelledby="tit-docs">
         <section class="cartao">
-          <div class="cartao-topo"><strong>Documentos</strong></div>
-          <div class="cartao-corpo">
-            @for (doc of d.documentos; track doc.id) {
-              <div class="documento">
-                <div><strong>{{ tipoDoc(doc.tipo) }}</strong> · {{ doc.descricao }}
-                  <div class="fraco pequeno">{{ br(doc.enviadoEm) }} · {{ doc.enviadoPor }} · {{ kb(doc.tamanho) }}</div></div>
-                <button type="button" class="btn btn-neutro btn-pequeno" (click)="baixar(doc.id, doc.tipo)">Baixar</button>
-              </div>
-            } @empty { <p class="fraco pequeno">Nenhum documento.</p> }
-            @if (podeEscrever()) {
-              <div class="envio">
-                <select name="docTipo" [(ngModel)]="docTipo">
+          <div class="cartao-topo"><h2 id="tit-docs">Documentos</h2><span class="fraco pequeno">{{ plural(d.documentos.length, 'documento', 'documentos') }}</span></div>
+          @if (d.documentos.length) {
+            <ul class="documentos">
+              @for (doc of d.documentos; track doc.id) {
+                <li>
+                  <div class="quem"><strong>{{ tipoDoc(doc.tipo) }}</strong> <span>{{ doc.descricao }}</span>
+                    <span class="fraco pequeno">{{ br(doc.enviadoEm) }} · {{ doc.enviadoPor }} · {{ kb(doc.tamanho) }}</span></div>
+                  <button type="button" class="btn btn-neutro" (click)="baixar(doc.id, doc.tipo)" [attr.aria-label]="'Baixar ' + tipoDoc(doc.tipo) + ' ' + doc.descricao">Baixar</button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="estado-vazio"><span>Nenhum documento anexado.</span></div>
+          }
+          @if (podeEscrever()) {
+            <div class="envio">
+              <h3 class="sobretitulo">Anexar documento</h3>
+              <div class="campo"><label for="dtipo">Tipo</label>
+                <select id="dtipo" name="docTipo" [(ngModel)]="docTipo">
                   @for (t of tiposDocumento; track t[0]) { <option [value]="t[0]">{{ t[1] }}</option> }
-                </select>
-                <input name="docDescricao" [(ngModel)]="docDescricao" maxlength="200" placeholder="Descrição (ex.: hemograma de março)" />
-                <input type="file" accept="application/pdf,image/jpeg,image/png" (change)="escolherArquivo($event)" />
-                <span class="fraco pequeno">PDF, JPG ou PNG, até 16 MB. Fica cifrado e não se apaga.</span>
-                <button type="button" class="btn btn-pequeno" [disabled]="!arquivo" (click)="anexar()">Anexar</button>
-              </div>
-            }
-          </div>
+                </select></div>
+              <div class="campo"><label for="ddesc">Descrição</label>
+                <input id="ddesc" name="docDescricao" [(ngModel)]="docDescricao" maxlength="200" placeholder="Ex.: hemograma de março" /></div>
+              <div class="campo"><span class="rotulo-campo" id="rarq">Arquivo</span>
+                <div class="arquivo">
+                  <input id="darq" class="so-leitor" type="file" accept="application/pdf,image/jpeg,image/png" aria-labelledby="rarq" (change)="escolherArquivo($event)" />
+                  <label for="darq" class="btn btn-neutro">Escolher arquivo</label>
+                  <span class="nome-arquivo" [class.fraco]="!arquivo">{{ arquivo?.name ?? 'Nenhum arquivo escolhido' }}</span>
+                </div>
+                <span class="fraco pequeno">PDF, JPG ou PNG, até 16 MB. Fica cifrado e não se apaga.</span></div>
+              <button type="button" class="btn" [disabled]="!arquivo" (click)="anexar()">Anexar</button>
+            </div>
+          }
         </section>
       </aside>
     </div>

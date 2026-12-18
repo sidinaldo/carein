@@ -7,6 +7,9 @@ import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { DadosPaciente, PacienteDetalhe, PacienteResumo } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { PrivacidadePacienteSecao } from './privacidade-paciente';
+import { Situacao } from '../../nucleo/ui/situacao';
+import { CampoData } from '../../nucleo/ui/campos-data-hora';
+import { plural } from '../../nucleo/ui/texto';
 
 interface FormPaciente {
   id: number | null; nome: string; telefone: string; email: string; dataNascimento: string; cpf: string;
@@ -23,7 +26,7 @@ const ESTADOS: Record<string, string> = {
  *  `?id=`, ou num cadastro novo vindo da conversa com `?novo=1&telefone=&nome=`. */
 @Component({
   selector: 'app-pacientes',
-  imports: [FormsModule, RouterLink, PrivacidadePacienteSecao],
+  imports: [FormsModule, RouterLink, PrivacidadePacienteSecao, Situacao, CampoData],
   templateUrl: './pacientes.html',
   styleUrl: './pacientes.css'
 })
@@ -38,10 +41,19 @@ export class Pacientes implements OnInit, OnDestroy {
   inativos = signal(false);
   resultados = signal<PacienteResumo[]>([]);
   buscando = signal(false);
+  erroBusca = signal('');
+  /** A primeira busca já voltou (antes disso, "carregando", nunca "nenhum paciente"). */
+  buscou = signal(false);
   ficha = signal<PacienteDetalhe | null>(null);
   form = signal<FormPaciente | null>(null);
   salvando = signal(false);
   podeEditar = computed(() => this.auth.pode('gerenciar_pacientes'));
+  podeAgendar = computed(() => this.auth.pode('agendar'));
+  /** No celular a lista some quando há ficha ou cadastro aberto (volta pelo "← Pacientes"). */
+  temDetalhe = computed(() => this.ficha() !== null || this.form() !== null);
+  proximas = computed(() => (this.ficha()?.consultas ?? []).filter(c => c.inicio.slice(0, 16) >= this.agoraLocal()));
+  anteriores = computed(() => (this.ficha()?.consultas ?? []).filter(c => c.inicio.slice(0, 16) < this.agoraLocal()));
+  readonly plural = plural;
 
   private espera: ReturnType<typeof setTimeout> | null = null;
 
@@ -63,8 +75,8 @@ export class Pacientes implements OnInit, OnDestroy {
   buscar() {
     this.buscando.set(true);
     this.servico.buscar(this.busca().trim(), this.inativos()).subscribe({
-      next: r => { this.resultados.set(r); this.buscando.set(false); },
-      error: e => { this.toast.erro(erroAo(e, 'buscar pacientes')); this.buscando.set(false); }
+      next: r => { this.resultados.set(r); this.buscando.set(false); this.buscou.set(true); this.erroBusca.set(''); },
+      error: e => { this.erroBusca.set(erroAo(e, 'buscar pacientes')); this.buscando.set(false); this.buscou.set(true); }
     });
   }
 
@@ -77,6 +89,17 @@ export class Pacientes implements OnInit, OnDestroy {
       next: f => this.ficha.set(f),
       error: e => this.toast.erro(erroAo(e, 'abrir o paciente'))
     });
+  }
+
+  /** Volta à lista (no celular é a única forma de vê-la com uma ficha aberta). */
+  voltar() {
+    this.ficha.set(null); this.form.set(null);
+    this.router.navigate([], { queryParams: {} });
+  }
+  cancelarForm() {
+    const f = this.form();
+    this.form.set(null);
+    if (f?.id === null && !this.ficha()) this.router.navigate([], { queryParams: {} });
   }
 
   novo(nome = '', telefone = '') {
@@ -136,4 +159,14 @@ export class Pacientes implements OnInit, OnDestroy {
     return `${anos} ${anos === 1 ? 'ano' : 'anos'}`;
   }
   estado(e: string) { return ESTADOS[e] ?? e; }
+  /** Agora no relógio do navegador, no formato das consultas (AAAA-MM-DDTHH:MM, hora da clínica). */
+  private agoraLocal() {
+    const d = new Date(), z = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`;
+  }
+  tel(t: string) { const d = t.replace(/\D/g, ''); return `tel:+${d.length <= 11 ? '55' + d : d}`; }
+  iniciais(nome: string) {
+    const p = nome.split(/\s+/).filter(Boolean);
+    return ((p[0]?.[0] ?? '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
+  }
 }

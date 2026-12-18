@@ -49,7 +49,8 @@ describe('Pacientes', () => {
     const texto: string = f.nativeElement.textContent;
     expect(texto).toContain('pediu para não receber');
     expect(texto).toContain('Júlia Souza');
-    expect(texto).toContain('11/03/2030 09:00');
+    expect(texto).toContain('11/03/2030');
+    expect(texto).toContain('09:00 · Dra. Ana');
     expect(texto).toContain('Confirmada');
     expect(texto).toContain('Conversas no WhatsApp');
   });

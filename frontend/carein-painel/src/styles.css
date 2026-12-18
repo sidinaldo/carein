@@ -906,6 +906,8 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 [data-estado=confirmou] { --sit: var(--cor-sucesso); }
 [data-estado=chegou] { --sit: var(--cor-info); }
 [data-estado=espera_longa] { --sit: var(--cor-erro); }
+[data-estado=rascunho], [data-estado=sem_mensagem] { --sit: var(--cor-aviso); }
+[data-estado=assinado] { --sit: var(--cor-sucesso); }
 [data-estado] { --sit-texto: color-mix(in srgb, var(--sit) 70%, var(--cor-texto)); }
 :root[data-tema="escuro"] [data-estado] { --sit-texto: color-mix(in srgb, var(--sit) 60%, #fff); }
 .pilula-situacao { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; line-height: 1.2; white-space: nowrap;

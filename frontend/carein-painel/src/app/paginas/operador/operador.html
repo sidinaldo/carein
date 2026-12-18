@@ -32,11 +32,11 @@
                   {{ p.plano }} <span class="chip" [class.chip-erro]="ruimPlano(p.estado)" [class.chip-aviso]="!ruimPlano(p.estado) && p.avisar">{{ estadoPlano(p.estado) }}</span>
                   <div class="fraco pequeno">{{ p.venceEm ? 'até ' + dia(p.venceEm) : 'sem prazo' }}</div>
                 } @else { <span class="fraco">sem plano</span> }</td>
-                <td>{{ c.usuarios }}@if (c.convitesPendentes) { <span class="fraco"> + {{ c.convitesPendentes }} convite(s)</span> }</td>
+                <td>{{ c.usuarios }}@if (c.convitesPendentes) { <span class="fraco"> + {{ plural(c.convitesPendentes, 'convite', 'convites') }}</span> }</td>
                 <td><div class="whats">
                   {{ c.whatsapp.conectados }}/{{ c.whatsapp.numeros }} conectados
                   @if (c.whatsapp.oficialLiberado) { <span class="chip">oficial</span> }
-                  @if (c.whatsapp.alertasCriticos) { <span class="chip chip-erro">{{ c.whatsapp.alertasCriticos }} alerta(s)</span> }
+                  @if (c.whatsapp.alertasCriticos) { <span class="chip chip-erro">{{ plural(c.whatsapp.alertasCriticos, 'alerta', 'alertas') }}</span> }
                 </div></td>
                 <td>{{ br(c.ultimoAcessoEm) }}</td>
               </tr>

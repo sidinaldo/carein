@@ -51,7 +51,7 @@
           </div>
         } @else {
           <div class="cartao-corpo resumo-dia" [class.carregando]="carregandoFila()">
-            <ul class="resumo resumo-situacoes" aria-label="Resumo do dia" tabindex="0">
+            <ul class="resumo resumo-situacoes" aria-label="Resumo do dia">
               @for (r of f.resumo; track r.situacao) {
                 <li><app-situacao [estado]="r.situacao" [texto]="r.quantidade + ' ' + rotulo(r.situacao)" /></li>
               }
