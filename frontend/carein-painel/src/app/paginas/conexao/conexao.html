@@ -31,6 +31,14 @@
     </div>
   }
 
+  @if (semModelos()) {
+    <div class="nao-configurado" role="status">
+      <strong>Modelos de mensagem só existem no WhatsApp oficial.</strong>
+      <span>Eles são da conta da Meta de um número oficial (API da Meta). Os números pelo QR Code mandam mensagem sem modelo.</span>
+      <span class="fraco">Próximo passo: para usar modelos, peça à equipe do CareIn para liberar o WhatsApp oficial e crie um número oficial.</span>
+    </div>
+  }
+
   @if (avisoOficial(); as aviso) {
     <div class="aviso-oficial-desligado" role="status">{{ aviso }}</div>
   }

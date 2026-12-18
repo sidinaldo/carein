@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { API } from '../../nucleo/api-base';
 import { ConexaoServico } from '../../nucleo/servicos/conexao.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
@@ -114,6 +114,8 @@ export class Conexao implements OnInit, OnDestroy {
   eNome = signal('');
   /** A conexão cuja remoção está sendo confirmada. */
   removendo = signal<ConexaoModel | null>(null);
+  /** Chegou aqui vindo de /modelos sem número oficial: a tela explica em vez de só trocar de página. */
+  semModelos = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('sem') === 'modelos');
 
   private timer: ReturnType<typeof setInterval> | null = null;
   private destruido = false;

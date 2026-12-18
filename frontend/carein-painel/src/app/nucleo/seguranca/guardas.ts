@@ -32,7 +32,8 @@ export const guardaRecepcao: CanActivateFn = guardaGesto('atender_conversas');
 export const guardaTemplates: CanActivateFn = () => {
   const conexoes = inject(ConexaoServico);
   const router = inject(Router);
-  const barrar = router.createUrlTree(['/conexoes']);
+  // Volta para a Conexão dizendo o porquê (a tela mostra o aviso), em vez de só trocar de página.
+  const barrar = router.createUrlTree(['/conexoes'], { queryParams: { sem: 'modelos' } });
   return conexoes.listar().pipe(
     map(r => r.templatesVisiveis ? true : barrar),
     catchError(() => of(barrar)));
