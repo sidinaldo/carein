@@ -3,7 +3,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { Portal, somarDiasPortal, tokenDoFragmento } from './portal';
+import { Portal, formatarTelefonePortal, rotuloSemanaPortal, somarDiasPortal, tokenDoFragmento } from './portal';
 import { API } from '../../nucleo/api-base';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { interceptorToken } from '../../nucleo/seguranca/interceptor-token';
@@ -41,6 +41,19 @@ describe('Portal', () => {
     expect(f.nativeElement.textContent).toContain('Agenda online indisponível');
   });
 
+  it('especialidade de um profissional só: o total é o do caminho real (1 de 3, 2 de 3)', () => {
+    const f = abrir(clinica({
+      especialidades: [{ id: 7, nome: 'Cardiologia' }, { id: 8, nome: 'Pediatria' }],
+      profissionais: [{ id: 1, nome: 'Dra. Ana', especialidadeIds: [7] }, { id: 2, nome: 'Dr. Bruno', especialidadeIds: [8] }]
+    }));
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.passo-de')?.textContent).toContain('Passo 1 de 3');
+    (Array.from(el.querySelectorAll('.opcao')).find(b => b.textContent!.includes('Cardiologia')) as HTMLButtonElement).click();
+    http.expectOne(r => r.url === `${API}/portal/sol/horarios`).flush({ dias: [] });
+    f.detectChanges();
+    expect(el.querySelector('.passo-de')?.textContent).toContain('Passo 2 de 3');
+  });
+
   it('especialidade, primeiro disponível sem repetir a hora, dados e marcação', () => {
     const f = abrir(clinica());
     const el = f.nativeElement as HTMLElement;
@@ -55,6 +68,8 @@ describe('Portal', () => {
     f.detectChanges();
     const horas = Array.from(el.querySelectorAll('.hora')).map(b => b.textContent!.trim());
     expect(horas).toEqual(['08:00', '08:30']);
+    // O total de passos fica igual do começo ao fim.
+    expect(el.querySelector('.passo-de')?.textContent).toContain('Passo 3 de 4');
 
     (el.querySelectorAll('.hora')[1] as HTMLButtonElement).click();
     f.detectChanges();
@@ -130,5 +145,18 @@ describe('Portal', () => {
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('não vale mais');
     expect(f.nativeElement.textContent).toContain('Qual especialidade?');
+  });
+});
+
+describe('Portal: textos em pt-BR', () => {
+  it('formata o WhatsApp enquanto digita', () => {
+    expect(formatarTelefonePortal('84')).toBe('(84');
+    expect(formatarTelefonePortal('8499911')).toBe('(84) 9991-1');
+    expect(formatarTelefonePortal('84999112233')).toBe('(84) 99911-2233');
+    expect(formatarTelefonePortal('8432224455')).toBe('(84) 3222-4455');
+  });
+  it('dá nome à semana', () => {
+    expect(rotuloSemanaPortal('2026-12-18')).toBe('18 a 24 de dezembro');
+    expect(rotuloSemanaPortal('2026-12-28')).toBe('28 de dezembro a 3 de janeiro');
   });
 });
