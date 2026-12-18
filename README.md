@@ -51,6 +51,9 @@ dedetização), uma exceção de grade, 46 pacientes, ~30 dias de histórico (at
 cancelamentos, confirmações pelo WhatsApp, retornos indicados), a agenda de hoje com sala de espera e
 atraso, ~3 semanas à frente (confirmadas, canceladas, remarcadas) e a lista de espera. O passado é
 gravado direto pelo EF (a regra não marca no passado); o resto passa pelos serviços de verdade.
+Para encher uma clínica que já existe (sem apagar nem mudar o que ela tem), use
+`--clinica-do-usuario <email do dono>`: acrescenta especialidades, tipos e profissionais que faltam
+(até o limite do plano), grade só para quem não tem, pacientes, agenda sem sobrepor consultas e lista de espera.
 Ficam de fora: conversas do WhatsApp, lembretes enviados e prontuário.
 
 ## Testes

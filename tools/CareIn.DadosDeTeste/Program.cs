@@ -58,7 +58,7 @@ using (var escopo = raiz.CreateScope())
     var db = escopo.ServiceProvider.GetRequiredService<CareInDbContext>();
     Console.WriteLine($"Banco {banco}: aplicando migrations pendentes...");
     await db.Database.MigrateAsync();
-    if (await db.Clinicas.IgnoreQueryFilters().AnyAsync(c => c.Slug == opcoes.Slug))
+    if (opcoes.DoUsuario is null && await db.Clinicas.IgnoreQueryFilters().AnyAsync(c => c.Slug == opcoes.Slug))
     {
         Console.Error.WriteLine($"Já existe a clínica '{opcoes.Slug}'. Nada foi mudado. Use --slug outro-endereco.");
         return 1;
@@ -79,7 +79,7 @@ return 0;
 
 // ---------------------------------------------------------------------------------------------
 
-sealed record Opcoes(string Conexao, string Slug, string Senha, bool Forcar, int DiasPassados, int DiasFuturos, int Semente)
+sealed record Opcoes(string Conexao, string Slug, string Senha, bool Forcar, int DiasPassados, int DiasFuturos, int Semente, string? DoUsuario)
 {
     public static Opcoes? Ler(string[] args)
     {
@@ -99,6 +99,8 @@ sealed record Opcoes(string Conexao, string Slug, string Senha, bool Forcar, int
                   --dias-passados 30                histórico de consultas
                   --dias-futuros 21                 agenda à frente
                   --semente 42                      mesma semente = mesmos dados
+                  --clinica-do-usuario dona@x.local  em vez de criar clínica, ENCHE a clínica deste dono
+                                                    (não apaga nem muda o que já existe)
                   --forcar                          aceita banco com nome de produção
                 """);
             return null;
@@ -111,7 +113,8 @@ sealed record Opcoes(string Conexao, string Slug, string Senha, bool Forcar, int
             return null;
         }
         return new Opcoes(conexao, Valor("--slug") ?? "clinica-demo", Valor("--senha") ?? "demo-carein-123", args.Contains("--forcar"),
-            int.Parse(Valor("--dias-passados") ?? "30"), int.Parse(Valor("--dias-futuros") ?? "21"), int.Parse(Valor("--semente") ?? "42"));
+            int.Parse(Valor("--dias-passados") ?? "30"), int.Parse(Valor("--dias-futuros") ?? "21"), int.Parse(Valor("--semente") ?? "42"),
+            Valor("--clinica-do-usuario")?.Trim().ToLowerInvariant());
     }
 }
 
@@ -139,16 +142,29 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
     private readonly Dictionary<string, long> especialidades = [];
     private readonly Dictionary<string, long> usuarios = [];
     private int passadas, futuras;
+    private string? nomeClinica, slugClinica;
+    private readonly List<long> novosProfissionais = [];
 
     private T Servico<T>(IServiceScope escopo) where T : notnull => escopo.ServiceProvider.GetRequiredService<T>();
     private DateTime AgoraLocal => HorarioDaClinica.ParaLocal(DateTime.UtcNow, fuso);
     private DateOnly Hoje => DateOnly.FromDateTime(AgoraLocal);
+    private long Recepcao => usuarios.GetValueOrDefault("recepcao", usuarios["dono"]);
+    private (long Id, string Nome, long Especialidade, int Duracao) Prof(int i) => profissionais[i % profissionais.Count];
 
     public async Task RodarAsync()
     {
-        await ClinicaEEquipeAsync();
-        await CadastrosAsync();
-        await GradeAsync();
+        if (opcoes.DoUsuario is { } email)
+        {
+            await AssumirExistenteAsync(email);
+            await CadastrosExistenteAsync();
+            await GradeExistenteAsync();
+        }
+        else
+        {
+            await ClinicaEEquipeAsync();
+            await CadastrosAsync();
+            await GradeAsync();
+        }
         await PacientesAsync();
         await PassadoAsync();
         await HojeEFuturoAsync();
@@ -222,6 +238,102 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
         await cad.AlterarTipoConsultaAsync(antigo.Id, new AlteracaoTipoConsulta(antigo.Nome, 30, 150m, false), default);
     }
 
+    // ----- modo "clínica que já existe": acrescenta, não muda nem apaga -----
+    private async Task AssumirExistenteAsync(string email)
+    {
+        using var escopo = raiz.CreateScope();
+        var db = Servico<CareInDbContext>(escopo);
+        var u = await db.Usuarios.IgnoreQueryFilters().Where(x => x.Email == email)
+                    .Select(x => new { x.Id, x.ClinicaId, x.Papel, x.Clinica.Nome, x.Clinica.Slug, x.Clinica.FusoHorario }).FirstOrDefaultAsync()
+                ?? throw new RegraDeNegocioException($"Não achei o usuário {email} neste banco.");
+        if (u.Papel != PapelUsuario.Dono) throw new RegraDeNegocioException($"{email} não é dono: use o e-mail do dono da clínica.");
+        contexto.ClinicaId = u.ClinicaId;
+        contexto.UsuarioId = u.Id;
+        contexto.Papel = PapelUsuario.Dono;
+        usuarios["dono"] = u.Id;
+        fuso = u.FusoHorario;
+        var recepcao = await db.Usuarios.Where(x => x.Papel == PapelUsuario.Recepcionista && x.Ativo && x.SenhaHash != null)
+            .Select(x => (long?)x.Id).FirstOrDefaultAsync();
+        if (recepcao is { } r) usuarios["recepcao"] = r;
+        nomeClinica = u.Nome;
+        slugClinica = u.Slug;
+        Console.WriteLine($"Enchendo a clínica {u.ClinicaId} ({u.Nome}, {u.Slug}) do dono {email}.");
+    }
+
+    private async Task CadastrosExistenteAsync()
+    {
+        using var escopo = raiz.CreateScope();
+        var cad = Servico<IServicoCadastrosClinicos>(escopo);
+        foreach (var e in await cad.EspecialidadesAsync(true, default)) especialidades[e.Nome] = e.Id;
+        foreach (var nome in new[] { "Clínica geral", "Cardiologia", "Dermatologia", "Pediatria", "Nutrição" })
+            if (!especialidades.Keys.Any(k => k.Equals(nome, StringComparison.OrdinalIgnoreCase)))
+                especialidades[nome] = (await cad.CriarEspecialidadeAsync(new NovaEspecialidade(nome), default)).Id;
+        long Esp(string nome) => especialidades.First(k => k.Key.Equals(nome, StringComparison.OrdinalIgnoreCase)).Value;
+
+        foreach (var t in await cad.TiposConsultaAsync(false, default)) tipos[t.Nome] = (t.Id, t.DuracaoMinutos);
+        foreach (var (nome, duracao, preco) in new (string, int, decimal?)[]
+                 {
+                     ("Consulta", 30, 250m), ("Primeira consulta", 60, 300m), ("Retorno", 30, null), ("Procedimento", 60, 450m)
+                 })
+        {
+            var achado = tipos.Keys.FirstOrDefault(k => k.Equals(nome, StringComparison.OrdinalIgnoreCase));
+            if (achado is not null) { tipos[nome] = tipos[achado]; continue; }
+            try { tipos[nome] = ((await cad.CriarTipoConsultaAsync(new NovoTipoConsulta(nome, duracao, preco), default)).Id, duracao); }
+            catch (RegraDeNegocioException) { } // existe inativo com o mesmo nome
+        }
+        tipos.TryAdd("Consulta", tipos.Values.First());
+        tipos.TryAdd("Retorno", tipos["Consulta"]);
+        tipos.TryAdd("Primeira consulta", tipos["Consulta"]);
+
+        var atuais = await cad.ProfissionaisAsync(false, default);
+        foreach (var p in atuais)
+            profissionais.Add((p.Id, p.Nome, p.Especialidades.Count > 0 ? p.Especialidades[0].Id : Esp("Clínica geral"), p.DuracaoPadraoMinutos));
+
+        // Acrescenta quem falta até o limite do plano (sem login: a equipe da clínica fica como está).
+        foreach (var (nome, registro, duracao, esp) in new[]
+                 {
+                     ("Dr. Bruno Lima", "CRM-RN 2345", 30, "Cardiologia"),
+                     ("Dra. Carla Mendes", "CRM-RN 3456", 20, "Dermatologia"),
+                     ("Dr. Diego Rocha", "CRM-RN 4567", 30, "Pediatria")
+                 })
+        {
+            if (atuais.Any(p => p.Nome.Equals(nome, StringComparison.OrdinalIgnoreCase))) continue;
+            try
+            {
+                var p = await cad.CriarProfissionalAsync(new NovoProfissional(nome, registro, duracao, null, [Esp(esp)], null), default);
+                profissionais.Add((p.Id, p.Nome, Esp(esp), duracao));
+                novosProfissionais.Add(p.Id);
+            }
+            catch (RegraDeNegocioException e)
+            {
+                Console.WriteLine($"Profissional {nome} não entrou: {e.Message}");
+                break;
+            }
+        }
+        if (profissionais.Count == 0) throw new RegraDeNegocioException("A clínica não tem profissional ativo, e o plano não deixou criar.");
+    }
+
+    private async Task GradeExistenteAsync()
+    {
+        using var escopo = raiz.CreateScope();
+        var grade = Servico<IServicoGrade>(escopo);
+        string[][] modelos =
+        [
+            ["08:00", "12:00", "14:00", "18:00"], ["13:00", "18:00"], ["08:00", "12:00", "14:00", "17:00"], ["07:30", "11:30"]
+        ];
+        for (var i = 0; i < profissionais.Count; i++)
+        {
+            var atual = await grade.GradeAsync(profissionais[i].Id, default);
+            if (atual.Turnos.Count > 0) continue; // quem já tem grade fica com a dele
+            var m = modelos[i % modelos.Length];
+            var turnos = new[] { 1, 2, 3, 4, 5 }.SelectMany(d => Enumerable.Range(0, m.Length / 2)
+                .Select(k => new TurnoSemanal(d, m[2 * k], m[2 * k + 1]))).ToArray();
+            await grade.AlterarGradeAsync(profissionais[i].Id, new AlteracaoGrade(turnos), default);
+        }
+        await grade.ImportarFeriadosAsync(Hoje.Year, default);
+        await grade.ImportarFeriadosAsync(Hoje.Year + 1, default);
+    }
+
     // ----- grade, feriados e bloqueios -----
     private async Task GradeAsync()
     {
@@ -292,12 +404,23 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
             var email = i % 3 == 0 ? null : $"{Simples(nome)}@exemplo.com.br";
             var cpf = i % 4 == 3 ? null : Cpf();
             var obs = i % 5 == 0 ? Observacoes[sorte.Next(Observacoes.Length)] : null;
-            var p = await servico.CriarAsync(new DadosPaciente(nome, fone, email, nascimento.ToString("yyyy-MM-dd"), cpf, obs), default);
-            pacientes.Add(p.Id);
+            try
+            {
+                var p = await servico.CriarAsync(new DadosPaciente(nome, fone, email, nascimento.ToString("yyyy-MM-dd"), cpf, obs), default);
+                pacientes.Add(p.Id);
+            }
+            catch (RegraDeNegocioException) { /* já existe (rodada anterior): segue */ }
         }
         // Um paciente inativo, para o filtro da busca.
-        var inativo = await servico.CriarAsync(new DadosPaciente("Otávio Brandão", "(84) 98111-0000", null, "1971-05-20", null, "Mudou de cidade."), default);
-        await servico.AlterarAsync(inativo.Id, new DadosPaciente("Otávio Brandão", "(84) 98111-0000", null, "1971-05-20", null, "Mudou de cidade.", false), default);
+        try
+        {
+            var inativo = await servico.CriarAsync(new DadosPaciente("Otávio Brandão", "(84) 98111-0000", null, "1971-05-20", null, "Mudou de cidade."), default);
+            await servico.AlterarAsync(inativo.Id, new DadosPaciente("Otávio Brandão", "(84) 98111-0000", null, "1971-05-20", null, "Mudou de cidade.", false), default);
+        }
+        catch (RegraDeNegocioException) { }
+        // Na clínica que já existe, os pacientes dela também entram no sorteio da agenda.
+        var db = Servico<CareInDbContext>(escopo);
+        pacientes.AddRange(await db.Pacientes.Where(p => p.Ativo && !pacientes.Contains(p.Id)).Select(p => p.Id).ToListAsync());
     }
 
     // ----- o passado: gravado direto (a regra não marca no passado) -----
@@ -307,6 +430,12 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
         var db = Servico<CareInDbContext>(escopo);
         var grade = Servico<IServicoGrade>(escopo);
         var agora = AgoraLocal;
+        var desde = HorarioDaClinica.ParaUtc(Hoje.AddDays(-opcoes.DiasPassados).ToDateTime(TimeOnly.MinValue), fuso);
+        var ocupa = TextosConsulta.Ocupam;
+        var jaExistem = (await db.Consultas.AsNoTracking()
+                .Where(c => c.Fim > desde && !c.Encaixe && ocupa.Contains(c.Estado))
+                .Select(c => new { c.ProfissionalId, c.Inicio, c.Fim }).ToListAsync())
+            .ToLookup(c => c.ProfissionalId);
 
         for (var data = Hoje.AddDays(-opcoes.DiasPassados); data <= Hoje; data = data.AddDays(1))
         {
@@ -316,6 +445,9 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
                 foreach (var inicio in Fatiar(data, disp.Livre, prof.Duracao).Where(h => h.AddMinutes(prof.Duracao) <= agora))
                 {
                     if (sorte.NextDouble() > 0.65) continue;
+                    var ini = HorarioDaClinica.ParaUtc(inicio, fuso);
+                    var fim = ini.AddMinutes(prof.Duracao);
+                    if (jaExistem[prof.Id].Any(c => c.Inicio < fim && ini < c.Fim)) continue; // já tem consulta ali
                     var hojeMesmo = data == Hoje;
                     var estado = sorte.NextDouble() switch
                     {
@@ -343,7 +475,7 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
         {
             ClinicaId = contexto.ClinicaId, ProfissionalId = prof.Id, PacienteId = Sortear(pacientes), TipoConsultaId = tipo.Id,
             Inicio = inicio, Fim = inicio.AddMinutes(prof.Duracao), Estado = final,
-            CriadoEm = criada, CriadoPor = usuarios["recepcao"], AtualizadoEm = inicio
+            CriadoEm = criada, CriadoPor = Recepcao, AtualizadoEm = inicio
         };
         if (final == EstadoConsulta.Atendida)
         {
@@ -358,7 +490,7 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
             db.ConsultasEventos.Add(new ConsultaEvento
             {
                 ClinicaId = contexto.ClinicaId, ConsultaId = c.Id, De = de, Para = para, Motivo = motivo, Canal = canal, Quando = quando,
-                UsuarioId = canal == CanalEvento.Recepcao ? usuarios["recepcao"] : null
+                UsuarioId = canal == CanalEvento.Recepcao ? Recepcao : null
             });
 
         Evento(null, EstadoConsulta.Agendada, criada);
@@ -477,11 +609,11 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
         var escolhidos = pacientes.OrderBy(_ => sorte.Next()).Take(6).ToList();
         var dados = new (long? Prof, long? Esp, int Dias, TurnoPreferido Turno, string? Obs)[]
         {
-            (profissionais[1].Id, null, EntradaListaEspera.TodosOsDias, TurnoPreferido.Tarde, "Quer antecipar o retorno."),
+            (Prof(1).Id, null, EntradaListaEspera.TodosOsDias, TurnoPreferido.Tarde, "Quer antecipar o retorno."),
             (null, especialidades["Dermatologia"], 0b0101010, TurnoPreferido.Manha, null),
-            (profissionais[0].Id, null, 0b0111110, TurnoPreferido.Qualquer, "Pode vir com 1 hora de aviso."),
+            (Prof(0).Id, null, 0b0111110, TurnoPreferido.Qualquer, "Pode vir com 1 hora de aviso."),
             (null, especialidades["Pediatria"], EntradaListaEspera.TodosOsDias, TurnoPreferido.Manha, null),
-            (profissionais[2].Id, null, 0b0100010, TurnoPreferido.Qualquer, null),
+            (Prof(2).Id, null, 0b0100010, TurnoPreferido.Qualquer, null),
             (null, especialidades["Clínica geral"], EntradaListaEspera.TodosOsDias, TurnoPreferido.Tarde, null)
         };
         for (var i = 0; i < dados.Length; i++)
@@ -490,7 +622,7 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
             db.ListaEspera.Add(new EntradaListaEspera
             {
                 ClinicaId = contexto.ClinicaId, PacienteId = escolhidos[i], ProfissionalId = d.Prof, EspecialidadeId = d.Esp,
-                DiasSemana = d.Dias, Turno = d.Turno, Observacao = d.Obs, CriadoPor = usuarios["recepcao"],
+                DiasSemana = d.Dias, Turno = d.Turno, Observacao = d.Obs, CriadoPor = Recepcao,
                 CriadoEm = agora.AddDays(-(dados.Length - i) * 2), AtualizadoEm = agora.AddDays(-(dados.Length - i) * 2)
             });
         }
@@ -499,6 +631,16 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
 
     private void Resumo()
     {
+        if (opcoes.DoUsuario is not null)
+        {
+            Console.WriteLine($"""
+
+                Pronto. Clínica "{nomeClinica}" ({slugClinica}) recebeu: {pacientes.Count} pacientes no sorteio,
+                {novosProfissionais.Count} profissionais novos (de {profissionais.Count}), {passadas} consultas passadas,
+                {futuras} de hoje em diante e 6 entradas na lista de espera. Entre com {opcoes.DoUsuario}.
+                """);
+            return;
+        }
         Console.WriteLine($"""
 
             Pronto. Clínica "Clínica Bem Viver" ({opcoes.Slug}), fuso {fuso}.
