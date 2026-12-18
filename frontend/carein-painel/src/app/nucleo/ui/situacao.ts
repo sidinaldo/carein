@@ -59,6 +59,12 @@ ICONES['feito'] = ICONES['confirmada'];
 ICONES['falta'] = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z';
 ICONES['convite_pendente'] = 'M4 6h16v12H4V6ZM4 7l8 6 8-6';
 ICONES['convite_expirado'] = ICONES['atrasado'];
+// Tom decidido pelo servidor (WhatsApp, Meta, templates): o texto vem pronto em [texto].
+ICONES['tom_ok'] = ICONES['confirmada'];
+ICONES['tom_atencao'] = ICONES['atrasado'];
+ICONES['tom_perigo'] = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9 9l6 6M15 9l-6 6';
+ICONES['tom_info'] = ICONES['solicitada'];
+ICONES['tom_neutro'] = ICONES['falta'];
 ICONES['incerta'] = 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z';
 
 /** A situação da consulta, igual em toda tela: ícone + texto na cor de significado (styles.css,
