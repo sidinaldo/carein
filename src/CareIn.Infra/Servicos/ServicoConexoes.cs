@@ -8,6 +8,7 @@ using CareIn.Core.Seguranca;
 using CareIn.Core.Servicos;
 using CareIn.Core.Whatsapp;
 using CareIn.Infra.CloudApi;
+using CareIn.Infra.Evolution;
 using CareIn.Infra.Persistencia;
 
 namespace CareIn.Infra.Servicos;
@@ -37,7 +38,8 @@ public class ServicoConexoes(
     ImportacaoDoApp importacao,
     ILogger<ServicoConexoes> log,
     OpcoesMeta? meta = null,
-    IWhatsAppConnectionPolicy? politicaMeta = null) : IServicoConexoes
+    IWhatsAppConnectionPolicy? politicaMeta = null,
+    OpcoesEvolution? evolution = null) : IServicoConexoes
 {
     private const int TamanhoMinimoNome = 2;
     private const int TamanhoMaximoNome = 40;
@@ -95,7 +97,7 @@ public class ServicoConexoes(
 
         var limite = await LimiteAsync(ct);
         return new ConexoesDto(itens, liberado, templates, liberado ? CadastroMetaDe() : null, aviso,
-            limite, itens.Count, itens.Count < limite);
+            limite, itens.Count, itens.Count < limite, evolution?.Configurada ?? true);
     }
 
     /// <summary>O botão "Conectar com a Meta" aparece quando o servidor tem o app da Meta DO CAREIN.</summary>

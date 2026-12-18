@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
@@ -16,11 +16,14 @@ import {
 } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao, rotuloSituacao } from '../../nucleo/ui/situacao';
+import { CampoData, CampoHora } from '../../nucleo/ui/campos-data-hora';
 
 type Visao = 'dia' | 'semana';
 
 /** Uma coluna da grade: um profissional num dia. */
 export interface Coluna { chave: string; titulo: string; subtitulo: string; data: string; profissionalId: number; cor: string; }
+/** A coluna como é desenhada: `vazia` = sem consulta e sem horário livre (vai estreita e, no dia, para o fim). */
+export interface ColunaVisivel extends Coluna { vazia: boolean; }
 
 /** Um bloco desenhado: posição em minutos desde o topo e a faixa (encaixes lado a lado). */
 interface Bloco { consulta: Consulta; topo: number; altura: number; faixa: number; faixas: number; }
@@ -59,7 +62,7 @@ const ESTADOS_LEMBRETE: Record<string, string> = {
  *  ====================================================================================== */
 @Component({
   selector: 'app-agenda',
-  imports: [FormsModule, RouterLink, NgTemplateOutlet, Situacao],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, Situacao, CampoData, CampoHora],
   templateUrl: './agenda.html',
   styleUrl: './agenda.css'
 })
@@ -163,6 +166,27 @@ export class Agenda implements OnInit, OnDestroy {
     return porColuna as Record<string, Bloco[] | undefined>;
   });
 
+  /** As colunas na ordem e largura de tela. No DIA, quem não tem nada no dia vai para o fim, estreito
+   *  (no celular a grade abre em quem tem agenda). Na SEMANA a ordem dos dias não muda. Enquanto
+   *  carrega, ou se nada tem conteúdo (feriado, domingo), ninguém encolhe. */
+  colunasVisiveis = computed<ColunaVisivel[]>(() => {
+    const cols = this.colunas(), blocos = this.blocos(), livres = this.livres();
+    const cheia = (c: Coluna) => (blocos[c.chave]?.length ?? 0) > 0 || (livres[c.chave]?.length ?? 0) > 0;
+    const alguma = !this.carregando() && !this.erroCarga() && cols.some(cheia);
+    const r = cols.map(c => ({ ...c, vazia: alguma && !cheia(c) }));
+    return this.visao() === 'dia' ? [...r.filter(c => !c.vazia), ...r.filter(c => c.vazia)] : r;
+  });
+  gradeColunas = computed(() => 'var(--col-hora) ' + this.colunasVisiveis().map(c => c.vazia ? 'var(--col-vazia)' : 'var(--col-normal)').join(' '));
+  filtrosAbertos = signal(false);
+  private grade_ = viewChild<ElementRef<HTMLElement>>('gradeEl');
+  private ordemAnterior = '';
+  /** Quando a ordem das colunas muda (quem não tem nada foi para o fim), a grade volta ao início: no
+   *  celular o encaixe da rolagem seguraria a coluna vazia na tela. */
+  private voltaAoInicio = effect(() => {
+    const ordem = this.colunasVisiveis().map(c => c.chave + (c.vazia ? '-' : '')).join(','), el = this.grade_()?.nativeElement;
+    if (el && ordem !== this.ordemAnterior) { this.ordemAnterior = ordem; requestAnimationFrame(() => el.scrollTo({ left: 0 })); }
+  });
+
   /** A legenda com a contagem do que está na tela, por estado (só o que aparece na grade). */
   resumo = computed(() => {
     const n: Record<string, number> = {};
@@ -251,6 +275,13 @@ export class Agenda implements OnInit, OnDestroy {
       ? `${+seg.slice(8)} a ${+dom.slice(8)} de ${MESES[+dom.slice(5, 7) - 1]}`
       : `${+seg.slice(8)} de ${MESES[+seg.slice(5, 7) - 1]} a ${+dom.slice(8)} de ${MESES[+dom.slice(5, 7) - 1]}`;
   });
+  /** O mesmo, curto, para a barra do celular: "Sex, 18 dez" / "15–21 dez". */
+  tituloCurto = computed(() => {
+    const d = this.data(), mes = (x: string) => MESES[+x.slice(5, 7) - 1].slice(0, 3);
+    if (this.visao() === 'dia') return `${DIAS[diaDaSemana(d)]}, ${+d.slice(8)} ${mes(d)}`;
+    const seg = inicioDaSemana(d), dom = somarDias(seg, 6);
+    return seg.slice(5, 7) === dom.slice(5, 7) ? `${+seg.slice(8)}–${+dom.slice(8)} ${mes(dom)}` : `${+seg.slice(8)} ${mes(seg)}–${+dom.slice(8)} ${mes(dom)}`;
+  });
   ano = computed(() => this.data().slice(0, 4));
   ehHojeNaTela = computed(() => this.colunas().some(c => c.data === this.hojeIso()));
   /** Quantas consultas e livres a coluna tem, para o cabeçalho. */
@@ -289,6 +320,26 @@ export class Agenda implements OnInit, OnDestroy {
       paciente: retorno ? { id: retorno.pacienteId, nome: retorno.pacienteNome, telefone: retorno.pacienteTelefone, dataNascimento: null, ativo: true } : null,
       novo: false, novoNome: '', novoTelefone: '', retornoDeId: retorno?.id ?? null
     } });
+  }
+  /** O "+ Marcar consulta" da barra: o próximo horário livre na tela (do profissional filtrado, se
+   *  houver; hoje, só daqui para a frente). Sem livre à vista, abre o painel para escolher dia e hora. */
+  marcarNoProximoLivre() {
+    const filtro = this.profissionalId(), hoje = this.hojeIso(), agora = deMin(this.agora());
+    const cols = this.colunas().filter(c => filtro === null || c.profissionalId === filtro);
+    let melhor: { col: Coluna; inicio: string } | null = null;
+    for (const col of cols) for (const l of this.livresDe(col)) {
+      if (col.data < hoje || (col.data === hoje && l.inicio < agora)) continue;
+      if (!melhor || col.data + l.inicio < melhor.col.data + melhor.inicio) melhor = { col, inicio: l.inicio };
+    }
+    if (melhor) { this.abrirMarcacao(melhor.col, melhor.inicio); return; }
+    const col = cols[0] ?? this.colunas()[0];
+    if (col) this.abrirMarcacao({ ...col, data: col.data < hoje ? hoje : col.data, chave: `${col.profissionalId}|${col.data < hoje ? hoje : col.data}` }, '');
+  }
+  mudarProfissionalDaMarcacao(id: number) {
+    const p = this.painel(), prof = this.profissionais().find(x => x.id === id);
+    if (p?.tipo !== 'marcar' || !prof) return;
+    const c = p.m.coluna;
+    this.painel.set({ tipo: 'marcar', m: { ...p.m, coluna: { ...c, profissionalId: prof.id, titulo: prof.nome, subtitulo: prof.nome, cor: prof.cor, chave: `${prof.id}|${c.data}` } } });
   }
   clicarCelula(col: Coluna, minutos: number) { this.abrirMarcacao(col, deMin(minutos)); }
 

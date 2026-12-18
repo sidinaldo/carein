@@ -63,18 +63,26 @@ public static class ServicosInfra
         services.AddSingleton<IOptions<MetaWhatsAppSettings>>(Options.Create(liberacao));
 
         // A saúde pergunta à Evolution com a mesma chave, mas por um cliente próprio e curto.
+        // Sem Evolution configurada (dev, ou clínica só no oficial), o endereço é um marcador que NUNCA
+        // sai daqui: o EvolutionDesligada responde a toda chamada com a recusa "não configurado". Antes,
+        // `new Uri("/")` quebrava no Windows ao montar o cliente, e qualquer tela que dependesse do
+        // roteador (conexões, agendadores) saía com 500.
+        var baseEvolution = evolution.Configurada
+            ? new Uri(evolution.BaseUrl.TrimEnd('/') + "/")
+            : new Uri("http://evolution-nao-configurada.invalid/");
         services.AddHttpClient(SaudeDaEvolution.NomeDoCliente, http =>
         {
-            http.BaseAddress = new Uri(evolution.BaseUrl.TrimEnd('/') + "/");
+            http.BaseAddress = baseEvolution;
             http.DefaultRequestHeaders.Add("apikey", evolution.ApiKey);
             http.Timeout = TimeSpan.FromSeconds(5);
         });
-        services.AddHttpClient<ClienteEvolution>(http =>
+        var clienteEvolution = services.AddHttpClient<ClienteEvolution>(http =>
         {
-            http.BaseAddress = new Uri(evolution.BaseUrl.TrimEnd('/') + "/");
+            http.BaseAddress = baseEvolution;
             http.DefaultRequestHeaders.Add("apikey", evolution.ApiKey);
             http.Timeout = TimeSpan.FromSeconds(30);
         });
+        if (!evolution.Configurada) clienteEvolution.AddHttpMessageHandler(() => new EvolutionDesligada());
         // Sem redirecionamento automático (como no Nexora): o destino é validado por nós, não pelo
         // que a resposta mandar seguir — o token vai no cabeçalho e não pode ir para um terceiro.
         services.AddHttpClient<IClienteCloudApi, ClienteCloudApi>(http =>

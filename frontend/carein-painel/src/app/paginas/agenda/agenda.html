@@ -7,32 +7,39 @@
         <button type="button" class="icone" (click)="andar(1)" [attr.aria-label]="visao() === 'dia' ? 'Próximo dia' : 'Próxima semana'">›</button>
       </div>
       <div class="titulo">
-        <h1>{{ tituloLongo() }}</h1>
-        <span class="fraco pequeno">{{ ano() }}@if (ehHojeNaTela() && visao() === 'dia') { · hoje }</span>
+        <h1><span class="longo">{{ tituloLongo() }}</span><span class="curto" aria-hidden="true">{{ tituloCurto() }}</span></h1>
+        <span class="fraco pequeno sub-titulo">{{ ano() }}@if (ehHojeNaTela() && visao() === 'dia') { · hoje }</span>
       </div>
-      <input class="data" type="date" aria-label="Ir para o dia" title="Ir para o dia" [ngModel]="data()" (ngModelChange)="mudarData($event)" />
+      <app-campo-data class="data so-botao-no-celular" rotulo="Ir para o dia" [ngModel]="data()" (ngModelChange)="mudarData($event)" />
     </div>
     <div class="filtros">
       <div class="alternar" role="group" aria-label="Visão">
         <button type="button" [class.ativa]="visao() === 'dia'" (click)="mudarVisao('dia')">Dia</button>
         <button type="button" [class.ativa]="visao() === 'semana'" (click)="mudarVisao('semana')">Semana</button>
       </div>
-      <label class="filtro">
-        <span>Profissional</span>
-        <select aria-label="Profissional" [ngModel]="profissionalId()" (ngModelChange)="mudarProfissional($event)">
-          @if (visao() === 'dia') { <option [ngValue]="null">Todos</option> }
-          @for (p of profissionais(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
-        </select>
-      </label>
-      <label class="filtro" title="A duração usada para mostrar os horários livres">
-        <span>Livres para</span>
-        <select aria-label="Tipo de consulta" [ngModel]="tipoId()" (ngModelChange)="mudarTipo($event)">
-          <option [ngValue]="null">Duração padrão</option>
-          @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nome }} ({{ t.duracaoMinutos }} min)</option> }
-        </select>
-      </label>
+      <button type="button" class="btn btn-neutro btn-filtros" [attr.aria-expanded]="filtrosAbertos()" aria-controls="filtros-agenda" (click)="filtrosAbertos.set(!filtrosAbertos())">
+        Filtros@if (profissionalId() !== null || tipoId() !== null) { <span class="ponto-filtro" aria-label="(com filtro)"></span> }</button>
+      <div class="filtros-extra" id="filtros-agenda" [class.aberto]="filtrosAbertos()">
+        <label class="filtro">
+          <span>Profissional</span>
+          <select aria-label="Profissional" [ngModel]="profissionalId()" (ngModelChange)="mudarProfissional($event)">
+            @if (visao() === 'dia') { <option [ngValue]="null">Todos</option> }
+            @for (p of profissionais(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
+          </select>
+        </label>
+        <label class="filtro" title="A duração usada para mostrar os horários livres">
+          <span>Livres para</span>
+          <select aria-label="Tipo de consulta" [ngModel]="tipoId()" (ngModelChange)="mudarTipo($event)">
+            <option [ngValue]="null">Duração padrão</option>
+            @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nome }} ({{ t.duracaoMinutos }} min)</option> }
+          </select>
+        </label>
+      </div>
       <span class="ao-vivo" [class.ligado]="aoVivoLigado()" [title]="aoVivoLigado() ? 'Atualiza sozinha quando alguém mexe na agenda' : 'Reconectando…'">
-        {{ aoVivoLigado() ? 'Ao vivo' : 'Reconectando' }}</span>
+        <span class="ao-vivo-texto">{{ aoVivoLigado() ? 'Ao vivo' : 'Reconectando' }}</span></span>
+      @if (podeAgendar()) {
+        <button type="button" class="btn marcar-principal" (click)="marcarNoProximoLivre()" title="Abre no próximo horário livre">+ Marcar<span class="so-desktop"> consulta</span></button>
+      }
     </div>
   </header>
 
@@ -40,7 +47,7 @@
     <div class="legenda" role="group" aria-label="Resumo do dia" tabindex="0">
       <span class="total"><strong>{{ resumo().total }}</strong> {{ resumo().total === 1 ? 'consulta' : 'consultas' }}</span>
       @for (e of resumo().estados; track e.estado) {
-        <span class="item-legenda"><app-situacao [estado]="e.estado" /><strong>{{ e.n }}</strong></span>
+        <span class="item-legenda" [attr.data-estado]="e.estado"><app-situacao [estado]="e.estado" modo="texto" /><strong>{{ e.n }}</strong></span>
       }
       @if (resumo().livres) { <span class="item-legenda livres"><span class="marca-livre">+</span>Livres<strong>{{ resumo().livres }}</strong></span> }
       @if (podeAgendar()) { <span class="dica-grade fraco pequeno">Clique num horário para marcar · arraste uma consulta para remarcar</span> }
@@ -60,11 +67,11 @@
       <p class="fraco">Cadastre quem atende em <a routerLink="/cadastros">Cadastros</a> para a agenda aparecer.</p>
     </div>
   } @else {
-    <div class="grade-agenda" [class.carregando]="carregando()">
-      <div class="cabecalhos" [style.--n]="colunas().length">
+    <div #gradeEl class="grade-agenda" [class.carregando]="carregando()">
+      <div class="cabecalhos" [style.grid-template-columns]="gradeColunas()">
         <div class="canto"></div>
-        @for (col of colunas(); track col.chave) {
-          <div class="cab" [class.hoje]="visao() === 'semana' && col.data === hojeIso()" [style.--cor-prof]="col.cor">
+        @for (col of colunasVisiveis(); track col.chave) {
+          <div class="cab" [class.vazia]="col.vazia" [class.hoje]="visao() === 'semana' && col.data === hojeIso()" [style.--cor-prof]="col.cor">
             @if (visao() === 'dia') { <span class="avatar">{{ iniciais(col.titulo) }}</span> }
             <div class="cab-texto">
               <strong>{{ col.titulo }}</strong>
@@ -73,12 +80,12 @@
           </div>
         }
       </div>
-      <div class="corpo" [style.--n]="colunas().length">
+      <div class="corpo" [style.grid-template-columns]="gradeColunas()">
         <div class="horas" [style.height.px]="alturaTotal()">
           @for (h of horas(); track h) { <span [style.top.px]="topo(h)">{{ h }}</span> }
         </div>
-        @for (col of colunas(); track col.chave) {
-          <div class="coluna" [style.height.px]="alturaTotal()" (dragover)="sobre($event, col)" (drop)="soltar($event, col)">
+        @for (col of colunasVisiveis(); track col.chave) {
+          <div class="coluna" [class.vazia]="col.vazia" [style.height.px]="alturaTotal()" (dragover)="sobre($event, col)" (drop)="soltar($event, col)">
             @for (m of celulas(); track m) {
               <div class="celula" [class.hora-cheia]="m % 60 === 0" [style.top.px]="px(m)" [class.clicavel]="podeAgendar()"
                 (click)="clicarCelula(col, m)" [title]="podeAgendar() ? 'Marcar às ' + deMin(m) : ''"></div>
@@ -121,11 +128,18 @@
           <div class="painel-lateral-corpo">
             <section class="secao">
               <h3>Quando</h3>
+              @if (!p.m.retornoDeId) {
+                <label for="mprof">Profissional</label>
+                <select id="mprof" [ngModel]="p.m.coluna.profissionalId" (ngModelChange)="mudarProfissionalDaMarcacao($event)">
+                  @for (pr of profissionais(); track pr.id) { <option [ngValue]="pr.id">{{ pr.nome }}</option> }
+                </select>
+              }
               <div class="duplo">
-                <div><label for="mdata">Dia</label><input id="mdata" type="date" [ngModel]="p.m.coluna.data"
+                <div><label for="mdata">Dia</label><app-campo-data idCampo="mdata" [ngModel]="p.m.coluna.data"
                   (ngModelChange)="mudarDiaDaMarcacao($event)" /></div>
-                <div><label for="mhora">Hora</label><input id="mhora" type="time" step="300" [ngModel]="p.m.hora" (ngModelChange)="campoMarcacao('hora', $event)" /></div>
+                <div><label for="mhora">Hora</label><app-campo-hora idCampo="mhora" [ngModel]="p.m.hora" (ngModelChange)="campoMarcacao('hora', $event)" /></div>
               </div>
+              @if (!p.m.hora) { <p class="dica-campo">Sem horário livre à vista: digite a hora (ex.: 14:30).</p> }
               <label for="mtipo">Tipo de consulta</label>
               <select id="mtipo" [ngModel]="p.m.tipoId" (ngModelChange)="campoMarcacao('tipoId', $event)">
                 <option [ngValue]="null">Duração padrão do profissional</option>
@@ -221,10 +235,10 @@
               <details class="dobra">
                 <summary>Remarcar</summary>
                 <div class="duplo">
-                  <div><label for="rdia">Novo dia</label><input id="rdia" type="date" #rd [value]="c.inicio.slice(0, 10)" /></div>
-                  <div><label for="rhora">Nova hora</label><input id="rhora" type="time" step="300" #rh [value]="hora(c.inicio)" /></div>
+                  <div><label for="rdia">Novo dia</label><app-campo-data idCampo="rdia" #rd [ngModel]="c.inicio.slice(0, 10)" /></div>
+                  <div><label for="rhora">Nova hora</label><app-campo-hora idCampo="rhora" #rh [ngModel]="hora(c.inicio)" /></div>
                 </div>
-                <button type="button" class="btn btn-neutro largo" (click)="remarcarPeloPainel(rd.value, rh.value)">Remarcar…</button>
+                <button type="button" class="btn btn-neutro largo" (click)="remarcarPeloPainel(rd.valor() ?? '', rh.valor() ?? '')">Remarcar…</button>
                 <p class="fraco pequeno">Ou arraste a consulta na agenda.</p>
               </details>
               <details class="dobra">
