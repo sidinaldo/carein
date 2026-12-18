@@ -12,6 +12,7 @@
   display: block; padding: 8px 10px; border-radius: 8px; font-size: 14px;
   color: var(--cor-sobre-lateral); text-decoration: none; opacity: .85;
 }
+.lateral a:focus-visible { outline: 2px solid var(--cor-destaque-lateral); outline-offset: -2px; opacity: 1; }
 .lateral a:hover { opacity: 1; background: color-mix(in srgb, var(--cor-sobre-lateral) 10%, transparent); }
 .lateral a.ativo { opacity: 1; background: color-mix(in srgb, var(--cor-sobre-lateral) 16%, transparent); font-weight: 600; }
 .rodape { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding: 0 8px; font-size: 13px; }

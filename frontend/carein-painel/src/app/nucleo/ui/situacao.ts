@@ -1,0 +1,41 @@
+import { Component, computed, input } from '@angular/core';
+
+/** O nome de cada situação da consulta, como a recepção lê. */
+export const ROTULOS_SITUACAO: Record<string, string> = {
+  agendada: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', remarcada: 'Remarcada', faltou: 'Faltou',
+  atendida: 'Atendida', solicitada: 'Pedido do portal', aguardando: 'Na sala de espera', em_atendimento: 'Em atendimento'
+};
+export function rotuloSituacao(estado: string) { return ROTULOS_SITUACAO[estado] ?? estado; }
+
+/** O ícone de cada situação (traço 24×24). A situação nunca aparece só por cor: sempre ícone e,
+ *  fora do modo `so-icone`, texto. */
+const ICONES: Record<string, string> = {
+  agendada: 'M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
+  confirmada: 'M5 12.5l4.5 4.5L19 7.5',
+  solicitada: 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z',
+  aguardando: 'M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9',
+  em_atendimento: 'M3 12h4l2.5-6 5 12L17 12h4',
+  atendida: 'M2.5 12.5 7 17l9.5-9.5M11.5 16.5l1 .5L22 7.5',
+  faltou: 'M6 6l12 12M18 6 6 18',
+  cancelada: 'M5 5l14 14M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z',
+  remarcada: 'M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4'
+};
+
+/** A situação da consulta, igual em toda tela: ícone + texto na cor de significado (styles.css,
+ *  seção SITUAÇÃO). `modo="so-icone"` para card curto: o texto vai para o leitor de tela. */
+@Component({
+  selector: 'app-situacao',
+  template: `<span class="pilula-situacao" [class.so-icone]="modo() === 'so-icone'" [class.texto]="modo() === 'texto'" [attr.data-estado]="estado()">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path [attr.d]="icone()" /></svg>
+    @if (modo() === 'so-icone') { <span class="so-leitor">{{ rotulo() }}</span> } @else { <span>{{ rotulo() }}</span> }
+  </span>`,
+  host: { style: 'display: contents' }
+})
+export class Situacao {
+  estado = input.required<string>();
+  /** pilula (padrão), texto (sem fundo, para dentro do card) ou so-icone. */
+  modo = input<'pilula' | 'texto' | 'so-icone'>('pilula');
+  rotulo = computed(() => rotuloSituacao(this.estado()));
+  icone = computed(() => ICONES[this.estado()] ?? 'M12 12h.01');
+}

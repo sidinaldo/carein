@@ -94,6 +94,26 @@ describe('Agenda', () => {
     expect(f.nativeElement.textContent).toContain('Nova');
   });
 
+  it('se a agenda não carrega, avisa com "tentar de novo" e não mostra o dia como vazio', () => {
+    const f = abrir(['ver_agenda']);
+    const c = f.componentInstance;
+    c.carregar();
+    http.expectOne(r => r.url === `${API}/consultas`).flush({ erro: 'Fora do ar.' }, { status: 500, statusText: 'Erro' });
+    http.match(r => r.url.includes('/horarios')); // cancelados junto com a falha
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    expect(el.querySelector('.erro-carga')?.textContent).toContain('A agenda não carregou');
+    expect(el.textContent).not.toContain('Sem horários neste dia');
+    expect(el.querySelectorAll('.consulta').length).toBe(0);
+  });
+
+  it('a situação aparece com ícone e texto, nunca só pela cor', () => {
+    const f = abrir(['ver_agenda']);
+    const card: HTMLElement = f.nativeElement.querySelector('.consulta');
+    expect(card.querySelector('.pilula-situacao svg')).toBeTruthy();
+    expect(card.textContent).toContain('Agendada');
+  });
+
   it('semana começa na segunda', () => {
     expect(inicioDaSemana('2030-03-17')).toBe('2030-03-11'); // domingo
     expect(inicioDaSemana('2030-03-13')).toBe('2030-03-11');
