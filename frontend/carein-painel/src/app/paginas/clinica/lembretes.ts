@@ -4,14 +4,15 @@ import { LembretesServico } from '../../nucleo/servicos/lembretes.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { AlteracaoLembretes, ConfiguracaoLembretes } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { CampoHora } from '../../nucleo/ui/campos-data-hora';
 
 /** OS LEMBRETES D-1 E H-2 (Fase 3, bloco 2), na tela da clínica. Desligados até a clínica ligar.
  *  Os avisos (sem número, template faltando ou não aprovado) vêm prontos do servidor. */
 @Component({
   selector: 'app-lembretes-clinica',
-  imports: [FormsModule],
+  imports: [FormsModule, CampoHora],
   templateUrl: './lembretes.html',
-  styleUrl: '../equipe/equipe.css'
+  styleUrl: './clinica.css'
 })
 export class LembretesClinica implements OnInit {
   private servico = inject(LembretesServico);

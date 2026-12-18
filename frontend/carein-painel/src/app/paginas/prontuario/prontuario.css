@@ -27,8 +27,6 @@ select.estreito { width: auto; }
 .adendo .texto { margin-top: 4px; }
 .acoes-registro { margin-top: 12px; }
 .btn-texto.perigo { color: var(--cor-erro); margin-left: auto; }
-.confirmar { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--cor-aviso-borda); background: var(--cor-aviso-area); border-radius: 10px; font-size: 13.5px; display: flex; flex-direction: column; gap: 10px; }
-.confirmar.perigo { border-color: var(--cor-erro-borda); background: var(--cor-erro-area); }
 .lado .cartao { position: sticky; top: 16px; }
 .documentos { list-style: none; margin: 0; padding: 0 16px; }
 .documentos li { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--cor-borda); }

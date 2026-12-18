@@ -1,11 +1,11 @@
 <div class="pagina">
-  <div class="topo linha-topo">
+  <header class="cabecalho-pagina">
     <div>
       <h1>Equipe</h1>
       <p class="sub fraco">Quem usa o CareIn na clínica. O papel define o que cada pessoa faz; ajustes por pessoa ficam em Permissões.</p>
     </div>
-    @if (!convidando()) { <button type="button" class="btn" (click)="convidando.set(true)">Convidar pessoa</button> }
-  </div>
+    @if (!convidando()) { <div class="acoes"><button type="button" class="btn" (click)="convidando.set(true)">Convidar pessoa</button></div> }
+  </header>
 
   @if (link(); as l) {
     <div class="cartao bloco aviso-link">
@@ -50,25 +50,26 @@
   }
 
   @if (carregando()) {
-    <p class="fraco">Carregando…</p>
+    <p class="carregando-linha">Carregando a equipe…</p>
   } @else if (erro()) {
-    <p class="erro">{{ erro() }}</p>
+    <div class="erro-carga" role="alert"><span>{{ erro() }}</span>
+      <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar()">Tentar de novo</button></div>
   } @else {
     <div class="cartao tabela-rolagem">
-      <table class="tabela">
-        <thead><tr><th>Pessoa</th><th>Papel</th><th>Situação</th><th></th></tr></thead>
+      <table class="tabela tabela-cartoes">
+        <thead><tr><th>Pessoa</th><th>Papel</th><th>Situação</th><th><span class="so-leitor">Ações</span></th></tr></thead>
         <tbody>
           @for (m of membros(); track m.id) {
-            <tr>
-              <td><strong>{{ m.nome }}</strong>@if (ehVoce(m)) { <span class="fraco"> (você)</span> }<br /><small class="fraco">{{ m.email }}</small></td>
-              <td>
+            <tr [class.inativo]="!m.ativo">
+              <td data-rotulo="Pessoa"><strong>{{ m.nome }}</strong>@if (ehVoce(m)) { <span class="fraco"> (você)</span> }<br /><small class="fraco email">{{ m.email }}</small></td>
+              <td data-rotulo="Papel">
                 <select class="papel" [attr.aria-label]="'Papel de ' + m.nome" [ngModel]="m.papel" (ngModelChange)="mudarPapel(m, $event)" [disabled]="ocupadoId() === m.id">
                   <option value="recepcionista">Recepção</option>
                   <option value="medico">Médico</option>
                   <option value="dono">Dono</option>
                 </select>
               </td>
-              <td><span class="selo" [class]="'selo ' + selo(m).classe">{{ selo(m).texto }}</span></td>
+              <td data-rotulo="Situação"><app-situacao [estado]="estadoDe(m)" modo="texto" /></td>
               <td class="acoes">
                 @if (m.situacao === 'convite_pendente' || m.situacao === 'convite_expirado') {
                   <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="renovar(m)">Novo link</button>
@@ -77,7 +78,20 @@
                   <button type="button" class="btn btn-neutro btn-pequeno" (click)="abrirPermissoes(m)">Permissões</button>
                 }
                 @if (!ehVoce(m)) {
-                  <button type="button" class="btn btn-pequeno" [class.btn-perigo]="m.ativo" [class.btn-neutro]="!m.ativo" [disabled]="ocupadoId() === m.id" (click)="alternarAtivo(m)">{{ m.ativo ? 'Desativar' : 'Reativar' }}</button>
+                  @if (m.ativo) {
+                    <button type="button" class="btn btn-pequeno btn-perigo" [disabled]="ocupadoId() === m.id" (click)="desativando.set(m.id)">Desativar</button>
+                  } @else {
+                    <button type="button" class="btn btn-pequeno btn-neutro" [disabled]="ocupadoId() === m.id" (click)="alternarAtivo(m)">Reativar</button>
+                  }
+                }
+                @if (desativando() === m.id) {
+                  <div class="confirmar perigo" role="alert">
+                    <span>Desativar {{ m.nome }}? A pessoa perde o acesso na hora. Dá para reativar depois.</span>
+                    <div class="linha-acoes">
+                      <button type="button" class="btn btn-perigo btn-pequeno" (click)="desativando.set(null); alternarAtivo(m)">Desativar</button>
+                      <button type="button" class="btn btn-neutro btn-pequeno" (click)="desativando.set(null)">Cancelar</button>
+                    </div>
+                  </div>
                 }
               </td>
             </tr>
@@ -88,18 +102,21 @@
   }
 
   @if (permissoes(); as p) {
-    <div class="cartao bloco">
-      <div class="cartao-topo"><strong>Permissões de {{ nomeDasPermissoes() }}</strong>
-        <button type="button" class="btn btn-neutro btn-pequeno" (click)="fecharPermissoes()">Fechar</button></div>
-      <div class="cartao-corpo">
+    <aside class="painel-lateral" role="dialog" aria-labelledby="titulo-permissoes" fecharComEscape (fechar)="fecharPermissoes()">
+      <button type="button" class="painel-lateral-fechar" aria-label="Fechar" (click)="fecharPermissoes()">×</button>
+      <div class="painel-lateral-topo">
+        <span class="sobretitulo">Permissões</span>
+        <h2 id="titulo-permissoes">{{ nomeDasPermissoes() }}</h2>
         <p class="fraco pequeno">"Padrão" segue o papel ({{ papeis[p.papel] || p.papel }}). Configurar a clínica e gerenciar a equipe são só do dono e não se entregam por pessoa.</p>
+      </div>
+      <div class="painel-lateral-corpo">
         <ul class="gestos">
           @for (g of p.gestos; track g.permissao) {
             <li>
               <span class="nome-gesto">{{ gestos[g.permissao] || g.permissao }}
-                <small class="fraco">{{ g.efetiva ? 'pode' : 'não pode' }}</small></span>
+                <small class="fraco">{{ g.efetiva ? 'Pode' : 'Não pode' }}@if (g.excecao === null) { (padrão de {{ papeis[p.papel] || p.papel }}) }</small></span>
               <select [attr.aria-label]="gestos[g.permissao]" [ngModel]="escolha(g.excecao)" (ngModelChange)="alterarPermissao(g.permissao, $event)">
-                <option value="papel">Padrão ({{ g.doPapel ? 'pode' : 'não pode' }})</option>
+                <option value="papel">Padrão do papel</option>
                 <option value="sim">Liberado</option>
                 <option value="nao">Bloqueado</option>
               </select>
@@ -107,6 +124,7 @@
           }
         </ul>
       </div>
-    </div>
+      <div class="painel-lateral-rodape"><button type="button" class="btn btn-neutro" (click)="fecharPermissoes()">Fechar</button></div>
+    </aside>
   }
 </div>

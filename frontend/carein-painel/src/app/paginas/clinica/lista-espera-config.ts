@@ -11,7 +11,7 @@ import { erroAo } from '../../nucleo/erros';
   selector: 'app-lista-espera-clinica',
   imports: [FormsModule],
   templateUrl: './lista-espera-config.html',
-  styleUrl: '../equipe/equipe.css'
+  styleUrl: './clinica.css'
 })
 export class ListaEsperaClinica implements OnInit {
   private servico = inject(ListaEsperaServico);

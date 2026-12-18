@@ -1,0 +1,35 @@
+/* Tela da clínica e seus cartões (lembretes, lista de espera, painéis de TV). */
+.bloco { margin-bottom: 16px; }
+.pequeno { font-size: 12.5px; }
+.formulario .campo > input, .formulario .campo > select { max-width: 420px; }
+.formulario input[type=checkbox] { width: auto; }
+
+/* índice da página: atalhos para cada seção (quebra em linhas no celular) */
+.indice { display: flex; flex-wrap: wrap; gap: 6px 8px; list-style: none; margin: 0 0 16px; padding: 0; }
+.indice a {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--cor-borda); background: var(--cor-superficie); color: var(--cor-texto); text-decoration: none; font-size: 13.5px;
+}
+.indice a:hover { border-color: var(--cor-primaria); }
+@media (pointer: coarse) { .indice a { min-height: 44px; } }
+[id] { scroll-margin-top: 16px; }
+
+.passos { list-style: none; margin: 0; padding: 0; }
+.passos li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--cor-borda); }
+.passos li:first-child { border-top: 0; }
+.passos a { color: var(--cor-primaria-hover); }
+.progresso-passos { font-weight: 500; }
+
+fieldset.portal { border: 1px solid var(--cor-borda); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; }
+fieldset.portal legend { font-weight: 600; padding: 0 4px; }
+fieldset.portal input[type=number] { max-width: 120px; }
+fieldset.portal label:not(.opcao-marcavel) { margin-top: 6px; }
+
+.lembretes .formulario { display: flex; flex-direction: column; gap: 10px; }
+.horario { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.horario app-campo-hora { width: 100px; }
+.horario label { margin: 0; font-weight: normal; }
+.avisos { margin: 0; padding: 10px 14px 10px 28px; border: 1px solid var(--cor-aviso-borda); background: var(--cor-aviso-area); border-radius: 10px; }
+.avisos li + li { margin-top: 4px; }
+.lembretes .formulario > .btn, .formulario > .btn { align-self: flex-start; }
+.prazo { max-width: 120px; }
