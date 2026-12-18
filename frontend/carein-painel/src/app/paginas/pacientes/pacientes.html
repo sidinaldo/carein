@@ -95,7 +95,7 @@
             <span class="avatar grande" aria-hidden="true">{{ iniciais(d.paciente.nome) }}</span>
             <div class="ficha-nome">
               <h2>{{ d.paciente.nome }}</h2>
-              <p class="fraco pequeno">Cadastrado em {{ br(d.paciente.criadoEm).slice(0, 10) }}@if (!d.paciente.ativo) { · <app-situacao estado="desativado" modo="texto" /> }</p>
+              <p class="fraco pequeno">Cadastro em {{ br(d.paciente.criadoEm).slice(0, 10) }}@if (!d.paciente.ativo) { · <app-situacao estado="desativado" modo="texto" /> }</p>
             </div>
             <div class="acoes-ficha">
               @if (podeAgendar() && d.paciente.ativo) {

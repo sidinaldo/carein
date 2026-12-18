@@ -77,4 +77,37 @@ describe('Conversas (caixa da recepção)', () => {
     expect(balao.textContent).toContain('Não saiu');
     expect(balao.textContent).toContain('pediu para não receber');
   });
+
+  it('os filtros nomeados mostram só as não lidas ou só quem aguarda resposta, com o próximo passo quando vazio', async () => {
+    const f = TestBed.createComponent(Conversas);
+    f.detectChanges();
+    const lida = { ...resumo, id: 8, nomePerfil: 'Bia', naoLidas: 0, aguardandoDesde: null };
+    const naoLida = { ...resumo, id: 9, nomePerfil: 'Caio', naoLidas: 2, aguardandoDesde: null };
+    http.expectOne(r => r.url === `${API}/conversas`).flush({ itens: [resumo, lida, naoLida], pagina: 1, temMais: false });
+    await f.whenStable(); f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    const botao = (t: string) => [...el.querySelectorAll<HTMLButtonElement>('.segmentado button')].find(b => b.textContent!.includes(t))!;
+    const nomes = () => [...el.querySelectorAll('.item .nome')].map(n => n.textContent!.trim());
+
+    botao('Não lidas').click(); f.detectChanges();
+    expect(nomes()).toEqual(['Caio']);
+    expect(el.querySelector('.item .contador')?.textContent).toContain('2 mensagens não lidas');
+    botao('Aguardando').click(); f.detectChanges();
+    expect(nomes()).toEqual(['Maria Souza']);
+    expect(botao('Aguardando').getAttribute('aria-pressed')).toBe('true');
+
+    f.componentInstance.lista.set([lida]); f.detectChanges();
+    expect(el.querySelector('.estado-vazio')?.textContent).toContain('Ninguém aguardando resposta');
+    f.componentInstance.ngOnDestroy();
+  });
+
+  it('separa as mensagens por dia', async () => {
+    const el = await abrir({ textoLivre: true, motivo: null, janela: null, modelos: [] }, [
+      mensagem({ id: 1, quando: '2026-12-10T13:00:00Z' }),
+      mensagem({ id: 2, quando: '2026-12-10T14:00:00Z' }),
+      mensagem({ id: 3, quando: new Date().toISOString() })
+    ]);
+    const dias = [...el.querySelectorAll('.separador-dia')].map(d => d.textContent!.trim());
+    expect(dias).toEqual(['10/12/2026', 'Hoje']);
+  });
 });

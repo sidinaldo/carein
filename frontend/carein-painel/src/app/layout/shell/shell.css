@@ -1,4 +1,6 @@
-.casca { display: flex; min-height: 100vh; }
+.casca { display: flex; height: 100vh; height: 100dvh; }
+/* body não rola (styles.css): quem rola é a área da página, com o menu parado ao lado */
+.conteudo { overflow-y: auto; overscroll-behavior: contain; }
 
 /* ---------------------------------------------------------------- menu (lateral e gaveta) */
 .lateral, .gaveta {
@@ -34,7 +36,7 @@
 .sair:hover { background: color-mix(in srgb, var(--cor-sobre-lateral) 10%, transparent); }
 .sair:focus-visible, .fechar-gaveta:focus-visible { outline: 2px solid var(--cor-destaque-lateral); outline-offset: -2px; }
 
-.conteudo { flex: 1; min-width: 0; }
+.conteudo { flex: 1; min-width: 0; min-height: 0; }
 .faixa-plano { background: var(--cor-aviso-area); border-bottom: 1px solid var(--cor-aviso-borda); padding: 8px 24px; font-size: 14px; }
 .faixa-plano.ruim { background: var(--cor-erro-area); border-bottom-color: var(--cor-erro-borda); }
 .faixa-plano a { margin-left: 8px; }

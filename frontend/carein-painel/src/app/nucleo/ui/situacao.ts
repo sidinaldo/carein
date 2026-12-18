@@ -9,7 +9,11 @@ export const ROTULOS_SITUACAO: Record<string, string> = {
   aguardando_lembrete: 'Lembrete ainda vai sair', confirmou: 'Confirmou', cancelou: 'Cancelou', remarcou: 'Remarcou',
   chegou: 'Na sala de espera', atrasado: 'Atrasado', espera_longa: 'Espera longa',
   // prontuário e cadastro
-  rascunho: 'Rascunho', assinado: 'Assinado', desativado: 'Desativado', sem_mensagem: 'Não quer mensagem'
+  rascunho: 'Rascunho', assinado: 'Assinado', desativado: 'Desativado', sem_mensagem: 'Não quer mensagem',
+  // conversas: a conversa e a mensagem que saiu
+  aguardando_resposta: 'Aguardando resposta',
+  enviando: 'Enviando…', enviada: 'Enviada', entregue: 'Entregue', lida: 'Lida',
+  falhou: 'Não enviada', incerta: 'Sem confirmação', nao_saiu: 'Não saiu'
 };
 export function rotuloSituacao(estado: string) { return ROTULOS_SITUACAO[estado] ?? estado; }
 
@@ -41,6 +45,14 @@ ICONES['rascunho'] = 'M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4';
 ICONES['assinado'] = ICONES['confirmada'];
 ICONES['desativado'] = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM5.6 5.6l12.8 12.8';
 ICONES['sem_mensagem'] = 'M4 5h16v11H9l-5 4V5ZM3 3l18 18';
+ICONES['aguardando_resposta'] = ICONES['nao_respondeu'];
+ICONES['enviando'] = ICONES['solicitada'];
+ICONES['enviada'] = 'M5 12.5l4.5 4.5L19 7.5';
+ICONES['entregue'] = ICONES['atendida'];
+ICONES['lida'] = ICONES['atendida'];
+ICONES['falhou'] = ICONES['atrasado'];
+ICONES['nao_saiu'] = ICONES['atrasado'];
+ICONES['incerta'] = 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z';
 
 /** A situação da consulta, igual em toda tela: ícone + texto na cor de significado (styles.css,
  *  seção SITUAÇÃO). `modo="so-icone"` para card curto: o texto vai para o leitor de tela. */

@@ -6,10 +6,6 @@
 .cartao-topo { flex-wrap: wrap; }
 .cartao-topo h2 { font-size: 16px; }
 .titulo-secao { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--cor-texto-suave); margin: 6px 2px 10px; }
-.segmentado { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--cor-borda); border-radius: 10px; background: var(--cor-fundo); }
-.segmentado button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 14px; color: var(--cor-texto-suave); cursor: pointer; }
-.segmentado button[aria-selected=true] { background: var(--cor-primaria); color: var(--cor-sobre-primaria); font-weight: 600; }
-@media (pointer: coarse) { .segmentado button { min-height: 44px; } }
 textarea, input, select { width: 100%; box-sizing: border-box; }
 input, select { min-height: 44px; }
 textarea { line-height: 1.5; }

@@ -1,110 +1,169 @@
 <div class="pagina pagina-cheia">
-  <div class="topo">
-    <h1>Conversas</h1>
-    <p class="sub fraco">As mensagens dos pacientes pelos números de WhatsApp da clínica.</p>
-  </div>
+  <header class="cabecalho-pagina">
+    <div>
+      <h1>Conversas</h1>
+      <p class="sub fraco">
+        @if (naoLidas() > 0 || aguardando() > 0) {
+          {{ resumo() }}
+        } @else {
+          As mensagens dos pacientes pelos números de WhatsApp da clínica.
+        }
+      </p>
+    </div>
+  </header>
 
-  <div class="caixa">
+  <div class="caixa" [class.com-aberta]="!!aberta() || carregandoConversa()">
     <aside class="lista cartao" aria-label="Conversas">
+      <div class="lista-topo">
+        <div class="segmentado" role="group" aria-label="Mostrar">
+          <button type="button" [attr.aria-pressed]="filtro() === 'todas'" (click)="filtro.set('todas')">Todas</button>
+          <button type="button" [attr.aria-pressed]="filtro() === 'nao_lidas'" (click)="filtro.set('nao_lidas')">
+            Não lidas@if (naoLidas() > 0) {<span class="numero">{{ naoLidas() }}</span>}
+          </button>
+          <button type="button" [attr.aria-pressed]="filtro() === 'aguardando'" (click)="filtro.set('aguardando')">
+            Aguardando@if (aguardando() > 0) {<span class="numero">{{ aguardando() }}</span>}
+          </button>
+        </div>
+      </div>
+
       @if (carregando()) {
-        <p class="fraco vazio">Carregando…</p>
+        <p class="carregando-linha">Carregando as conversas…</p>
       } @else if (erro()) {
-        <p class="erro vazio" role="alert">{{ erro() }}</p>
+        <div class="erro-carga" role="alert">
+          <span>{{ erro() }}</span>
+          <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregarLista()">Tentar de novo</button>
+        </div>
       } @else if (lista().length === 0) {
-        <p class="fraco vazio">Nenhuma conversa ainda. Quando um paciente escrever para um número da clínica, ela aparece aqui.</p>
+        <div class="estado-vazio">
+          <strong>Nenhuma conversa ainda</strong>
+          <span>Quando um paciente escrever para um número de WhatsApp da clínica, a conversa aparece aqui.</span>
+          @if (auth.pode('gerenciar_conexoes')) {
+            <a class="btn btn-neutro" routerLink="/conexoes">Ver a conexão do WhatsApp</a>
+          }
+        </div>
+      } @else if (listaFiltrada().length === 0) {
+        <div class="estado-vazio">
+          <strong>{{ filtro() === 'nao_lidas' ? 'Nenhuma conversa não lida' : 'Ninguém aguardando resposta' }}</strong>
+          <span>Tudo em dia por aqui.</span>
+          <button type="button" class="btn btn-neutro" (click)="filtro.set('todas')">Ver todas as conversas</button>
+        </div>
       } @else {
         <ul>
-          @for (c of lista(); track c.id) {
+          @for (c of listaFiltrada(); track c.id) {
             <li>
-              <button type="button" class="item" [class.ativo]="c.id === abertaId()" (click)="abrir(c)">
-                <span class="linha1">
-                  <strong class="nome">{{ nome(c) }}</strong>
-                  <small class="fraco">{{ c.ultimaMensagemEm | date: 'dd/MM HH:mm' }}</small>
-                </span>
-                <span class="linha2">
-                  <span class="previa">
-                    @if (c.ultimaMensagemDirecao === 'saida') { <span class="fraco">Você: </span> }
-                    {{ c.ultimaMensagemPrevia }}
+              <button type="button" class="item" [class.ativo]="c.id === abertaId()" [class.nao-lida]="c.naoLidas > 0"
+                      [attr.aria-current]="c.id === abertaId() ? 'true' : null" (click)="abrir(c)">
+                <span class="avatar" aria-hidden="true">{{ iniciais(nome(c)) }}</span>
+                <span class="corpo-item">
+                  <span class="linha1">
+                    <strong class="nome">{{ nome(c) }}</strong>
+                    <small class="quando">{{ quandoCurto(c.ultimaMensagemEm) }}</small>
                   </span>
-                  @if (c.naoLidas > 0) { <span class="contador" [attr.aria-label]="c.naoLidas + ' não lidas'">{{ c.naoLidas }}</span> }
-                </span>
-                <span class="linha3 fraco">
-                  {{ c.conexaoNome }}
-                  @if (c.aguardandoDesde) { <span class="aguardando">· aguardando resposta</span> }
-                  @if (c.optOut) { <span>· sem automáticas</span> }
+                  <span class="linha2">
+                    <span class="previa">
+                      @if (c.ultimaMensagemDirecao === 'saida') { <span class="fraco">Você: </span> }
+                      {{ c.ultimaMensagemPrevia }}
+                    </span>
+                    @if (c.naoLidas > 0) {
+                      <span class="contador"><span aria-hidden="true">{{ c.naoLidas }}</span><span class="so-leitor">{{ plural(c.naoLidas, 'mensagem não lida', 'mensagens não lidas') }}</span></span>
+                    }
+                  </span>
+                  <span class="linha3">
+                    <span class="fraco conexao">{{ c.conexaoNome }}</span>
+                    @if (c.aguardandoDesde) { <app-situacao estado="aguardando_resposta" modo="texto" /> }
+                    @if (c.optOut) { <app-situacao estado="sem_mensagem" texto="Sem automáticas" modo="texto" /> }
+                  </span>
                 </span>
               </button>
             </li>
           }
         </ul>
-        @if (temMais()) { <button type="button" class="carregar-mais" (click)="carregarMais()">Carregar mais</button> }
+        @if (temMais() && filtro() === 'todas') {
+          <button type="button" class="btn btn-neutro carregar-mais" (click)="carregarMais()">Carregar mais conversas</button>
+        }
       }
     </aside>
 
     <section class="conversa cartao" aria-label="Conversa">
       @if (aberta(); as a) {
         <header class="cabeca">
-          <div>
-            <strong>{{ nome(a.conversa) }}</strong>
-            <div class="fraco pequeno">{{ a.conversa.telefoneFormatado }} · pelo número {{ a.conversa.conexaoNome }}</div>
-            <div class="pacientes-da-conversa pequeno">
-              @for (p of a.conversa.pacientes ?? []; track p.id) {
-                <a class="paciente-link" [routerLink]="['/pacientes']" [queryParams]="{ id: p.id }">Paciente: {{ p.nome }}</a>
-              } @empty {
-                @if (auth.pode('gerenciar_pacientes')) {
-                  <a class="paciente-link novo" [routerLink]="['/pacientes']"
-                    [queryParams]="{ novo: 1, telefone: a.conversa.telefoneFormatado, nome: a.conversa.nomePerfil ?? '' }">+ Cadastrar paciente</a>
-                } @else { <span class="fraco">Sem paciente cadastrado com este número</span> }
-              }
+          <button type="button" class="btn-texto voltar so-celular" (click)="voltar()" aria-label="Voltar às conversas"><span aria-hidden="true">←</span></button>
+          <div class="quem">
+            <span class="avatar" aria-hidden="true">{{ iniciais(nome(a.conversa)) }}</span>
+            <div class="quem-texto">
+              <h2>{{ nome(a.conversa) }}</h2>
+              <div class="fraco pequeno">
+                <a class="telefone" [href]="tel(a.conversa.telefoneFormatado)">{{ a.conversa.telefoneFormatado }}</a>
+                · pelo número {{ a.conversa.conexaoNome }}
+              </div>
+              <div class="pacientes-da-conversa pequeno">
+                @for (p of a.conversa.pacientes ?? []; track p.id) {
+                  <a class="paciente-link" [routerLink]="['/pacientes']" [queryParams]="{ id: p.id }">Ficha de {{ p.nome }}</a>
+                } @empty {
+                  @if (auth.pode('gerenciar_pacientes')) {
+                    <a class="paciente-link novo" [routerLink]="['/pacientes']"
+                      [queryParams]="{ novo: 1, telefone: a.conversa.telefoneFormatado, nome: a.conversa.nomePerfil ?? '' }">+ Cadastrar paciente</a>
+                  } @else { <span class="fraco">Sem paciente cadastrado com este número</span> }
+                }
+                <label class="opt-out" title="O paciente pediu para não receber lembretes e avisos automáticos">
+                  <input type="checkbox" [checked]="a.conversa.optOut" (change)="alternarOptOut()" />
+                  Não enviar automáticas
+                </label>
+              </div>
             </div>
           </div>
-          <label class="opt-out" title="O paciente pediu para não receber lembretes e avisos automáticos">
-            <input type="checkbox" [checked]="a.conversa.optOut" (change)="alternarOptOut()" />
-            Não enviar automáticas
-          </label>
         </header>
 
-        <div class="mensagens" role="log" aria-live="polite">
-          @if (a.temAnteriores) { <button type="button" class="carregar-mais" (click)="carregarAnteriores()">Mensagens anteriores</button> }
-          @for (m of a.mensagens; track m.id) {
-            <div class="balao" [class.saida]="m.direcao === 'saida'" [class.entrada]="m.direcao === 'entrada'"
-                 [class.problema]="m.situacao === 'falhou' || m.situacao === 'incerta' || m.situacao === 'nao_saiu'">
-              @if (m.midia; as md) {
-                <div class="anexo">
-                  <span>{{ rotuloMidia(md.tipo) }}@if (md.tamanhoBytes) { · {{ tamanho(md.tamanhoBytes) }} }</span>
-                  @if (md.podeBaixar) {
-                    <button type="button" class="btn btn-neutro btn-pequeno" (click)="baixar(m)">Baixar</button>
-                  } @else if (md.estado === 'pendente') {
-                    <span class="fraco pequeno">baixando…</span>
-                  } @else if (md.motivo) {
-                    <span class="fraco pequeno">{{ md.motivo }}</span>
+        <div class="mensagens" role="log" aria-live="polite" aria-label="Mensagens">
+          @if (a.temAnteriores) { <button type="button" class="btn btn-neutro btn-pequeno carregar-mais" (click)="carregarAnteriores()">Mensagens anteriores</button> }
+          @for (g of dias(); track g.chave) {
+            <div class="separador-dia"><span>{{ g.rotulo }}</span></div>
+            @for (m of g.mensagens; track m.id) {
+              <div class="balao" [class.saida]="m.direcao === 'saida'" [class.entrada]="m.direcao === 'entrada'"
+                   [class.problema]="m.situacao === 'falhou' || m.situacao === 'incerta' || m.situacao === 'nao_saiu'">
+                @if (m.midia; as md) {
+                  <div class="anexo">
+                    <span>{{ rotuloMidia(md.tipo) }}@if (md.tamanhoBytes) { · {{ tamanho(md.tamanhoBytes) }} }</span>
+                    @if (md.podeBaixar) {
+                      <button type="button" class="btn btn-neutro btn-pequeno" (click)="baixar(m)">Baixar</button>
+                    } @else if (md.estado === 'pendente') {
+                      <span class="fraco pequeno">baixando…</span>
+                    } @else if (md.motivo) {
+                      <span class="fraco pequeno">{{ md.motivo }}</span>
+                    }
+                  </div>
+                }
+                @if (m.texto) { <p class="texto">{{ m.texto }}</p> }
+                <div class="rodape-balao">
+                  @if (m.historico) { <span title="Conversa de antes do CareIn, importada do app WhatsApp Business. Os anexos dela não foram baixados.">Histórico do app ·</span> }
+                  @if (m.origem === 'automatica') { <span>Automática ·</span> }
+                  @if (m.modelo) { <span>Template ·</span> }
+                  @if (m.enviadaPor) { <span>{{ m.enviadaPor }} ·</span> }
+                  <span>{{ m.quando | date: 'HH:mm' }}</span>
+                  @if (m.direcao === 'saida' && rotulo[m.situacao]) {
+                    <span class="situacao-msg"><app-situacao [estado]="m.situacao" [texto]="rotulo[m.situacao]" modo="texto" /></span>
                   }
                 </div>
-              }
-              @if (m.texto) { <p class="texto">{{ m.texto }}</p> }
-              <div class="rodape-balao">
-                @if (m.historico) { <span title="Conversa de antes do CareIn, importada do app WhatsApp Business. Os anexos dela não foram baixados.">Histórico do app ·</span> }
-                @if (m.origem === 'automatica') { <span>Automática ·</span> }
-                @if (m.modelo) { <span>Template ·</span> }
-                @if (m.enviadaPor) { <span>{{ m.enviadaPor }} ·</span> }
-                <span>{{ m.quando | date: 'dd/MM HH:mm' }}</span>
-                @if (m.direcao === 'saida' && rotulo[m.situacao]) { <span class="situacao">· {{ rotulo[m.situacao] }}</span> }
+                @if (m.erro && m.direcao === 'saida') { <div class="motivo">{{ m.erro }}</div> }
               </div>
-              @if (m.erro && m.direcao === 'saida') { <div class="motivo">{{ m.erro }}</div> }
-            </div>
+            }
           }
         </div>
 
         <footer class="envio">
           @if (a.envio.textoLivre) {
             <form (ngSubmit)="enviarTexto()" class="escrever">
-              <textarea name="texto" rows="2" placeholder="Escreva a resposta" aria-label="Mensagem"
+              <textarea name="texto" rows="2" placeholder="Escreva a resposta" aria-label="Mensagem" aria-describedby="dica-envio"
                         [ngModel]="texto()" (ngModelChange)="texto.set($event)"
                         (keydown.enter)="enter($event)"></textarea>
-              <button type="submit" class="btn" [disabled]="enviando() || !texto().trim()">Enviar</button>
+              <button type="submit" class="btn" [disabled]="enviando() || !texto().trim()">{{ enviando() ? 'Enviando…' : 'Enviar' }}</button>
             </form>
+            <p class="dica so-desktop" id="dica-envio">Enter envia · Shift+Enter quebra a linha</p>
           } @else {
-            <p class="nota aviso-envio">{{ a.envio.motivo }}</p>
+            <p class="nota aviso-envio">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 8v5M12 16h.01" /></svg>
+              <span>{{ a.envio.motivo }}</span>
+            </p>
             @if (a.envio.modelos.length > 0) {
               <div class="escrever">
                 <select aria-label="Template" [ngModel]="modeloId()" (ngModelChange)="modeloId.set($event)">
@@ -118,9 +177,12 @@
           }
         </footer>
       } @else if (carregandoConversa()) {
-        <p class="fraco vazio">Abrindo…</p>
+        <p class="carregando-linha">Abrindo a conversa…</p>
       } @else {
-        <p class="fraco vazio">Escolha uma conversa.</p>
+        <div class="estado-vazio escolha">
+          <strong>Escolha uma conversa</strong>
+          <span>Clique numa conversa à esquerda para ler e responder.</span>
+        </div>
       }
     </section>
   </div>
