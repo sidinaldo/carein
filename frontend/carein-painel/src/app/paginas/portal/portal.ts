@@ -80,7 +80,8 @@ export class Portal implements OnInit {
     if (this.remarcacao()) return ['horario', 'dados'];
     const lista: Passo[] = [];
     if (c.especialidades.length > 0) lista.push('especialidade');
-    if (this.profissionaisDaEspecialidade().length > 1) lista.push('profissional');
+    // Total estável: o passo do profissional conta mesmo quando a especialidade tem um só (aí ele é pulado).
+    if (c.profissionais.length > 1) lista.push('profissional');
     return [...lista, 'horario', 'dados'];
   });
   readonly numeroDoPasso = computed(() => this.passos().indexOf(this.passo()) + 1);

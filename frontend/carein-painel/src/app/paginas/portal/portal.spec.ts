@@ -55,6 +55,8 @@ describe('Portal', () => {
     f.detectChanges();
     const horas = Array.from(el.querySelectorAll('.hora')).map(b => b.textContent!.trim());
     expect(horas).toEqual(['08:00', '08:30']);
+    // O total de passos fica igual do começo ao fim.
+    expect(el.querySelector('.passo-de')?.textContent).toContain('Passo 3 de 4');
 
     (el.querySelectorAll('.hora')[1] as HTMLButtonElement).click();
     f.detectChanges();
