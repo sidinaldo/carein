@@ -20,6 +20,23 @@ export function tokenDoFragmento(fragmento: string | null): string | null {
   return m ? m[1] : null;
 }
 
+/** Telefone em pt-BR enquanto a pessoa digita: (84) 98888-7777 ou (84) 3222-4455. */
+export function formatarTelefonePortal(texto: string): string {
+  const d = (texto ?? '').replace(/\D/g, '').slice(0, 11);
+  if (d.length <= 2) return d.length ? `(${d}` : '';
+  const ddd = d.slice(0, 2), resto = d.slice(2);
+  const corte = resto.length > 8 ? 5 : 4;
+  return resto.length <= corte ? `(${ddd}) ${resto}` : `(${ddd}) ${resto.slice(0, corte)}-${resto.slice(corte)}`;
+}
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+/** "18 a 24 de dezembro", "28 de dezembro a 3 de janeiro". */
+export function rotuloSemanaPortal(inicio: string): string {
+  const fim = somarDiasPortal(inicio, 6);
+  const [, m1, d1] = inicio.split('-').map(Number), [, m2, d2] = fim.split('-').map(Number);
+  return m1 === m2 ? `${d1} a ${d2} de ${MESES[m2 - 1]}` : `${d1} de ${MESES[m1 - 1]} a ${d2} de ${MESES[m2 - 1]}`;
+}
+
 /** O PORTAL PÚBLICO (Fase 3, bloco 1): o paciente marca sozinho, no celular, sem login.
  *  especialidade → profissional (ou o primeiro disponível) → horário livre → nome e WhatsApp → pronto.
  *  Toda regra é do servidor: aqui só se mostra o que a API ofereceu e se manda o escolhido. */
@@ -57,6 +74,24 @@ export class Portal implements OnInit {
     const c = this.clinica(); const e = this.especialidadeId();
     return (c?.profissionais ?? []).filter(p => e === null || p.especialidadeIds.includes(e));
   });
+  /** Os passos que esta pessoa vai ver (some o que o servidor não oferece), para "Passo 2 de 3". */
+  readonly passos = computed<Passo[]>(() => {
+    const c = this.clinica(); if (!c) return [];
+    if (this.remarcacao()) return ['horario', 'dados'];
+    const lista: Passo[] = [];
+    if (c.especialidades.length > 0) lista.push('especialidade');
+    if (this.profissionaisDaEspecialidade().length > 1) lista.push('profissional');
+    return [...lista, 'horario', 'dados'];
+  });
+  readonly numeroDoPasso = computed(() => this.passos().indexOf(this.passo()) + 1);
+  readonly rotuloSemana = computed(() => this.semana() ? rotuloSemanaPortal(this.semana()) : '');
+  readonly quantosProfissionais = (especialidadeId: number) =>
+    (this.clinica()?.profissionais ?? []).filter(p => p.especialidadeIds.includes(especialidadeId)).length;
+  readonly telefoneLink = (t: string) => 'tel:+55' + t.replace(/\D/g, '');
+  readonly whatsappValido = computed(() => { const n = this.whatsapp().replace(/\D/g, '').length; return n === 10 || n === 11; });
+
+  digitarWhatsapp(v: string) { this.whatsapp.set(formatarTelefonePortal(v)); }
+
   readonly podeVoltarSemana = computed(() => !!this.clinica() && this.semana() > this.clinica()!.hoje);
   readonly podeAvancarSemana = computed(() => !!this.clinica() && somarDiasPortal(this.semana(), 7) <= this.clinica()!.ate);
 
@@ -199,6 +234,8 @@ export class Portal implements OnInit {
       .format(new Date(Date.UTC(a, m - 1, d)));
     return texto.charAt(0).toUpperCase() + texto.slice(1);
   }
+
+  recarregar() { location.reload(); }
 
   novaMarcacao() {
     this.remarcacao.set(null); this.linkInvalido.set(false);

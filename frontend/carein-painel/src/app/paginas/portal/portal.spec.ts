@@ -3,7 +3,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { Portal, somarDiasPortal, tokenDoFragmento } from './portal';
+import { Portal, formatarTelefonePortal, rotuloSemanaPortal, somarDiasPortal, tokenDoFragmento } from './portal';
 import { API } from '../../nucleo/api-base';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { interceptorToken } from '../../nucleo/seguranca/interceptor-token';
@@ -130,5 +130,18 @@ describe('Portal', () => {
     f.detectChanges();
     expect(f.nativeElement.textContent).toContain('não vale mais');
     expect(f.nativeElement.textContent).toContain('Qual especialidade?');
+  });
+});
+
+describe('Portal: textos em pt-BR', () => {
+  it('formata o WhatsApp enquanto digita', () => {
+    expect(formatarTelefonePortal('84')).toBe('(84');
+    expect(formatarTelefonePortal('8499911')).toBe('(84) 9991-1');
+    expect(formatarTelefonePortal('84999112233')).toBe('(84) 99911-2233');
+    expect(formatarTelefonePortal('8432224455')).toBe('(84) 3222-4455');
+  });
+  it('dá nome à semana', () => {
+    expect(rotuloSemanaPortal('2026-12-18')).toBe('18 a 24 de dezembro');
+    expect(rotuloSemanaPortal('2026-12-28')).toBe('28 de dezembro a 3 de janeiro');
   });
 });
