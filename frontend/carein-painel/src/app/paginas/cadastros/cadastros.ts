@@ -6,6 +6,7 @@ import { EquipeServico } from '../../nucleo/servicos/equipe.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { Especialidade, MembroEquipe, Profissional, TipoConsulta } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { Situacao } from '../../nucleo/ui/situacao';
 
 type Aba = 'profissionais' | 'tipos' | 'especialidades';
 
@@ -20,7 +21,7 @@ interface FormTipo { id: number | null; nome: string; duracao: number; preco: nu
  *  do servidor; a tela só mostra a frase que ele devolve. */
 @Component({
   selector: 'app-cadastros',
-  imports: [FormsModule, CurrencyPipe],
+  imports: [FormsModule, CurrencyPipe, Situacao],
   templateUrl: './cadastros.html',
   styleUrl: './cadastros.css'
 })

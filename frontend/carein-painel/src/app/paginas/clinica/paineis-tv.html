@@ -4,7 +4,7 @@
     @if (erro()) { <p class="erro">{{ erro() }}</p> }
     <div class="dica">A TV mostra quem foi chamado, só com o primeiro nome e a inicial do sobrenome, e o profissional. Abra o endereço no navegador da TV. Revogar desliga a TV na hora.</div>
     <form class="em-linha" (ngSubmit)="criar()">
-      <input name="nome" aria-label="Nome do painel" maxlength="60" [ngModel]="nome()" (ngModelChange)="nome.set($event)" />
+      <input name="nome" aria-label="Nome do painel" class="nome-painel" maxlength="60" [ngModel]="nome()" (ngModelChange)="nome.set($event)" />
       <button type="submit" class="btn">Criar painel</button>
     </form>
     @if (link(); as l) {
@@ -20,7 +20,16 @@
           <li [class.inativo]="!p.ativo">
             <div><strong>{{ p.nome }}</strong>
               <div class="fraco pequeno">Criado {{ p.criadoEm }} · @if (p.ativo) { {{ p.ultimoAcessoEm ? 'última leitura ' + p.ultimoAcessoEm : 'ainda não aberto' }} } @else { revogado {{ p.revogadoEm }} }</div></div>
-            @if (p.ativo) { <button type="button" class="btn btn-perigo btn-pequeno" (click)="revogar(p)">Revogar</button> }
+            @if (p.ativo) { <button type="button" class="btn btn-perigo btn-pequeno" (click)="revogando.set(p.id)">Revogar</button> }
+            @if (revogando() === p.id) {
+              <div class="confirmar perigo" role="alert">
+                <span>Revogar {{ p.nome }}? A TV apaga em até 10 segundos e o endereço não volta a funcionar.</span>
+                <div class="linha-acoes">
+                  <button type="button" class="btn btn-perigo btn-pequeno" (click)="revogando.set(null); revogar(p)">Revogar</button>
+                  <button type="button" class="btn btn-neutro btn-pequeno" (click)="revogando.set(null)">Cancelar</button>
+                </div>
+              </div>
+            }
           </li>
         }
       </ul>

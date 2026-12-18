@@ -6,6 +6,8 @@ import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { MembroEquipe, PermissoesDoMembro } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { Situacao } from '../../nucleo/ui/situacao';
+import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 
 /** A EQUIPE DA CLÍNICA (Fase 2, bloco 1). Só o dono abre.
  *
@@ -14,7 +16,7 @@ import { erroAo } from '../../nucleo/erros';
  *  não deixa (dono, gesto do dono) nem aparece como opção. */
 @Component({
   selector: 'app-equipe',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, Situacao, FecharComEscape],
   templateUrl: './equipe.html',
   styleUrl: './equipe.css'
 })
@@ -30,6 +32,8 @@ export class Equipe implements OnInit {
   carregando = signal(true);
   erro = signal('');
   ocupadoId = signal<number | null>(null);
+  /** Desativar tira o acesso: pede confirmação na própria linha. */
+  desativando = signal<number | null>(null);
 
   convidando = signal(false);
   nome = signal('');
@@ -122,6 +126,8 @@ export class Equipe implements OnInit {
       error: e => this.toast.erro(erroAo(e, 'alterar a permissão'))
     });
   }
+
+  estadoDe(m: MembroEquipe) { return m.situacao === 'inativo' ? 'desativado' : m.situacao; }
 
   selo(m: MembroEquipe): { texto: string; classe: string } {
     switch (m.situacao) {

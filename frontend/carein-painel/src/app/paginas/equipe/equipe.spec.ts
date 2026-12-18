@@ -71,4 +71,20 @@ describe('Equipe e permissões', () => {
     expect(req.request.body).toEqual({ permissao: 'ver_trilha', concedida: null });
     req.flush({ usuarioId: 2, papel: 'recepcionista', editavel: true, gestos: [] });
   });
+
+  it('desativar pede confirmação na linha antes de chamar o servidor', async () => {
+    const f = TestBed.createComponent(Equipe);
+    f.detectChanges();
+    http.expectOne(`${API}/equipe`).flush([membro()]);
+    await f.whenStable(); f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    const botao = (t: string, dentro: ParentNode = el) => Array.from(dentro.querySelectorAll('button')).find(b => b.textContent?.trim() === t)!;
+    botao('Desativar').click(); f.detectChanges();
+    http.expectNone(r => r.url.includes('/equipe/2/'));
+    const caixa = el.querySelector('.confirmar')!;
+    expect(caixa.textContent).toContain('Desativar Rita?');
+    botao('Desativar', caixa).click();
+    http.expectOne(r => r.url.includes('/equipe/2/')).flush({});
+    http.expectOne(`${API}/equipe`).flush([membro({ ativo: false, situacao: 'inativo' })]);
+  });
 });

@@ -3,7 +3,7 @@
   @if (erro()) { <p class="erro cartao-corpo">{{ erro() }}</p> }
   @if (cfg(); as c) {
     <form class="cartao-corpo formulario" (ngSubmit)="salvar()">
-      <label class="em-linha"><input type="checkbox" name="ativo" [ngModel]="c.ativo" (ngModelChange)="campo('ativo', $event)" />
+      <label class="opcao-marcavel"><input type="checkbox" name="ativo" [ngModel]="c.ativo" (ngModelChange)="campo('ativo', $event)" />
         Mandar lembrete das consultas</label>
       <div class="dica">Vale também para as consultas já marcadas. O paciente que pediu para não receber mensagens não recebe.</div>
 
@@ -15,22 +15,22 @@
 
       <fieldset class="campo portal" [disabled]="!c.ativo">
         <legend>Quando</legend>
-        <label class="em-linha"><input type="checkbox" name="vespera" [ngModel]="c.vesperaAtivo" (ngModelChange)="campo('vesperaAtivo', $event)" />
+        <label class="opcao-marcavel"><input type="checkbox" name="vespera" [ngModel]="c.vesperaAtivo" (ngModelChange)="campo('vesperaAtivo', $event)" />
           Na véspera, na mesma hora da consulta</label>
-        <label class="em-linha"><input type="checkbox" name="duasHoras" [ngModel]="c.duasHorasAtivo" (ngModelChange)="campo('duasHorasAtivo', $event)" />
+        <label class="opcao-marcavel"><input type="checkbox" name="duasHoras" [ngModel]="c.duasHorasAtivo" (ngModelChange)="campo('duasHorasAtivo', $event)" />
           2 horas antes</label>
-        <div class="em-linha horario">
+        <div class="horario">
           <label for="ljini">Só entre</label>
-          <input id="ljini" name="janelaInicio" type="time" [ngModel]="c.janelaInicio" (ngModelChange)="campo('janelaInicio', $event)" />
+          <app-campo-hora idCampo="ljini" name="janelaInicio" [ngModel]="c.janelaInicio" (ngModelChange)="campo('janelaInicio', $event)" />
           <label for="ljfim">e</label>
-          <input id="ljfim" name="janelaFim" type="time" [ngModel]="c.janelaFim" (ngModelChange)="campo('janelaFim', $event)" />
+          <app-campo-hora idCampo="ljfim" name="janelaFim" [ngModel]="c.janelaFim" (ngModelChange)="campo('janelaFim', $event)" />
         </div>
         <div class="dica">Fora desse horário o lembrete é adiantado ou atrasado para dentro dele.</div>
       </fieldset>
 
       <fieldset class="campo portal" [disabled]="!c.ativo">
         <legend>Por qual número</legend>
-        <select id="lnum" name="conexao" [ngModel]="c.conexaoId ?? ''" (ngModelChange)="numero($event)">
+        <select id="lnum" name="conexao" aria-label="Número que manda os lembretes" [ngModel]="c.conexaoId ?? ''" (ngModelChange)="numero($event)">
           <option value="">O único número conectado</option>
           @for (x of c.conexoes; track x.id) {
             <option [value]="x.id">{{ x.nome }} ({{ x.canal === 'cloud_api' ? 'oficial' : 'QR' }}{{ x.conectada ? '' : ', desconectado' }})</option>

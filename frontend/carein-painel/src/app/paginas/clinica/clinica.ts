@@ -9,14 +9,15 @@ import { LembretesClinica } from './lembretes';
 import { ListaEsperaClinica } from './lista-espera-config';
 import { PaineisTvClinica } from './paineis-tv';
 import { PlanoClinica } from './plano';
+import { Situacao } from '../../nucleo/ui/situacao';
 
 /** OS DADOS DA CLÍNICA e os primeiros passos (Fase 2, bloco 1). Só o dono abre. O endereço do
  *  portal (slug) não se edita aqui. Os passos vêm do servidor, derivados do estado real. */
 @Component({
   selector: 'app-clinica',
-  imports: [FormsModule, LembretesClinica, ListaEsperaClinica, PaineisTvClinica, PlanoClinica],
+  imports: [FormsModule, LembretesClinica, ListaEsperaClinica, PaineisTvClinica, PlanoClinica, Situacao],
   templateUrl: './clinica.html',
-  styleUrl: '../equipe/equipe.css'
+  styleUrl: './clinica.css'
 })
 export class ClinicaPagina implements OnInit {
   private servico = inject(ClinicaServico);
@@ -33,11 +34,23 @@ export class ClinicaPagina implements OnInit {
     'America/Rio_Branco', 'America/Noronha'];
 
   ngOnInit() {
-    this.servico.obter().subscribe({ next: d => this.dados.set(d), error: e => this.erro.set(erroAo(e, 'carregar a clínica')) });
+    this.carregar();
     this.carregarPassos();
   }
 
+  carregar() {
+    this.erro.set('');
+    this.servico.obter().subscribe({ next: d => this.dados.set(d), error: e => this.erro.set(erroAo(e, 'carregar a clínica')) });
+  }
+
   linkPortal(slug: string) { return `${location.origin}/agendar/${slug}`; }
+
+  feitos(p: Onboarding) { return p.passos.filter(s => s.feito).length; }
+  /** Atalho do índice: rola até a seção sem trocar de rota. */
+  ir(ev: Event, id: string) {
+    ev.preventDefault();
+    document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  }
 
   carregarPassos() { this.servico.primeirosPassos().subscribe({ next: p => this.passos.set(p), error: () => { } }); }
 

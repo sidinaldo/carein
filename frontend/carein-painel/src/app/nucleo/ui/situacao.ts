@@ -13,7 +13,9 @@ export const ROTULOS_SITUACAO: Record<string, string> = {
   // conversas: a conversa e a mensagem que saiu
   aguardando_resposta: 'Aguardando resposta',
   enviando: 'Enviando…', enviada: 'Enviada', entregue: 'Entregue', lida: 'Lida',
-  falhou: 'Não enviada', incerta: 'Sem confirmação', nao_saiu: 'Não saiu'
+  falhou: 'Não enviada', incerta: 'Sem confirmação', nao_saiu: 'Não saiu',
+  // cadastro, equipe e primeiros passos
+  ativo: 'Ativo', convite_pendente: 'Convite enviado', convite_expirado: 'Convite vencido', feito: 'Feito', falta: 'Falta'
 };
 export function rotuloSituacao(estado: string) { return ROTULOS_SITUACAO[estado] ?? estado; }
 
@@ -52,6 +54,11 @@ ICONES['entregue'] = ICONES['atendida'];
 ICONES['lida'] = ICONES['atendida'];
 ICONES['falhou'] = ICONES['atrasado'];
 ICONES['nao_saiu'] = ICONES['atrasado'];
+ICONES['ativo'] = ICONES['confirmada'];
+ICONES['feito'] = ICONES['confirmada'];
+ICONES['falta'] = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z';
+ICONES['convite_pendente'] = 'M4 6h16v12H4V6ZM4 7l8 6 8-6';
+ICONES['convite_expirado'] = ICONES['atrasado'];
 ICONES['incerta'] = 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z';
 
 /** A situação da consulta, igual em toda tela: ícone + texto na cor de significado (styles.css,

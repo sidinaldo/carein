@@ -3,7 +3,7 @@
   @if (erro()) { <p class="erro cartao-corpo">{{ erro() }}</p> }
   @if (cfg(); as c) {
     <form class="cartao-corpo formulario" (ngSubmit)="salvar()">
-      <label class="em-linha"><input type="checkbox" name="ativo" [ngModel]="c.ativo" (ngModelChange)="campo('ativo', $event)" />
+      <label class="opcao-marcavel"><input type="checkbox" name="ativo" [ngModel]="c.ativo" (ngModelChange)="campo('ativo', $event)" />
         Oferecer pelo WhatsApp as vagas que abrirem</label>
       <div class="dica">Vale para consultas canceladas ou remarcadas a mais de 1 hora do horário. O paciente que pediu para não receber mensagens não recebe: a recepção vê quem ligar.</div>
 
@@ -15,8 +15,8 @@
 
       <fieldset class="campo portal" [disabled]="!c.ativo">
         <legend>Prazo para responder</legend>
-        <div class="em-linha horario">
-          <input id="lprazo" name="prazo" type="number" min="10" max="1440" [ngModel]="c.prazoMinutos" (ngModelChange)="campo('prazoMinutos', $event)" />
+        <div class="horario">
+          <input id="lprazo" name="prazo" type="number" class="prazo" min="10" max="1440" [ngModel]="c.prazoMinutos" (ngModelChange)="campo('prazoMinutos', $event)" />
           <label for="lprazo">minutos</label>
         </div>
         <div class="dica">Sem resposta no prazo, a vaga passa ao próximo da fila. O prazo acaba no máximo 30 minutos antes do horário.</div>
@@ -24,7 +24,7 @@
 
       <fieldset class="campo portal" [disabled]="!c.ativo">
         <legend>Por qual número</legend>
-        <select id="lenum" name="conexao" [ngModel]="c.conexaoId ?? ''" (ngModelChange)="numero($event)">
+        <select id="lenum" name="conexao" aria-label="Número que oferece as vagas" [ngModel]="c.conexaoId ?? ''" (ngModelChange)="numero($event)">
           <option value="">O único número conectado</option>
           @for (x of c.conexoes; track x.id) {
             <option [value]="x.id">{{ x.nome }} ({{ x.canal === 'cloud_api' ? 'oficial' : 'QR' }}{{ x.conectada ? '' : ', desconectado' }})</option>

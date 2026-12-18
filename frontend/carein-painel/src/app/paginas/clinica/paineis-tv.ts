@@ -11,7 +11,7 @@ import { erroAo } from '../../nucleo/erros';
   selector: 'app-paineis-tv',
   imports: [FormsModule],
   templateUrl: './paineis-tv.html',
-  styleUrls: ['../equipe/equipe.css', './paineis-tv.css']
+  styleUrls: ['./clinica.css', './paineis-tv.css']
 })
 export class PaineisTvClinica implements OnInit {
   private servico = inject(TvServico);
@@ -21,6 +21,8 @@ export class PaineisTvClinica implements OnInit {
   nome = signal('TV da recepção');
   link = signal<string | null>(null);
   erro = signal('');
+  /** Revogar desliga a TV de vez: pede confirmação. */
+  revogando = signal<number | null>(null);
 
   ngOnInit() { this.carregar(); }
   carregar() {

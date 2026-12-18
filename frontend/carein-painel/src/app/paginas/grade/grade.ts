@@ -1,5 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { CampoData, CampoHora } from '../../nucleo/ui/campos-data-hora';
 import { KeyValuePipe } from '@angular/common';
 import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
 import { DIAS_SEMANA, GradeServico, RECORRENCIAS, TIPOS_BLOQUEIO } from '../../nucleo/servicos/grade.servico';
@@ -14,7 +16,7 @@ type Aba = 'semana' | 'excecoes' | 'bloqueios' | 'feriados';
  *  servidor; a tela mostra a frase dele. */
 @Component({
   selector: 'app-grade',
-  imports: [FormsModule, KeyValuePipe],
+  imports: [FormsModule, KeyValuePipe, RouterLink, CampoData, CampoHora],
   templateUrl: './grade.html',
   styleUrl: './grade.css'
 })
@@ -51,6 +53,8 @@ export class GradePagina implements OnInit {
   novoBloq = signal<NovoBloqueio>(this.bloqueioVazio());
 
   ano = signal(new Date().getFullYear());
+  /** Remover exceção, bloqueio ou feriado pede confirmação na linha (x/b/f + chave). */
+  confirmando = signal<string | null>(null);
   feriados = signal<Feriado[]>([]);
   ferData = signal('');
   ferNome = signal('');
@@ -200,6 +204,19 @@ export class GradePagina implements OnInit {
   }
 
   private avisar(lista: ConsultaAfetada[] | null | undefined) { this.afetadas.set(lista ?? []); }
+
+  /** Bloqueio: o servidor recebe "AAAA-MM-DDTHH:mm"; na tela, dia e hora em campos pt-BR. */
+  parte(valor: string, qual: 'data' | 'hora'): string | null {
+    const [d, h] = (valor ?? '').split('T');
+    return (qual === 'data' ? d : h) || null;
+  }
+  juntar(campo: 'inicio' | 'fim', qual: 'data' | 'hora', v: string | null) {
+    const atual = this.novoBloq()[campo] ?? '';
+    let d = this.parte(atual, 'data') ?? '', h = this.parte(atual, 'hora') ?? '';
+    if (qual === 'data') d = v ?? ''; else h = v ?? '';
+    if (d && !h) h = campo === 'inicio' ? '00:00' : '23:55';
+    this.campoBloq(campo, d ? `${d}T${h}` : '');
+  }
 
   // ==================================================================== exibição
   /** "2030-03-04" → "04/03/2030"; "2030-03-04T10:00" → "04/03/2030 10:00". */

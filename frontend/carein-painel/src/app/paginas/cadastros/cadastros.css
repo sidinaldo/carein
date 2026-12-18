@@ -1,22 +1,16 @@
-.linha-topo { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
 .bloco { margin-bottom: 16px; }
-.erro { color: var(--cor-erro); }
-.abas { display: flex; gap: 4px; border-bottom: 1px solid var(--cor-borda); margin-bottom: 16px; }
-.abas button { font: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; cursor: pointer; color: var(--cor-texto-fraco, inherit); }
-.abas button.ativa { border-bottom-color: var(--cor-primaria); color: var(--cor-texto); font-weight: 600; }
-input, select { font: inherit; padding: 7px 10px; border: 1px solid var(--cor-borda); border-radius: 8px; background: var(--cor-superficie); color: var(--cor-texto); }
-.formulario input:not([type=checkbox]):not([type=color]), .formulario select { width: 100%; max-width: 420px; }
-label { display: block; font-weight: 500; margin-bottom: 5px; }
-.grade-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; }
-.marcas { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.marcas label { display: flex; align-items: center; gap: 6px; font-weight: 400; margin: 0; }
-.cor-prof { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
-.acoes { text-align: right; white-space: nowrap; }
-.etiqueta { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--cor-fundo); border: 1px solid var(--cor-borda); margin: 0 4px 2px 0; }
-.nova-esp { display: flex; gap: 8px; }
-.nova-esp input { flex: 1; max-width: 360px; }
-.inativo td:not(.acoes) { opacity: .55; }
 .pequeno { font-size: 12.5px; }
-.marcas input[type=checkbox] { width: auto; margin: 0; }
-.marcas label { white-space: nowrap; }
-input[type=color] { width: 64px; height: 38px; padding: 3px; cursor: pointer; }
+.nowrap { white-space: nowrap; }
+.formulario .campo > input:not([type=checkbox]):not([type=color]), .formulario .campo > select { max-width: 420px; }
+.grade-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; }
+.grade-form .campo { margin: 0; }
+.rotulo-grupo { display: block; font-size: 13px; font-weight: 500; color: var(--cor-texto-suave); margin-bottom: 2px; }
+.marcas { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.marcas .opcao-marcavel { white-space: nowrap; }
+.cor-prof { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+.etiqueta { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--cor-fundo); border: 1px solid var(--cor-borda); margin: 0 4px 2px 0; }
+.nova-esp { display: flex; flex-wrap: wrap; gap: 8px; }
+.nova-esp input { flex: 1 1 220px; max-width: 360px; }
+.inativo td { background: var(--cor-fundo); }
+input[type=color] { width: 64px; height: 44px; padding: 3px; cursor: pointer; }
+.linha-acoes { margin-top: 14px; }

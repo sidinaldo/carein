@@ -678,7 +678,7 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
    quatro copias, duas erradas. */
 .selo-tracejado { border-style: dashed; }
 .selo-ok      { background: var(--cor-sucesso-fundo); color: var(--cor-sucesso); border-color: var(--cor-sucesso-borda); }
-.selo-atencao { background: var(--cor-aviso-fundo); color: var(--cor-aviso); border-color: var(--cor-aviso-borda); }
+.selo-atencao { background: var(--cor-aviso-fundo); color: color-mix(in srgb, var(--cor-aviso) 65%, var(--cor-texto)); border-color: var(--cor-aviso-borda); }
 .selo-perigo  { background: var(--cor-erro-fundo); color: var(--cor-erro); border-color: var(--cor-erro-borda); }
 /* CAM-XX · o que está ANDANDO sem nada de errado ("Enviando", "Entregue"): nem o verde de concluído,
    nem o âmbar de atenção. Aqui, e não na tela, porque o tom vem do servidor e cai em três telas. O
@@ -910,6 +910,9 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 [data-estado=assinado] { --sit: var(--cor-sucesso); }
 [data-estado=aguardando_resposta], [data-estado=incerta] { --sit: var(--cor-aviso); }
 [data-estado=falhou], [data-estado=nao_saiu] { --sit: var(--cor-erro); }
+[data-estado=ativo], [data-estado=feito] { --sit: var(--cor-sucesso); }
+[data-estado=convite_pendente] { --sit: var(--cor-info); }
+[data-estado=convite_expirado], [data-estado=falta] { --sit: var(--cor-aviso); }
 [data-estado] { --sit-texto: color-mix(in srgb, var(--sit) 70%, var(--cor-texto)); }
 :root[data-tema="escuro"] [data-estado] { --sit-texto: color-mix(in srgb, var(--sit) 60%, #fff); }
 .pilula-situacao { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; line-height: 1.2; white-space: nowrap;
@@ -988,6 +991,51 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 .segmentado button[aria-selected=true], .segmentado button[aria-pressed=true] { background: var(--cor-primaria); color: var(--cor-sobre-primaria); font-weight: 600; }
 .segmentado button .numero { font-variant-numeric: tabular-nums; margin-left: 4px; }
 @media (pointer: coarse) { .segmentado button { min-height: 44px; } }
+
+/* ---- abas da página (role=tablist; a ativa com aria-selected). No celular QUEBRAM em linhas. ---- */
+.abas { display: flex; flex-wrap: wrap; gap: 2px 4px; border-bottom: 1px solid var(--cor-borda); margin-bottom: 16px; }
+.abas [role=tab] {
+  min-height: 44px; padding: 0 14px; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0;
+  background: none; font: inherit; font-size: 14.5px; color: var(--cor-texto-suave); cursor: pointer; white-space: nowrap;
+}
+.abas [role=tab]:hover { color: var(--cor-texto); background: color-mix(in srgb, var(--cor-primaria) 5%, transparent); }
+.abas [role=tab][aria-selected=true] { color: var(--cor-texto); font-weight: 600; border-bottom-color: var(--cor-destaque); }
+
+/* ---- confirmação na própria linha, só para o que é destrutivo ---- */
+.confirmar { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--cor-aviso-borda); background: var(--cor-aviso-area); border-radius: 10px; font-size: 13.5px; display: flex; flex-direction: column; gap: 10px; text-align: left; white-space: normal; }
+.confirmar.perigo { border-color: var(--cor-erro-borda); background: var(--cor-erro-area); }
+.confirmar .linha-acoes { justify-content: flex-start; }
+/* Confirmação numa tabela: linha própria logo abaixo, ocupando a largura toda (colspan), para
+   não alargar a célula de ações nem empurrar os botões da linha. */
+.tabela tr.com-confirmar td { border-bottom: 0; }
+.tabela tr.linha-confirmar td { padding-top: 0; }
+.tabela tbody tr.linha-confirmar:hover, .tabela tbody tr.com-confirmar:hover { background: transparent; }
+.tabela tr.linha-confirmar .confirmar { margin: 0 0 0 auto; max-width: 560px; }
+/* Ações de linha quebram para a linha de baixo em vez de alargar a tabela. */
+.tabela td.acoes { text-align: right; }
+.tabela td.acoes > .btn { margin: 3px 0 3px 6px; }
+
+/* ---- tabela que vira cartões no celular (sem rolagem lateral escondida). Cada <td> leva
+   data-rotulo com o nome da coluna; a célula de ações não precisa. ---- */
+@media (max-width: 700px) {
+  .tabela-cartoes thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tabela-cartoes, .tabela-cartoes tbody, .tabela-cartoes tr, .tabela-cartoes td { display: block; width: 100%; }
+  .tabela-cartoes tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; padding: 12px 16px; border-bottom: 1px solid var(--cor-borda); }
+  .tabela-cartoes td:first-child, .tabela-cartoes td.acoes, .tabela-cartoes td.largo { grid-column: 1 / -1; }
+  .tabela-cartoes tbody tr:last-child { border-bottom: 0; }
+  .tabela-cartoes td { padding: 3px 0; border: 0; }
+  .tabela-cartoes td[data-rotulo]:not(:first-child)::before { content: attr(data-rotulo); display: block; font-size: 12px; color: var(--cor-texto-suave); margin-top: 6px; }
+  .tabela-cartoes td.acoes { text-align: left; white-space: normal; padding-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .tabela-cartoes td.acoes > .btn { margin: 0; }
+  .tabela-cartoes tr.com-confirmar { border-bottom: 0; padding-bottom: 0; }
+  .tabela-cartoes tr.linha-confirmar { display: block; padding-top: 4px; }
+  .tabela-cartoes tr.linha-confirmar .confirmar { max-width: none; margin: 0; }
+  .tabela-rolagem > .tabela-cartoes { min-width: 0; }
+}
+
+/* ---- linha de opção marcável (checkbox/radio) com alvo de 44px ---- */
+.opcao-marcavel { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; font-weight: 400; color: var(--cor-texto); cursor: pointer; margin: 0; }
+.opcao-marcavel input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--cor-primaria); }
 
 /* ---- erro de carga: o que houve + o próximo passo (botão) ---- */
 .erro-carga { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; padding: 10px 14px; border: 1px solid var(--cor-erro-borda); background: var(--cor-erro-area); border-radius: 10px; font-size: 13.5px; }
