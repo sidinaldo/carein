@@ -37,7 +37,11 @@ export class PlanoClinica implements OnInit {
   ngOnInit() { this.carregar(); }
   carregar() {
     this.servico.obter().subscribe({
-      next: p => { this.plano.set(p); this.documento.set(p.documentoCobranca ?? ''); },
+      next: p => {
+        this.plano.set(p); this.documento.set(p.documentoCobranca ?? '');
+        // Veio do menu "Plano" (/clinica#plano): o cartão só existe depois da carga.
+        if (location.hash === '#plano') setTimeout(() => document.getElementById('plano')?.scrollIntoView({ block: 'start' }));
+      },
       error: () => { }
     });
   }

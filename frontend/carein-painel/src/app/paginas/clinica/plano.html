@@ -1,5 +1,5 @@
 @if (plano(); as p) {
-  <div class="cartao bloco plano">
+  <div class="cartao bloco plano" id="plano">
     <div class="cartao-topo">
       <strong>Plano</strong>
       <span class="selo" [class.selo-ok]="!ruim(p.resumo.estado) && !p.resumo.avisar" [class.selo-atencao]="p.resumo.avisar">{{ estado(p.resumo.estado) }}</span>

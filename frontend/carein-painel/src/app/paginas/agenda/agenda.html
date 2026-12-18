@@ -116,7 +116,7 @@
   }
 
   @if (painel(); as p) {
-    <aside class="painel-lateral" role="dialog" aria-label="Detalhes">
+    <aside class="painel-lateral" role="dialog" aria-label="Detalhes" fecharComEscape (fechar)="fechar()">
       <button type="button" class="painel-lateral-fechar" aria-label="Fechar" (click)="fechar()">×</button>
       @switch (p.tipo) {
         @case ('marcar') {

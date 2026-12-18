@@ -1,56 +1,56 @@
+<ng-template #menu let-gaveta="gaveta">
+  <div class="marca">
+    <strong>CareIn</strong>
+    <small>{{ auth.usuario()?.clinica?.nome }}</small>
+  </div>
+  <div class="grupos">
+    @for (g of grupos(); track g.nome) {
+      <div class="grupo" role="group" [attr.aria-labelledby]="(gaveta ? 'gv-' : 'gm-') + g.nome">
+        <h2 class="grupo-nome" [id]="(gaveta ? 'gv-' : 'gm-') + g.nome">{{ g.nome }}</h2>
+        <ul>
+          @for (i of g.itens; track i.rotulo) {
+            <li><a [routerLink]="i.rota" [fragment]="i.fragmento" routerLinkActive="ativo" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="exato">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="i.icone" /></svg>
+              <span>{{ i.rotulo }}</span></a></li>
+          }
+        </ul>
+      </div>
+    }
+  </div>
+  <div class="rodape">
+    <span class="quem">{{ auth.usuario()?.nome }}</span>
+    <button type="button" class="sair" (click)="auth.sair()">Sair</button>
+  </div>
+</ng-template>
+
 <div class="casca">
   <nav class="lateral" aria-label="Menu">
-    <div class="marca">
-      <strong>CareIn</strong>
-      <small>{{ auth.usuario()?.clinica?.nome }}</small>
-    </div>
-    <ul>
-      <li><a routerLink="/inicio" routerLinkActive="ativo">Início</a></li>
-      @if (auth.atende()) {
-        <li><a routerLink="/conversas" routerLinkActive="ativo">Conversas</a></li>
-      }
-      @if (auth.pode('gerenciar_conexoes')) {
-        <li><a routerLink="/conexoes" routerLinkActive="ativo">WhatsApp</a></li>
-      }
-      @if (auth.pode('gerenciar_modelos') && conexoes.templatesVisiveis()) {
-        <li><a routerLink="/modelos" routerLinkActive="ativo">Templates</a></li>
-      }
-      @if (auth.pode('ver_agenda')) {
-        <li><a routerLink="/agenda" routerLinkActive="ativo">Agenda</a></li>
-        <li><a routerLink="/sala-de-espera" routerLinkActive="ativo">Sala de espera</a></li>
-      }
-      @if (auth.pode('ver_pacientes')) {
-        <li><a routerLink="/pacientes" routerLinkActive="ativo">Pacientes</a></li>
-      }
-      @if (auth.pode('ver_pacientes')) {
-        <li><a routerLink="/privacidade-lgpd" routerLinkActive="ativo">Privacidade (LGPD)</a></li>
-      }
-      @if (auth.pode('agendar')) {
-        <li><a routerLink="/lista-espera" routerLinkActive="ativo">Lista de espera</a></li>
-      }
-      @if (auth.pode('gerenciar_cadastros')) {
-        <li><a routerLink="/cadastros" routerLinkActive="ativo">Cadastros</a></li>
-      }
-      @if (auth.pode('gerenciar_grade')) {
-        <li><a routerLink="/grade" routerLinkActive="ativo">Grade</a></li>
-      }
-      @if (auth.pode('gerenciar_equipe')) {
-        <li><a routerLink="/equipe" routerLinkActive="ativo">Equipe</a></li>
-      }
-      @if (auth.pode('configurar_clinica')) {
-        <li><a routerLink="/clinica" routerLinkActive="ativo">Clínica</a></li>
-      }
-    </ul>
-    <div class="rodape">
-      <span>{{ auth.usuario()?.nome }}</span>
-      <button type="button" class="sair" (click)="auth.sair()">Sair</button>
-    </div>
+    <ng-container [ngTemplateOutlet]="menu" [ngTemplateOutletContext]="{ gaveta: false }" />
   </nav>
   <main class="conteudo">
     @if (avisoPlano(); as a) {
-      <div class="faixa-plano" [class.ruim]="a.ruim">{{ a.texto }} <a routerLink="/clinica">Ver o plano</a></div>
+      <div class="faixa-plano" [class.ruim]="a.ruim">{{ a.texto }} <a routerLink="/clinica" fragment="plano">Ver o plano</a></div>
     }
     <router-outlet />
   </main>
 </div>
+
+<!-- celular: o Dia sempre à mão embaixo; o resto na gaveta -->
+<nav class="barra-baixo" aria-label="Atalhos do dia">
+  @for (i of barraDeBaixo(); track i.rota) {
+    <a [routerLink]="i.rota" routerLinkActive="ativo" ariaCurrentWhenActive="page">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="i.icone" /></svg>
+      <span>{{ i.curto ?? i.rotulo }}</span></a>
+  }
+  <button type="button" #botaoMenu (click)="abrirGaveta()" [attr.aria-expanded]="gavetaAberta()" aria-controls="gaveta-menu">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+    <span>Menu</span></button>
+</nav>
+@if (gavetaAberta()) {
+  <div class="fundo-gaveta" (click)="fecharGaveta()" aria-hidden="true"></div>
+  <nav class="gaveta" id="gaveta-menu" #gaveta role="dialog" aria-modal="true" aria-label="Menu" fecharComEscape (fechar)="fecharGaveta()">
+    <button type="button" class="fechar-gaveta" aria-label="Fechar o menu" (click)="fecharGaveta()">×</button>
+    <ng-container [ngTemplateOutlet]="menu" [ngTemplateOutletContext]="{ gaveta: true }" />
+  </nav>
+}
 <app-toast />

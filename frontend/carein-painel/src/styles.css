@@ -901,6 +901,11 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 [data-estado=solicitada] { --sit: var(--cor-aviso); }
 [data-estado=aguardando], [data-estado=em_atendimento] { --sit: var(--cor-info); }
 [data-estado=faltou] { --sit: var(--cor-erro); }
+/* fila do dia e sala de espera: precisa da recepção = âmbar; deu certo = verde; na casa = azul; problema = vermelho */
+[data-estado=nao_respondeu], [data-estado=sem_lembrete], [data-estado=aguardando_aprovacao], [data-estado=atrasado] { --sit: var(--cor-aviso); }
+[data-estado=confirmou] { --sit: var(--cor-sucesso); }
+[data-estado=chegou] { --sit: var(--cor-info); }
+[data-estado=espera_longa] { --sit: var(--cor-erro); }
 [data-estado] { --sit-texto: color-mix(in srgb, var(--sit) 70%, var(--cor-texto)); }
 :root[data-tema="escuro"] [data-estado] { --sit-texto: color-mix(in srgb, var(--sit) 60%, #fff); }
 .pilula-situacao { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; line-height: 1.2; white-space: nowrap;
@@ -958,3 +963,61 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
   .so-botao-no-celular .campo-data > input[type=text] { display: none; }
   .so-botao-no-celular .campo-data .abrir { position: static; min-height: 44px; min-width: 44px; border: 1px solid var(--cor-borda); border-radius: 8px; background: var(--cor-superficie); color: var(--cor-primaria); }
 }
+
+/* ===================== PADRÕES DE TELA (bloco 2 — início, sala de espera, menu) ===================== */
+
+/* ---- cabeçalho da página: título e linha de apoio à esquerda, ação principal à direita ---- */
+.cabecalho-pagina { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.cabecalho-pagina h1 { overflow-wrap: anywhere; }
+.cabecalho-pagina .sub { margin: 4px 0 0; }
+.cabecalho-pagina .acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* ---- barra de ferramentas (dentro do topo do cartão ou abaixo do cabeçalho) ---- */
+.barra-ferramentas { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.barra-ferramentas input, .barra-ferramentas select { width: auto; }
+.filtro-nomeado { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--cor-texto-suave); }
+.filtro-nomeado select { min-height: 44px; min-width: 200px; max-width: 280px; }
+
+/* ---- erro de carga: o que houve + o próximo passo (botão) ---- */
+.erro-carga { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; padding: 10px 14px; border: 1px solid var(--cor-erro-borda); background: var(--cor-erro-area); border-radius: 10px; font-size: 13.5px; }
+
+/* ---- vazio explicado, com o próximo passo ---- */
+.estado-vazio { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 28px 16px; color: var(--cor-texto-suave); font-size: 14px; }
+.estado-vazio strong { color: var(--cor-texto); font-size: 15px; }
+.estado-vazio .btn { margin-top: 4px; }
+
+/* ---- carregando ---- */
+.carregando-linha { display: flex; align-items: center; gap: 10px; padding: 20px; color: var(--cor-texto-suave); font-size: 14px; }
+.carregando-linha::before { content: ''; flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--cor-borda); border-top-color: var(--cor-primaria); animation: gira-carregando .8s linear infinite; }
+@keyframes gira-carregando { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .carregando-linha::before { animation: none; } }
+
+/* ---- resumo por situação (pílulas com contagem) ---- */
+.resumo-situacoes { display: flex; gap: 6px; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
+.resumo-situacoes strong { font-variant-numeric: tabular-nums; }
+
+/* ---- lista de consultas em linhas: faixa do profissional, hora, quem, ação ---- */
+.lista-linhas { list-style: none; margin: 0; padding: 0; }
+.lista-linhas > li { display: grid; grid-template-columns: 4px 52px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 16px 10px 12px; border-top: 1px solid var(--cor-borda); }
+.lista-linhas > li:first-child { border-top: 0; }
+.lista-linhas .faixa-prof { align-self: stretch; border-radius: 2px; background: var(--cor-prof, var(--cor-borda)); }
+.lista-linhas .hora { font-weight: 600; font-variant-numeric: tabular-nums; }
+.lista-linhas .quem { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lista-linhas .quem strong { overflow-wrap: anywhere; }
+.lista-linhas .apoio { font-size: 13px; color: var(--cor-texto-suave); overflow-wrap: anywhere; }
+.lista-linhas .acoes-linha { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+.lista-linhas .apagada .quem { opacity: .7; }
+@media (max-width: 640px) {
+  .lista-linhas > li { grid-template-columns: 4px 46px minmax(0, 1fr); padding-right: 12px; }
+  .lista-linhas .acoes-linha { grid-column: 3; justify-content: flex-start; }
+}
+
+/* ---- no celular (toque) até o botão pequeno tem alvo de 44px ---- */
+@media (pointer: coarse) { .btn-pequeno { min-height: 44px; } }
+
+/* ---- botão discreto (texto), com alvo de 44px ---- */
+.btn-texto { background: none; border: 0; padding: 0 8px; min-height: 44px; color: var(--cor-primaria-hover); font: inherit; font-size: 13.5px; text-decoration: underline; cursor: pointer; border-radius: 8px; }
+.btn-texto:hover:not(:disabled) { background: var(--cor-fundo); }
+.btn-texto:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 860px) { .so-desktop { display: none; } }
+a.btn, a.btn:hover { text-decoration: none; }

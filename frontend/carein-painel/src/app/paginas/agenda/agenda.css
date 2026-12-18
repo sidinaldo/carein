@@ -46,7 +46,6 @@
 .marca-livre { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; border: 1.5px dashed currentColor; font-size: 11px; line-height: 1; }
 .dica-grade { margin-left: auto; }
 .vazio { padding: 32px; text-align: center; }
-.erro-carga { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; padding: 10px 14px; border: 1px solid var(--cor-erro-borda); background: var(--cor-erro-area); border-radius: 10px; font-size: 13.5px; }
 
 /* ---------------------------------------------------------------- grade */
 .grade-agenda { background: var(--cor-superficie); border: 1px solid var(--cor-borda); border-radius: 12px; overflow: auto; max-height: calc(100vh - 200px); box-shadow: var(--sombra); }
