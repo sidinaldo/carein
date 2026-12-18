@@ -54,3 +54,4 @@ select.estreito { width: auto; }
   .rodape-cartao { padding: 12px 14px; }
   .rodape-cartao .btn { width: 100%; }
 }
+.arquivo input.so-leitor { width: 1px; min-height: 0; padding: 0; }
