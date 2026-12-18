@@ -9,6 +9,11 @@ import { ConversaServico } from '../../nucleo/servicos/conversa.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { ConversaAberta, ConversaResumo, MensagemDaConversa } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { Situacao } from '../../nucleo/ui/situacao';
+import { plural } from '../../nucleo/ui/texto';
+
+export type FiltroConversas = 'todas' | 'nao_lidas' | 'aguardando';
+const dia = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** O rótulo de cada situação de mensagem (a palavra vem do servidor; aqui só o texto da tela). */
 export const ROTULO_SITUACAO: Record<string, string> = {
@@ -33,7 +38,7 @@ export const ROTULO_SITUACAO: Record<string, string> = {
  *  aberta são relidas. Sem polling. */
 @Component({
   selector: 'app-conversas',
-  imports: [FormsModule, DatePipe, RouterLink],
+  imports: [FormsModule, DatePipe, RouterLink, Situacao],
   templateUrl: './conversas.html',
   styleUrl: './conversas.css'
 })
@@ -59,6 +64,31 @@ export class Conversas implements OnInit, OnDestroy {
   enviando = signal(false);
 
   readonly rotulo = ROTULO_SITUACAO;
+  readonly plural = plural;
+
+  /** Filtros nomeados da lista (no que já veio do servidor). */
+  filtro = signal<FiltroConversas>('todas');
+  naoLidas = computed(() => this.lista().filter(c => c.naoLidas > 0).length);
+  aguardando = computed(() => this.lista().filter(c => !!c.aguardandoDesde).length);
+  listaFiltrada = computed(() => {
+    const f = this.filtro(), l = this.lista();
+    return f === 'nao_lidas' ? l.filter(c => c.naoLidas > 0) : f === 'aguardando' ? l.filter(c => !!c.aguardandoDesde) : l;
+  });
+  resumo = computed(() => [
+    this.naoLidas() > 0 ? plural(this.naoLidas(), 'conversa não lida', 'conversas não lidas') : '',
+    this.aguardando() > 0 ? `${this.aguardando()} aguardando resposta` : ''
+  ].filter(Boolean).join(' · '));
+  /** As mensagens agrupadas por dia ("Hoje", "Ontem", "18/12/2026"), no fuso do navegador. */
+  dias = computed(() => {
+    const grupos: { chave: string; rotulo: string; mensagens: MensagemDaConversa[] }[] = [];
+    for (const m of this.aberta()?.mensagens ?? []) {
+      const chave = dia(new Date(m.quando));
+      let g = grupos[grupos.length - 1];
+      if (!g || g.chave !== chave) { g = { chave, rotulo: this.rotuloDia(chave), mensagens: [] }; grupos.push(g); }
+      g.mensagens.push(m);
+    }
+    return grupos;
+  });
   private aoVivo = inject(AoVivoServico);
   private inscricao?: Subscription;
 
@@ -248,6 +278,27 @@ export class Conversas implements OnInit, OnDestroy {
       error: e => this.toast.erro(erroAo(e, 'baixar o anexo'))
     });
   }
+
+  /** Volta à lista (no celular a conversa ocupa a tela). */
+  voltar() { this.aberta.set(null); }
+
+  rotuloDia(chave: string) {
+    const hoje = new Date(), ontem = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 1);
+    if (chave === dia(hoje)) return 'Hoje';
+    if (chave === dia(ontem)) return 'Ontem';
+    const [a, m, d] = chave.split('-'); return `${d}/${m}/${a}`;
+  }
+  /** Hora curta na lista: hoje "14:05", ontem "Ontem", antes "16/12". */
+  quandoCurto(iso: string) {
+    const d = new Date(iso), chave = dia(d), r = this.rotuloDia(chave);
+    if (r === 'Hoje') return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    return r === 'Ontem' ? r : chave.slice(8, 10) + '/' + chave.slice(5, 7);
+  }
+  iniciais(nome: string) {
+    const p = nome.replace(/[()\d-]/g, ' ').split(/\s+/).filter(Boolean);
+    return p.length ? ((p[0][0] ?? '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase() : '#';
+  }
+  tel(t: string) { const d = t.replace(/\D/g, ''); return `tel:+${d.length <= 11 ? '55' + d : d}`; }
 
   /** O nome do CADASTRO quando o número é de um paciente só; senão o do perfil do WhatsApp. */
   nome(c: ConversaResumo) {
