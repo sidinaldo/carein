@@ -6,6 +6,8 @@ import { ModelosServico } from '../../nucleo/servicos/modelos.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { ContaDosModelos, ModeloMensagem } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { RouterLink } from '@angular/router';
+import { Situacao } from '../../nucleo/ui/situacao';
 
 /** OS TEMPLATES DA API OFICIAL (Fase 1, bloco 5).
  *
@@ -17,7 +19,7 @@ import { erroAo } from '../../nucleo/erros';
  *  pergunta à Meta na hora por um template em revisão. */
 @Component({
   selector: 'app-modelos',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, RouterLink, Situacao],
   templateUrl: './modelos.html',
   styleUrl: './modelos.css'
 })
@@ -46,6 +48,9 @@ export class Modelos implements OnInit {
   ajudaVariaveis = computed(() => this.variaveis().map(v => `{{${v}}}`).join(', '));
 
   ngOnInit() { this.carregar(); }
+
+  /** "pt_BR" é o código da Meta; a recepção lê o idioma. */
+  idioma(codigo: string) { return ({ pt_BR: 'Português', en_US: 'Inglês', es: 'Espanhol' } as Record<string, string>)[codigo] ?? codigo; }
 
   carregar() {
     this.servico.listar().subscribe({
@@ -120,8 +125,8 @@ export class Modelos implements OnInit {
     });
   }
 
+  /** Apagar só chega aqui pela confirmação na linha (`.confirmar`). */
   excluir(m: ModeloMensagem) {
-    if (this.confirmarExclusaoId() !== m.id) { this.confirmarExclusaoId.set(m.id); return; }
     this.confirmarExclusaoId.set(null);
     this.ocupadoId.set(m.id);
     this.servico.excluir(m.id).subscribe({

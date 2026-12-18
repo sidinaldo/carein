@@ -540,7 +540,7 @@ a { color: var(--cor-primaria-hover); }
 .btn-neutro { background: var(--cor-superficie); color: var(--cor-primaria); border-color: var(--cor-borda); }
 .btn-neutro:hover:not(:disabled) { background: var(--cor-fundo); border-color: var(--cor-primaria); }
 
-.btn-perigo { background: var(--cor-superficie); color: var(--cor-erro); border-color: var(--cor-borda); }
+.btn-perigo { background: var(--cor-superficie); color: color-mix(in srgb, var(--cor-erro) 80%, var(--cor-texto)); border-color: var(--cor-borda); }
 .btn-perigo:hover:not(:disabled) { background: var(--cor-erro-fundo); border-color: var(--cor-erro); }
 
 .btn-pequeno { padding: 5px 10px; font-size: 13px; }
@@ -679,7 +679,7 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 .selo-tracejado { border-style: dashed; }
 .selo-ok      { background: var(--cor-sucesso-fundo); color: var(--cor-sucesso); border-color: var(--cor-sucesso-borda); }
 .selo-atencao { background: var(--cor-aviso-fundo); color: color-mix(in srgb, var(--cor-aviso) 65%, var(--cor-texto)); border-color: var(--cor-aviso-borda); }
-.selo-perigo  { background: var(--cor-erro-fundo); color: var(--cor-erro); border-color: var(--cor-erro-borda); }
+.selo-perigo  { background: var(--cor-erro-fundo); color: color-mix(in srgb, var(--cor-erro) 80%, var(--cor-texto)); border-color: var(--cor-erro-borda); }
 /* CAM-XX · o que está ANDANDO sem nada de errado ("Enviando", "Entregue"): nem o verde de concluído,
    nem o âmbar de atenção. Aqui, e não na tela, porque o tom vem do servidor e cai em três telas. O
    `neutro` não tem classe: é o `.selo` puro. */
@@ -723,7 +723,7 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 .vazio { padding: 44px 20px; text-align: center; color: var(--cor-texto-suave); }
 .erro {
   padding: 10px 13px; border-radius: 8px; font-size: 14px;
-  background: var(--cor-erro-fundo); color: var(--cor-erro); border: 1px solid var(--cor-erro-borda);
+  background: var(--cor-erro-fundo); color: color-mix(in srgb, var(--cor-erro) 80%, var(--cor-texto)); border: 1px solid var(--cor-erro-borda);
 }
 
 /* ===================== ERRO DE CAMPO, QUE NÃO É A MESMA COISA QUE `.erro` =====================
@@ -913,6 +913,10 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 [data-estado=ativo], [data-estado=feito] { --sit: var(--cor-sucesso); }
 [data-estado=convite_pendente] { --sit: var(--cor-info); }
 [data-estado=convite_expirado], [data-estado=falta] { --sit: var(--cor-aviso); }
+[data-estado=tom_ok] { --sit: var(--cor-sucesso); }
+[data-estado=tom_atencao] { --sit: var(--cor-aviso); }
+[data-estado=tom_perigo] { --sit: var(--cor-erro); }
+[data-estado=tom_info] { --sit: var(--cor-info); }
 [data-estado] { --sit-texto: color-mix(in srgb, var(--sit) 70%, var(--cor-texto)); }
 :root[data-tema="escuro"] [data-estado] { --sit-texto: color-mix(in srgb, var(--sit) 60%, #fff); }
 .pilula-situacao { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; line-height: 1.2; white-space: nowrap;

@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -11,6 +11,7 @@ import { API } from '../../nucleo/api-base';
  *  chave do operador, o "Só recebe" e o atalho de templates só quando o servidor diz. */
 describe('Conexao (tela de WhatsApp da clínica)', () => {
   let http: HttpTestingController;
+  let fixture: ComponentFixture<Conexao>;
 
   function numero(p: Partial<ConexaoModel> = {}): ConexaoModel {
     return {
@@ -31,6 +32,7 @@ describe('Conexao (tela de WhatsApp da clínica)', () => {
 
   async function abrirCom(r: Conexoes): Promise<HTMLElement> {
     const f = TestBed.createComponent(Conexao);
+    fixture = f;
     f.detectChanges();
     http.expectOne(`${API}/conexoes`).flush(r);
     http.expectOne(`${API}/conexoes/conferir`).flush(r);
@@ -76,13 +78,35 @@ describe('Conexao (tela de WhatsApp da clínica)', () => {
     expect(el.querySelector('.aviso-oficial-desligado')!.textContent).toContain('recebe, mas não envia');
   });
 
-  it('número com conversa: o Apagar fica desligado com o motivo do servidor', async () => {
+  it('número com conversa: sem botão Apagar, e o motivo do servidor fica escrito na linha', async () => {
     const el = await abrirCom(lista({
       itens: [numero({ podeRemover: false, motivoNaoRemove: 'Desconecte em vez de apagar.' })]
     }));
-    const apagar = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent!.trim() === 'Apagar')!;
-    expect(apagar.disabled).toBeTrue();
-    expect(apagar.title).toBe('Desconecte em vez de apagar.');
+    const apagar = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent!.trim() === 'Apagar');
+    expect(apagar).toBeUndefined();
+    expect(el.querySelector('.conexoes')!.textContent).toContain('Desconecte em vez de apagar.');
+  });
+
+  it('apagar pede confirmação na linha antes de chamar o servidor', async () => {
+    const el = await abrirCom(lista({ itens: [numero({ podeRemover: true })] }));
+    const botao = (t: string, raiz: ParentNode = el) =>
+      Array.from(raiz.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent!.trim() === t)!;
+    botao('Apagar').click();
+    await fixture.whenStable(); fixture.detectChanges();
+    const caixa = el.querySelector('.conexoes .confirmar')!;
+    expect(caixa).toBeTruthy();
+    http.expectNone(r => r.method === 'DELETE');
+    botao('Cancelar', caixa).click();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(el.querySelector('.conexoes .confirmar')).toBeNull();
+  });
+
+  it('o canal não se anuncia como "Conectado" quando o número não está conectado', async () => {
+    const el = await abrirCom(lista({ itens: [numero({ status: 'desconectado', numero: null })] }));
+    const linha = el.querySelector('.conexoes li')!;
+    expect(linha.textContent).toContain('Desconectado');
+    expect(linha.textContent).toContain('QR Code');
+    expect(linha.innerHTML).not.toContain('Conectado pelo QR Code');
   });
 
   it('aviso crítico da Meta aparece e o "Entendi" marca como lido', async () => {

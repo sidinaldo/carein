@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { API } from '../../nucleo/api-base';
 import { ConexaoServico } from '../../nucleo/servicos/conexao.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
@@ -11,6 +11,8 @@ import {
   TesteConexao
 } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { Situacao } from '../../nucleo/ui/situacao';
+import { telefoneBr } from '../../nucleo/ui/texto';
 
 /** OS NÚMEROS DE WHATSAPP DA CLÍNICA (Fase 1, bloco 4).
  *
@@ -28,7 +30,7 @@ import { erroAo } from '../../nucleo/erros';
  *  que a tela descobre que o pareamento deu certo. */
 @Component({
   selector: 'app-conexao',
-  imports: [FormsModule, DatePipe, RouterLink],
+  imports: [FormsModule, DatePipe, RouterLink, Situacao],
   templateUrl: './conexao.html',
   styleUrl: './conexao.css'
 })
@@ -112,6 +114,8 @@ export class Conexao implements OnInit, OnDestroy {
   eNome = signal('');
   /** A conexão cuja remoção está sendo confirmada. */
   removendo = signal<ConexaoModel | null>(null);
+  /** Chegou aqui vindo de /modelos sem número oficial: a tela explica em vez de só trocar de página. */
+  semModelos = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('sem') === 'modelos');
 
   private timer: ReturnType<typeof setInterval> | null = null;
   private destruido = false;
@@ -511,6 +515,34 @@ export class Conexao implements OnInit, OnDestroy {
       }
     }
     return this.rotuloDoStatus(this.aberta()?.status ?? '');
+  }
+
+  /** O tom de cada estado: só "Conectado" é verde; serviço fora e desconectado pedem atenção. */
+  tomDoStatus(status: string): string {
+    switch (status) {
+      case 'conectado': return 'tom_ok';
+      case 'conectando': return 'tom_info';
+      case 'desconectado': case 'offline': return 'tom_atencao';
+      default: return 'tom_neutro';
+    }
+  }
+
+  tomEstado(): string {
+    switch (this.estado()) {
+      case 'open': return 'tom_ok';
+      case 'connecting': return 'tom_info';
+      case 'close': case 'offline': return 'tom_atencao';
+      case 'nao_criada': return 'tom_neutro';
+    }
+    return this.tomDoStatus(this.aberta()?.status ?? '');
+  }
+
+  tel(numero: string | null) { return telefoneBr(numero); }
+
+  /** A ação do cabeçalho leva ao formulário de baixo e já põe o cursor no nome. */
+  irParaNovo() {
+    document.getElementById('novo-numero')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => (document.getElementById('nome') as HTMLInputElement | null)?.focus({ preventScroll: true }), 250);
   }
 
   rotuloDoStatus(status: string): string {

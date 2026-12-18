@@ -78,3 +78,19 @@
   .gaveta { animation: entra-gaveta .18s ease-out; }
 }
 @keyframes entra-gaveta { from { transform: translateX(-100%); } to { transform: none; } }
+
+/* Notebook (tela baixa, mouse): o menu inteiro cabe sem rolar, até o grupo Conta.
+   No toque (pointer: coarse) os itens mantêm 44px e o menu rola. */
+@media (pointer: fine) and (max-height: 900px) {
+  .lateral { padding-top: 14px; }
+  .marca { padding-bottom: 10px; }
+  .grupos { gap: 6px; padding-bottom: 12px; }
+  .grupo-nome { padding-top: 2px; }
+  .grupo a { min-height: 34px; }
+}
+@media (pointer: fine) and (max-height: 740px) {
+  .grupo a { min-height: 32px; }
+  .grupos { gap: 4px; }
+  .rodape { padding-top: 6px; }
+  .sair { min-height: 34px; }
+}

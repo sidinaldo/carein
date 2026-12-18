@@ -1,11 +1,11 @@
 <div class="pagina">
-  <div class="topo linha-topo">
+  <header class="cabecalho-pagina">
     <div>
-      <h1>Templates</h1>
-      <p class="sub fraco">Mensagens aprovadas pela Meta para falar com o paciente fora da janela de 24h. Só de utilidade: lembrete, confirmação, aviso.</p>
+      <h1>Modelos de mensagem</h1>
+      <p class="sub fraco">Os templates aprovados pela Meta, para falar com o paciente fora da janela de 24h. Só de utilidade: lembrete, confirmação, aviso.</p>
     </div>
-    @if (podeCriar() && !formularioAberto()) { <button type="button" class="btn" (click)="novo()">Novo template</button> }
-  </div>
+    @if (podeCriar() && !formularioAberto()) { <div class="acoes"><button type="button" class="btn" (click)="novo()">Novo modelo</button></div> }
+  </header>
 
   @if (formularioAberto()) {
     <div class="cartao bloco">
@@ -38,9 +38,10 @@
   }
 
   @if (carregando()) {
-    <p class="fraco">Carregando…</p>
+    <p class="carregando-linha">Carregando os modelos…</p>
   } @else if (erro()) {
-    <p class="erro" role="alert">{{ erro() }}</p>
+    <div class="erro-carga" role="alert"><span>{{ erro() }}</span>
+      <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar()">Tentar de novo</button></div>
   } @else {
     @for (conta of contas(); track conta.wabaId) {
       <div class="cartao bloco">
@@ -54,37 +55,46 @@
         </div>
         @if (conta.aviso) { <p class="nota aviso-conta">{{ conta.aviso }}</p> }
         @if (conta.modelos.length === 0) {
-          <p class="cartao-corpo fraco sem-nada">Nenhum template nesta conta.</p>
+          <div class="estado-vazio"><strong>Nenhum modelo nesta conta.</strong>
+            @if (podeCriar()) { <span>Crie um em "Novo modelo": ele nasce como rascunho e só sai depois que a Meta aprovar.</span> }</div>
         } @else {
           <ul class="modelos">
             @for (m of conta.modelos; track m.id) {
               <li class="modelo">
                 <div class="cabeca-modelo">
                   <strong>{{ m.nome }}</strong>
-                  <span [class]="'selo selo-' + m.statusTom">{{ m.statusRotulo }}</span>
-                  @if (m.qualidade) { <span [class]="'selo selo-' + m.qualidadeTom">{{ m.qualidade }}</span> }
-                  <small class="fraco">{{ m.idioma }} · atualizado {{ m.atualizadoEm | date: 'dd/MM/yyyy HH:mm' }}</small>
+                  <app-situacao [estado]="'tom_' + m.statusTom" [texto]="m.statusRotulo" />
+                  @if (m.qualidade) { <app-situacao [estado]="'tom_' + m.qualidadeTom" [texto]="'Qualidade: ' + m.qualidade" modo="texto" /> }
+                  <small class="fraco">{{ idioma(m.idioma) }} · atualizado em {{ m.atualizadoEm | date: 'dd/MM/yyyy HH:mm' }}</small>
                 </div>
                 <p class="corpo">{{ m.corpo }}</p>
-                @if (m.motivoRejeicao) { <p class="motivo">{{ m.motivoRejeicao }}</p> }
+                @if (m.motivoRejeicao) { <p class="motivo"><strong>Por que a Meta recusou:</strong> {{ m.motivoRejeicao }}</p> }
                 @if (m.usadoPor) { <p class="fraco pequeno">{{ m.usadoPor }}</p> }
                 <div class="linha-acoes">
                   @if (m.podeEditar) { <button type="button" class="btn btn-neutro btn-pequeno" (click)="editar(m)">Editar</button> }
                   @if (m.podeSubmeter) { <button type="button" class="btn btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="submeter(m)">Enviar à Meta</button> }
-                  @if (m.podeAtualizar) { <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="atualizar(m)">Atualizar</button> }
+                  @if (m.podeAtualizar) { <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="atualizar(m)">Perguntar à Meta agora</button> }
                   @if (m.podeExcluir) {
-                    <button type="button" class="btn btn-perigo btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="excluir(m)">
-                      {{ confirmarExclusaoId() === m.id ? 'Confirmar: apagar aqui e na Meta' : 'Apagar' }}
-                    </button>
+                    <button type="button" class="btn btn-perigo btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="confirmarExclusaoId.set(m.id)">Apagar</button>
                   }
                 </div>
+                @if (confirmarExclusaoId() === m.id) {
+                  <div class="confirmar perigo" role="alert">
+                    <span>Apagar "{{ m.nome }}"? @if (m.status !== 'rascunho') { Ele sai daqui <strong>e da conta da Meta</strong>, e não dá para desfazer. } @else { O rascunho some daqui. }</span>
+                    <div class="linha-acoes">
+                      <button type="button" class="btn btn-perigo btn-pequeno" (click)="excluir(m)">Apagar</button>
+                      <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmarExclusaoId.set(null)">Cancelar</button>
+                    </div>
+                  </div>
+                }
               </li>
             }
           </ul>
         }
       </div>
     } @empty {
-      <p class="fraco">Nenhum número oficial ainda.</p>
+      <div class="estado-vazio"><strong>Nenhum número oficial ainda.</strong>
+        <span>Os modelos são da conta da Meta de um número oficial. Conecte um em <a routerLink="/conexoes">Conexão do WhatsApp</a>.</span></div>
     }
   }
 </div>
