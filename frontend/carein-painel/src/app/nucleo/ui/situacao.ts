@@ -7,7 +7,9 @@ export const ROTULOS_SITUACAO: Record<string, string> = {
   // situações da fila do dia (o servidor decide; aqui só o nome)
   nao_respondeu: 'Não respondeu', sem_lembrete: 'Sem lembrete', aguardando_aprovacao: 'Pedido do portal',
   aguardando_lembrete: 'Lembrete ainda vai sair', confirmou: 'Confirmou', cancelou: 'Cancelou', remarcou: 'Remarcou',
-  chegou: 'Na sala de espera', atrasado: 'Atrasado', espera_longa: 'Espera longa'
+  chegou: 'Na sala de espera', atrasado: 'Atrasado', espera_longa: 'Espera longa',
+  // prontuário e cadastro
+  rascunho: 'Rascunho', assinado: 'Assinado', desativado: 'Desativado', sem_mensagem: 'Não quer mensagem'
 };
 export function rotuloSituacao(estado: string) { return ROTULOS_SITUACAO[estado] ?? estado; }
 
@@ -35,6 +37,10 @@ ICONES['confirmou'] = ICONES['confirmada'];
 ICONES['cancelou'] = ICONES['cancelada'];
 ICONES['remarcou'] = ICONES['remarcada'];
 ICONES['chegou'] = ICONES['aguardando'];
+ICONES['rascunho'] = 'M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4';
+ICONES['assinado'] = ICONES['confirmada'];
+ICONES['desativado'] = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM5.6 5.6l12.8 12.8';
+ICONES['sem_mensagem'] = 'M4 5h16v11H9l-5 4V5ZM3 3l18 18';
 
 /** A situação da consulta, igual em toda tela: ícone + texto na cor de significado (styles.css,
  *  seção SITUAÇÃO). `modo="so-icone"` para card curto: o texto vai para o leitor de tela. */

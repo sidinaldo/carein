@@ -9,6 +9,7 @@ import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { Consulta, ItemSalaDeEspera, Profissional, SalaDeEspera } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
+import { plural } from '../../nucleo/ui/texto';
 
 export type ColunaSala = 'aChegar' | 'naSala' | 'emAtendimento';
 /** Espera a partir da qual a sala avisa (vermelho + ícone). */
@@ -88,6 +89,7 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
     });
   }
 
+  readonly plural = plural;
   minutos(n: number) { return n < 60 ? `${n} min` : `${Math.floor(n / 60)} h ${String(n % 60).padStart(2, '0')}`; }
   dataBr(iso: string) { const [a, m, d] = iso.split('-'); return `${d}/${m}/${a}`; }
 }

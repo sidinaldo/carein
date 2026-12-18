@@ -45,7 +45,7 @@ describe('Sala de espera', () => {
     expect(el.textContent).toContain('Atrasado 12 min');
     expect(el.textContent).toContain('Esperando há 32 min');
     expect(el.textContent).toContain('chamado às 09:05');
-    expect(el.textContent).toContain('3 atendida(s)');
+    expect(el.textContent).toContain('3 atendidas · 1 falta');
     expect(el.querySelector('.espera.longa')).not.toBeNull();
     f.componentInstance.ngOnDestroy();
   });

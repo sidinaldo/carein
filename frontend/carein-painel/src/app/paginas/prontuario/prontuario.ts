@@ -7,6 +7,8 @@ import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { CampoAnamnese, ModeloAnamnese, Prontuario, RegistroClinico } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { dataBr } from '../lgpd/lgpd';
+import { Situacao } from '../../nucleo/ui/situacao';
+import { plural } from '../../nucleo/ui/texto';
 
 export const TIPOS_DOCUMENTO: Record<string, string> = { exame: 'Exame', atestado: 'Atestado', receita: 'Receita', outro: 'Outro' };
 const TIPOS_REGISTRO: Record<string, string> = { anamnese: 'Anamnese', evolucao: 'Evolução', adendo: 'Adendo' };
@@ -23,7 +25,7 @@ function salvar(b: Blob, nome: string) {
  *  bate com o selo) vem do servidor; a tela só mostra e pede. */
 @Component({
   selector: 'app-prontuario',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, Situacao],
   templateUrl: './prontuario.html',
   styleUrl: './prontuario.css'
 })
@@ -53,6 +55,9 @@ export class ProntuarioPagina implements OnInit {
   adendando = signal<number | null>(null);
   textoAdendo = '';
   assinando = signal<number | null>(null);
+  /** Descartar é destrutivo: pede confirmação na própria linha. */
+  descartando = signal<number | null>(null);
+  readonly plural = plural;
 
   // documentos
   arquivo: File | null = null;
@@ -73,7 +78,7 @@ export class ProntuarioPagina implements OnInit {
 
   carregar() {
     this.servico.abrir(this.pacienteId).subscribe({
-      next: p => this.dados.set(p),
+      next: p => { this.dados.set(p); this.recusa.set(''); },
       error: e => this.recusa.set(erroAo(e, 'abrir o prontuário'))
     });
   }
@@ -120,7 +125,7 @@ export class ProntuarioPagina implements OnInit {
 
   descartar(r: RegistroClinico) {
     this.servico.descartar(this.pacienteId, r.id).subscribe({
-      next: () => { this.toast.sucesso('Rascunho descartado.'); this.carregar(); },
+      next: () => { this.descartando.set(null); this.toast.sucesso('Rascunho descartado.'); this.carregar(); },
       error: e => this.toast.erro(erroAo(e, 'descartar o rascunho'))
     });
   }

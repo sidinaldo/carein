@@ -40,13 +40,9 @@
   .numero { padding: 10px; }
   .numero .valor { font-size: 24px; }
 }
-/* celular: o resumo do dia numa linha que rola, com o fim esmaecido indicando que há mais */
+/* celular: o resumo quebra em linhas (nada escondido na lateral) */
 @media (max-width: 860px) {
-  .resumo-dia { padding: 10px 0 6px; }
-  .resumo { flex-wrap: nowrap; overflow-x: auto; padding: 2px 36px 6px 12px; scrollbar-width: none;
-    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
-  .resumo::-webkit-scrollbar { display: none; }
-  .resumo li { flex: none; }
+  .resumo-dia { padding: 10px 12px 6px; }
 }
 .fila .barra-ferramentas app-campo-data { width: 170px; }
 @media (max-width: 860px) { .fila .barra-ferramentas app-campo-data { width: auto; } }

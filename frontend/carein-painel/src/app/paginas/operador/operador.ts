@@ -6,6 +6,7 @@ import { ClinicaDoOperador, DadosPlano, DetalheClinicaOperador, PlanoCatalogo, U
 import { ESTADOS_PLANO, diaBr, reais } from '../../nucleo/servicos/plano.servico';
 import { erroAo } from '../../nucleo/erros';
 import { dataBr } from '../lgpd/lgpd';
+import { plural } from '../../nucleo/ui/texto';
 
 const PAPEIS: Record<string, string> = { dono: 'Dono', recepcionista: 'Recepção', medico: 'Profissional' };
 const ACOES: Record<string, string> = {
@@ -180,6 +181,7 @@ export class OperadorPagina {
   }
 
   estadoPlano(e: string) { return ESTADOS_PLANO[e] ?? e; }
+  readonly plural = plural;
   dia(s: string | null) { return diaBr(s); }
   valor(c: number | null) { return reais(c); }
   ruimPlano(e: string) { return e === 'piloto_vencido' || e === 'vencido' || e === 'cancelado'; }

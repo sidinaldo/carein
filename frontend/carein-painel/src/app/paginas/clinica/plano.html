@@ -112,7 +112,7 @@
               @for (o of menores; track o.id) {
                 <div class="opcao" [class.escolhida]="menorEscolhido()?.id === o.id">
                   <p><strong>{{ o.nome }}</strong> · {{ valor(o.valorCentavos) }} {{ porForma(o.forma) }}
-                    <span class="fraco"> · até {{ o.limiteConexoes }} número(s){{ o.whatsappOficial ? ', WhatsApp oficial' : '' }}{{ o.limiteProfissionais !== null ? ', até ' + o.limiteProfissionais + ' profissionais' : '' }}</span></p>
+                    <span class="fraco"> · até {{ plural(o.limiteConexoes, 'número', 'números') }}{{ o.whatsappOficial ? ', WhatsApp oficial' : '' }}{{ o.limiteProfissionais !== null ? ', até ' + o.limiteProfissionais + ' profissionais' : '' }}</span></p>
                   @if (!o.cabe) {
                     <p class="fraco">{{ o.motivo }}</p>
                   } @else if (menorEscolhido()?.id === o.id) {
