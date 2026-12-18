@@ -30,6 +30,17 @@ public sealed class ConexoesHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste
         Assert.Equal("evolution", item.GetProperty("canal").GetString());
         Assert.False(lista.GetProperty("oficialLiberado").GetBoolean());
         Assert.False(lista.GetProperty("templatesVisiveis").GetBoolean());
+        // O teste roda sem Evolution: a lista diz isso, e a tela explica em vez de errar.
+        Assert.False(lista.GetProperty("qrConfigurado").GetBoolean());
+    }
+
+    [Fact]
+    public async Task SEM_EVOLUTION_A_CHAMADA_E_RECUSA_ESPERADA_NUNCA_REDE_NEM_500()
+    {
+        using var http = new HttpClient(new CareIn.Infra.Evolution.EvolutionDesligada { InnerHandler = new HttpClientHandler() })
+        { BaseAddress = new Uri("http://evolution-nao-configurada.invalid/") };
+        var erro = await Assert.ThrowsAsync<CareIn.Core.Servicos.RegraDeNegocioException>(() => http.GetAsync("instance/fetchInstances"));
+        Assert.Equal(CareIn.Infra.Evolution.EvolutionDesligada.Mensagem, erro.Message);
     }
 
     [Fact]

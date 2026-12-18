@@ -916,7 +916,7 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
   box-shadow: 0 18px 48px color-mix(in srgb, var(--cor-sombra) 22%, transparent); }
 .painel-lateral-topo { position: relative; padding: 18px 60px 14px 22px; border-bottom: 1px solid var(--cor-borda); }
 .painel-lateral-topo h2 { margin: 6px 0 2px; font-size: 20px; overflow-wrap: anywhere; }
-.painel-lateral-corpo { flex: 1; overflow-y: auto; padding: 4px 22px 18px; overscroll-behavior: contain; }
+.painel-lateral-corpo { flex: 1; overflow-y: auto; padding: 4px 22px 32px; overscroll-behavior: contain; scroll-padding-bottom: 32px; }
 .painel-lateral-rodape { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 22px; border-top: 1px solid var(--cor-borda); background: var(--cor-fundo); }
 .painel-lateral-rodape .btn:first-child { flex: 1; }
 .painel-lateral-fechar { position: absolute; z-index: 2; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 10px; background: none; border: 0; font-size: 24px; line-height: 1; cursor: pointer; color: var(--cor-texto-suave); }
@@ -942,3 +942,19 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 .ficha-resumo > div.inteira { grid-column: 1 / -1; }
 .ficha-resumo dt { font-size: 12px; color: var(--cor-texto-suave); margin-bottom: 2px; }
 .ficha-resumo dd { margin: 0; font-weight: 500; display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+
+/* ---- data e hora em pt-BR (nucleo/ui/campos-data-hora.ts) ---- */
+.campo-data { position: relative; display: flex; align-items: stretch; }
+.campo-data > input[type=text] { flex: 1; min-width: 0; padding-right: 46px; font-variant-numeric: tabular-nums; }
+.campo-data .abrir { position: absolute; right: 2px; top: 2px; bottom: 2px; min-width: 40px; border: 0; border-radius: 6px; background: none; color: var(--cor-texto-suave); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; }
+.campo-data .abrir:hover:not(:disabled) { background: var(--cor-fundo); color: var(--cor-primaria); }
+.campo-data .nativo { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.campo-data.so-botao > input[type=text] { display: none; }
+.campo-data.so-botao .abrir { position: static; min-height: 44px; padding: 0 12px; border: 1px solid var(--cor-borda); border-radius: 8px; background: var(--cor-superficie); color: var(--cor-primaria); font-weight: 500; }
+.campo-hora { font-variant-numeric: tabular-nums; }
+.campo-data input[aria-invalid=true], .campo-hora[aria-invalid=true] { border-color: var(--cor-erro); }
+@media (max-width: 860px) {
+  /* na barra do celular a data vira só o botão do calendário */
+  .so-botao-no-celular .campo-data > input[type=text] { display: none; }
+  .so-botao-no-celular .campo-data .abrir { position: static; min-height: 44px; min-width: 44px; border: 1px solid var(--cor-borda); border-radius: 8px; background: var(--cor-superficie); color: var(--cor-primaria); }
+}

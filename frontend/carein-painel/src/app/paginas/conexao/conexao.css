@@ -182,3 +182,6 @@ h3 { font-size: 13px; margin: 0 0 6px; }
   font-size: 14px;
 }
 .vazio-lista { margin: 0; }
+
+.nao-configurado { display: flex; flex-direction: column; gap: 4px; margin: 0 0 16px; padding: 12px 16px; border-radius: 10px;
+  border: 1px solid var(--cor-borda); background: var(--cor-primaria-suave); color: var(--cor-texto); font-size: 13.5px; line-height: 1.5; }

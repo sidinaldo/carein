@@ -122,6 +122,8 @@ export interface Conexoes {
   limite: number;
   emUso: number;
   podeAdicionar: boolean;
+  /** false = o ambiente não tem a Evolution: o QR está desligado e a tela explica (não é erro). */
+  qrConfigurado?: boolean;
 }
 
 export interface NovaConexao {

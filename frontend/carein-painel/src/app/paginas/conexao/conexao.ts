@@ -51,6 +51,8 @@ export class Conexao implements OnInit, OnDestroy {
   limite = signal(0);
   emUso = signal(0);
   podeAdicionar = signal(false);
+  /** O ambiente sem Evolution: estado explicado no topo, nunca erro. */
+  qrConfigurado = signal(true);
   /** O que o botão da Meta precisa. Nulo = o CareIn não tem o app da Meta configurado. */
   cadastroMeta = signal<CadastroMeta | null>(null);
 
@@ -151,6 +153,7 @@ export class Conexao implements OnInit, OnDestroy {
     this.limite.set(r.limite);
     this.emUso.set(r.emUso);
     this.podeAdicionar.set(r.podeAdicionar);
+    this.qrConfigurado.set(r.qrConfigurado !== false);
     this.cadastroMeta.set(r.cadastroMeta);
     if (!r.oficialLiberado) this.fCanal.set('evolution');
     this.carregando.set(false);

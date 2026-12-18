@@ -14,6 +14,15 @@
       partir da conexão aparecem aqui.</li>
   </ul>
 
+  @if (!carregando() && !qrConfigurado()) {
+    <div class="nao-configurado" role="status">
+      <strong>WhatsApp não configurado neste ambiente.</strong>
+      <span>O QR Code precisa do servidor do WhatsApp (Evolution), que não está ligado aqui. A lista abaixo
+        continua visível, mas conectar ou enviar por QR fica desligado até a configuração.</span>
+      <span class="fraco">Próximo passo: quem cuida do servidor preenche <code>Evolution:BaseUrl</code> e <code>Evolution:ApiKey</code> (ver <code>deploy/README.md</code>) e reinicia a API.</span>
+    </div>
+  }
+
   @if (avisoOficial(); as aviso) {
     <div class="aviso-oficial-desligado" role="status">{{ aviso }}</div>
   }
@@ -89,7 +98,7 @@
 
                 <div class="linha-acoes">
                   <button class="btn" (click)="abrir(c)">
-                    {{ abertaId() === c.id ? 'Fechar' : (estaConectada(c) || ehOficial(c) ? 'Detalhes' : 'Conectar') }}
+                    {{ abertaId() === c.id ? 'Fechar' : (estaConectada(c) || ehOficial(c) || !qrConfigurado() ? 'Detalhes' : 'Conectar') }}
                   </button>
                   <button class="btn" (click)="editar(c)">Renomear</button>
                   <button class="btn perigo" (click)="pedirRemocao(c)" [disabled]="!c.podeRemover"
@@ -267,11 +276,13 @@
               <p class="explica fraco">Enquanto este número não estiver conectado, nenhuma mensagem dele entra ou sai.
                 Ao conectar, só as mensagens novas aparecem no CareIn: as conversas antigas ficam no celular.</p>
               <div class="linha-acoes">
-                <button type="button" class="btn" (click)="gerarQr(a.id)" [disabled]="gerandoQr()">
+                <button type="button" class="btn" (click)="gerarQr(a.id)" [disabled]="gerandoQr() || !qrConfigurado()"
+                  [title]="qrConfigurado() ? '' : 'WhatsApp não configurado neste ambiente'">
                   {{ gerandoQr() ? 'Gerando…' : (a.numero ? 'Reconectar com QR Code' : 'Conectar com QR Code') }}
                 </button>
-                <button type="button" class="btn-neutro btn" (click)="modoPareamento.set(!modoPareamento())">Usar código</button>
+                <button type="button" class="btn-neutro btn" (click)="modoPareamento.set(!modoPareamento())" [disabled]="!qrConfigurado()">Usar código</button>
               </div>
+              @if (!qrConfigurado()) { <p class="fraco pequeno">Conectar por QR fica desligado até o WhatsApp ser configurado neste ambiente (aviso no topo).</p> }
 
               @if (modoPareamento()) {
                 <div class="campo pareamento">

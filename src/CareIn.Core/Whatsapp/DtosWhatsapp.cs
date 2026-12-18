@@ -25,7 +25,9 @@ public sealed record ConexaoDto(
 public sealed record ConexoesDto(
     IReadOnlyList<ConexaoDto> Itens, bool OficialLiberado, bool TemplatesVisiveis,
     CadastroMetaDto? CadastroMeta, string? AvisoOficial,
-    int Limite, int EmUso, bool PodeAdicionar);
+    int Limite, int EmUso, bool PodeAdicionar,
+    // false = este ambiente não tem a Evolution (o canal por QR está desligado): a tela explica, não erra.
+    bool QrConfigurado = true);
 
 /// <summary>`PodeConectar`/`Coexistencia`: o que a política do app da Meta libera para ESTA clínica
 /// (app ainda em desenvolvimento = só as clínicas liberadas). A tela só desenha; a rota confere de novo.</summary>
