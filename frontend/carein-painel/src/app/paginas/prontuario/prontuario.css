@@ -46,7 +46,7 @@ select.estreito { width: auto; }
 .arquivo input:focus-visible + label { outline: 2px solid var(--cor-primaria); outline-offset: 2px; }
 .nome-arquivo { font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
 .pequeno { font-size: 12.5px; }
-@media (max-width: 1000px) {
+@media (max-width: 1180px) {
   .colunas { grid-template-columns: 1fr; }
   .lado .cartao { position: static; }
 }

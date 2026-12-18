@@ -71,3 +71,9 @@
   .dados { grid-template-columns: 1fr; gap: 8px; }
   .acoes-ficha .btn { padding-inline: 10px; }
 }
+/* a ficha estreita (notebook pequeno, celular): situação e "Abrir" descem para a linha de baixo, sem espremer o texto */
+.cartao-consultas { container-type: inline-size; }
+@container (max-width: 600px) {
+  .consultas > li { grid-template-columns: 4px 84px minmax(0, 1fr); }
+  .consultas .acoes-linha { grid-column: 3; justify-content: flex-start; }
+}
