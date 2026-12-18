@@ -69,7 +69,7 @@ describe('Sala de espera', () => {
       ...sala, aChegar: [{ ...base, podeCheckIn: false }], naSala: [], emAtendimento: []
     });
     await f.whenStable(); f.detectChanges();
-    expect((f.nativeElement as HTMLElement).querySelectorAll('button').length).toBe(0);
+    expect((f.nativeElement as HTMLElement).querySelectorAll('.fila button').length).toBe(0);
     f.componentInstance.ngOnDestroy();
   });
 });

@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
 import { Subscription, forkJoin, merge, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -17,6 +17,7 @@ import {
 import { erroAo } from '../../nucleo/erros';
 import { Situacao, rotuloSituacao } from '../../nucleo/ui/situacao';
 import { CampoData, CampoHora } from '../../nucleo/ui/campos-data-hora';
+import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 
 type Visao = 'dia' | 'semana';
 
@@ -62,7 +63,7 @@ const ESTADOS_LEMBRETE: Record<string, string> = {
  *  ====================================================================================== */
 @Component({
   selector: 'app-agenda',
-  imports: [FormsModule, RouterLink, NgTemplateOutlet, Situacao, CampoData, CampoHora],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, Situacao, CampoData, CampoHora, FecharComEscape],
   templateUrl: './agenda.html',
   styleUrl: './agenda.css'
 })
@@ -74,6 +75,9 @@ export class Agenda implements OnInit, OnDestroy {
   private aoVivo = inject(AoVivoServico);
   private toast = inject(ToastServico);
   auth = inject(AuthServico);
+  private rota = inject(ActivatedRoute);
+  /** Pedido que veio de outra tela (Início): `?marcar=1` abre a marcação no próximo livre depois da carga. */
+  private depoisDaCarga: (() => void) | null = null;
 
   visao = signal<Visao>('dia');
   data = signal(hojeLocal());
@@ -205,6 +209,13 @@ export class Agenda implements OnInit, OnDestroy {
   private espera?: ReturnType<typeof setTimeout>;
 
   ngOnInit() {
+    // Vindo do Início: ?data=AAAA-MM-DD abre o dia, ?consulta=ID abre a consulta, ?marcar=1 a marcação.
+    const q = this.rota.snapshot.queryParamMap;
+    const dataPedida = q.get('data');
+    if (dataPedida && /^\d{4}-\d{2}-\d{2}$/.test(dataPedida)) this.data.set(dataPedida);
+    const consultaPedida = Number(q.get('consulta'));
+    if (consultaPedida > 0) this.abrirConsulta({ id: consultaPedida } as Consulta);
+    if (q.get('marcar') === '1' && this.podeAgendar()) this.depoisDaCarga = () => this.marcarNoProximoLivre();
     this.relogio = setInterval(() => { this.agora.set(minutoAgora()); this.hojeIso.set(hojeLocal()); }, 60_000);
     this.cadastros.profissionais(false).subscribe({
       next: p => { this.profissionais.set(p); if (!this.profissionalId() && this.visao() === 'semana' && p.length) this.profissionalId.set(p[0].id); this.carregar(); },
@@ -255,6 +266,7 @@ export class Agenda implements OnInit, OnDestroy {
         this.livres.set(livres);
         this.carregando.set(false);
         this.erroCarga.set('');
+        const depois = this.depoisDaCarga; this.depoisDaCarga = null; depois?.();
       },
       error: e => {
         this.carregando.set(false);

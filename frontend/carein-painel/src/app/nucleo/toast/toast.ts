@@ -31,6 +31,10 @@ import { ToastServico } from './toast.servico';
       position: fixed; z-index: 100; right: 20px; bottom: 20px;
       display: flex; flex-direction: column; gap: 8px; max-width: 380px;
     }
+    /* no celular, acima da barra de navegação de baixo */
+    @media (max-width: 860px) {
+      .pilha { left: 12px; right: 12px; max-width: none; bottom: calc(76px + env(safe-area-inset-bottom)); }
+    }
     .toast {
       display: flex; align-items: flex-start; gap: 10px;
       padding: 11px 14px; border-radius: 10px; font-size: 14px;

@@ -1,89 +1,152 @@
 <div class="pagina">
-  <div class="topo">
-    <h1>Olá, {{ auth.usuario()?.nome }}</h1>
-    <p class="sub fraco">{{ auth.usuario()?.clinica?.nome }}</p>
-  </div>
-  @if (!auth.pode('ver_agenda')) {
-    <div class="cartao"><div class="cartao-corpo fraco">Use o menu ao lado para o que você cuida na clínica.</div></div>
-  } @else {
-    @if (erro()) { <p class="erro">{{ erro() }}</p> }
+  <header class="cabecalho-pagina">
+    <div>
+      <h1>Olá, {{ primeiroNome() }}</h1>
+      <p class="sub fraco">{{ auth.usuario()?.clinica?.nome }} · {{ hojePorExtenso() }}</p>
+    </div>
+    @if (auth.pode('ver_agenda')) {
+      <div class="acoes">
+        <a routerLink="/agenda" class="btn btn-neutro">Abrir a agenda</a>
+        @if (auth.pode('agendar')) {
+          <a routerLink="/agenda" [queryParams]="{ data: dia(), marcar: 1 }" class="btn">+ Marcar<span class="so-desktop"> consulta</span></a>
+        }
+      </div>
+    }
+  </header>
 
-    <section class="cartao">
-      <div class="cartao-topo linha">
-        <strong>Fila do dia</strong>
-        <div class="navega">
-          <button type="button" class="btn btn-neutro btn-pequeno" (click)="andar(-1)" aria-label="Dia anterior">‹</button>
-          <input type="date" aria-label="Dia da fila" [ngModel]="dia()" (ngModelChange)="mudarDia($event)" />
-          <button type="button" class="btn btn-neutro btn-pequeno" (click)="andar(1)" aria-label="Próximo dia">›</button>
+  @if (!auth.pode('ver_agenda')) {
+    <div class="cartao"><div class="estado-vazio">
+      <strong>Bem-vindo ao CareIn.</strong>
+      <span>O que você cuida na clínica está no menu.</span>
+    </div></div>
+  } @else {
+    <section class="cartao fila" aria-labelledby="titulo-fila">
+      <div class="cartao-topo">
+        <h2 id="titulo-fila">{{ tituloFila() }}</h2>
+        <div class="barra-ferramentas">
+          <button type="button" class="btn btn-neutro icone" (click)="andar(-1)" aria-label="Dia anterior">‹</button>
+          <app-campo-data class="so-botao-no-celular" rotulo="Dia da fila" [ngModel]="dia()" (ngModelChange)="mudarDia($event)" />
+          <button type="button" class="btn btn-neutro icone" (click)="andar(1)" aria-label="Próximo dia">›</button>
+          @if (!ehHoje()) { <button type="button" class="btn btn-neutro" (click)="irParaHoje()">Hoje</button> }
         </div>
       </div>
-      @if (fila(); as f) {
+
+      @if (erroFila()) {
         <div class="cartao-corpo">
-          @if (f.itens.length === 0) { <p class="fraco">Nenhuma consulta neste dia.</p> }
-          @else {
-            <div class="resumo">
+          <div class="erro-carga" role="alert">
+            <span><strong>A fila não carregou.</strong> {{ erroFila() }}</span>
+            <button type="button" class="btn btn-neutro" (click)="carregarFila()">Tentar de novo</button>
+          </div>
+        </div>
+      } @else if (!fila()) {
+        <p class="carregando-linha" role="status">Carregando a fila…</p>
+      } @else if (fila(); as f) {
+        @if (f.itens.length === 0) {
+          <div class="estado-vazio">
+            <strong>Nenhuma consulta {{ ehHoje() ? 'hoje' : 'neste dia' }}.</strong>
+            <span>Quando houver consultas marcadas, quem precisa de você aparece aqui primeiro.</span>
+            @if (auth.pode('agendar')) {
+              <a routerLink="/agenda" [queryParams]="{ data: dia(), marcar: 1 }" class="btn">+ Marcar consulta</a>
+            }
+          </div>
+        } @else {
+          <div class="cartao-corpo resumo-dia" [class.carregando]="carregandoFila()">
+            <ul class="resumo resumo-situacoes" aria-label="Resumo do dia" tabindex="0">
               @for (r of f.resumo; track r.situacao) {
-                <span class="chip" [attr.data-situacao]="r.situacao"><strong>{{ r.quantidade }}</strong> {{ rotulo(r.situacao) }}</span>
+                <li><app-situacao [estado]="r.situacao" [texto]="r.quantidade + ' ' + rotulo(r.situacao)" /></li>
               }
-            </div>
+            </ul>
+          </div>
+
+          <div class="secao-fila agir-secao">
+            <h3>Precisam de você @if (agir().length) { <span class="contagem-acao">{{ agir().length }}</span> }</h3>
             @if (agir().length) {
-              <h3>Precisam de você <span class="fraco">({{ agir().length }})</span></h3>
-              <ul class="itens">
+              <ul class="lista-linhas">
                 @for (i of agir(); track i.consultaId) {
-                  <li class="agir" [attr.data-situacao]="i.situacao">
+                  <li class="agir" [attr.data-estado]="i.situacao">
+                    <span class="faixa-prof faixa-situacao" aria-hidden="true"></span>
                     <span class="hora">{{ hora(i) }}</span>
-                    <div class="quem"><strong>{{ i.paciente }}</strong> <span class="fraco">com {{ i.profissional }}</span>
-                      <div class="fraco pequeno">{{ i.detalhe }}</div></div>
-                    <span class="fone">{{ i.telefone ?? 'sem telefone' }}</span>
-                    <span class="chip" [attr.data-situacao]="i.situacao">{{ rotulo(i.situacao) }}</span>
+                    <div class="quem">
+                      <strong>{{ i.paciente }}</strong>
+                      <span class="apoio">com {{ i.profissional }}@if (i.telefone) { · <a [href]="tel(i.telefone)">{{ i.telefone }}</a> } @else { · sem telefone }</span>
+                      @if (i.detalhe) { <span class="apoio detalhe">{{ i.detalhe }}</span> }
+                    </div>
+                    <div class="acoes-linha">
+                      <app-situacao [estado]="i.situacao" />
+                      <a class="btn btn-neutro btn-pequeno" routerLink="/agenda" [queryParams]="{ data: dia(), consulta: i.consultaId }"
+                         [attr.aria-label]="'Abrir a consulta de ' + i.paciente">Abrir</a>
+                    </div>
                   </li>
                 }
               </ul>
             } @else {
-              <p class="tudo-certo">Ninguém precisa de você neste dia.</p>
+              <p class="tudo-certo">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                Ninguém precisa de você {{ ehHoje() ? 'hoje' : 'neste dia' }}.
+              </p>
             }
-            @if (resto().length) {
-              <h3>Demais consultas</h3>
-              <ul class="itens">
+          </div>
+
+          @if (resto().length) {
+            <div class="secao-fila">
+              <h3>Demais consultas <span class="fraco">({{ resto().length }})</span></h3>
+              <ul class="lista-linhas">
                 @for (i of resto(); track i.consultaId) {
-                  <li [attr.data-situacao]="i.situacao">
+                  <li [attr.data-estado]="i.situacao" [class.apagada]="i.situacao === 'cancelou' || i.situacao === 'remarcou'">
+                    <span class="faixa-prof faixa-situacao" aria-hidden="true"></span>
                     <span class="hora">{{ hora(i) }}</span>
-                    <div class="quem"><strong>{{ i.paciente }}</strong> <span class="fraco">com {{ i.profissional }}</span>
-                      @if (i.detalhe) { <div class="fraco pequeno">{{ i.detalhe }}</div> }</div>
-                    <span class="fone">{{ i.telefone ?? '' }}</span>
-                    <span class="chip" [attr.data-situacao]="i.situacao">{{ rotulo(i.situacao) }}</span>
+                    <div class="quem">
+                      <strong>{{ i.paciente }}</strong>
+                      <span class="apoio">com {{ i.profissional }}@if (i.detalhe) { · {{ i.detalhe }} }</span>
+                    </div>
+                    <div class="acoes-linha">
+                      <app-situacao [estado]="i.situacao" />
+                      <a class="btn btn-neutro btn-pequeno" routerLink="/agenda" [queryParams]="{ data: dia(), consulta: i.consultaId }"
+                         [attr.aria-label]="'Abrir a consulta de ' + i.paciente">Abrir</a>
+                    </div>
                   </li>
                 }
               </ul>
-            }
+            </div>
           }
-          <a routerLink="/agenda" class="pequeno">Abrir a agenda</a>
-        </div>
+        }
       }
     </section>
 
-    <section class="cartao metricas">
-      <div class="cartao-topo linha">
-        <strong>Métricas do piloto</strong>
-        <div class="navega">
-          <input type="date" aria-label="De" [ngModel]="de()" #d (change)="periodo(d.value, a.value)" />
-          <span class="fraco">até</span>
-          <input type="date" aria-label="Até" [ngModel]="ate()" #a (change)="periodo(d.value, a.value)" />
+    <section class="cartao metricas" aria-labelledby="titulo-metricas">
+      <div class="cartao-topo">
+        <h2 id="titulo-metricas">Métricas do piloto</h2>
+        <div class="barra-ferramentas periodo">
+          <label class="filtro-nomeado">De <app-campo-data rotulo="Início do período" [ngModel]="de()" (ngModelChange)="mudarDe($event)" /></label>
+          <label class="filtro-nomeado">até <app-campo-data rotulo="Fim do período" [ngModel]="ate()" (ngModelChange)="mudarAte($event)" /></label>
         </div>
       </div>
-      @if (metricas(); as m) {
-        <div class="cartao-corpo numeros">
-          <div class="numero"><span class="valor">{{ m.consultas }}</span><span class="nome">consultas</span></div>
-          <div class="numero"><span class="valor">{{ m.confirmacoes }}</span><span class="nome">confirmações</span>
-            <span class="fraco pequeno">{{ taxa(m.taxaDeConfirmacao) }} · {{ m.confirmacoesPeloPaciente }} pelo próprio paciente</span></div>
-          <div class="numero"><span class="valor">{{ m.cancelamentos }}</span><span class="nome">cancelamentos</span>
-            <span class="fraco pequeno">{{ m.cancelamentosPeloPaciente }} pelo paciente · {{ m.remarcacoes }} remarcações</span></div>
-          <div class="numero destaque"><span class="valor">{{ m.vagasReaproveitadas }}</span><span class="nome">vagas reaproveitadas</span>
-            <span class="fraco pequeno">de {{ m.vagasAbertas }} vagas que abriram</span></div>
-          <div class="numero"><span class="valor">{{ m.faltas }}</span><span class="nome">faltas</span>
-            <span class="fraco pequeno">{{ taxa(m.taxaDeFalta) }} das consultas que já aconteceram</span></div>
-          <div class="numero"><span class="valor">{{ m.lembretesEnviados }}</span><span class="nome">lembretes enviados</span>
-            <span class="fraco pequeno">{{ m.lembretesNaoSairam }} não saíram</span></div>
+      @if (erroMetricas()) {
+        <div class="cartao-corpo">
+          <div class="erro-carga" role="alert">
+            <span><strong>As métricas não carregaram.</strong> {{ erroMetricas() }}</span>
+            <button type="button" class="btn btn-neutro" (click)="carregarMetricas()">Tentar de novo</button>
+          </div>
+        </div>
+      } @else if (!metricas()) {
+        <p class="carregando-linha" role="status">Carregando as métricas…</p>
+      } @else if (metricas(); as m) {
+        <div class="cartao-corpo">
+          <p class="fraco periodo-texto">De {{ dataBr(m.de) }} a {{ dataBr(m.ate) }}</p>
+          <div class="numeros" [class.carregando]="carregandoMetricas()">
+            <div class="numero destaque"><span class="nome">Vagas reaproveitadas</span><span class="valor">{{ m.vagasReaproveitadas }}</span>
+              <span class="apoio">de {{ m.vagasAbertas }} vagas que abriram</span></div>
+            <div class="numero"><span class="nome">Confirmações</span><span class="valor">{{ m.confirmacoes }}</span>
+              <span class="apoio">{{ taxa(m.taxaDeConfirmacao) }} · {{ m.confirmacoesPeloPaciente }} pelo próprio paciente</span></div>
+            <div class="numero"><span class="nome">Faltas</span><span class="valor">{{ m.faltas }}</span>
+              <span class="apoio">{{ taxa(m.taxaDeFalta) }} das consultas que já aconteceram</span></div>
+            <div class="numero"><span class="nome">Consultas</span><span class="valor">{{ m.consultas }}</span>
+              <span class="apoio">{{ m.atendidas }} atendidas</span></div>
+            <div class="numero"><span class="nome">Cancelamentos</span><span class="valor">{{ m.cancelamentos }}</span>
+              <span class="apoio">{{ m.cancelamentosPeloPaciente }} pelo paciente · {{ m.remarcacoes }} remarcações</span></div>
+            <div class="numero"><span class="nome">Lembretes enviados</span><span class="valor">{{ m.lembretesEnviados }}</span>
+              <span class="apoio">{{ m.lembretesNaoSairam }} não saíram</span></div>
+          </div>
         </div>
       }
     </section>

@@ -3,7 +3,11 @@ import { Component, computed, input } from '@angular/core';
 /** O nome de cada situação da consulta, como a recepção lê. */
 export const ROTULOS_SITUACAO: Record<string, string> = {
   agendada: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', remarcada: 'Remarcada', faltou: 'Faltou',
-  atendida: 'Atendida', solicitada: 'Pedido do portal', aguardando: 'Na sala de espera', em_atendimento: 'Em atendimento'
+  atendida: 'Atendida', solicitada: 'Pedido do portal', aguardando: 'Na sala de espera', em_atendimento: 'Em atendimento',
+  // situações da fila do dia (o servidor decide; aqui só o nome)
+  nao_respondeu: 'Não respondeu', sem_lembrete: 'Sem lembrete', aguardando_aprovacao: 'Pedido do portal',
+  aguardando_lembrete: 'Lembrete ainda vai sair', confirmou: 'Confirmou', cancelou: 'Cancelou', remarcou: 'Remarcou',
+  chegou: 'Na sala de espera', atrasado: 'Atrasado', espera_longa: 'Espera longa'
 };
 export function rotuloSituacao(estado: string) { return ROTULOS_SITUACAO[estado] ?? estado; }
 
@@ -18,8 +22,19 @@ const ICONES: Record<string, string> = {
   atendida: 'M2.5 12.5 7 17l9.5-9.5M11.5 16.5l1 .5L22 7.5',
   faltou: 'M6 6l12 12M18 6 6 18',
   cancelada: 'M5 5l14 14M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z',
-  remarcada: 'M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4'
+  remarcada: 'M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4',
+  nao_respondeu: 'M4 5h16v11H9l-5 4V5ZM12 8v3M12 13.5h.01',
+  sem_lembrete: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16ZM10 20.5a2 2 0 0 0 4 0M3 3l18 18',
+  aguardando_lembrete: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16ZM10 20.5a2 2 0 0 0 4 0',
+  atrasado: 'M12 3 2 20h20L12 3ZM12 10v4M12 17h.01',
+  espera_longa: 'M12 3 2 20h20L12 3ZM12 10v4M12 17h.01'
 };
+// Mesmos desenhos para os nomes da fila que equivalem a um da consulta.
+ICONES['aguardando_aprovacao'] = ICONES['solicitada'];
+ICONES['confirmou'] = ICONES['confirmada'];
+ICONES['cancelou'] = ICONES['cancelada'];
+ICONES['remarcou'] = ICONES['remarcada'];
+ICONES['chegou'] = ICONES['aguardando'];
 
 /** A situação da consulta, igual em toda tela: ícone + texto na cor de significado (styles.css,
  *  seção SITUAÇÃO). `modo="so-icone"` para card curto: o texto vai para o leitor de tela. */
@@ -34,8 +49,10 @@ const ICONES: Record<string, string> = {
 })
 export class Situacao {
   estado = input.required<string>();
+  /** Texto próprio (ex.: "Atrasado 12 min"); sem ele, o nome da situação. */
+  texto = input<string | null>(null);
   /** pilula (padrão), texto (sem fundo, para dentro do card) ou so-icone. */
   modo = input<'pilula' | 'texto' | 'so-icone'>('pilula');
-  rotulo = computed(() => rotuloSituacao(this.estado()));
+  rotulo = computed(() => this.texto() ?? rotuloSituacao(this.estado()));
   icone = computed(() => ICONES[this.estado()] ?? 'M12 12h.01');
 }

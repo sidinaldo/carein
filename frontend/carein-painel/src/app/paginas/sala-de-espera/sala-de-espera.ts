@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable, Subscription, merge } from 'rxjs';
 import { SalaDeEsperaServico } from '../../nucleo/servicos/sala-de-espera.servico';
@@ -8,6 +8,11 @@ import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { Consulta, ItemSalaDeEspera, Profissional, SalaDeEspera } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { Situacao } from '../../nucleo/ui/situacao';
+
+export type ColunaSala = 'aChegar' | 'naSala' | 'emAtendimento';
+/** Espera a partir da qual a sala avisa (vermelho + ícone). */
+const ESPERA_LONGA_MIN = 30;
 
 /** Releitura periódica só para os minutos de espera andarem; mudança de verdade chega pelo SignalR. */
 const RELER_MS = 60_000;
@@ -19,7 +24,7 @@ const RELER_MS = 60_000;
  *  ============================================================================== */
 @Component({
   selector: 'app-sala-de-espera',
-  imports: [FormsModule],
+  imports: [FormsModule, Situacao],
   templateUrl: './sala-de-espera.html',
   styleUrl: './sala-de-espera.css'
 })
@@ -35,6 +40,15 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
   profissionalId = signal<number | null>(null);
   erro = signal('');
   ocupado = signal<number | null>(null);
+  /** No celular uma coluna por vez; abre em "Na sala" quando tem gente lá. */
+  aba = signal<ColunaSala>('aChegar');
+  private abaEscolhida = false;
+  readonly colunas: { chave: ColunaSala; nome: string; curto: string; estado: string }[] = [
+    { chave: 'aChegar', nome: 'A chegar', curto: 'A chegar', estado: 'agendada' },
+    { chave: 'naSala', nome: 'Na sala', curto: 'Na sala', estado: 'aguardando' },
+    { chave: 'emAtendimento', nome: 'Em atendimento', curto: 'Atendendo', estado: 'em_atendimento' }
+  ];
+  nomeProfissional = computed(() => this.profissionais().find(p => p.id === this.profissionalId())?.nome ?? null);
 
   private inscricao?: Subscription;
   private relogio?: ReturnType<typeof setInterval>;
@@ -49,11 +63,17 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
 
   carregar() {
     this.servico.obter(this.profissionalId()).subscribe({
-      next: s => { this.sala.set(s); this.erro.set(''); },
+      next: s => {
+        this.sala.set(s); this.erro.set('');
+        if (!this.abaEscolhida) this.aba.set(s.naSala.length ? 'naSala' : s.aChegar.length || !s.emAtendimento.length ? 'aChegar' : 'emAtendimento');
+      },
       error: e => this.erro.set(erroAo(e, 'carregar a sala de espera'))
     });
   }
   filtrar(id: number | null) { this.profissionalId.set(id); this.carregar(); }
+  escolherAba(c: ColunaSala) { this.aba.set(c); this.abaEscolhida = true; }
+  itens(s: SalaDeEspera, c: ColunaSala) { return s[c]; }
+  esperaLonga(i: ItemSalaDeEspera) { return (i.esperaMinutos ?? 0) >= ESPERA_LONGA_MIN; }
 
   checkIn(i: ItemSalaDeEspera) { this.agir(i, this.consultas.checkIn(i.consultaId), `${i.paciente} chegou.`, 'registrar a chegada'); }
   desfazer(i: ItemSalaDeEspera) { this.agir(i, this.consultas.desfazerCheckIn(i.consultaId), 'Chegada desfeita.', 'desfazer a chegada'); }

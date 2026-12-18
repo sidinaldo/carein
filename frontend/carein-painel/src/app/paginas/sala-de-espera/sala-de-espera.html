@@ -1,79 +1,99 @@
 <div class="pagina">
-  <div class="topo linha">
+  <header class="cabecalho-pagina">
     <div>
       <h1>Sala de espera</h1>
-      @if (sala(); as s) { <p class="sub fraco">Hoje, {{ dataBr(s.data) }} · atualizado às {{ s.agora }}</p> }
+      @if (sala(); as s) {
+        <p class="sub fraco">Hoje, {{ dataBr(s.data) }} · atualizado às {{ s.agora }}<span class="ao-vivo"> · ao vivo</span></p>
+      }
     </div>
-    <select aria-label="Profissional" [ngModel]="profissionalId()" (ngModelChange)="filtrar($event)">
-      <option [ngValue]="null">Todos os profissionais</option>
-      @for (p of profissionais(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
-    </select>
-  </div>
-  @if (erro()) { <p class="erro">{{ erro() }}</p> }
+    <div class="acoes">
+      <label class="filtro-nomeado">Profissional
+        <select [ngModel]="profissionalId()" (ngModelChange)="filtrar($event)">
+          <option [ngValue]="null">Todos</option>
+          @for (p of profissionais(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
+        </select>
+      </label>
+    </div>
+  </header>
+
+  @if (erro()) {
+    <div class="erro-carga" role="alert">
+      <span><strong>A sala de espera não carregou.</strong> {{ erro() }}</span>
+      <button type="button" class="btn btn-neutro" (click)="carregar()">Tentar de novo</button>
+    </div>
+  }
 
   @if (sala(); as s) {
-    <div class="colunas">
-      <section class="cartao coluna">
-        <div class="cartao-topo"><strong>A chegar</strong> <span class="fraco">({{ s.aChegar.length }})</span></div>
-        <ul class="fila">
-          @for (i of s.aChegar; track i.consultaId) {
-            <li [class.atrasado]="i.atrasoMinutos !== null">
-              <span class="faixa" [style.background]="i.cor"></span>
-              <div class="quem">
-                <div><span class="hora">{{ i.inicio }}</span> <strong>{{ i.paciente }}</strong></div>
-                <div class="fraco pequeno">{{ i.profissional }}@if (i.estado === 'confirmada') { · confirmou }</div>
-                @if (i.atrasoMinutos !== null) { <div class="atraso pequeno">Atrasado {{ minutos(i.atrasoMinutos) }}</div> }
-              </div>
-              @if (i.podeCheckIn) {
-                <button type="button" class="btn btn-pequeno" [disabled]="ocupado() === i.consultaId" (click)="checkIn(i)">Chegou</button>
-              }
-            </li>
-          } @empty { <li class="vazio fraco">Ninguém mais para chegar hoje.</li> }
-        </ul>
-      </section>
-
-      <section class="cartao coluna">
-        <div class="cartao-topo"><strong>Na sala</strong> <span class="fraco">({{ s.naSala.length }})</span></div>
-        <ul class="fila">
-          @for (i of s.naSala; track i.consultaId) {
-            <li>
-              <span class="faixa" [style.background]="i.cor"></span>
-              <div class="quem">
-                <div><span class="hora">{{ i.inicio }}</span> <strong>{{ i.paciente }}</strong></div>
-                <div class="fraco pequeno">{{ i.profissional }} · chegou às {{ i.chegouEm }}</div>
-                <div class="espera pequeno" [class.longa]="(i.esperaMinutos ?? 0) >= 30">Esperando há {{ minutos(i.esperaMinutos ?? 0) }}</div>
-              </div>
-              <div class="botoes">
-                @if (i.podeChamar) {
-                  <button type="button" class="btn btn-pequeno" [disabled]="ocupado() === i.consultaId" (click)="chamar(i)">Chamar</button>
-                }
-                @if (i.podeDesfazerCheckIn) {
-                  <button type="button" class="link pequeno" [disabled]="ocupado() === i.consultaId" (click)="desfazer(i)">Desfazer chegada</button>
-                }
-              </div>
-            </li>
-          } @empty { <li class="vazio fraco">Sala vazia.</li> }
-        </ul>
-      </section>
-
-      <section class="cartao coluna">
-        <div class="cartao-topo"><strong>Em atendimento</strong> <span class="fraco">({{ s.emAtendimento.length }})</span></div>
-        <ul class="fila">
-          @for (i of s.emAtendimento; track i.consultaId) {
-            <li>
-              <span class="faixa" [style.background]="i.cor"></span>
-              <div class="quem">
-                <div><span class="hora">{{ i.inicio }}</span> <strong>{{ i.paciente }}</strong></div>
-                <div class="fraco pequeno">{{ i.profissional }} · chamado às {{ i.chamadoEm }}</div>
-              </div>
-              @if (i.podeFinalizar) {
-                <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="ocupado() === i.consultaId" (click)="finalizar(i)">Encerrar</button>
-              }
-            </li>
-          } @empty { <li class="vazio fraco">Ninguém em atendimento.</li> }
-        </ul>
-        <p class="rodape fraco pequeno">Hoje: {{ s.atendidas }} atendida(s) · {{ s.faltas }} falta(s)</p>
-      </section>
+    <!-- celular: uma coluna por vez, com a contagem de cada uma -->
+    <div class="abas-sala" role="tablist" aria-label="Filas da sala de espera">
+      @for (c of colunas; track c.chave) {
+        <button type="button" role="tab" [id]="'aba-' + c.chave" [attr.aria-selected]="aba() === c.chave" [attr.aria-controls]="'col-' + c.chave"
+                [attr.data-estado]="c.estado" (click)="escolherAba(c.chave)">
+          <span>{{ c.curto }}</span> <strong>{{ itens(s, c.chave).length }}</strong></button>
+      }
     </div>
+
+    <div class="colunas">
+      @for (c of colunas; track c.chave) {
+        <section class="cartao coluna" [id]="'col-' + c.chave" [class.ativa]="aba() === c.chave" [attr.aria-labelledby]="'tit-' + c.chave">
+          <div class="cartao-topo">
+            <h2 [id]="'tit-' + c.chave"><app-situacao [estado]="c.estado" modo="so-icone" /> {{ c.nome }}</h2>
+            <span class="total" [attr.aria-label]="itens(s, c.chave).length + ' em ' + c.nome">{{ itens(s, c.chave).length }}</span>
+          </div>
+          <ul class="lista-linhas fila">
+            @for (i of itens(s, c.chave); track i.consultaId) {
+              <li [style.--cor-prof]="i.cor">
+                <span class="faixa-prof" aria-hidden="true"></span>
+                <span class="hora">{{ i.inicio }}</span>
+                <div class="quem">
+                  <strong>{{ i.paciente }}</strong>
+                  @switch (c.chave) {
+                    @case ('aChegar') {
+                      <span class="apoio">{{ i.profissional }}@if (i.estado === 'confirmada') { · confirmou }</span>
+                      @if (i.atrasoMinutos !== null) {
+                        <span class="atraso"><app-situacao estado="atrasado" modo="texto" [texto]="'Atrasado ' + minutos(i.atrasoMinutos)" /></span>
+                      }
+                    }
+                    @case ('naSala') {
+                      <span class="apoio">{{ i.profissional }} · chegou às {{ i.chegouEm }}</span>
+                      <span class="espera" [class.longa]="esperaLonga(i)">
+                        <app-situacao [estado]="esperaLonga(i) ? 'espera_longa' : 'aguardando'" modo="texto" [texto]="'Esperando há ' + minutos(i.esperaMinutos ?? 0)" /></span>
+                      @if (i.podeDesfazerCheckIn) {
+                        <button type="button" class="btn-texto desfazer" [disabled]="ocupado() === i.consultaId" (click)="desfazer(i)">Desfazer chegada</button>
+                      }
+                    }
+                    @case ('emAtendimento') {
+                      <span class="apoio">{{ i.profissional }} · chamado às {{ i.chamadoEm }}</span>
+                    }
+                  }
+                </div>
+                <div class="acoes-linha">
+                  @if (c.chave === 'aChegar' && i.podeCheckIn) {
+                    <button type="button" class="btn" [disabled]="ocupado() === i.consultaId" (click)="checkIn(i)" [attr.aria-label]="i.paciente + ' chegou'">Chegou</button>
+                  }
+                  @if (c.chave === 'naSala' && i.podeChamar) {
+                    <button type="button" class="btn" [disabled]="ocupado() === i.consultaId" (click)="chamar(i)">Chamar</button>
+                  }
+                  @if (c.chave === 'emAtendimento' && i.podeFinalizar) {
+                    <button type="button" class="btn btn-neutro" [disabled]="ocupado() === i.consultaId" (click)="finalizar(i)">Encerrar</button>
+                  }
+                </div>
+              </li>
+            } @empty {
+              <li class="vazio-coluna">
+                @switch (c.chave) {
+                  @case ('aChegar') { <strong>Ninguém mais para chegar hoje.</strong> }
+                  @case ('naSala') { <strong>Sala vazia.</strong> <span>Quando alguém chegar, use “Chegou” em A chegar.</span> }
+                  @case ('emAtendimento') { <strong>Ninguém em atendimento.</strong> <span>Chame quem está na sala.</span> }
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+    <p class="rodape fraco">Hoje: {{ s.atendidas }} atendida(s) · {{ s.faltas }} falta(s)@if (nomeProfissional(); as n) { · só {{ n }} }</p>
+  } @else if (!erro()) {
+    <p class="carregando-linha" role="status">Carregando a sala de espera…</p>
   }
 </div>

@@ -1,33 +1,78 @@
 .casca { display: flex; min-height: 100vh; }
-.lateral {
-  width: 220px; flex-shrink: 0; display: flex; flex-direction: column;
-  position: sticky; top: 0; height: 100vh; box-sizing: border-box;
-  background: var(--cor-lateral); color: var(--cor-sobre-lateral); padding: 20px 12px;
+
+/* ---------------------------------------------------------------- menu (lateral e gaveta) */
+.lateral, .gaveta {
+  display: flex; flex-direction: column; box-sizing: border-box;
+  background: var(--cor-lateral); color: var(--cor-sobre-lateral);
 }
-.marca { display: flex; flex-direction: column; gap: 2px; padding: 0 8px 20px; }
+.lateral { width: 232px; flex-shrink: 0; position: sticky; top: 0; height: 100vh; padding: 18px 12px 12px; }
+.marca { display: flex; flex-direction: column; gap: 2px; padding: 0 10px 14px; }
 .marca strong { font-size: 20px; letter-spacing: -.02em; }
-.marca small { opacity: .75; font-size: 12px; }
-.lateral ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.lateral a {
-  display: block; padding: 8px 10px; border-radius: 8px; font-size: 14px;
-  color: var(--cor-sobre-lateral); text-decoration: none; opacity: .85;
+.marca small { opacity: .8; font-size: 12px; overflow-wrap: anywhere; }
+/* o menu rola sozinho quando a tela é baixa; marca e "Sair" ficam no lugar */
+.grupos { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding-bottom: 28px; scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--cor-sobre-lateral) 35%, transparent) transparent;
+  /* tela baixa: o fim esmaecido mostra que o menu continua; no fim da rolagem o respiro deixa o último item limpo */
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+.grupo-nome { margin: 0; padding: 0 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--cor-sobre-lateral); opacity: .72; }
+.grupo ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.grupo a {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 8px; font-size: 14px;
+  color: var(--cor-sobre-lateral); text-decoration: none; white-space: nowrap;
 }
-.lateral a:focus-visible { outline: 2px solid var(--cor-destaque-lateral); outline-offset: -2px; opacity: 1; }
-.lateral a:hover { opacity: 1; background: color-mix(in srgb, var(--cor-sobre-lateral) 10%, transparent); }
-.lateral a.ativo { opacity: 1; background: color-mix(in srgb, var(--cor-sobre-lateral) 16%, transparent); font-weight: 600; }
-.rodape { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding: 0 8px; font-size: 13px; }
+.grupo a svg { flex: none; opacity: .85; }
+.grupo a:hover { background: color-mix(in srgb, var(--cor-sobre-lateral) 10%, transparent); }
+.grupo a:focus-visible { outline: 2px solid var(--cor-destaque-lateral); outline-offset: -2px; }
+.grupo a.ativo { background: color-mix(in srgb, var(--cor-sobre-lateral) 16%, transparent); font-weight: 600; box-shadow: inset 3px 0 0 var(--cor-destaque-lateral); }
+.grupo a.ativo svg { opacity: 1; color: var(--cor-destaque-lateral); }
+.rodape { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 10px 0; border-top: 1px solid color-mix(in srgb, var(--cor-sobre-lateral) 16%, transparent); font-size: 13px; }
+.rodape .quem { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .9; }
 .sair {
-  align-self: flex-start; background: none; border: 0; padding: 0; cursor: pointer;
-  color: var(--cor-sobre-lateral); opacity: .75; text-decoration: underline; font: inherit;
+  flex: none; min-height: 44px; padding: 0 10px; border-radius: 8px; background: none; border: 0; cursor: pointer;
+  color: var(--cor-sobre-lateral); text-decoration: underline; font: inherit;
 }
+.sair:hover { background: color-mix(in srgb, var(--cor-sobre-lateral) 10%, transparent); }
+.sair:focus-visible, .fechar-gaveta:focus-visible { outline: 2px solid var(--cor-destaque-lateral); outline-offset: -2px; }
+
 .conteudo { flex: 1; min-width: 0; }
-@media (max-width: 720px) {
-  .casca { flex-direction: column; }
-  .lateral { position: static; height: auto; width: auto; flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px; }
-  .marca { padding: 0; }
-  .lateral ul { flex-direction: row; }
-  .rodape { margin: 0 0 0 auto; flex-direction: row; align-items: center; }
-}
-.faixa-plano { background: #fff7e6; border-bottom: 1px solid #f0d199; padding: 8px 24px; font-size: 14px; }
-.faixa-plano.ruim { background: #fdecea; border-bottom-color: #f1b0a8; }
+.faixa-plano { background: var(--cor-aviso-area); border-bottom: 1px solid var(--cor-aviso-borda); padding: 8px 24px; font-size: 14px; }
+.faixa-plano.ruim { background: var(--cor-erro-area); border-bottom-color: var(--cor-erro-borda); }
 .faixa-plano a { margin-left: 8px; }
+
+/* ---------------------------------------------------------------- celular */
+.barra-baixo, .gaveta, .fundo-gaveta { display: none; }
+@media (max-width: 860px) {
+  .lateral { display: none; }
+  .conteudo { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .faixa-plano { padding: 8px 14px; }
+
+  .barra-baixo {
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    background: var(--cor-superficie); border-top: 1px solid var(--cor-borda);
+    box-shadow: 0 -4px 16px color-mix(in srgb, var(--cor-sombra) 8%, transparent);
+  }
+  .barra-baixo a, .barra-baixo button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-height: 54px; min-width: 0; padding: 0 2px; border: 0; border-radius: 10px; background: none; cursor: pointer;
+    color: var(--cor-texto-suave); font: inherit; font-size: 11.5px; font-weight: 500; text-decoration: none; white-space: nowrap;
+  }
+  .barra-baixo span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .barra-baixo a.ativo { color: var(--cor-primaria); font-weight: 700; background: var(--cor-primaria-suave); }
+
+  .fundo-gaveta { display: block; position: fixed; inset: 0; z-index: 30; background: color-mix(in srgb, var(--cor-sombra) 45%, transparent); }
+  .gaveta {
+    display: flex; position: fixed; top: 0; bottom: 0; left: 0; z-index: 31; width: min(320px, 86vw);
+    padding: 16px 12px calc(12px + env(safe-area-inset-bottom)); box-shadow: 8px 0 32px color-mix(in srgb, var(--cor-sombra) 30%, transparent);
+  }
+  .fechar-gaveta {
+    position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; border-radius: 10px; background: none; cursor: pointer;
+    color: var(--cor-sobre-lateral); font-size: 26px; line-height: 1;
+  }
+  .gaveta .marca { padding-right: 52px; }
+}
+@media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
+  .gaveta { animation: entra-gaveta .18s ease-out; }
+}
+@keyframes entra-gaveta { from { transform: translateX(-100%); } to { transform: none; } }

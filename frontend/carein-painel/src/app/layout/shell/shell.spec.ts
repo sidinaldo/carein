@@ -1,0 +1,55 @@
+import { TestBed } from '@angular/core/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { Shell } from './shell';
+import { AuthServico } from '../../nucleo/servicos/auth.servico';
+import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
+
+/** O menu agrupado: cada grupo só com o que a pessoa pode, e a gaveta do celular fecha com Escape. */
+describe('Casca do painel', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: AoVivoServico, useValue: { iniciar() { }, parar() { } } }]
+    });
+  });
+
+  async function abrir(gestos: string[]) {
+    TestBed.inject(AuthServico).usuario.set({ id: 1, nome: 'Rita Nunes', email: 'r@x', papel: 'recepcionista', permissoes: gestos } as never);
+    const f = TestBed.createComponent(Shell);
+    f.detectChanges(); await f.whenStable(); f.detectChanges();
+    return f;
+  }
+  const grupos = (el: HTMLElement) => [...el.querySelectorAll('.lateral .grupo-nome')].map(e => e.textContent?.trim());
+  const itens = (el: HTMLElement) => [...el.querySelectorAll('.lateral .grupo a')].map(e => e.textContent?.trim());
+
+  it('recepção vê Dia e Pacientes; grupo sem item não aparece', async () => {
+    const f = await abrir(['ver_agenda', 'agendar', 'ver_pacientes', 'atender_conversas']);
+    const el: HTMLElement = f.nativeElement;
+    expect(grupos(el)).toEqual(['Dia', 'Pacientes', 'Conta']);
+    expect(itens(el)).toEqual(['Início', 'Agenda', 'Sala de espera', 'Conversas', 'Pacientes', 'Lista de espera', 'LGPD']);
+    // a barra de baixo do celular leva o Dia, com o nome curto que cabe numa linha
+    expect([...el.querySelectorAll('.barra-baixo a')].map(a => a.textContent?.trim())).toEqual(['Início', 'Agenda', 'Sala', 'Conversas']);
+  });
+
+  it('dono vê Gestão, WhatsApp e o Plano em Conta', async () => {
+    const f = await abrir(['ver_agenda', 'ver_pacientes', 'gerenciar_cadastros', 'gerenciar_grade', 'gerenciar_equipe', 'configurar_clinica', 'gerenciar_conexoes']);
+    const el: HTMLElement = f.nativeElement;
+    expect(grupos(el)).toEqual(['Dia', 'Pacientes', 'Gestão', 'WhatsApp', 'Conta']);
+    expect(itens(el)).toContain('Plano');
+    expect(itens(el)).toContain('Conexão');
+  });
+
+  it('a gaveta abre pelo Menu e fecha com Escape', async () => {
+    const f = await abrir(['ver_agenda']);
+    const el: HTMLElement = f.nativeElement;
+    (el.querySelector('.barra-baixo button') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(el.querySelector('.gaveta')).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    f.detectChanges();
+    expect(el.querySelector('.gaveta')).toBeNull();
+  });
+});
