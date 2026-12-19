@@ -20,6 +20,7 @@ import { CampoData, CampoHora } from '../../nucleo/ui/campos-data-hora';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 import { linkTel, telefoneBr } from '../../nucleo/ui/texto';
 import { teclaDeAtalho } from '../../nucleo/ui/atalhos';
+import { PrenderFoco } from '../../nucleo/ui/prender-foco';
 
 type Visao = 'dia' | 'semana';
 
@@ -77,7 +78,7 @@ const ESTADOS_LEMBRETE: Record<string, string> = {
 @Component({
   selector: 'app-agenda',
   host: { '(document:keydown)': 'atalho($event)' },
-  imports: [FormsModule, RouterLink, NgTemplateOutlet, Situacao, CampoData, CampoHora, FecharComEscape],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, Situacao, CampoData, CampoHora, FecharComEscape, PrenderFoco],
   templateUrl: './agenda.html',
   styleUrl: './agenda.css'
 })
@@ -381,6 +382,7 @@ export class Agenda implements OnInit, OnDestroy {
 
   // ==================================================================== marcar
   abrirMarcacao(col: Coluna, hora: string, retorno?: Consulta, paciente?: PacienteResumo) {
+    this.errosMarcacao.set({});
     if (!this.podeAgendar()) return;
     this.conflitos.set([]); this.erroPainel.set('');
     this.painel.set({ tipo: 'marcar', m: {
@@ -419,6 +421,7 @@ export class Agenda implements OnInit, OnDestroy {
   /** Horário escolhido num livre vale para aquele profissional, especialidade e tipo: trocou, limpa. */
   private semHoraDeLivre(m: Marcacao): Marcacao { return m.livres?.some(l => this.livreEscolhido(m, l)) ? { ...m, hora: '' } : m; }
   escolherLivre(l: LivreDaMarcacao) {
+    this.errosMarcacao.update(e => ({ ...e, hora: undefined }));
     const p = this.painel();
     if (p?.tipo !== 'marcar') return;
     const c = p.m.coluna;
@@ -480,7 +483,22 @@ export class Agenda implements OnInit, OnDestroy {
   }
   clicarCelula(col: Coluna, minutos: number) { this.abrirMarcacao(col, deMin(minutos)); }
 
+  /** Erros de preenchimento, mostrados colados no campo (o servidor ainda decide conflito e regra). */
+  errosMarcacao = signal<{ paciente?: string; nome?: string; hora?: string }>({});
+  nomeDaMarcacao(m: Marcacao) { return m.novo ? m.novoNome.trim() : m.paciente?.nome ?? ''; }
+  nomeEspecialidade(id: number | null) { return id == null ? '' : this.especialidadesDaClinica().find(e => e.id === id)?.nome ?? ''; }
+  nomeTipo(id: number | null) { return id == null ? 'Consulta (duração padrão)' : this.tipos().find(t => t.id === id)?.nome ?? 'Consulta'; }
+  /** Enter confirma a marcação, menos onde Enter já faz outra coisa (texto longo, busca, botão, lista). */
+  enterNaMarcacao(ev: Event) {
+    const p = this.painel(), alvo = ev.target as HTMLElement;
+    if (p?.tipo !== 'marcar' || this.enviando() || (ev as KeyboardEvent).shiftKey) return;
+    if (/^(TEXTAREA|BUTTON|A|SELECT)$/.test(alvo.tagName) || alvo.id === 'mbusca') return;
+    ev.preventDefault();
+    this.marcar();
+  }
   campoMarcacao<K extends keyof Marcacao>(campo: K, valor: Marcacao[K]) {
+    if (campo === 'hora') this.errosMarcacao.update(e => ({ ...e, hora: undefined }));
+    if (campo === 'novoNome' || campo === 'novo') this.errosMarcacao.update(e => ({ ...e, nome: undefined, paciente: undefined }));
     const p = this.painel();
     if (p?.tipo !== 'marcar') return;
     this.painel.set({ tipo: 'marcar', m: { ...(campo === 'tipoId' ? this.semHoraDeLivre(p.m) : p.m), [campo]: valor } });
@@ -506,6 +524,7 @@ export class Agenda implements OnInit, OnDestroy {
     if (p?.tipo === 'marcar') this.painel.set({ tipo: 'marcar', m: { ...p.m, [campo]: valor } });
   }
   escolherPaciente(p: PacienteResumo | null) {
+    if (p) this.errosMarcacao.update(e => ({ ...e, paciente: undefined }));
     const atual = this.painel();
     if (atual?.tipo !== 'marcar') return;
     this.painel.set({ tipo: 'marcar', m: { ...atual.m, paciente: p, resultados: [], busca: '' } });
@@ -515,6 +534,14 @@ export class Agenda implements OnInit, OnDestroy {
     const p = this.painel();
     if (p?.tipo !== 'marcar') return;
     const m = p.m;
+    const erros = {
+      paciente: !m.novo && !m.paciente ? 'Escolha o paciente na busca ou cadastre um novo.' : undefined,
+      nome: m.novo && !m.novoNome.trim() ? 'Digite o nome do paciente.' : undefined,
+      hora: !m.hora ? 'Escolha um horário livre ou digite a hora.' : undefined
+    };
+    this.errosMarcacao.set(erros);
+    const primeiro = erros.paciente ? 'mbusca' : erros.nome ? 'mnome' : erros.hora ? 'mhora' : null;
+    if (primeiro) { setTimeout(() => document.getElementById(primeiro)?.focus()); return; }
     const pedido: NovaConsulta = {
       profissionalId: m.coluna.profissionalId,
       pacienteId: m.novo ? null : (m.paciente?.id ?? null),
@@ -707,7 +734,7 @@ export class Agenda implements OnInit, OnDestroy {
   }
   /** "Forçar encaixe" só faz sentido quando o motivo é agenda (não passado) e a pessoa tem o gesto. */
   ofereceEncaixe = computed(() => this.podeEncaixe() && this.conflitos().length > 0 && !this.conflitos().some(c => c.motivo === 'passado'));
-  fechar() { this.painel.set(null); this.conflitos.set([]); this.erroPainel.set(''); }
+  fechar() { this.painel.set(null); this.conflitos.set([]); this.erroPainel.set(''); this.errosMarcacao.set({}); }
 }
 
 // ==================================================================== datas em texto (hora local da clínica)

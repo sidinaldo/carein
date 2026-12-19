@@ -169,6 +169,39 @@ describe('Agenda', () => {
     expect(el.querySelector('.termino')!.textContent).toContain('10:10 às 10:50');
   });
 
+  it('marcar abre em modal largo com resumo fixo; sem paciente o erro aparece no campo; Enter confirma', () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    const c = f.componentInstance;
+    c.abrirMarcacao(c.colunas()[0], '09:00');
+    http.expectOne(r => r.url === `${API}/profissionais/1/horarios`).flush({ profissionalId: 1, duracaoMinutos: 30, antecedenciaMinimaMinutos: 0, dias: [] });
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    const modal = el.querySelector('.painel-lateral.modal-largo') as HTMLElement;
+    expect(modal.getAttribute('aria-modal')).toBe('true');
+    expect(el.querySelector('.resumo-marcacao')!.textContent).toContain('Falta escolher');
+    expect(el.querySelector('.resumo-marcacao .horario')!.textContent).toContain('09:00 – 09:30');
+    // Enter num campo comum tenta marcar: sem paciente, nada vai ao servidor e o erro fica no campo.
+    const tipo = el.querySelector('#mtipo') as HTMLElement;
+    const sel = document.createElement('input'); modal.querySelector('.painel-lateral-corpo')!.appendChild(sel);
+    sel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    f.detectChanges();
+    expect(el.querySelector('#erro-mpac')?.textContent).toContain('Escolha o paciente');
+    expect(el.querySelector('#mbusca')!.getAttribute('aria-invalid')).toBe('true');
+    http.expectNone(`${API}/consultas`);
+    expect(tipo).toBeTruthy();
+    // Com paciente, o erro some e o Enter manda a marcação.
+    c.escolherPaciente({ id: 5, nome: 'Júlia', telefone: null, dataNascimento: null, ativo: true }); f.detectChanges();
+    expect(el.querySelector('#erro-mpac')).toBeNull();
+    expect(el.querySelector('.resumo-marcacao')!.textContent).toContain('Júlia');
+    sel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    const req = http.expectOne(`${API}/consultas`);
+    expect(req.request.body.pacienteId).toBe(5);
+    // Enter na observação é quebra de linha, não envio.
+    const obs = el.querySelector('#mobs') as HTMLTextAreaElement;
+    obs.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    http.expectNone(`${API}/consultas`);
+  });
+
   it('sem horário livre à vista, diz o que fazer em vez de só pedir a hora', () => {
     const f = abrir(['ver_agenda', 'agendar']);
     const c = f.componentInstance;

@@ -47,7 +47,6 @@ input[type=color] { width: 64px; height: 44px; padding: 3px; cursor: pointer; }
 @media (pointer: coarse) { .chip { min-height: 44px; } }
 
 /* ---- painel lateral do profissional ---- */
-.fundo-painel { position: fixed; inset: 0; background: rgb(15 23 42 / .28); z-index: 19; }
 .painel-prof { width: 460px; }
 .painel-form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .painel-form .painel-lateral-corpo { padding-top: 14px; }

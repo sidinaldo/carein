@@ -126,15 +126,18 @@
   }
 
   @if (painel(); as p) {
-    <aside class="painel-lateral" role="dialog" aria-label="Detalhes" fecharComEscape (fechar)="fechar()">
+    @if (p.tipo === 'marcar') { <div class="fundo-painel" aria-hidden="true"></div> }
+    <aside class="painel-lateral" role="dialog" [class.modal-largo]="p.tipo === 'marcar'" [attr.aria-modal]="p.tipo === 'marcar' ? 'true' : null"
+           [attr.aria-label]="p.tipo === 'marcar' ? 'Marcar consulta' : 'Detalhes'" [prenderFoco]="p.tipo === 'marcar'"
+           (keydown.enter)="enterNaMarcacao($event)" fecharComEscape (fechar)="fechar()">
       <button type="button" class="painel-lateral-fechar" aria-label="Fechar" (click)="fechar()">×</button>
       @switch (p.tipo) {
         @case ('marcar') {
           <div class="painel-lateral-topo">
             <span class="sobretitulo">Nova marcação</span>
             <h2>{{ p.m.retornoDeId ? 'Marcar retorno' : 'Marcar consulta' }}</h2>
-            <p class="quem"><i class="ponto-prof" [style.background]="p.m.coluna.cor"></i>{{ p.m.coluna.subtitulo || p.m.coluna.titulo }}</p>
           </div>
+          <div class="marcar-grade">
           <div class="painel-lateral-corpo">
             <section class="secao">
               <h3>Paciente</h3>
@@ -147,7 +150,9 @@
               } @else if (p.m.novo) {
                 <div class="novo-paciente">
                   <label for="mnome">Nome</label>
-                  <input id="mnome" aria-label="Nome do paciente novo" placeholder="Nome completo" [ngModel]="p.m.novoNome" (ngModelChange)="campoMarcacao('novoNome', $event)" />
+                  <input id="mnome" aria-label="Nome do paciente novo" placeholder="Nome completo" [ngModel]="p.m.novoNome" (ngModelChange)="campoMarcacao('novoNome', $event)"
+                         [attr.aria-invalid]="errosMarcacao().nome ? 'true' : null" [attr.aria-describedby]="errosMarcacao().nome ? 'erro-mnome' : null" />
+                  @if (errosMarcacao().nome; as e) { <p class="erro-campo" id="erro-mnome">{{ e }}</p> }
                   <label for="mtel">Telefone (WhatsApp)</label>
                   <input id="mtel" aria-label="Telefone do paciente novo" placeholder="(84) 98888-7777" [ngModel]="p.m.novoTelefone" (ngModelChange)="campoMarcacao('novoTelefone', $event)" />
                 </div>
@@ -155,8 +160,10 @@
               } @else {
                 <div class="busca-paciente">
                   <svg class="lupa" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                  <input id="mbusca" aria-label="Buscar paciente" placeholder="Nome, telefone ou CPF" [ngModel]="p.m.busca" (ngModelChange)="campoMarcacao('busca', $event)" />
+                  <input id="mbusca" aria-label="Buscar paciente" placeholder="Nome, telefone ou CPF" [ngModel]="p.m.busca" (ngModelChange)="campoMarcacao('busca', $event)"
+                         [attr.aria-invalid]="errosMarcacao().paciente ? 'true' : null" [attr.aria-describedby]="errosMarcacao().paciente ? 'erro-mpac' : null" />
                 </div>
+                @if (errosMarcacao().paciente; as e) { <p class="erro-campo" id="erro-mpac">{{ e }}</p> }
                 @if (p.m.resultados.length) {
                   <ul class="resultados">
                     @for (r of p.m.resultados; track r.id) {
@@ -209,20 +216,42 @@
               <div class="duplo">
                 <div><label for="mdata">Dia</label><app-campo-data idCampo="mdata" [ngModel]="p.m.coluna.data"
                   (ngModelChange)="mudarDiaDaMarcacao($event)" /></div>
-                <div><label for="mhora">Hora</label><app-campo-hora idCampo="mhora" [ngModel]="p.m.hora" (ngModelChange)="campoMarcacao('hora', $event)" /></div>
+                <div><label for="mhora">Hora</label><app-campo-hora idCampo="mhora" [ngModel]="p.m.hora" (ngModelChange)="campoMarcacao('hora', $event)" />
+                  @if (errosMarcacao().hora; as e) { <p class="erro-campo" id="erro-mhora">{{ e }}</p> }</div>
               </div>
               @if (terminoDaMarcacao(p.m); as fim) {
                 <p class="termino" role="status">{{ rotuloDiaLivre(p.m.coluna.data) }}, {{ p.m.hora }} às <strong>{{ fim }}</strong>@if (p.m.duracao) { · {{ p.m.duracao }} min }</p>
               }
+              <ng-container *ngTemplateOutlet="recusa" />
             </section>
 
             <section class="secao">
               <h3>Observação <span class="fraco opcional">opcional</span></h3>
               <textarea id="mobs" aria-label="Observação" rows="2" maxlength="500" placeholder="Ex.: trazer exames anteriores" [ngModel]="p.m.observacao" (ngModelChange)="campoMarcacao('observacao', $event)"></textarea>
             </section>
-            <ng-container *ngTemplateOutlet="recusa" />
+          </div>
+          <!-- resumo fixo: o que vai ser marcado, sempre à vista enquanto o formulário rola -->
+          <aside class="resumo-marcacao" aria-label="Resumo da marcação">
+            <h3 class="sobretitulo">Resumo</h3>
+            <dl>
+              <div><dt>Paciente</dt><dd>@if (nomeDaMarcacao(p.m); as n) { <strong>{{ n }}</strong>@if (p.m.novo) { <span class="etiqueta etiqueta-neutra">novo</span> } } @else { <span class="falta">Falta escolher</span> }</dd></div>
+              <div><dt>Com</dt><dd><i class="ponto-prof" [style.background]="p.m.coluna.cor"></i>{{ p.m.coluna.subtitulo || p.m.coluna.titulo }}@if (nomeEspecialidade(p.m.especialidadeId); as e) { <span class="fraco"> · {{ e }}</span> }</dd></div>
+              <div><dt>Tipo</dt><dd>{{ nomeTipo(p.m.tipoId) }}@if (p.m.duracao) { <span class="fraco"> · {{ p.m.duracao }} min</span> }</dd></div>
+              <div><dt>Quando</dt><dd>
+                @if (p.m.hora) {
+                  <strong>{{ rotuloDiaLivre(p.m.coluna.data) }}</strong>, {{ br(p.m.coluna.data) }}<br />
+                  <span class="horario">{{ p.m.hora }}@if (terminoDaMarcacao(p.m); as fim) { – {{ fim }} }</span>
+                } @else { <span class="falta">Falta a hora</span> }
+              </dd></div>
+              @if (ofereceEncaixe()) { <div><dt>Atenção</dt><dd><span class="etiqueta etiqueta-encaixe">Encaixe</span> ocupa horário com conflito</dd></div> }
+              @if (p.m.observacao.trim()) { <div><dt>Observação</dt><dd class="obs">{{ p.m.observacao }}</dd></div> }
+            </dl>
+            <p class="dica-enter fraco pequeno"><kbd>Enter</kbd> confirma · <kbd>Esc</kbd> fecha</p>
+          </aside>
           </div>
           <div class="painel-lateral-rodape">
+            <p class="resumo-curto">@if (nomeDaMarcacao(p.m); as n) { <strong>{{ n }}</strong> } @else { <span class="falta">Falta o paciente</span> } ·
+              @if (p.m.hora) { {{ rotuloDiaLivre(p.m.coluna.data) }} {{ p.m.hora }}@if (terminoDaMarcacao(p.m); as fim) {–{{ fim }}} } @else { <span class="falta">falta a hora</span> }</p>
             <button type="button" class="btn" [disabled]="enviando()" (click)="marcar()">{{ p.m.retornoDeId ? 'Marcar retorno' : 'Marcar consulta' }}</button>
             @if (ofereceEncaixe()) { <button type="button" class="btn btn-aviso" [disabled]="enviando()" (click)="marcar(true)">Forçar encaixe</button> }
             <button type="button" class="btn btn-neutro" (click)="fechar()">Cancelar</button>

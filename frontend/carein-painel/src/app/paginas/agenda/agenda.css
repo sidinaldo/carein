@@ -235,3 +235,27 @@
 .consulta.passou { opacity: .62; filter: saturate(.55); }
 .consulta.passou:hover, .consulta.passou:focus-visible { opacity: 1; filter: none; }
 .agora-hora { position: absolute; right: 6px; top: -10px; padding: 0 6px; border-radius: 999px; background: var(--cor-erro); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+/* ---- Marcar consulta: modal largo, formulário à esquerda e resumo fixo à direita ---- */
+.modal-largo .marcar-grade { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; }
+.modal-largo .marcar-grade > .painel-lateral-corpo { min-height: 0; }
+.resumo-marcacao { min-height: 0; overflow-y: auto; padding: 18px 20px; border-left: 1px solid var(--cor-borda); background: var(--cor-fundo); }
+.resumo-marcacao h3 { margin: 0 0 10px; }
+.resumo-marcacao dl { margin: 0; display: grid; gap: 12px; }
+.resumo-marcacao dt { font-size: 12px; color: var(--cor-texto-suave); margin-bottom: 2px; }
+.resumo-marcacao dd { margin: 0; overflow-wrap: anywhere; }
+.resumo-marcacao .horario { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.resumo-marcacao .obs { white-space: pre-line; font-size: 13.5px; }
+.resumo-marcacao .falta, .resumo-curto .falta { color: var(--cor-texto-suave); font-style: italic; }
+.etiqueta-encaixe { background: color-mix(in srgb, var(--cor-destaque) 22%, var(--cor-superficie)); color: var(--cor-texto); border: 1px solid var(--cor-destaque); }
+.dica-enter { margin: 18px 0 0; }
+.dica-enter kbd { padding: 1px 6px; border: 1px solid var(--cor-borda); border-bottom-width: 2px; border-radius: 5px; font: 600 12px ui-monospace, monospace; background: var(--cor-superficie); }
+.modal-largo .painel-lateral-rodape { align-items: center; }
+.resumo-curto { display: none; flex-basis: 100%; margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .modal-largo .marcar-grade { display: flex; flex-direction: column; }
+  .modal-largo .marcar-grade > .painel-lateral-corpo { flex: 1; }
+  .resumo-marcacao { display: none; }
+  .resumo-curto { display: block; }
+}
+.resumo-marcacao .ponto-prof { margin-right: 6px; }

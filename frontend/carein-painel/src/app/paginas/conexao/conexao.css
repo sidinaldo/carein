@@ -182,6 +182,5 @@ h3 { font-size: 13px; margin: 0 0 6px; }
   border: 1px solid var(--cor-borda); background: var(--cor-primaria-suave); color: var(--cor-texto); font-size: 13.5px; line-height: 1.5; }
 
 /* Novo número em painel lateral: a tela abre na lista e o formulário só vem quando pedem. */
-.fundo-painel { position: fixed; inset: 0; background: rgb(15 23 42 / .28); z-index: 19; }
 .painel-novo { width: 580px; }
 .painel-novo .painel-lateral-corpo { padding-top: 14px; }

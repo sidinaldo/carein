@@ -942,6 +942,19 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 @media (max-width: 860px) {
   .painel-lateral { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 88vh; }
 }
+/* Fundo que escurece a tela atrás de painel/modal (clicar fecha). */
+.fundo-painel { position: fixed; inset: 0; background: rgb(15 23 42 / .28); z-index: 19; }
+/* Modal largo (marcar consulta e afins): inteiro dentro da janela comum e do celular; topo e rodapé
+   fixos, só o corpo rola (com barra visível); foco preso (prenderFoco) e Escape fecha (fecharComEscape). */
+.painel-lateral.modal-largo { top: 50%; left: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); z-index: 21;
+  width: min(960px, calc(100vw - 32px)); height: min(760px, calc(100dvh - 32px)); max-height: none; }
+.modal-largo .painel-lateral-corpo { scrollbar-gutter: stable; }
+@media (max-width: 860px) {
+  .painel-lateral.modal-largo { inset: 0; transform: none; width: auto; max-width: none; height: auto; border-radius: 0; border: 0; }
+}
+/* Erro de um campo: aparece colado nele, com o campo marcado. */
+.erro-campo { margin: 4px 0 0; font-size: 13px; font-weight: 500; color: color-mix(in srgb, var(--cor-erro) 85%, var(--cor-texto)); }
+[aria-invalid="true"] { border-color: var(--cor-erro) !important; box-shadow: 0 0 0 1px var(--cor-erro); }
 
 /* ---- seção com título pequeno, e dobra (ação menos usada, fechada até precisar) ---- */
 .secao { padding: 14px 0 4px; }
