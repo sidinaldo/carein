@@ -124,6 +124,14 @@ export class ListaEsperaPagina implements OnInit {
     this.campo('dias', f.dias.includes(d) ? f.dias.filter(x => x !== d) : [...f.dias, d].sort());
   }
 
+  /** O que falta para o servidor aceitar a inclusão, dito junto do botão ('' = nada falta). */
+  faltaNaInclusao(f: FormEntrada): string {
+    const falta: string[] = [];
+    if (!f.paciente) falta.push('escolha o paciente');
+    if (f.alvo === 'profissional' && !f.profissionalId) falta.push('escolha o profissional');
+    if (f.alvo === 'especialidade' && !f.especialidadeId) falta.push('escolha a especialidade');
+    return falta.join(' e ');
+  }
   salvar() {
     const f = this.form();
     if (!f?.paciente) { this.toast.erro('Escolha o paciente.'); return; }

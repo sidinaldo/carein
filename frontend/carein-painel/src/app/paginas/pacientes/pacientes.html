@@ -86,15 +86,23 @@
           <div class="cartao-corpo">
             <div class="form-grade">
               <div class="campo inteiro"><label for="pnome">Nome completo</label>
-                <input id="pnome" name="nome" maxlength="120" autocomplete="off" [ngModel]="f.nome" (ngModelChange)="campo('nome', $event)" required /></div>
+                <input id="pnome" name="nome" maxlength="120" autocomplete="off" [ngModel]="f.nome" (ngModelChange)="campo('nome', $event)" required
+                  (blur)="tocar('nome')" [attr.aria-invalid]="aviso('nome') ? 'true' : null" [attr.aria-describedby]="aviso('nome') ? 'pnome-erro' : null" />
+                @if (aviso('nome'); as a) { <p class="erro-campo" id="pnome-erro">{{ a }}</p> }</div>
               <div class="campo curto"><label for="pfone">Telefone (WhatsApp)</label>
-                <input id="pfone" name="telefone" type="tel" inputmode="tel" placeholder="(84) 98888-7777" [ngModel]="f.telefone" (ngModelChange)="campo('telefone', $event)" /></div>
+                <input id="pfone" name="telefone" type="tel" inputmode="tel" placeholder="(84) 98888-7777" [ngModel]="f.telefone" (ngModelChange)="campo('telefone', $event)"
+                  (blur)="tocar('telefone')" [attr.aria-invalid]="aviso('telefone') ? 'true' : null" [attr.aria-describedby]="aviso('telefone') ? 'pfone-erro' : null" />
+                @if (aviso('telefone'); as a) { <p class="erro-campo" id="pfone-erro">{{ a }}</p> }</div>
               <div class="campo medio"><label for="pemail">E-mail</label>
-                <input id="pemail" name="email" type="email" [ngModel]="f.email" (ngModelChange)="campo('email', $event)" /></div>
+                <input id="pemail" name="email" type="email" [ngModel]="f.email" (ngModelChange)="campo('email', $event)"
+                  (blur)="tocar('email')" [attr.aria-invalid]="aviso('email') ? 'true' : null" [attr.aria-describedby]="aviso('email') ? 'pemail-erro' : null" />
+                @if (aviso('email'); as a) { <p class="erro-campo" id="pemail-erro">{{ a }}</p> }</div>
               <div class="campo curto"><label for="pnasc">Nascimento</label>
                 <app-campo-data idCampo="pnasc" name="nasc" [ngModel]="f.dataNascimento || null" (ngModelChange)="campo('dataNascimento', $event ?? '')" /></div>
               <div class="campo curto"><label for="pcpf">CPF</label>
-                <input id="pcpf" name="cpf" inputmode="numeric" placeholder="000.000.000-00" [ngModel]="f.cpf" (ngModelChange)="campo('cpf', $event)" /></div>
+                <input id="pcpf" name="cpf" inputmode="numeric" placeholder="000.000.000-00" [ngModel]="f.cpf" (ngModelChange)="campo('cpf', $event)"
+                  (blur)="tocar('cpf')" [attr.aria-invalid]="aviso('cpf') ? 'true' : null" [attr.aria-describedby]="aviso('cpf') ? 'pcpf-erro' : null" />
+                @if (aviso('cpf'); as a) { <p class="erro-campo" id="pcpf-erro">{{ a }}</p> }</div>
               @if (f.id !== null) {
                 <div class="campo curto"><label for="pativo">Situação</label>
                   <select id="pativo" name="ativo" [ngModel]="f.ativo" (ngModelChange)="campo('ativo', $event)">

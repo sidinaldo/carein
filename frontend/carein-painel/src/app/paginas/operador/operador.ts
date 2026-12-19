@@ -162,6 +162,10 @@ export class OperadorPagina {
     this.adicionalAnualReais = paraReais(p.precoAnualProfissionalAdicionalCentavos);
   }
 
+  /** A frase junto do campo de valor em reais ('' = em branco ou válido): a mesma conta do Salvar. */
+  avisoReais(t: string): string {
+    return Number.isNaN(deReais(t)) ? 'Valor inválido. Use, por exemplo, 29,00 (maior que zero), ou deixe em branco.' : '';
+  }
   salvarCatalogo() {
     const e = this.editando();
     if (!e) return;

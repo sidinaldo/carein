@@ -125,17 +125,24 @@
             <form (ngSubmit)="marcar()" class="formulario">
               <div class="campo">
                 <label for="pnome">Nome completo do paciente</label>
-                <input id="pnome" name="nome" autocomplete="name" autocapitalize="words" [ngModel]="nome()" (ngModelChange)="nome.set($event)" maxlength="120" required />
+                <input id="pnome" name="nome" autocomplete="name" autocapitalize="words" [ngModel]="nome()" (ngModelChange)="nome.set($event)" maxlength="120" required
+                       (blur)="tocouNome.set(true)" [attr.aria-invalid]="tocouNome() && !nome().trim() ? 'true' : null" [attr.aria-describedby]="tocouNome() && !nome().trim() ? 'pnome-erro' : null" />
+                @if (tocouNome() && !nome().trim()) { <p class="erro-campo" id="pnome-erro">Escreva o nome completo do paciente.</p> }
               </div>
               <div class="campo">
                 <label for="pzap">WhatsApp com DDD</label>
-                <input id="pzap" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(84) 98888-7777" aria-describedby="pzap-dica"
-                       [ngModel]="whatsapp()" (ngModelChange)="digitarWhatsapp($event)" maxlength="16" required />
+                <input id="pzap" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(84) 98888-7777"
+                       [attr.aria-describedby]="tocouZap() && avisoZap() ? 'pzap-erro pzap-dica' : 'pzap-dica'" [attr.aria-invalid]="tocouZap() && avisoZap() ? 'true' : null"
+                       [ngModel]="whatsapp()" (ngModelChange)="digitarWhatsapp($event)" (blur)="tocouZap.set(true)" maxlength="16" required />
+                @if (tocouZap() && avisoZap()) { <p class="erro-campo" id="pzap-erro">{{ avisoZap() }}</p> }
                 <p class="fraco pequeno" id="pzap-dica">A confirmação e os lembretes chegam neste WhatsApp.</p>
               </div>
               @if (erro()) { <p class="erro-carga" role="alert">{{ erro() }}</p> }
               <button type="submit" class="btn largo" [disabled]="enviando() || !nome().trim() || !whatsappValido()">
                 {{ enviando() ? 'Marcando…' : (c.exigeAprovacao ? 'Pedir este horário' : 'Confirmar marcação') }}</button>
+              @if (!enviando() && (!nome().trim() || !whatsappValido())) {
+                <p class="fraco pequeno centro motivo-desabilitado">Para continuar, preencha {{ !nome().trim() && !whatsappValido() ? 'o nome e o WhatsApp com DDD' : !nome().trim() ? 'o nome do paciente' : 'o WhatsApp com DDD' }}.</p>
+              }
               @if (c.exigeAprovacao) { <p class="fraco pequeno centro">A clínica confirma o pedido pelo WhatsApp.</p> }
             </form>
           }

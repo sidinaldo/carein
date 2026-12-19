@@ -42,6 +42,7 @@
               @if (f.paciente; as p) {
                 <div class="escolhido">{{ p.nome }} <span class="fraco">{{ p.telefone ?? 'sem telefone' }}</span>
                   <button type="button" class="btn-link" (click)="campo('paciente', null)">trocar</button></div>
+                @if (!p.telefone) { <p class="erro-campo">Este paciente não tem telefone. A oferta de vaga sai pelo WhatsApp: cadastre o telefone na ficha antes de incluir.</p> }
               } @else {
                 <input id="lbusca" name="busca" type="search" placeholder="Nome, telefone ou CPF" [ngModel]="busca()" (ngModelChange)="digitou($event)" />
                 @if (achados().length) {
@@ -95,6 +96,7 @@
             <button type="submit" class="btn" [disabled]="salvando()">Incluir</button>
             <button type="button" class="btn btn-neutro" (click)="cancelarInclusao()">Cancelar</button>
           </div>
+          @if (faltaNaInclusao(f); as falta) { <p class="fraco pequeno motivo-desabilitado">Para incluir, {{ falta }}.</p> }
         </form>
       </div>
     }

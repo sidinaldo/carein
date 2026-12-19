@@ -268,4 +268,35 @@ describe('Sala de espera', () => {
     http.expectOne(r => r.url === `${API}/sala-de-espera`).flush(sala);
     f.componentInstance.ngOnDestroy();
   });
+
+  it('Encerrar quem está em atendimento pergunta antes, com nome e consequência; Voltar não chama o servidor', async () => {
+    const f = abrir();
+    http.expectOne(r => r.url === `${API}/sala-de-espera`).flush(sala);
+    await f.whenStable(); f.detectChanges();
+    f.componentInstance.aba.set('emAtendimento'); f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    el.querySelector<HTMLButtonElement>('#encerrar-3')!.click(); f.detectChanges();
+    expect(el.querySelector('.confirmar')!.textContent).toContain('Encerrar o atendimento de Caio Lima?');
+    expect(el.querySelector('.confirmar')!.textContent).toContain('não dá para desfazer');
+    el.querySelector<HTMLButtonElement>('#encerrar-voltar-3')!.click(); f.detectChanges();
+    expect(el.querySelector('.confirmar')).toBeNull();
+    el.querySelector<HTMLButtonElement>('#encerrar-3')!.click(); f.detectChanges();
+    [...el.querySelectorAll<HTMLButtonElement>('.confirmar button')].find(b => b.textContent?.trim() === 'Encerrar atendimento')!.click();
+    http.expectOne(`${API}/consultas/3/finalizar`).flush({ id: 3, estado: 'atendida' });
+    http.expectOne(r => r.url === `${API}/sala-de-espera`).flush(sala);
+    f.componentInstance.ngOnDestroy();
+  });
+
+  it('falha ao reler com a sala na tela: avisa que a lista é antiga, sem apagar', async () => {
+    const f = abrir();
+    http.expectOne(r => r.url === `${API}/sala-de-espera`).flush(sala);
+    await f.whenStable(); f.detectChanges();
+    f.componentInstance.carregar();
+    http.expectOne(r => r.url === `${API}/sala-de-espera`).flush(null, { status: 500, statusText: 'x' });
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    expect(el.querySelector('.erro-carga')!.textContent).toContain('não atualizou');
+    expect(el.textContent).toContain('Joana Prado');
+    f.componentInstance.ngOnDestroy();
+  });
 });

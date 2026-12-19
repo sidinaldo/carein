@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { concat, last } from 'rxjs';
 import { PlanoServico, ESTADOS_PLANO, diaBr, reais } from '../../nucleo/servicos/plano.servico';
@@ -6,7 +6,7 @@ import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { CancelamentoPlano, CobrancaPlano, OpcaoDowngrade, OpcaoUpgrade, Periodicidade, PlanoDaClinica } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { dataBr } from '../lgpd/lgpd';
-import { plural } from '../../nucleo/ui/texto';
+import { avisoDocumento, plural } from '../../nucleo/ui/texto';
 import { RouterLink } from '@angular/router';
 import { Situacao } from '../../nucleo/ui/situacao';
 
@@ -38,6 +38,13 @@ export class PlanoClinica implements OnInit {
   paraAnual = signal<Periodicidade | null>(null);
 
   ngOnInit() { this.carregar(); }
+  /** Validação junto do campo de CPF/CNPJ, depois que a pessoa passou por ele (o servidor decide ao salvar). */
+  tocouDocumento = signal(false);
+  avisoDoc = computed(() => {
+    if (!this.tocouDocumento()) return '';
+    if (!this.documento().trim()) return 'Informe o CPF ou CNPJ de quem paga.';
+    return avisoDocumento(this.documento());
+  });
   /** Falha ao carregar o plano: erro com "Tentar de novo", nunca a tela em branco. */
   erroCarga = signal('');
   carregar() {
@@ -52,7 +59,7 @@ export class PlanoClinica implements OnInit {
 
   assinar() {
     const p = this.plano();
-    if (!p || !this.documento().trim()) { this.toast.erro('Informe o CPF ou CNPJ de quem paga.'); return; }
+    if (!p || !this.documento().trim()) { this.tocouDocumento.set(true); this.toast.erro('Informe o CPF ou CNPJ de quem paga.'); return; }
     this.assinando.set(true);
     const passos = this.documento().trim() === (p.documentoCobranca ?? '')
       ? this.servico.assinar(this.periodicidade())

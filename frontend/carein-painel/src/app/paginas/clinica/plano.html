@@ -74,7 +74,9 @@
           <div class="campo">
             <label for="pdoc">CPF ou CNPJ de quem paga</label>
             <input id="pdoc" name="documento" inputmode="numeric" maxlength="18" autocomplete="off"
-              [ngModel]="documento()" (ngModelChange)="documento.set($event)" placeholder="000.000.000-00" />
+              [ngModel]="documento()" (ngModelChange)="documento.set($event)" (blur)="tocouDocumento.set(true)" placeholder="000.000.000-00"
+              [attr.aria-invalid]="avisoDoc() ? 'true' : null" [attr.aria-describedby]="avisoDoc() ? 'pdoc-erro' : null" />
+            @if (avisoDoc(); as a) { <p class="erro-campo" id="pdoc-erro">{{ a }}</p> }
           </div>
           <div class="periodos" role="radiogroup" aria-label="Forma de pagamento">
             <label class="em-linha"><input type="radio" name="periodicidade" value="mensal" [checked]="periodicidade() === 'mensal'" (change)="periodicidade.set('mensal')" />

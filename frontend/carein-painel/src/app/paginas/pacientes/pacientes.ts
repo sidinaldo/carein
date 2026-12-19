@@ -9,7 +9,7 @@ import { erroAo } from '../../nucleo/erros';
 import { PrivacidadePacienteSecao } from './privacidade-paciente';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { CampoData } from '../../nucleo/ui/campos-data-hora';
-import { plural } from '../../nucleo/ui/texto';
+import { avisoCpf, avisoTelefone, plural } from '../../nucleo/ui/texto';
 import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, PERGUNTA_SAIR, mudou } from '../../nucleo/ui/formulario';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 
@@ -156,7 +156,19 @@ export class Pacientes implements OnInit, OnDestroy, ComAlteracoes {
 
   async pedirNovo(nome = '') { if (await this.podeSair()) this.novo(nome); }
 
+  /** Validação junto do campo, depois que a pessoa passou por ele. Só avisa: quem recusa é o servidor. */
+  tocados = signal<Set<string>>(new Set());
+  tocar(campo: string) { if (!this.tocados().has(campo)) this.tocados.set(new Set([...this.tocados(), campo])); }
+  aviso(campo: 'nome' | 'telefone' | 'email' | 'cpf'): string {
+    const f = this.form();
+    if (!f || !this.tocados().has(campo)) return '';
+    if (campo === 'nome') return f.nome.trim() ? '' : 'Escreva o nome completo do paciente.';
+    if (campo === 'telefone') return avisoTelefone(f.telefone);
+    if (campo === 'email') return !f.email?.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()) ? '' : 'Confira o e-mail: falta o @ ou o domínio (ex.: nome@email.com).';
+    return avisoCpf(f.cpf);
+  }
   novo(nome = '', telefone = '') {
+    this.tocados.set(new Set());
     this.ficha.set(null);
     const vazio: FormPaciente = { id: null, nome: '', telefone: '', email: '', dataNascimento: '', cpf: '', observacao: '', ativo: true };
     this.original.set(vazio);
@@ -164,6 +176,7 @@ export class Pacientes implements OnInit, OnDestroy, ComAlteracoes {
   }
 
   editar() {
+    this.tocados.set(new Set());
     const p = this.ficha()?.paciente;
     if (!p) return;
     const f: FormPaciente = {

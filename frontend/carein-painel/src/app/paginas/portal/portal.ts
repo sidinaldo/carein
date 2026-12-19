@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { PortalServico } from '../../nucleo/servicos/portal.servico';
 import { DiaPortal, HorarioPortal, MarcacaoPortal, PortalDaClinica, ProfissionalPortal, RemarcacaoPortal } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { avisoTelefone } from '../../nucleo/ui/texto';
 
 type Passo = 'especialidade' | 'profissional' | 'horario' | 'dados' | 'pronto';
 
@@ -100,6 +101,14 @@ export class Portal implements OnInit {
   readonly mapa = (endereco: string) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(endereco);
   readonly whatsappValido = computed(() => { const n = this.whatsapp().replace(/\D/g, '').length; return n === 10 || n === 11; });
 
+  /** Validação junto do campo, depois que a pessoa passou por ele (a mesma regra do botão). */
+  tocouNome = signal(false);
+  tocouZap = signal(false);
+  readonly avisoZap = computed(() => {
+    if (this.whatsappValido()) return '';
+    if (!this.whatsapp().trim()) return 'Escreva o WhatsApp com DDD.';
+    return avisoTelefone(this.whatsapp()) || 'Use DDD + número do celular, 10 ou 11 números. Ex.: (84) 98888-7777.';
+  });
   digitarWhatsapp(v: string) { this.whatsapp.set(formatarTelefonePortal(v)); }
 
   readonly podeVoltarSemana = computed(() => !!this.clinica() && this.semana() > this.clinica()!.hoje);

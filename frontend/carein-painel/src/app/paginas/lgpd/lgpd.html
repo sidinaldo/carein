@@ -67,8 +67,9 @@
                 <input class="resposta" [id]="'resp-' + p.id" placeholder="Resposta dada ao titular (obrigatória ao recusar)" maxlength="1000"
                   [ngModel]="respostas()[p.id] ?? ''" (ngModelChange)="resposta(p.id, $event)" [ngModelOptions]="{ standalone: true }" />
                 <button type="button" class="btn" (click)="concluir(p, true)">Marcar como atendido</button>
-                <button type="button" class="btn btn-neutro" (click)="concluir(p, false)">Recusar</button>
+                <button type="button" class="btn btn-neutro" [disabled]="!(respostas()[p.id] ?? '').trim()" (click)="concluir(p, false)">Recusar</button>
               </div>
+              @if (!(respostas()[p.id] ?? '').trim()) { <p class="fraco pequeno motivo-desabilitado">Para recusar, escreva a resposta dada ao titular com o motivo.</p> }
             }
           </article>
         } @empty {

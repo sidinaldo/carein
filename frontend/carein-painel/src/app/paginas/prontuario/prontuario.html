@@ -134,6 +134,7 @@
                 <button type="button" class="btn" [disabled]="enviando()" (click)="criar()">{{ enviando() ? 'Salvando…' : 'Salvar rascunho' }}</button>
               </span>
             </div>
+            @if (novoTipo() === 'evolucao' && !novoTexto.trim()) { <p class="fraco pequeno motivo-desabilitado rodape-motivo">Escreva a evolução para salvar o rascunho.</p> }
           </section>
         }
 

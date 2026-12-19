@@ -1185,3 +1185,7 @@ a.logotipo { min-height: 44px; }
   button { display: none !important; }
   .registro .topo-botao { display: block !important; }
 }
+
+/* Por que o botão ao lado está desabilitado, ou o que falta para a ação: frase curta logo abaixo dele. */
+.motivo-desabilitado { margin: 6px 0 0; }
+.rodape-motivo { padding: 0 16px 12px; text-align: right; }

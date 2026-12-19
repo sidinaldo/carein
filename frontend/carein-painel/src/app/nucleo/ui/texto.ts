@@ -63,3 +63,35 @@ export function avisoTelefone(v: string | null | undefined): string {
   const local = d.length > 11 && d.startsWith('55') ? d.slice(2) : d;
   return local.length === 10 || local.length === 11 ? '' : 'Falta número: use DDD + telefone, 10 ou 11 números. Ex.: (84) 3222-4455.';
 }
+
+/** Dígito verificador de CPF/CNPJ (a mesma conta do servidor). */
+function dv(d: string, n: number, peso: (i: number) => number) {
+  let soma = 0;
+  for (let i = 0; i < n; i++) soma += Number(d[i]) * peso(i);
+  const resto = soma % 11;
+  return resto < 2 ? 0 : 11 - resto;
+}
+function cpfValido(d: string) {
+  return d.length === 11 && new Set(d).size > 1 && dv(d, 9, i => 10 - i) === Number(d[9]) && dv(d, 10, i => 11 - i) === Number(d[10]);
+}
+function cnpjValido(d: string) {
+  const p1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2], p2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  return d.length === 14 && new Set(d).size > 1 && dv(d, 12, i => p1[i]) === Number(d[12]) && dv(d, 13, i => p2[i]) === Number(d[13]);
+}
+
+/** A frase junto do campo de CPF ('' = vazio ou válido). Mesma regra do servidor: só avisa, quem decide é ele. */
+export function avisoCpf(v: string | null | undefined): string {
+  const d = (v ?? '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.length !== 11) return `O CPF tem 11 números (aqui há ${d.length}).`;
+  return cpfValido(d) ? '' : 'CPF inválido: confira os números.';
+}
+
+/** A frase junto do campo de CPF ou CNPJ ('' = vazio ou válido). */
+export function avisoDocumento(v: string | null | undefined): string {
+  const d = (v ?? '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.length === 11) return cpfValido(d) ? '' : 'CPF inválido: confira os números.';
+  if (d.length === 14) return cnpjValido(d) ? '' : 'CNPJ inválido: confira os números.';
+  return `Use o CPF (11 números) ou o CNPJ (14 números). Aqui há ${d.length}.`;
+}

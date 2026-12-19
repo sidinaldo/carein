@@ -61,6 +61,7 @@
                       <button type="button" class="btn btn-perigo" [disabled]="!motivo() || salvando()" (click)="desativar(p)">Desativar</button>
                       <button type="button" class="btn btn-neutro" (click)="cancelarDesativar()">Voltar</button>
                     </div>
+                    @if (!motivo()) { <p class="fraco pequeno motivo-desabilitado">Escolha o motivo para desativar.</p> }
                   </div>
                 }
               </li>

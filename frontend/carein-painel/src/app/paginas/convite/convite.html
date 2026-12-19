@@ -18,17 +18,23 @@
           <div class="campo">
             <label for="senha">Crie uma senha</label>
             <input id="senha" type="password" name="senha" autocomplete="new-password" minlength="10" required
-                   [ngModel]="senha()" (ngModelChange)="senha.set($event)" />
-            <div class="dica">Pelo menos 10 caracteres.</div>
+                   [ngModel]="senha()" (ngModelChange)="senha.set($event)" aria-describedby="senha-dica" />
+            @if (senha() && senha().length < 10) {
+              <p class="erro-campo" id="senha-dica">Pelo menos 10 caracteres: faltam {{ 10 - senha().length }}.</p>
+            } @else {
+              <div class="dica" id="senha-dica">Pelo menos 10 caracteres.</div>
+            }
           </div>
           <div class="campo">
             <label for="repetir">Repita a senha</label>
             <input id="repetir" type="password" name="repetir" autocomplete="new-password" required
-                   [ngModel]="repetir()" (ngModelChange)="repetir.set($event)" />
+                   [ngModel]="repetir()" (ngModelChange)="repetir.set($event)" [attr.aria-describedby]="repetir() && repetir().length >= senha().length && repetir() !== senha() ? 'repetir-erro' : null" />
+            @if (repetir() && repetir().length >= senha().length && repetir() !== senha()) { <p class="erro-campo" id="repetir-erro">As duas senhas não são iguais.</p> }
           </div>
           <button type="submit" class="btn largo" [disabled]="ocupado() || !senha() || !repetir()">
             {{ ocupado() ? 'Criando…' : 'Criar senha' }}
           </button>
+          @if (!ocupado() && (!senha() || !repetir())) { <p class="fraco pequeno motivo-desabilitado">Para continuar, {{ !senha() ? 'crie a senha' : 'repita a senha' }}.</p> }
         </form>
       } @else {
         <h2>Não deu para abrir o convite</h2>
