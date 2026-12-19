@@ -6,8 +6,9 @@ import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
 import { Subscription, merge } from 'rxjs';
 import { ConversaServico } from '../../nucleo/servicos/conversa.servico';
+import { ConsultasServico } from '../../nucleo/servicos/consultas.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
-import { ConversaAberta, ConversaResumo, MensagemDaConversa } from '../../nucleo/modelos';
+import { AgendaNaConversa, ConversaAberta, ConversaResumo, MensagemDaConversa, ProximaConsulta } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { plural } from '../../nucleo/ui/texto';
@@ -44,6 +45,7 @@ export const ROTULO_SITUACAO: Record<string, string> = {
 })
 export class Conversas implements OnInit, OnDestroy {
   private servico = inject(ConversaServico);
+  private consultas = inject(ConsultasServico);
   private toast = inject(ToastServico);
   private rota = inject(ActivatedRoute);
   auth = inject(AuthServico);
@@ -62,6 +64,10 @@ export class Conversas implements OnInit, OnDestroy {
   modeloId = signal<number | null>(null);
   previa = computed(() => this.aberta()?.envio.modelos.find(m => m.id === this.modeloId())?.previa ?? null);
   enviando = signal(false);
+
+  /** A próxima consulta de cada paciente do número (nulo = quem não vê a agenda). */
+  agenda = computed(() => this.aberta()?.agenda ?? null);
+  confirmando = signal<number | null>(null);
 
   readonly rotulo = ROTULO_SITUACAO;
   readonly plural = plural;
@@ -276,6 +282,36 @@ export class Conversas implements OnInit, OnDestroy {
         setTimeout(() => URL.revokeObjectURL(url), 30_000);
       },
       error: e => this.toast.erro(erroAo(e, 'baixar o anexo'))
+    });
+  }
+
+  // ---------------------------------------------------------------- a consulta ao lado da conversa
+  /** "Hoje às 10:00", "Amanhã às 10:00", "Seg 22/12 às 10:00" (hora local da clínica, vinda da API). */
+  quandoConsulta(c: ProximaConsulta) {
+    const [d, h] = c.inicio.split('T');
+    const [a, m, dd] = d.split('-').map(Number);
+    const data = new Date(a, m - 1, dd);
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    const dif = Math.round((data.getTime() - hoje.getTime()) / 86_400_000);
+    const dia = dif === 0 ? 'Hoje' : dif === 1 ? 'Amanhã'
+      : `${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][data.getDay()]} ${String(dd).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
+    return `${dia} às ${h}`;
+  }
+
+  /** Remarcar abre a consulta na agenda, no dia dela, com o painel aberto. */
+  linkRemarcar(c: ProximaConsulta) { return { data: c.inicio.slice(0, 10), consulta: c.id }; }
+
+  confirmar(a: AgendaNaConversa) {
+    const c = a.proxima, conversa = this.abertaId();
+    if (!c || !conversa || this.confirmando()) return;
+    this.confirmando.set(c.id);
+    this.consultas.mudarEstado(c.id, 'confirmada', null).subscribe({
+      next: () => {
+        this.confirmando.set(null);
+        this.toast.sucesso(`Consulta de ${a.nome} confirmada.`);
+        this.recarregarAberta(conversa);
+      },
+      error: e => { this.confirmando.set(null); this.toast.erro(erroAo(e, 'confirmar a consulta')); }
     });
   }
 

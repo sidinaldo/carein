@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ListaEsperaPagina } from './lista-espera';
 import { ListaEspera } from '../../nucleo/modelos';
@@ -84,5 +84,27 @@ describe('Lista de espera', () => {
     expect(o.request.body).toEqual({ entradaId: 2 });
     o.flush(lista().vagas[0]);
     http.expectOne(`${API}/lista-espera`).flush(lista());
+  });
+
+  it('vindo da conversa com ?paciente=, abre a inclusão com o paciente já escolhido', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ paciente: '31' }) } } }]
+    });
+    http = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(ListaEsperaPagina);
+    f.detectChanges();
+    http.expectOne(`${API}/lista-espera`).flush(lista());
+    http.expectOne(r => r.url === `${API}/profissionais`).flush([]);
+    http.expectOne(r => r.url === `${API}/especialidades`).flush([]);
+    http.expectOne(`${API}/pacientes/31`).flush({
+      paciente: { id: 31, nome: 'Maria Souza', telefone: '(84) 98888-7777', email: null, dataNascimento: null, cpf: null,
+        observacao: null, ativo: true, criadoEm: '2026-12-01T10:00' },
+      consultas: [], conversas: null
+    });
+    await f.whenStable();
+    f.detectChanges();
+    expect(f.componentInstance.form()?.paciente?.nome).toBe('Maria Souza');
   });
 });

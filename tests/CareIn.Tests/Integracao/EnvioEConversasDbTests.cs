@@ -110,7 +110,7 @@ public sealed class EnvioEConversasDbTests
         var enviador = new EnviadorMensagem(new DadosEnvio(db, Relogio), roteador,
             new SaidaDaAutomatica(db, Relogio, direitos), log ?? NullLogger<EnviadorMensagem>.Instance);
         return new Montagem(db, evolution, cloud, enviador,
-            new ServicoConversas(db, ctx, Relogio, direitos, enviador, new CareIn.Core.AvisosNulos()));
+            new ServicoConversas(db, ctx, Relogio, direitos, enviador, new CareIn.Core.AvisosNulos(), new LeitorDeAgenda(db)));
     }
 
     private static async Task<List<Mensagem>> MensagensAsync(long clinicaId, long conversaId)

@@ -17,7 +17,21 @@ public sealed record PaginaConversasDto(IReadOnlyList<ConversaResumoDto> Itens, 
 /// <summary>A conversa aberta: o cabeçalho, o que dá para enviar AGORA e as mensagens (as mais
 /// recentes; `TemAnteriores` = há mais para trás, pedidas com `antes`).</summary>
 public sealed record ConversaDto(
-    ConversaResumoDto Conversa, EnvioDaConversaDto Envio, IReadOnlyList<MensagemDto> Mensagens, bool TemAnteriores);
+    ConversaResumoDto Conversa, EnvioDaConversaDto Envio, IReadOnlyList<MensagemDto> Mensagens, bool TemAnteriores,
+    IReadOnlyList<AgendaNaConversaDto>? Agenda = null);
+
+/// <summary>Ao lado da conversa, para cada paciente do número: a próxima consulta e o que dá para
+/// fazer dela AGORA, já decidido aqui (a tela só mostra). Nulo para quem não vê a agenda.
+/// `NaListaDeEspera` = já tem entrada ativa (aguardando ou com vaga oferecida).</summary>
+public sealed record AgendaNaConversaDto(
+    long PacienteId, string Nome, ProximaConsultaDto? Proxima, bool NaListaDeEspera, AcoesNaConversaDto Acoes);
+
+/// <summary>`Inicio` em hora local da clínica (yyyy-MM-ddTHH:mm). `Estado` em texto minúsculo.</summary>
+public sealed record ProximaConsultaDto(long Id, string Inicio, string Fim, string ProfissionalNome, string Estado, bool Encaixe);
+
+/// <summary>`Confirmar` = agendada e ainda por vir; `Remarcar` = agendada ou confirmada; `Marcar` =
+/// sem próxima consulta; `ListaDeEspera` = quem agenda, e ainda fora da lista.</summary>
+public sealed record AcoesNaConversaDto(bool Confirmar, bool Remarcar, bool Marcar, bool ListaDeEspera);
 
 /// <summary>A regra de envio já decidida pelo backend — a tela só mostra.
 /// `TextoLivre` falso vem com `Motivo` (janela fechada, oficial fora do plano). `Modelos` são os

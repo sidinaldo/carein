@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, debounceTime, switchMap } from 'rxjs';
 import { ListaEsperaServico } from '../../nucleo/servicos/lista-espera.servico';
 import { PacientesServico } from '../../nucleo/servicos/pacientes.servico';
@@ -40,6 +40,7 @@ export class ListaEsperaPagina implements OnInit {
   private cadastros = inject(CadastrosServico);
   private toast = inject(ToastServico);
   auth = inject(AuthServico);
+  private rota = inject(ActivatedRoute);
 
   readonly dias = DIAS;
   lista = signal<ListaEspera | null>(null);
@@ -65,6 +66,18 @@ export class ListaEsperaPagina implements OnInit {
     this.cadastros.profissionais(false).subscribe(p => this.profissionais.set(p));
     this.cadastros.especialidades(false).subscribe(e => this.especialidades.set(e));
     this.digitos.pipe(debounceTime(250), switchMap(b => this.pacientes.buscar(b))).subscribe(r => this.achados.set(r));
+    // Vindo da conversa (ou de outra tela) com ?paciente=: abre a inclusão com o paciente já escolhido.
+    const id = Number(this.rota.snapshot.queryParamMap.get('paciente'));
+    if (id) {
+      this.pacientes.obter(id).subscribe({
+        next: d => {
+          const p = d.paciente;
+          this.novo();
+          this.campo('paciente', { id: p.id, nome: p.nome, telefone: p.telefone, dataNascimento: p.dataNascimento, ativo: p.ativo });
+        },
+        error: e => this.toast.erro(erroAo(e, 'abrir o paciente'))
+      });
+    }
   }
 
   carregar() {

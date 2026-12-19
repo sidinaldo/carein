@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Conversas } from './conversas';
-import { ConversaAberta, ConversaResumo, EnvioDaConversa, MensagemDaConversa } from '../../nucleo/modelos';
+import { AgendaNaConversa, ConversaAberta, ConversaResumo, EnvioDaConversa, MensagemDaConversa } from '../../nucleo/modelos';
 import { API } from '../../nucleo/api-base';
 
 /** A caixa só desenha a regra que o servidor manda: texto livre quando pode, o motivo e os templates
@@ -27,18 +27,23 @@ describe('Conversas (caixa da recepção)', () => {
   }
 
   async function abrir(envio: EnvioDaConversa, mensagens: MensagemDaConversa[] = [mensagem({})]): Promise<HTMLElement> {
+    const f = await abrirFixture(envio, mensagens);
+    f.componentInstance.ngOnDestroy();
+    return f.nativeElement as HTMLElement;
+  }
+
+  async function abrirFixture(envio: EnvioDaConversa, mensagens: MensagemDaConversa[] = [mensagem({})], agenda?: AgendaNaConversa[] | null) {
     const f = TestBed.createComponent(Conversas);
     f.detectChanges();
     http.expectOne(r => r.url === `${API}/conversas`).flush({ itens: [resumo], pagina: 1, temMais: false });
     await f.whenStable();
     f.detectChanges();
     (f.nativeElement.querySelector('.item') as HTMLButtonElement).click();
-    const aberta: ConversaAberta = { conversa: resumo, envio, mensagens, temAnteriores: false };
+    const aberta: ConversaAberta = { conversa: resumo, envio, mensagens, temAnteriores: false, agenda };
     http.expectOne(`${API}/conversas/7`).flush(aberta);
     await f.whenStable();
     f.detectChanges();
-    f.componentInstance.ngOnDestroy();
-    return f.nativeElement as HTMLElement;
+    return f;
   }
 
   beforeEach(() => {
@@ -109,5 +114,69 @@ describe('Conversas (caixa da recepção)', () => {
     ]);
     const dias = [...el.querySelectorAll('.separador-dia')].map(d => d.textContent!.trim());
     expect(dias).toEqual(['10/12/2026', 'Hoje']);
+  });
+
+  describe('a consulta de quem escreve', () => {
+    const livre: EnvioDaConversa = { textoLivre: true, motivo: null, janela: null, modelos: [] };
+    const daqui3 = new Date(); daqui3.setDate(daqui3.getDate() + 3);
+    const dia = `${daqui3.getFullYear()}-${String(daqui3.getMonth() + 1).padStart(2, '0')}-${String(daqui3.getDate()).padStart(2, '0')}`;
+    const maria: AgendaNaConversa = {
+      pacienteId: 31, nome: 'Maria Souza', naListaDeEspera: false,
+      proxima: { id: 501, inicio: `${dia}T10:00`, fim: `${dia}T10:30`, profissionalNome: 'Dra. Carla Mendes', estado: 'agendada', encaixe: false },
+      acoes: { confirmar: true, remarcar: true, marcar: false, listaDeEspera: true }
+    };
+
+    it('mostra a próxima consulta e só as ações que a API liberou', async () => {
+      const f = await abrirFixture(livre, undefined, [maria]);
+      const el = f.nativeElement as HTMLElement;
+      const faixa = el.querySelector('.agenda-conversa')!;
+      expect(faixa.textContent).toContain('Próxima consulta');
+      expect(faixa.textContent).toContain('às 10:00');
+      expect(faixa.textContent).toContain('Dra. Carla Mendes');
+      expect(faixa.textContent).toContain('Agendada');
+      const acoes = [...faixa.querySelectorAll('.agenda-acoes .btn')].map(b => b.textContent!.trim());
+      expect(acoes).toEqual(['Confirmar', 'Remarcar', 'Lista de espera']);
+      const remarcar = [...faixa.querySelectorAll<HTMLAnchorElement>('a')].find(a => a.textContent!.includes('Remarcar'))!;
+      expect(remarcar.getAttribute('href')).toBe(`/agenda?data=${dia}&consulta=501`);
+      const lista = [...faixa.querySelectorAll<HTMLAnchorElement>('a')].find(a => a.textContent!.includes('Lista de espera'))!;
+      expect(lista.getAttribute('href')).toBe('/lista-espera?paciente=31');
+      f.componentInstance.ngOnDestroy();
+    });
+
+    it('sem consulta marcada oferece marcar; já na lista, não oferece de novo', async () => {
+      const f = await abrirFixture(livre, undefined, [{
+        ...maria, proxima: null, naListaDeEspera: true, acoes: { confirmar: false, remarcar: false, marcar: true, listaDeEspera: false }
+      }]);
+      const faixa = (f.nativeElement as HTMLElement).querySelector('.agenda-conversa')!;
+      expect(faixa.textContent).toContain('Nenhuma consulta marcada');
+      expect(faixa.textContent).toContain('Na lista de espera');
+      const acoes = [...faixa.querySelectorAll('.agenda-acoes .btn')].map(b => b.textContent!.trim());
+      expect(acoes).toEqual(['Marcar consulta']);
+      expect(faixa.querySelector('a')!.getAttribute('href')).toBe('/agenda?marcar=1&paciente=31');
+      f.componentInstance.ngOnDestroy();
+    });
+
+    it('confirmar muda a consulta e relê a conversa, sem perder o que estava escrito', async () => {
+      const f = await abrirFixture(livre, undefined, [maria]);
+      f.componentInstance.texto.set('Até quinta!');
+      (f.nativeElement.querySelector('.agenda-acoes button') as HTMLButtonElement).click();
+      const req = http.expectOne(`${API}/consultas/501/estado`);
+      expect(req.request.body).toEqual({ estado: 'confirmada', motivo: null });
+      req.flush({});
+      http.expectOne(`${API}/conversas/7`).flush({ conversa: resumo, envio: livre, mensagens: [], temAnteriores: false,
+        agenda: [{ ...maria, proxima: { ...maria.proxima!, estado: 'confirmada' }, acoes: { ...maria.acoes, confirmar: false } }] });
+      await f.whenStable(); f.detectChanges();
+      const faixa = (f.nativeElement as HTMLElement).querySelector('.agenda-conversa')!;
+      expect(faixa.textContent).toContain('Confirmada');
+      expect([...faixa.querySelectorAll('.agenda-acoes .btn')].map(b => b.textContent!.trim())).toEqual(['Remarcar', 'Lista de espera']);
+      expect(f.componentInstance.texto()).toBe('Até quinta!');
+      f.componentInstance.ngOnDestroy();
+    });
+
+    it('quem não vê a agenda não vê a faixa', async () => {
+      const f = await abrirFixture(livre, undefined, null);
+      expect((f.nativeElement as HTMLElement).querySelector('.agenda-conversa')).toBeNull();
+      f.componentInstance.ngOnDestroy();
+    });
   });
 });

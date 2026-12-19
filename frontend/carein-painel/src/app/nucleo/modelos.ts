@@ -238,7 +238,17 @@ export interface ConversaAberta {
   envio: EnvioDaConversa;
   mensagens: MensagemDaConversa[];
   temAnteriores: boolean;
+  /** Nulo para quem não vê a agenda; vazio quando o número não tem paciente cadastrado. */
+  agenda?: AgendaNaConversa[] | null;
 }
+
+/** A próxima consulta de um paciente do número e o que dá para fazer dela, já decidido pela API. */
+export interface AgendaNaConversa {
+  pacienteId: number; nome: string; proxima: ProximaConsulta | null; naListaDeEspera: boolean;
+  acoes: { confirmar: boolean; remarcar: boolean; marcar: boolean; listaDeEspera: boolean };
+}
+/** `inicio`/`fim` em hora local da clínica (yyyy-MM-ddTHH:mm). */
+export interface ProximaConsulta { id: number; inicio: string; fim: string; profissionalNome: string; estado: string; encaixe: boolean; }
 
 export interface ResultadoEnvio { mensagemId: number; resultado: 'enviada' | 'falhou' | 'incerta' | string; erro: string | null; }
 
