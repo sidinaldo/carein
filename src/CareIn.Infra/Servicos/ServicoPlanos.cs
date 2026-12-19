@@ -5,6 +5,7 @@ using CareIn.Core.Entidades;
 using CareIn.Core.Planos;
 using CareIn.Core.Servicos;
 using CareIn.Core.Tempo;
+using CareIn.Core.Whatsapp;
 using CareIn.Infra.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -24,7 +25,7 @@ namespace CareIn.Infra.Servicos;
 /// ==========================================================================================</summary>
 public sealed class ServicoPlanos(
     CareInDbContext db, IContextoClinica contexto, TimeProvider relogio, OpcoesCobranca opcoes, OpcoesAsaas opcoesAsaas,
-    IGatewayCobranca gateway, ILogger<ServicoPlanos> log) : IServicoPlanos
+    IGatewayCobranca gateway, ILogger<ServicoPlanos> log, IDireitoWhatsappOficial direitoOficial) : IServicoPlanos
 {
     public const string CobrancaDesligada =
         "A cobrança ainda não está ligada no CareIn. O plano da clínica segue como está.";
@@ -269,7 +270,40 @@ public sealed class ServicoPlanos(
             assinatura.CreditoCentavos,
             assinatura.ProximaPeriodicidade is { } pp ? TextosPlanos.Periodicidade.Texto(pp) : null, trocaEm,
             assinatura.ProximoValorCentavos,
-            agendado?.Nome, Dia(assinatura.PlanoAgendadoEm), valorAgendado);
+            agendado?.Nome, Dia(assinatura.PlanoAgendadoEm), valorAgendado,
+            await UsoAsync(resumo, ct));
+    }
+
+    public const string LembretesSaindo = "Saindo: lembretes, ofertas da lista de espera e respostas automáticas estão ligados.";
+    public const string LembretesDesligados = "O plano permite, mas os lembretes estão desligados na clínica. Ligue em Clínica › Lembretes.";
+    public const string LembretesParados = "Parados pelo plano: lembretes, ofertas da lista de espera e respostas automáticas não saem até regularizar.";
+
+    /// <summary>O uso da clínica frente ao plano: números, oficial, lembretes (plano E configuração da
+    /// clínica, para a tela não dizer "saindo" com os lembretes desligados) e o que acontece no fim do piloto.</summary>
+    private async Task<UsoDoPlanoDto> UsoAsync(PlanoDaClinicaResumo resumo, CancellationToken ct)
+    {
+        var numeros = await db.Conexoes.AsNoTracking().CountAsync(ct);
+        var oficiais = await db.Conexoes.AsNoTracking().CountAsync(c => c.Canal == CanalWhatsapp.CloudApi, ct);
+        var limite = await LeituraDoPlano.LimiteConexoesAsync(db, contexto.ClinicaId, ct);
+        var liberado = await direitoOficial.LiberadoAsync(contexto.ClinicaId, ct);
+        var ligados = await db.ConfiguracoesLembretes.AsNoTracking().AnyAsync(c => c.Ativo, ct);
+
+        var oficialTexto = !liberado
+            ? "Desligado: o WhatsApp oficial não faz parte do seu plano. Para usar, fale com o CareIn."
+            : oficiais == 0
+                ? "Liberado. Próximo passo: conectar o número oficial em WhatsApp › Conexão."
+                : oficiais == 1 ? "Ligado: 1 número oficial conectado." : $"Ligado: {oficiais} números oficiais conectados.";
+        var (lembretes, lembretesTexto) = !resumo.EnviaAutomatico ? ("parados", LembretesParados)
+            : ligados ? ("saindo", LembretesSaindo) : ("desligados", LembretesDesligados);
+        var aoAcabar = resumo.Estado switch
+        {
+            "piloto" when resumo.VenceEm is not null =>
+                $"Quando o piloto terminar, em {DataBr(resumo.VenceEm)}, lembretes, ofertas da lista de espera e respostas automáticas param. A agenda, as conversas e o prontuário continuam, e nada se apaga.",
+            "piloto" =>
+                "O piloto ainda não tem data para terminar. Quando terminar, só as mensagens automáticas param; a agenda, as conversas e o prontuário continuam, e nada se apaga.",
+            _ => null
+        };
+        return new UsoDoPlanoDto(numeros, limite, oficiais, liberado, oficialTexto, lembretes, lembretesTexto, aoAcabar);
     }
 
     private static string Valor(int centavos) => (centavos / 100m).ToString("C", CultureInfo.GetCultureInfo("pt-BR"));

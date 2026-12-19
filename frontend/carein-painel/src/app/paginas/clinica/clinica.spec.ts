@@ -1,0 +1,81 @@
+import { TestBed } from '@angular/core/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { ClinicaPagina } from './clinica';
+import { DadosClinica, Onboarding } from '../../nucleo/modelos';
+import { API } from '../../nucleo/api-base';
+
+/** A tela da clínica em abas: fuso legível, antecedência em opções, Salvar só com mudança e a
+ *  pendência que leva ao campo. */
+describe('Clínica em abas', () => {
+  let http: HttpTestingController;
+
+  const dados: DadosClinica = {
+    id: 1, nome: 'Clínica Demo', slug: 'clinica-demo', fusoHorario: 'America/Fortaleza', telefone: null, emailContato: null,
+    endereco: null, antecedenciaMinimaMinutos: 60, portalAtivo: true, portalExigeAprovacao: false, portalDiasAFrente: 30
+  };
+  const passos: Onboarding = {
+    concluido: false, passos: [
+      { codigo: 'dados_clinica', titulo: 'Preencher o telefone de contato da clínica', feito: false },
+      { codigo: 'equipe', titulo: 'Convidar a equipe', feito: true }
+    ]
+  };
+
+  async function abrir() {
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(ClinicaPagina);
+    f.detectChanges();
+    http.expectOne(`${API}/clinica`).flush(dados);
+    http.expectOne(`${API}/clinica/primeiros-passos`).flush(passos);
+    await f.whenStable(); f.detectChanges();
+    return f;
+  }
+  afterEach(() => http.verify());
+
+  it('mostra o fuso pelo nome da cidade, a antecedência em opções e o Salvar apagado sem mudança', async () => {
+    const f = await abrir();
+    const el = f.nativeElement as HTMLElement;
+    const fuso = el.querySelector('#kfuso') as HTMLSelectElement;
+    expect(fuso.selectedOptions[0]?.textContent?.trim()).toBe('Fortaleza (UTC-3)');
+    expect(el.querySelector('#kante')).toBeNull();
+    const opcoes = Array.from(el.querySelectorAll('.opcoes-antecedencia [role=radio]'));
+    expect(opcoes.map(o => o.textContent?.trim())).toEqual(['Até em cima da hora', '30 min', '1 hora', '2 horas', '1 dia']);
+    expect(opcoes.find(o => o.getAttribute('aria-checked') === 'true')?.textContent?.trim()).toBe('1 hora');
+    const salvar = el.querySelector('app-acoes-formulario button[type=submit]') as HTMLButtonElement;
+    expect(salvar.disabled).toBeTrue();
+    expect(el.textContent).toContain('Nada alterado');
+
+    (opcoes[4] as HTMLButtonElement).click();
+    await f.whenStable(); f.detectChanges();
+    expect(salvar.disabled).toBeFalse();
+    expect(el.textContent).toContain('Alterações não salvas');
+    expect(f.componentInstance.temAlteracoes()).toBeTrue();
+  });
+
+  it('só as pendências aparecem, e "Preencher o telefone" põe o foco no campo', async () => {
+    const f = await abrir();
+    const el = f.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+    expect(el.textContent).toContain('1 de 2 feitos');
+    expect(el.textContent).not.toContain('Convidar a equipe');
+    const botao = Array.from(el.querySelectorAll('.passos button')).find(b => b.textContent?.includes('Preencher o telefone')) as HTMLButtonElement;
+    botao.click();
+    await new Promise(r => setTimeout(r, 120));
+    expect(document.activeElement?.id).toBe('ktel');
+    el.remove();
+  });
+
+  it('abas com teclado e Agenda online com o link do portal', async () => {
+    const f = await abrir();
+    const el = f.nativeElement as HTMLElement;
+    const abas = Array.from(el.querySelectorAll('[role=tab]')).map(a => a.textContent?.trim());
+    expect(abas).toEqual(['Dados', 'Agenda online', 'Lembretes', 'Lista de espera', 'TV da sala']);
+    await f.componentInstance.trocarAba('agenda-online');
+    await f.whenStable(); f.detectChanges();
+    expect(el.textContent).toContain('/agendar/clinica-demo');
+    expect((el.querySelector('#kdias') as HTMLInputElement)).not.toBeNull();
+  });
+});

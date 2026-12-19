@@ -563,7 +563,13 @@ export interface DadosPlano {
   precoAnualProfissionalAdicionalCentavos: number | null;
 }
 export interface CobrancaPlano { id: number; valorCentavos: number; situacao: 'pendente' | 'paga' | 'cancelada'; criadaEm: string; pagaEm: string | null; urlPagamento: string | null; venceEm: string | null; }
+/** Cards de uso da tela Plano: os textos vêm prontos do servidor. */
+export interface UsoDoPlano {
+  numeros: number; limiteNumeros: number; numerosOficiais: number; oficialLiberado: boolean; oficialTexto: string;
+  lembretes: 'saindo' | 'desligados' | 'parados'; lembretesTexto: string; aoAcabar: string | null;
+}
 export interface PlanoDaClinica {
+  uso?: UsoDoPlano | null;
   resumo: PlanoDaClinicaResumo; descricao: string | null; precoMensalCentavos: number | null; whatsappOficial: boolean; limiteConexoes: number;
   podePagar: boolean; aviso: string | null; cobrancas: CobrancaPlano[];
   documentoCobranca: string | null; assinado: boolean;

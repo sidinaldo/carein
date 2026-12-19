@@ -23,6 +23,54 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
     private sealed record DaClinica(Resumo Resumo, int? PrecoMensalCentavos, bool PodePagar, string? Aviso, List<Cob> Cobrancas,
         string? DocumentoCobranca, bool Assinado);
     private sealed record Recusa(string Erro);
+    private sealed record Uso(int Numeros, int LimiteNumeros, int NumerosOficiais, bool OficialLiberado, string OficialTexto,
+        string Lembretes, string LembretesTexto, string? AoAcabar);
+    private sealed record TelaComUso(Resumo Resumo, Uso Uso);
+
+    [Fact]
+    public async Task USO_DO_PLANO_NAO_DIZ_LEMBRETES_SAINDO_COM_OS_LEMBRETES_DESLIGADOS()
+    {
+        var c = await Semente.ClinicaAsync("PlUso");
+        var dono = await api.ComoAsync(c.Dono.Email);
+        var tela = (await dono.GetFromJsonAsync<TelaComUso>("/api/plano"))!;
+        Assert.True(tela.Resumo.EnviaAutomatico);
+        Assert.Equal(("desligados", 0, 0, false), (tela.Uso.Lembretes, tela.Uso.Numeros, tela.Uso.NumerosOficiais, tela.Uso.OficialLiberado));
+        Assert.Contains("desligados na clínica", tela.Uso.LembretesTexto);
+        Assert.Contains("não faz parte do seu plano", tela.Uso.OficialTexto);
+        Assert.Contains("ainda não tem data", tela.Uso.AoAcabar);
+
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+        {
+            db.Conexoes.Add(new Conexao
+            {
+                ClinicaId = c.Id, Nome = "Recepção", Canal = CanalWhatsapp.Evolution, InstanceName = $"carein-{Guid.NewGuid():N}",
+                Status = StatusConexao.Conectado
+            });
+            await db.SaveChangesAsync();
+        }
+        (await dono.PutAsJsonAsync("/api/lembretes/configuracao", new
+        {
+            ativo = true, vesperaAtivo = true, duasHorasAtivo = true, conexaoId = (long?)null, modeloVesperaId = (long?)null,
+            modeloDuasHorasId = (long?)null, janelaInicio = "08:00", janelaFim = "20:00"
+        })).EnsureSuccessStatusCode();
+        var fim = DateTime.UtcNow.AddDays(10).ToString("yyyy-MM-dd");
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/plano",
+            new { planoId = await PilotoIdAsync(), pilotoAte = fim })).EnsureSuccessStatusCode();
+        tela = (await dono.GetFromJsonAsync<TelaComUso>("/api/plano"))!;
+        Assert.Equal(("saindo", 1), (tela.Uso.Lembretes, tela.Uso.Numeros));
+        Assert.Contains($"em {fim[8..10]}/{fim[5..7]}/{fim[..4]}", tela.Uso.AoAcabar);
+
+        // Piloto vencido: o plano para o envio, mesmo com os lembretes ligados na clínica.
+        var ontem = DateTime.UtcNow.AddDays(-2).ToString("yyyy-MM-dd");
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/plano",
+            new { planoId = await PilotoIdAsync(), pilotoAte = ontem })).EnsureSuccessStatusCode();
+        tela = (await dono.GetFromJsonAsync<TelaComUso>("/api/plano"))!;
+        Assert.Equal(("parados", (string?)null), (tela.Uso.Lembretes, tela.Uso.AoAcabar));
+    }
+
+    private async Task<long> PilotoIdAsync() =>
+        (await (await Operador(HttpMethod.Get, "/api/admin/operador/planos")).Content.ReadFromJsonAsync<List<PlanoCat>>())!
+            .Single(p => p.Codigo == "piloto").Id;
 
     private Task<HttpResponseMessage> Operador(HttpMethod metodo, string rota, object? corpo = null)
     {

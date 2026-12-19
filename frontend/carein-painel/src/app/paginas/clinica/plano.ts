@@ -7,12 +7,14 @@ import { CancelamentoPlano, CobrancaPlano, OpcaoDowngrade, OpcaoUpgrade, Periodi
 import { erroAo } from '../../nucleo/erros';
 import { dataBr } from '../lgpd/lgpd';
 import { plural } from '../../nucleo/ui/texto';
+import { RouterLink } from '@angular/router';
+import { Situacao } from '../../nucleo/ui/situacao';
 
 /** O plano da clínica, na tela Clínica (Fase 4, bloco 5). Estado, prazo, aviso e o que dá para
  * pagar vêm do servidor. Assinar = mensalidade no Asaas (Pix, boleto ou cartão, à escolha na página dele). */
 @Component({
   selector: 'app-plano-clinica',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink, Situacao],
   templateUrl: './plano.html',
   styleUrl: './plano.css'
 })
@@ -40,8 +42,6 @@ export class PlanoClinica implements OnInit {
     this.servico.obter().subscribe({
       next: p => {
         this.plano.set(p); this.documento.set(p.documentoCobranca ?? '');
-        // Veio do menu "Plano" (/clinica#plano): o cartão só existe depois da carga.
-        if (location.hash === '#plano') setTimeout(() => document.getElementById('plano')?.scrollIntoView({ block: 'start' }));
       },
       error: () => { }
     });
@@ -163,5 +163,20 @@ export class PlanoClinica implements OnInit {
   dia(s: string | null) { return diaBr(s); }
   quando(s: string | null) { return s ? dataBr(s) : '—'; }
   valor(c: number | null) { return reais(c); }
+  /** O teto que a barra mede: só o LIMITE do plano (incluídos no preço não são teto: passa e paga o adicional). */
+  tetoProfissionais(p: PlanoDaClinica): { teto: number; nota: string } | null {
+    if (p.limiteProfissionais === null) return null;
+    return { teto: p.limiteProfissionais, nota: p.profissionaisAtivos > p.limiteProfissionais
+      ? 'Acima do plano: os atuais continuam; novos só depois de desativar alguém.'
+      : p.profissionaisAtivos === p.limiteProfissionais ? 'Limite atingido: para mais um, troque de plano.' : 'Dentro do plano.' };
+  }
+  /** Sem limite: quantos o preço inclui e quanto custa cada um a mais. */
+  notaProfissionais(p: PlanoDaClinica) {
+    const adicional = p.precoProfissionalAdicionalCentavos !== null ? `+${this.valor(p.precoProfissionalAdicionalCentavos)} por profissional adicional por mês.` : '';
+    if (p.profissionaisIncluidos === null) return 'Sem limite no plano.';
+    const extra = Math.max(0, p.profissionaisAtivos - p.profissionaisIncluidos);
+    return `${p.profissionaisIncluidos} incluídos no preço${extra ? `, ${extra} ${extra === 1 ? 'adicional' : 'adicionais'}` : ''}. ${adicional}`.trim();
+  }
+  pct(n: number, teto: number) { return teto > 0 ? Math.min(100, Math.round(100 * n / teto)) : 0; }
   ruim(e: string) { return e === 'piloto_vencido' || e === 'vencido' || e === 'cancelado'; }
 }

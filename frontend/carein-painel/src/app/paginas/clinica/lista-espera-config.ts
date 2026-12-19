@@ -4,22 +4,40 @@ import { ListaEsperaServico } from '../../nucleo/servicos/lista-espera.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { AlteracaoListaEspera, ConfiguracaoListaEspera } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { AcoesFormulario, PERGUNTA_DESCARTAR, horaAgora, mudou } from '../../nucleo/ui/formulario';
+import { DialogoServico } from '../../nucleo/ui/dialogo';
+import { Situacao } from '../../nucleo/ui/situacao';
 
 /** A LISTA DE ESPERA na tela da clínica (Fase 3, bloco 4): ligar, prazo para responder, número e
  *  template do número oficial. Desligada até a clínica ligar; os avisos vêm do servidor. */
 @Component({
   selector: 'app-lista-espera-clinica',
-  imports: [FormsModule],
+  imports: [FormsModule, AcoesFormulario, Situacao],
   templateUrl: './lista-espera-config.html',
   styleUrl: './clinica.css'
 })
 export class ListaEsperaClinica implements OnInit {
   private servico = inject(ListaEsperaServico);
   private toast = inject(ToastServico);
+  private dialogo = inject(DialogoServico);
 
   cfg = signal<ConfiguracaoListaEspera | null>(null);
   erro = signal('');
   salvando = signal(false);
+  salvoEm = signal<string | null>(null);
+  private original = signal<ConfiguracaoListaEspera | null>(null);
+  /** Só os campos que se editam aqui (avisos e listas vêm do servidor). */
+  private editavel(c: ConfiguracaoListaEspera | null) {
+    if (!c) return null;
+    const { ativo, prazoMinutos, conexaoId, modeloId } = c;
+    return { ativo, prazoMinutos: Number(prazoMinutos), conexaoId, modeloId };
+  }
+  /** Ligado no que está SALVO (não no que se marcou agora). */
+  ligadoSalvo = computed(() => !!this.original()?.ativo);
+  sujo = computed(() => mudou(this.editavel(this.cfg()), this.editavel(this.original())));
+  async descartar() {
+    if (await this.dialogo.confirmar(PERGUNTA_DESCARTAR)) this.cfg.set(this.original());
+  }
 
   oficial = computed(() => {
     const c = this.cfg();
@@ -36,7 +54,7 @@ export class ListaEsperaClinica implements OnInit {
   });
 
   ngOnInit() {
-    this.servico.configuracao().subscribe({ next: c => this.cfg.set(c), error: e => this.erro.set(erroAo(e, 'carregar a lista de espera')) });
+    this.servico.configuracao().subscribe({ next: c => { this.cfg.set(c); this.original.set(c); }, error: e => this.erro.set(erroAo(e, 'carregar a lista de espera')) });
   }
 
   campo<K extends keyof AlteracaoListaEspera>(k: K, v: AlteracaoListaEspera[K]) {
@@ -50,12 +68,12 @@ export class ListaEsperaClinica implements OnInit {
 
   salvar() {
     const c = this.cfg();
-    if (!c) return;
+    if (!c || this.salvando()) return;
     this.salvando.set(true);
     this.servico.configurar({
       ativo: c.ativo, prazoMinutos: Number(c.prazoMinutos), conexaoId: c.conexaoId, modeloId: this.oficial() ? c.modeloId : null
     }).subscribe({
-      next: novo => { this.cfg.set(novo); this.salvando.set(false); this.toast.sucesso('Lista de espera salva.'); },
+      next: novo => { this.cfg.set(novo); this.original.set(novo); this.salvoEm.set(horaAgora()); this.salvando.set(false); this.toast.sucesso('Lista de espera salva.'); },
       error: e => { this.toast.erro(erroAo(e, 'salvar a lista de espera')); this.salvando.set(false); }
     });
   }

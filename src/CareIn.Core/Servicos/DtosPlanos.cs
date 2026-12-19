@@ -40,7 +40,15 @@ public sealed record PlanoDaClinicaDto(
     string Periodicidade = "mensal", int? ValorAnualAVistaCentavos = null, long PlanoId = 0, string? CicloFim = null,
     bool RenovacaoCancelada = false, string? TrocaParaMensalEm = null, int CreditoCentavos = 0,
     string? ProximaPeriodicidade = null, string? TrocaDePeriodicidadeEm = null, int? ProximoValorCentavos = null,
-    string? PlanoAgendado = null, string? PlanoAgendadoEm = null, int? PlanoAgendadoValorCentavos = null);
+    string? PlanoAgendado = null, string? PlanoAgendadoEm = null, int? PlanoAgendadoValorCentavos = null,
+    UsoDoPlanoDto? Uso = null);
+
+/// <summary>Os cards de uso da tela Plano (Muse, 19/12). `Lembretes`: "saindo" (plano em vigor e lembretes
+/// ligados na clínica), "desligados" (o plano permite, a clínica não ligou) ou "parados" (o plano não
+/// deixa sair). Os textos vêm prontos para a tela não contradizer a seção Lembretes.</summary>
+public sealed record UsoDoPlanoDto(
+    int Numeros, int LimiteNumeros, int NumerosOficiais, bool OficialLiberado, string OficialTexto,
+    string Lembretes, string LembretesTexto, string? AoAcabar);
 
 /// <summary>Plano menor para o downgrade: o valor por mês (ou parcela/anuidade, na forma de pagamento que
 /// valerá) a partir de `ValeEm`, e se cabe (profissionais ativos dentro do teto).</summary>

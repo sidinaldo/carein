@@ -55,8 +55,8 @@ export class Shell implements OnInit, OnDestroy {
   private gaveta = viewChild<ElementRef<HTMLElement>>('gaveta');
   private navegacao?: Subscription;
   readonly icones = I;
-  /** Ativo pelo caminho e pelo fragmento: "Clínica" e "Plano" moram na mesma rota. */
-  readonly exato = { paths: 'exact', fragment: 'exact', queryParams: 'ignored', matrixParams: 'ignored' } as const;
+  /** Ativo pelo caminho (a aba da Clínica vai em ?aba= e não muda o item ativo). */
+  readonly exato = { paths: 'exact', fragment: 'ignored', queryParams: 'ignored', matrixParams: 'ignored' } as const;
 
   grupos = computed<GrupoMenu[]>(() => {
     const a = this.auth, pode = (g: Parameters<AuthServico['pode']>[0]) => a.pode(g);
@@ -84,7 +84,7 @@ export class Shell implements OnInit, OnDestroy {
         ...ou(pode('gerenciar_modelos') && this.conexoes.templatesVisiveis(), { rota: '/modelos', rotulo: 'Modelos', icone: I.modelos })
       ] },
       { nome: 'Conta', itens: [
-        ...ou(pode('configurar_clinica'), { rota: '/clinica', fragmento: 'plano', rotulo: 'Plano', icone: I.plano }),
+        ...ou(pode('configurar_clinica'), { rota: '/plano', rotulo: 'Plano', icone: I.plano }),
         ...ou(pode('ver_pacientes'), { rota: '/privacidade-lgpd', rotulo: 'LGPD', icone: I.lgpd })
       ] }
     ];

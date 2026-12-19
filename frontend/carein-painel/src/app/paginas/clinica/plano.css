@@ -16,3 +16,16 @@
 .plano .anual > .btn, .plano .upgrades .btn { margin-right: 8px; }
 .plano .opcao { padding: 8px 0; border-bottom: 1px dashed var(--cor-borda, #e5e7eb); }
 .plano .opcao p { margin: 0 0 6px; }
+
+/* ---- cards de uso (Muse, 19/12): número grande, barra e o próximo passo ---- */
+.cards-uso { list-style: none; margin: 16px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.card-uso { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px; border: 1px solid var(--cor-borda); border-radius: 12px; background: var(--cor-superficie); min-width: 0; }
+.rotulo-uso { font-size: 12.5px; font-weight: 600; letter-spacing: .02em; color: var(--cor-texto-suave); }
+.numero-uso { font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.numero-uso span { font-size: 15px; font-weight: 500; color: var(--cor-texto-suave); }
+.numero-uso.data-uso { font-size: 19px; }
+.barra-uso { display: block; width: 100%; height: 8px; border-radius: 999px; background: var(--cor-fundo); overflow: hidden; }
+.barra-uso > span { display: block; height: 100%; border-radius: inherit; background: var(--cor-primaria); }
+.barra-uso.cheia > span { background: var(--cor-destaque); }
+.nota-uso { font-size: 13px; color: var(--cor-texto-suave); overflow-wrap: anywhere; }
+.nota-uso a { white-space: nowrap; }
