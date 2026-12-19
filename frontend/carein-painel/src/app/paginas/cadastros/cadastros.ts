@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CurrencyPipe } from '@angular/common';
 import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
@@ -7,6 +7,8 @@ import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { Especialidade, MembroEquipe, Profissional, TipoConsulta } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
+import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, PERGUNTA_SAIR, mudou } from '../../nucleo/ui/formulario';
+import { DialogoServico } from '../../nucleo/ui/dialogo';
 
 type Aba = 'profissionais' | 'tipos' | 'especialidades';
 
@@ -21,11 +23,12 @@ interface FormTipo { id: number | null; nome: string; duracao: number; preco: nu
  *  do servidor; a tela só mostra a frase que ele devolve. */
 @Component({
   selector: 'app-cadastros',
-  imports: [FormsModule, CurrencyPipe, Situacao],
+  imports: [FormsModule, CurrencyPipe, Situacao, AcoesFormulario],
   templateUrl: './cadastros.html',
   styleUrl: './cadastros.css'
 })
-export class Cadastros implements OnInit {
+export class Cadastros implements OnInit, ComAlteracoes {
+  private dialogo = inject(DialogoServico);
   private servico = inject(CadastrosServico);
   private equipe = inject(EquipeServico);
   private toast = inject(ToastServico);
@@ -42,6 +45,27 @@ export class Cadastros implements OnInit {
 
   formProf = signal<FormProfissional | null>(null);
   formTipo = signal<FormTipo | null>(null);
+  /** Como cada formulário abriu: Salvar só acende com mudança; sair com mudança pergunta. */
+  private origProf = signal<FormProfissional | null>(null);
+  private origTipo = signal<FormTipo | null>(null);
+  sujoProf = computed(() => mudou(this.formProf(), this.origProf()));
+  sujoTipo = computed(() => mudou(this.formTipo(), this.origTipo()));
+  temAlteracoes() { return this.sujoProf() || this.sujoTipo(); }
+
+  /** Troca o que está aberto só depois de perguntar, se houver o que perder. */
+  async pedir(acao: () => void, descartar = false) {
+    if (this.temAlteracoes() && !await this.dialogo.confirmar(descartar ? PERGUNTA_DESCARTAR : PERGUNTA_SAIR)) return;
+    this.formProf.set(null); this.origProf.set(null);
+    this.formTipo.set(null); this.origTipo.set(null);
+    acao.call(this);
+  }
+  trocarAba(a: Aba) { if (a !== this.aba()) this.pedir(() => this.aba.set(a)); }
+  fecharProf() { this.pedir(() => this.focar('#novo-profissional'), true); }
+  fecharTipo() { this.pedir(() => this.focar('#novo-tipo'), true); }
+  /** Fechar o formulário devolve o foco à página, nunca ao menu. */
+  private focar(seletor: string) {
+    setTimeout(() => (document.querySelector(seletor) as HTMLElement | null)?.focus());
+  }
   novaEspecialidade = signal('');
 
   ngOnInit() {
@@ -60,14 +84,16 @@ export class Cadastros implements OnInit {
 
   // ==================================================================== profissionais
   novoProfissional() {
-    this.formProf.set({ id: null, nome: '', registro: '', duracao: 30, cor: '', especialidades: [], usuarioId: null, ativo: true, sala: '' });
+    const f: FormProfissional = { id: null, nome: '', registro: '', duracao: 30, cor: '', especialidades: [], usuarioId: null, ativo: true, sala: '' };
+    this.origProf.set(f); this.formProf.set(f);
   }
 
   editarProfissional(p: Profissional) {
-    this.formProf.set({
+    const f: FormProfissional = {
       id: p.id, nome: p.nome, registro: p.registro ?? '', duracao: p.duracaoPadraoMinutos, cor: p.cor,
       especialidades: p.especialidades.map(e => e.id), usuarioId: p.usuarioId, ativo: p.ativo, sala: p.sala ?? ''
-    });
+    };
+    this.origProf.set(f); this.formProf.set(f);
   }
 
   campoProf<K extends keyof FormProfissional>(campo: K, valor: FormProfissional[K]) {
@@ -100,16 +126,17 @@ export class Cadastros implements OnInit {
       ? this.servico.criarProfissional({ ...dados, cor: f.cor || (null as unknown as string) })
       : this.servico.alterarProfissional(f.id, { ...dados, cor: f.cor, ativo: f.ativo });
     pedido.subscribe({
-      next: () => { this.toast.sucesso('Profissional salvo.'); this.formProf.set(null); this.salvando.set(false); this.carregar(); },
+      next: () => { this.toast.sucesso('Profissional salvo.'); this.formProf.set(null); this.origProf.set(null); this.salvando.set(false); this.carregar(); },
       error: e => { this.toast.erro(erroAo(e, 'salvar o profissional')); this.salvando.set(false); }
     });
   }
 
   // ==================================================================== tipos
-  novoTipo() { this.formTipo.set({ id: null, nome: '', duracao: 30, preco: null, ativo: true }); }
+  novoTipo() { const f: FormTipo = { id: null, nome: '', duracao: 30, preco: null, ativo: true }; this.origTipo.set(f); this.formTipo.set(f); }
 
   editarTipo(t: TipoConsulta) {
-    this.formTipo.set({ id: t.id, nome: t.nome, duracao: t.duracaoMinutos, preco: t.precoReferencia, ativo: t.ativo });
+    const f: FormTipo = { id: t.id, nome: t.nome, duracao: t.duracaoMinutos, preco: t.precoReferencia, ativo: t.ativo };
+    this.origTipo.set(f); this.formTipo.set(f);
   }
 
   campoTipo<K extends keyof FormTipo>(campo: K, valor: FormTipo[K]) {
@@ -125,7 +152,7 @@ export class Cadastros implements OnInit {
     const dados = { nome: f.nome, duracaoMinutos: Number(f.duracao), precoReferencia: preco };
     const pedido = f.id === null ? this.servico.criarTipo(dados) : this.servico.alterarTipo(f.id, { ...dados, ativo: f.ativo });
     pedido.subscribe({
-      next: () => { this.toast.sucesso('Tipo de consulta salvo.'); this.formTipo.set(null); this.salvando.set(false); this.carregar(); },
+      next: () => { this.toast.sucesso('Tipo de consulta salvo.'); this.formTipo.set(null); this.origTipo.set(null); this.salvando.set(false); this.carregar(); },
       error: e => { this.toast.erro(erroAo(e, 'salvar o tipo de consulta')); this.salvando.set(false); }
     });
   }

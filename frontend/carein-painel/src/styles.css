@@ -72,7 +72,8 @@
 /* A paleta escura avisa o navegador: barras de rolagem, seletor de data e o resto do que é
    desenhado pelo sistema passam a vir no modo escuro. */
 :root[data-tema="escuro"] { color-scheme: dark; }
-::placeholder { color: var(--cor-texto-suave); opacity: .8; }
+/* Placeholder em itálico e mais claro: nunca parece valor preenchido (sistema de formulários). */
+::placeholder { color: var(--cor-texto-suave); opacity: .7; font-style: italic; font-weight: 400; }
 
 * { box-sizing: border-box; }
 
@@ -1116,3 +1117,48 @@ a.logotipo { min-height: 44px; }
 .faixa-atencao { background: var(--cor-aviso-fundo); border: 1px solid color-mix(in srgb, var(--cor-aviso) 45%, transparent);
   border-radius: 12px; padding: 12px 16px; margin: 0 0 16px; color: var(--cor-texto); }
 .faixa-atencao app-situacao, .faixa-atencao .pilula-situacao { color: var(--cor-aviso); }
+
+
+/* ==========================================================================
+   SISTEMA DE FORMULÁRIOS (Muse, 19/12) — nucleo/ui/formulario.ts
+   `.form-grade`: 2 colunas quando a seção tem ≥520px (container query; ficha de paciente a 1024 px já cabe), 1 no estreito.
+   `.campo.inteiro` (ou `.largo`) ocupa a linha; `.campo.curto` (telefone, data, CPF, número) e
+   `.campo.medio` (e-mail, fuso) ficam com a largura do conteúdo, sem esticar até a borda.
+   `app-acoes-formulario` gruda embaixo da seção: Salvar sempre à vista, só ativo com mudança.
+   ========================================================================== */
+.form-secao { container-type: inline-size; }
+.form-grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 24px; align-items: start; }
+@container (min-width: 520px) {
+  .form-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .form-grade > .campo.inteiro, .form-grade > .campo.largo, .form-grade > .inteiro { grid-column: 1 / -1; }
+}
+.form-grade > .campo { margin-bottom: 12px; min-width: 0; }
+.form-grade input:not([type=checkbox]):not([type=radio]):not([type=color]), .form-grade select, .form-grade textarea { width: 100%; min-height: 44px; }
+.campo.curto { max-width: 240px; }
+.campo.medio { max-width: 380px; }
+.campo .ajuda { display: block; margin-top: 4px; font-size: 12.5px; color: var(--cor-texto-suave); }
+.acoes-formulario {
+  position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px 12px; padding: 10px 20px; border-top: 1px solid var(--cor-borda); background: var(--cor-superficie);
+  border-radius: 0 0 var(--raio) var(--raio); box-shadow: 0 -6px 12px -10px color-mix(in srgb, var(--cor-sombra) 40%, transparent);
+}
+.estado-form { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 500; }
+.estado-form svg { color: var(--cor-sucesso); }
+.ponto-sujo { width: 9px; height: 9px; border-radius: 50%; background: var(--cor-destaque); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor-destaque) 25%, transparent); }
+.acoes-form-botoes { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+@media (max-width: 860px) {
+  .acoes-formulario { bottom: calc(64px + env(safe-area-inset-bottom)); padding: 10px 14px; }
+  .acoes-form-botoes { width: 100%; }
+  .acoes-form-botoes .btn[type=submit] { flex: 1; }
+}
+
+/* A pergunta que não se desfaz (nucleo/ui/dialogo.ts). */
+.dialogo-fundo { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--cor-sombra) 45%, transparent); }
+.dialogo {
+  position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 32px));
+  padding: 22px 22px 18px; border-radius: 14px; background: var(--cor-superficie); box-shadow: 0 20px 50px -20px var(--cor-sombra);
+}
+.dialogo h2 { margin: 0 0 8px; font-size: 19px; }
+.dialogo p { margin: 0 0 18px; color: var(--cor-texto-suave); }
+.dialogo-acoes { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 8px; }
+.btn-perigo-texto { color: var(--cor-erro); }

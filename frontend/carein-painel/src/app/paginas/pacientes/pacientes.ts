@@ -10,6 +10,8 @@ import { PrivacidadePacienteSecao } from './privacidade-paciente';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { CampoData } from '../../nucleo/ui/campos-data-hora';
 import { plural } from '../../nucleo/ui/texto';
+import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, PERGUNTA_SAIR, mudou } from '../../nucleo/ui/formulario';
+import { DialogoServico } from '../../nucleo/ui/dialogo';
 
 interface FormPaciente {
   id: number | null; nome: string; telefone: string; email: string; dataNascimento: string; cpf: string;
@@ -26,11 +28,12 @@ const ESTADOS: Record<string, string> = {
  *  `?id=`, ou num cadastro novo vindo da conversa com `?novo=1&telefone=&nome=`. */
 @Component({
   selector: 'app-pacientes',
-  imports: [FormsModule, RouterLink, PrivacidadePacienteSecao, Situacao, CampoData],
+  imports: [FormsModule, RouterLink, PrivacidadePacienteSecao, Situacao, CampoData, AcoesFormulario],
   templateUrl: './pacientes.html',
   styleUrl: './pacientes.css'
 })
-export class Pacientes implements OnInit, OnDestroy {
+export class Pacientes implements OnInit, OnDestroy, ComAlteracoes {
+  private dialogo = inject(DialogoServico);
   private servico = inject(PacientesServico);
   private toast = inject(ToastServico);
   private rota = inject(ActivatedRoute);
@@ -46,6 +49,15 @@ export class Pacientes implements OnInit, OnDestroy {
   buscou = signal(false);
   ficha = signal<PacienteDetalhe | null>(null);
   form = signal<FormPaciente | null>(null);
+  /** O formulário como abriu: Salvar só acende quando algo mudou. No cadastro novo, o "original" é o
+   *  vazio — o que veio preenchido da conversa já conta como algo a salvar. */
+  private original = signal<FormPaciente | null>(null);
+  sujo = computed(() => mudou(this.form(), this.original()));
+  temAlteracoes() { return this.sujo(); }
+  /** Antes de trocar o que está na tela: com alteração, pergunta. */
+  private async podeSair(descartar = false) {
+    return !this.sujo() || this.dialogo.confirmar(descartar ? PERGUNTA_DESCARTAR : PERGUNTA_SAIR);
+  }
   salvando = signal(false);
   podeEditar = computed(() => this.auth.pode('gerenciar_pacientes'));
   podeAgendar = computed(() => this.auth.pode('agendar'));
@@ -83,8 +95,10 @@ export class Pacientes implements OnInit, OnDestroy {
   /** A seção de privacidade avisa quando mudou o cadastro (anonimização): a ficha e a busca releem. */
   recarregar = () => { const id = this.ficha()?.paciente?.id; if (id) this.abrir(id); this.buscar(); };
 
+  async escolher(id: number) { if (await this.podeSair()) this.abrir(id); }
+
   abrir(id: number) {
-    this.form.set(null);
+    this.form.set(null); this.original.set(null);
     this.servico.obter(id).subscribe({
       next: f => this.ficha.set(f),
       error: e => this.toast.erro(erroAo(e, 'abrir o paciente'))
@@ -92,28 +106,42 @@ export class Pacientes implements OnInit, OnDestroy {
   }
 
   /** Volta à lista (no celular é a única forma de vê-la com uma ficha aberta). */
-  voltar() {
-    this.ficha.set(null); this.form.set(null);
+  async voltar() {
+    if (!await this.podeSair()) return;
+    this.ficha.set(null); this.form.set(null); this.original.set(null);
     this.router.navigate([], { queryParams: {} });
   }
-  cancelarForm() {
+  async cancelarForm() {
+    if (!await this.podeSair(true)) return;
     const f = this.form();
-    this.form.set(null);
-    if (f?.id === null && !this.ficha()) this.router.navigate([], { queryParams: {} });
+    this.form.set(null); this.original.set(null);
+    if (f?.id === null && !this.ficha()) { this.router.navigate([], { queryParams: {} }); this.focar('#busca-paciente'); }
+    else this.focar('#ficha-titulo');
   }
+
+  /** Fechar o formulário devolve o foco à ficha (ou à busca), nunca ao menu. */
+  private focar(seletor: string) {
+    setTimeout(() => (document.querySelector(seletor) as HTMLElement | null)?.focus());
+  }
+
+  async pedirNovo(nome = '') { if (await this.podeSair()) this.novo(nome); }
 
   novo(nome = '', telefone = '') {
     this.ficha.set(null);
-    this.form.set({ id: null, nome, telefone, email: '', dataNascimento: '', cpf: '', observacao: '', ativo: true });
+    const vazio: FormPaciente = { id: null, nome: '', telefone: '', email: '', dataNascimento: '', cpf: '', observacao: '', ativo: true };
+    this.original.set(vazio);
+    this.form.set({ ...vazio, nome, telefone });
   }
 
   editar() {
     const p = this.ficha()?.paciente;
     if (!p) return;
-    this.form.set({
+    const f: FormPaciente = {
       id: p.id, nome: p.nome, telefone: p.telefone ?? '', email: p.email ?? '', dataNascimento: p.dataNascimento ?? '',
       cpf: p.cpf ?? '', observacao: p.observacao ?? '', ativo: p.ativo
-    });
+    };
+    this.original.set(f);
+    this.form.set(f);
   }
 
   campo<K extends keyof FormPaciente>(c: K, v: FormPaciente[K]) {
@@ -134,6 +162,7 @@ export class Pacientes implements OnInit, OnDestroy {
     pedido.subscribe({
       next: p => {
         this.salvando.set(false);
+        this.original.set(this.form());
         this.toast.sucesso(f.id === null ? 'Paciente cadastrado.' : 'Cadastro salvo.');
         this.router.navigate([], { queryParams: { id: p.id } });
         this.abrir(p.id);

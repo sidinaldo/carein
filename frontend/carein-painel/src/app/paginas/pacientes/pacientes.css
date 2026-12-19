@@ -77,3 +77,10 @@
   .consultas > li { grid-template-columns: 4px 84px minmax(0, 1fr); }
   .consultas .acoes-linha { grid-column: 3; justify-content: flex-start; }
 }
+
+/* Editando no notebook: a lista sai de cena e o formulário ganha a largura das 2 colunas
+   (com a lista ao lado, a 1024 px sobravam ~320 px e tudo virava uma coluna só). */
+@media (min-width: 861px) and (max-width: 1279px) {
+  .duas-colunas.editando { grid-template-columns: minmax(0, 1fr); }
+  .duas-colunas.editando > .lista { display: none; }
+}

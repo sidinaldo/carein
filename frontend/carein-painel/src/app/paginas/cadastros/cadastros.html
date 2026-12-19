@@ -5,15 +5,15 @@
       <p class="sub fraco">Quem atende, os tipos de consulta e as especialidades da clínica. Nada se apaga: o que sai de uso é desativado e some das opções da agenda.</p>
     </div>
     <div class="acoes">
-      @if (aba() === 'profissionais' && !formProf()) { <button type="button" class="btn" (click)="novoProfissional()">Novo profissional</button> }
-      @if (aba() === 'tipos' && !formTipo()) { <button type="button" class="btn" (click)="novoTipo()">Novo tipo de consulta</button> }
+      @if (aba() === 'profissionais' && !formProf()) { <button id="novo-profissional" type="button" class="btn" (click)="pedir(novoProfissional)">Novo profissional</button> }
+      @if (aba() === 'tipos' && !formTipo()) { <button id="novo-tipo" type="button" class="btn" (click)="pedir(novoTipo)">Novo tipo de consulta</button> }
     </div>
   </header>
 
   <div class="abas" role="tablist" aria-label="Cadastros">
-    <button type="button" role="tab" [attr.aria-selected]="aba() === 'profissionais'" (click)="aba.set('profissionais')">Profissionais</button>
-    <button type="button" role="tab" [attr.aria-selected]="aba() === 'tipos'" (click)="aba.set('tipos')">Tipos de consulta</button>
-    <button type="button" role="tab" [attr.aria-selected]="aba() === 'especialidades'" (click)="aba.set('especialidades')">Especialidades</button>
+    <button type="button" role="tab" [attr.aria-selected]="aba() === 'profissionais'" (click)="trocarAba('profissionais')">Profissionais</button>
+    <button type="button" role="tab" [attr.aria-selected]="aba() === 'tipos'" (click)="trocarAba('tipos')">Tipos de consulta</button>
+    <button type="button" role="tab" [attr.aria-selected]="aba() === 'especialidades'" (click)="trocarAba('especialidades')">Especialidades</button>
   </div>
 
   @if (carregando()) {
@@ -26,9 +26,9 @@
       @case ('profissionais') {
         @if (formProf(); as f) {
           <div class="cartao bloco">
-            <form class="cartao-corpo formulario" (ngSubmit)="salvarProfissional()">
+            <form class="formulario form-secao" (ngSubmit)="salvarProfissional()"><div class="cartao-corpo">
               <strong>{{ f.id === null ? 'Novo profissional' : 'Editar ' + f.nome }}</strong>
-              <div class="grade-form" style="margin-top: 12px">
+              <div class="form-grade" style="margin-top: 12px">
                 <div class="campo">
                   <label for="pnome">Nome</label>
                   <input id="pnome" name="nome" [ngModel]="f.nome" (ngModelChange)="campoProf('nome', $event)" maxlength="120" required />
@@ -37,16 +37,16 @@
                   <label for="preg">Registro (CRM, CRO…)</label>
                   <input id="preg" name="registro" [ngModel]="f.registro" (ngModelChange)="campoProf('registro', $event)" maxlength="40" />
                 </div>
-                <div class="campo">
+                <div class="campo curto">
                   <label for="psala">Sala (opcional)</label>
                   <input id="psala" name="sala" placeholder="Ex.: Sala 2" [ngModel]="f.sala" (ngModelChange)="campoProf('sala', $event)" maxlength="40" aria-describedby="psala-dica" />
                   <p id="psala-dica" class="dica">Aparece na TV e na sala de espera. Um turno da grade pode usar outra.</p>
                 </div>
-                <div class="campo">
+                <div class="campo curto">
                   <label for="pdur">Duração padrão (min)</label>
                   <input id="pdur" name="duracao" type="number" min="5" max="480" step="5" [ngModel]="f.duracao" (ngModelChange)="campoProf('duracao', $event)" />
                 </div>
-                <div class="campo">
+                <div class="campo curto">
                   <label for="pcor">Cor na agenda</label>
                   @if (f.id === null && !f.cor) {
                     <button type="button" class="btn btn-neutro" (click)="campoProf('cor', '#2563eb')">Escolher (senão, a próxima da paleta)</button>
@@ -54,7 +54,7 @@
                     <input id="pcor" name="cor" type="color" [ngModel]="f.cor" (ngModelChange)="campoProf('cor', $event)" />
                   }
                 </div>
-                <div class="campo">
+                <div class="campo medio">
                   <label for="plogin">Login no CareIn</label>
                   <select id="plogin" name="usuario" [ngModel]="f.usuarioId" (ngModelChange)="campoProf('usuarioId', $event)">
                     <option [ngValue]="null">Sem login (só atende)</option>
@@ -62,7 +62,7 @@
                   </select>
                 </div>
                 @if (f.id !== null) {
-                  <div class="campo">
+                  <div class="campo curto">
                     <label for="pativo">Situação</label>
                     <select id="pativo" name="ativo" [ngModel]="f.ativo" (ngModelChange)="campoProf('ativo', $event)">
                       <option [ngValue]="true">Ativo</option>
@@ -71,7 +71,7 @@
                   </div>
                 }
               </div>
-              <div class="campo" style="margin-top: 12px">
+              <div class="campo">
                 <span class="rotulo-grupo" id="rot-esp">Especialidades</span>
                 @if (especialidadesDoForm().length === 0) {
                   <p class="fraco">Nenhuma especialidade cadastrada ainda (aba Especialidades).</p>
@@ -84,10 +84,9 @@
                   </div>
                 }
               </div>
-              <div class="linha-acoes">
-                <button type="submit" class="btn" [disabled]="salvando()">Salvar</button>
-                <button type="button" class="btn btn-neutro" (click)="formProf.set(null)">Cancelar</button>
               </div>
+              <app-acoes-formulario [sujo]="sujoProf()" [salvando]="salvando()" textoFechar="Cancelar"
+                [textoSalvar]="f.id === null ? 'Cadastrar profissional' : 'Salvar'" (descartar)="fecharProf()" (fechar)="fecharProf()" />
             </form>
           </div>
         }
@@ -107,7 +106,7 @@
                     <td data-rotulo="Especialidades">@for (e of p.especialidades; track e.id) { <span class="etiqueta">{{ e.nome }}</span> } @empty { <span class="fraco">Nenhuma</span> }</td>
                     <td data-rotulo="Duração" class="nowrap">{{ p.duracaoPadraoMinutos }} min</td>
                     <td data-rotulo="Login">{{ p.usuarioNome ?? 'Sem login' }}</td>
-                    <td class="acoes"><button type="button" class="btn btn-neutro btn-pequeno" [attr.aria-label]="'Editar ' + p.nome" (click)="editarProfissional(p)">Editar</button></td>
+                    <td class="acoes"><button type="button" class="btn btn-neutro btn-pequeno" [attr.aria-label]="'Editar ' + p.nome" (click)="pedir(editarProfissional.bind(this, p))">Editar</button></td>
                   </tr>
                 }
               </tbody>
@@ -119,24 +118,24 @@
       @case ('tipos') {
         @if (formTipo(); as f) {
           <div class="cartao bloco">
-            <form class="cartao-corpo formulario" (ngSubmit)="salvarTipo()">
+            <form class="formulario form-secao" (ngSubmit)="salvarTipo()"><div class="cartao-corpo">
               <strong>{{ f.id === null ? 'Novo tipo de consulta' : 'Editar ' + f.nome }}</strong>
-              <div class="grade-form" style="margin-top: 12px">
+              <div class="form-grade" style="margin-top: 12px">
                 <div class="campo">
                   <label for="tnome">Nome</label>
                   <input id="tnome" name="nome" [ngModel]="f.nome" (ngModelChange)="campoTipo('nome', $event)" maxlength="80" required placeholder="Primeira vez, Retorno…" />
                 </div>
-                <div class="campo">
+                <div class="campo curto">
                   <label for="tdur">Duração (min)</label>
                   <input id="tdur" name="duracao" type="number" min="5" max="480" step="5" [ngModel]="f.duracao" (ngModelChange)="campoTipo('duracao', $event)" />
                 </div>
-                <div class="campo">
+                <div class="campo curto">
                   <label for="tpreco">Preço de referência (R$)</label>
                   <input id="tpreco" name="preco" type="number" min="0" step="0.01" [ngModel]="f.preco" (ngModelChange)="campoTipo('preco', $event)" />
                   <div class="dica">Só para a recepção responder ao paciente. Nada é cobrado por aqui.</div>
                 </div>
                 @if (f.id !== null) {
-                  <div class="campo">
+                  <div class="campo curto">
                     <label for="tativo">Situação</label>
                     <select id="tativo" name="ativo" [ngModel]="f.ativo" (ngModelChange)="campoTipo('ativo', $event)">
                       <option [ngValue]="true">Ativo</option>
@@ -145,10 +144,9 @@
                   </div>
                 }
               </div>
-              <div class="linha-acoes">
-                <button type="submit" class="btn" [disabled]="salvando()">Salvar</button>
-                <button type="button" class="btn btn-neutro" (click)="formTipo.set(null)">Cancelar</button>
               </div>
+              <app-acoes-formulario [sujo]="sujoTipo()" [salvando]="salvando()" textoFechar="Cancelar"
+                [textoSalvar]="f.id === null ? 'Cadastrar tipo' : 'Salvar'" (descartar)="fecharTipo()" (fechar)="fecharTipo()" />
             </form>
           </div>
         }
@@ -165,7 +163,7 @@
                     <td data-rotulo="Tipo"><strong>{{ t.nome }}</strong> @if (!t.ativo) { <span class="pequeno"><app-situacao estado="desativado" modo="texto" /></span> }</td>
                     <td data-rotulo="Duração" class="nowrap">{{ t.duracaoMinutos }} min</td>
                     <td data-rotulo="Preço de referência" class="nowrap">@if (t.precoReferencia !== null) { {{ t.precoReferencia | currency:'BRL':'symbol':'1.2-2':'pt-BR' }} } @else { <span class="fraco">Sem preço</span> }</td>
-                    <td class="acoes"><button type="button" class="btn btn-neutro btn-pequeno" [attr.aria-label]="'Editar ' + t.nome" (click)="editarTipo(t)">Editar</button></td>
+                    <td class="acoes"><button type="button" class="btn btn-neutro btn-pequeno" [attr.aria-label]="'Editar ' + t.nome" (click)="pedir(editarTipo.bind(this, t))">Editar</button></td>
                   </tr>
                 }
               </tbody>
