@@ -442,6 +442,18 @@ export interface ItemSalaDeEspera {
   sala?: string | null;
   /** O profissional ainda está com este paciente (nome curto): o botão vira "Encerrar e chamar". */
   encerraAntes?: string | null;
+  /** Na sala: chegou cedo e faltam X min para o horário (não é espera). */
+  faltamMinutos?: number | null;
+  /** Na sala: espera depois do horário (do horário, ou da chegada se chegou depois). */
+  alemDoHorarioMinutos?: number | null;
+  /** Na sala: chegou X min depois do horário. */
+  chegouAtrasadoMinutos?: number | null;
+  /** Em atendimento: desde a chamada. */
+  emAtendimentoMinutos?: number | null;
+  podeMarcarFalta?: boolean;
+  podeVerFicha?: boolean;
+  /** A conversa de WhatsApp mais recente do paciente (só para quem atende conversas). */
+  conversaId?: number | null;
 }
 /** Atendimento de dia anterior que ficou aberto: a recepção vê e encerra (nada se encerra sozinho). */
 export interface ItemSalaDeEsperaEsquecido {
