@@ -1121,14 +1121,14 @@ a.logotipo { min-height: 44px; }
 
 /* ==========================================================================
    SISTEMA DE FORMULÁRIOS (Muse, 19/12) — nucleo/ui/formulario.ts
-   `.form-grade`: 2 colunas quando a seção tem largura (container query), 1 no estreito.
+   `.form-grade`: 2 colunas quando a seção tem ≥520px (container query; ficha de paciente a 1024 px já cabe), 1 no estreito.
    `.campo.inteiro` (ou `.largo`) ocupa a linha; `.campo.curto` (telefone, data, CPF, número) e
    `.campo.medio` (e-mail, fuso) ficam com a largura do conteúdo, sem esticar até a borda.
    `app-acoes-formulario` gruda embaixo da seção: Salvar sempre à vista, só ativo com mudança.
    ========================================================================== */
 .form-secao { container-type: inline-size; }
 .form-grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 24px; align-items: start; }
-@container (min-width: 620px) {
+@container (min-width: 520px) {
   .form-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .form-grade > .campo.inteiro, .form-grade > .campo.largo, .form-grade > .inteiro { grid-column: 1 / -1; }
 }

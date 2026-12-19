@@ -11,9 +11,13 @@ export interface PedidoDialogo { titulo: string; texto: string; confirmar: strin
 export class DialogoServico {
   readonly atual = signal<PedidoDialogo | null>(null);
   private resolver: ((sim: boolean) => void) | null = null;
+  /** Quem tinha o foco antes da pergunta: volta para ele se continuar na tela. */
+  private origem: HTMLElement | null = null;
 
   confirmar(p: PedidoDialogo): Promise<boolean> {
     this.resolver?.(false);
+    const ativo = typeof document !== 'undefined' ? document.activeElement : null;
+    this.origem = ativo instanceof HTMLElement && ativo !== document.body ? ativo : null;
     this.atual.set(p);
     return new Promise(r => { this.resolver = r; });
   }
@@ -22,7 +26,12 @@ export class DialogoServico {
     const r = this.resolver;
     this.resolver = null;
     this.atual.set(null);
+    const origem = this.origem;
+    this.origem = null;
     r?.(sim);
+    // Depois de a tela reagir à resposta: se quem abriu a pergunta sumiu (o formulário fechou),
+    // a própria tela decide para onde vai o foco.
+    if (origem) setTimeout(() => { if (origem.isConnected && !document.activeElement?.closest('.dialogo')) origem.focus(); });
   }
 }
 

@@ -5,8 +5,8 @@
       <p class="sub fraco">Quem atende, os tipos de consulta e as especialidades da clínica. Nada se apaga: o que sai de uso é desativado e some das opções da agenda.</p>
     </div>
     <div class="acoes">
-      @if (aba() === 'profissionais' && !formProf()) { <button type="button" class="btn" (click)="pedir(novoProfissional)">Novo profissional</button> }
-      @if (aba() === 'tipos' && !formTipo()) { <button type="button" class="btn" (click)="pedir(novoTipo)">Novo tipo de consulta</button> }
+      @if (aba() === 'profissionais' && !formProf()) { <button id="novo-profissional" type="button" class="btn" (click)="pedir(novoProfissional)">Novo profissional</button> }
+      @if (aba() === 'tipos' && !formTipo()) { <button id="novo-tipo" type="button" class="btn" (click)="pedir(novoTipo)">Novo tipo de consulta</button> }
     </div>
   </header>
 

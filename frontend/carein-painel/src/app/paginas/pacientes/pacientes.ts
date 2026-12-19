@@ -115,7 +115,13 @@ export class Pacientes implements OnInit, OnDestroy, ComAlteracoes {
     if (!await this.podeSair(true)) return;
     const f = this.form();
     this.form.set(null); this.original.set(null);
-    if (f?.id === null && !this.ficha()) this.router.navigate([], { queryParams: {} });
+    if (f?.id === null && !this.ficha()) { this.router.navigate([], { queryParams: {} }); this.focar('#busca-paciente'); }
+    else this.focar('#ficha-titulo');
+  }
+
+  /** Fechar o formulário devolve o foco à ficha (ou à busca), nunca ao menu. */
+  private focar(seletor: string) {
+    setTimeout(() => (document.querySelector(seletor) as HTMLElement | null)?.focus());
   }
 
   async pedirNovo(nome = '') { if (await this.podeSair()) this.novo(nome); }

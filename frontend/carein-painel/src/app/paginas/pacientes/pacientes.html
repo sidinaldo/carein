@@ -7,7 +7,7 @@
     @if (podeEditar()) { <div class="acoes"><button type="button" class="btn" (click)="pedirNovo()">+ Novo paciente</button></div> }
   </header>
 
-  <div class="duas-colunas" [class.com-detalhe]="temDetalhe()">
+  <div class="duas-colunas" [class.com-detalhe]="temDetalhe()" [class.editando]="!!form()">
     <section class="cartao lista" aria-label="Lista de pacientes">
       <div class="lista-topo">
         <label class="so-leitor" for="busca-paciente">Buscar paciente</label>
@@ -92,7 +92,7 @@
           <div class="ficha-topo">
             <span class="avatar grande" aria-hidden="true">{{ iniciais(d.paciente.nome) }}</span>
             <div class="ficha-nome">
-              <h2>{{ d.paciente.nome }}</h2>
+              <h2 id="ficha-titulo" tabindex="-1">{{ d.paciente.nome }}</h2>
               <p class="fraco pequeno">Cadastro em {{ br(d.paciente.criadoEm).slice(0, 10) }}@if (!d.paciente.ativo) { · <app-situacao estado="desativado" modo="texto" /> }</p>
             </div>
             <div class="acoes-ficha">

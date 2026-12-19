@@ -60,8 +60,12 @@ export class Cadastros implements OnInit, ComAlteracoes {
     acao.call(this);
   }
   trocarAba(a: Aba) { if (a !== this.aba()) this.pedir(() => this.aba.set(a)); }
-  fecharProf() { this.pedir(() => {}, true); }
-  fecharTipo() { this.pedir(() => {}, true); }
+  fecharProf() { this.pedir(() => this.focar('#novo-profissional'), true); }
+  fecharTipo() { this.pedir(() => this.focar('#novo-tipo'), true); }
+  /** Fechar o formulário devolve o foco à página, nunca ao menu. */
+  private focar(seletor: string) {
+    setTimeout(() => (document.querySelector(seletor) as HTMLElement | null)?.focus());
+  }
   novaEspecialidade = signal('');
 
   ngOnInit() {
