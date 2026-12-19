@@ -17,7 +17,10 @@ public sealed record ConexaoDto(
     int Conversas, bool PodeRemover, string? MotivoNaoRemove,
     string? PhoneNumberId, string? WabaId, bool TokenConfigurado, bool AppSecretConfigurado,
     string? VerifyToken, DateTime? WebhookVerificadoEm, bool ViaMeta,
-    bool SoRecebe, SituacaoMetaDto? Meta, bool Coexistencia, string? Importacao);
+    bool SoRecebe, SituacaoMetaDto? Meta, bool Coexistencia, string? Importacao,
+    // Só na resposta da conferência: o provedor recusou ESTE número (ex.: token ilegível). A frase vai
+    // para a linha dele na tela; os outros números são conferidos mesmo assim.
+    string? Problema = null);
 
 /// <summary>A tela inteira. `OficialLiberado` é a chave do operador: desligada, o oficial não é
 /// oferecido na criação e a tela de templates some (`TemplatesVisiveis`). `CadastroMeta` nulo = o

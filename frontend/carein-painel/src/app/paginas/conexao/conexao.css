@@ -44,7 +44,7 @@
 .alerta-meta {
   margin: 8px 0 2px; padding: 8px 11px;
   border: 1px solid var(--cor-erro-borda); border-radius: 8px;
-  background: var(--cor-erro-fundo); color: var(--cor-erro);
+  background: var(--cor-erro-fundo); color: color-mix(in srgb, var(--cor-erro) 80%, var(--cor-texto));
   font-size: 12px; line-height: 1.5;
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
 }

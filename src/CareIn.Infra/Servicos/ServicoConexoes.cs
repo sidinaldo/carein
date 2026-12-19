@@ -554,14 +554,34 @@ public class ServicoConexoes(
 
     /// <summary>Confere TODOS os números no provedor e devolve a lista corrigida. A tela chama UMA vez ao
     /// abrir — não é polling.</summary>
+    ///
+    /// CADA NÚMERO À PARTE: a recusa esperada de um (token da Meta que não abre, Meta recusando) não
+    /// interrompe a conferência dos outros. O número recusado fica como estava no banco e volta com
+    /// `Problema` — a frase que a tela mostra na linha dele, em vez de um 502 que esconde tudo.
     public async Task<ConexoesDto> ConferirAsync(CancellationToken ct)
     {
         var agora = relogio.GetUtcNow().UtcDateTime;
         var mudou = false;
+        var problemas = new Dictionary<long, string>();
         foreach (var conexao in await db.Conexoes.OrderBy(c => c.Id).ToListAsync(ct))
-            mudou |= (await ConferenciaConexao.ConferirAsync(conexao, cliente, agora, ct)).Mudou;
+        {
+            try
+            {
+                mudou |= (await ConferenciaConexao.ConferirAsync(conexao, cliente, agora, ct)).Mudou;
+            }
+            catch (IntegracaoWhatsAppException ex)
+            {
+                log.LogWarning(ex, "Conferência do número {ConexaoId} recusada pelo provedor.", conexao.Id);
+                problemas[conexao.Id] = ex.Message;
+            }
+        }
         if (mudou) await db.SaveChangesAsync(ct);
-        return await ListarAsync(ct);
+        var lista = await ListarAsync(ct);
+        if (problemas.Count == 0) return lista;
+        return lista with
+        {
+            Itens = lista.Itens.Select(i => problemas.TryGetValue(i.Id, out var p) ? i with { Problema = p } : i).ToList()
+        };
     }
 
     private async Task<string> ConferirUmAsync(Conexao conexao, CancellationToken ct)

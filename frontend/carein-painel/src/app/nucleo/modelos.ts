@@ -100,6 +100,8 @@ export interface Conexao {
   meta: SituacaoMeta | null;
   coexistencia: boolean;
   importacao: string | null;
+  /** Só na conferência: o provedor recusou ESTE número (ex.: token ilegível). A frase vai para a linha dele. */
+  problema?: string | null;
 }
 
 export interface CadastroMeta {

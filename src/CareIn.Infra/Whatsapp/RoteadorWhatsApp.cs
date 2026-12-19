@@ -73,7 +73,7 @@ public class RoteadorWhatsApp(
         catch (CryptographicException ex)
         {
             throw new IntegracaoWhatsAppException(
-                "O token da Meta deste número não pode ser lido. Cole o token de novo no menu WhatsApp.", ex);
+                "O token da Meta deste número não pode ser lido. Próximo passo: abra Detalhes do número e cole o token de novo em Credenciais.", ex);
         }
         return new RotaCloud(
             conexao.ClinicaId, conexao.PhoneNumberId!, conexao.WabaId!, token,

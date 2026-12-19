@@ -82,8 +82,13 @@
                 <div class="identidade">
                   <span class="nome">{{ c.nome }}</span>
                   <span class="selos">
-                    <app-situacao [estado]="tomDoStatus(c.status)" [texto]="rotuloDoStatus(c.status)" />
-                    @if (c.meta; as s) { <app-situacao [estado]="'tom_' + s.qualidadeTom" [texto]="'Qualidade: ' + s.qualidade" modo="texto" /> }
+                    @if (c.problema) {
+                      <!-- A conferência não respondeu por este número: o último estado do banco não é afirmado como atual. -->
+                      <app-situacao estado="tom_atencao" texto="Situação não confirmada" />
+                    } @else {
+                      <app-situacao [estado]="tomDoStatus(c.status)" [texto]="rotuloDoStatus(c.status)" />
+                    }
+                    @if (c.meta; as s) { @if (!c.problema) { <app-situacao [estado]="'tom_' + s.qualidadeTom" [texto]="'Qualidade: ' + s.qualidade" modo="texto" /> } }
                     @if (c.soRecebe) { <app-situacao estado="tom_atencao" texto="Só recebe" modo="texto" /> }
                     @if (c.coexistencia) { <span class="selo">Também no app do celular</span> }
                   </span>
@@ -132,6 +137,13 @@
                   O número conectado mudou (antes: <strong class="mono">{{ c.numeroAnterior }}</strong>).
                   As conversas antigas continuam no CareIn.
                   <button type="button" class="btn btn-neutro btn-pequeno" (click)="reconhecerTroca(c)">Entendi</button>
+                </div>
+              }
+
+              @if (c.problema; as problema) {
+                <div class="alerta-meta" role="alert">
+                  <app-situacao estado="tom_perigo" texto="Não deu para conferir" modo="texto" />
+                  <span>{{ problema }}</span>
                 </div>
               }
 
