@@ -117,7 +117,12 @@ public interface IServicoModelos
     Task<ModeloDto> SubmeterAsync(long id, CancellationToken ct);
     Task<ModeloDto> AtualizarAsync(long id, CancellationToken ct);
     Task ExcluirAsync(long id, CancellationToken ct);
+    Task<TesteDeModeloDto> TestarAsync(long id, TesteDeModelo teste, CancellationToken ct);
 }
+
+/// <summary>Testar um template aprovado mandando-o, com dados de exemplo, a um número da própria clínica.</summary>
+public sealed record TesteDeModelo(string? Telefone);
+public sealed record TesteDeModeloDto(string Para, string Texto);
 
 // ==================================================================== mídia
 

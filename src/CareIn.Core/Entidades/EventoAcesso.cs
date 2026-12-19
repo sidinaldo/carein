@@ -41,6 +41,7 @@ public static class AcoesTrilha
     public const string OptOutIncluido = "opt_out_incluido";
     public const string OptOutRemovido = "opt_out_removido";
     public const string ModeloSubmetido = "modelo_submetido";
+    public const string ModeloTestado = "modelo_testado";
     public const string ModeloExcluido = "modelo_excluido";
     public const string MidiaBaixada = "midia_baixada";
     public const string ConviteCriado = "convite_criado";

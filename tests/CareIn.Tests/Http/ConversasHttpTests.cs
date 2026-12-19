@@ -213,6 +213,19 @@ public sealed class ConversasHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTest
 
         var invalido = await dono.PostAsJsonAsync("/api/modelos", new { nome = "x", corpo = "Olá {{cpf}}, tudo bem?" });
         Assert.Equal(HttpStatusCode.BadRequest, invalido.StatusCode);
+
+        // Testar para o próprio número: só aprovado, e o número precisa de DDD. A recepção não testa.
+        var id = modelo.GetProperty("id").GetInt64();
+        var rascunho = await dono.PostAsJsonAsync($"/api/modelos/{id}/testar", new { telefone = "(84) 98888-7777" });
+        Assert.Equal(HttpStatusCode.Conflict, rascunho.StatusCode);
+        Assert.Contains("aprovado", (await rascunho.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("erro").GetString());
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+            await db.ModelosMensagem.IgnoreQueryFilters().Where(x => x.Id == id)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, CareIn.Core.Entidades.StatusModelo.Aprovado));
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await dono.PostAsJsonAsync($"/api/modelos/{id}/testar", new { telefone = "9888" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await recepcao.PostAsJsonAsync($"/api/modelos/{id}/testar", new { telefone = "(84) 98888-7777" })).StatusCode);
     }
 
     [Fact]

@@ -209,6 +209,41 @@ public class ServicoModelos(
         await db.SaveChangesAsync(ct);
     }
 
+    // ==================================================================== testar
+    /// <summary>Manda o template APROVADO, com os dados de exemplo (paciente "Maria", horário de
+    /// exemplo, nome real da clínica), ao número que a pessoa digitou — o celular dela ou da clínica.
+    /// Não vira conversa nem mensagem de paciente; fica só na trilha (sem o número).</summary>
+    public async Task<TesteDeModeloDto> TestarAsync(long id, TesteDeModelo teste, CancellationToken ct)
+    {
+        await ExigirOficialLiberadoAsync(ct);
+        var modelo = await ModeloAsync(id, ct);
+        if (modelo.Status != StatusModelo.Aprovado)
+            throw new RegraDeNegocioException("Só dá para testar template aprovado pela Meta.", conflito: true);
+        if (!CanonicalizadorTelefone.EhValido(teste.Telefone))
+            throw new RegraDeNegocioException("Digite um celular com DDD, ex.: (84) 98888-7777.");
+        var numeros = await NumerosOficiaisAsync(modelo.WabaId, ct);
+        ExigirNumeroNaConta(numeros);
+        var saida = await db.Conexoes.AsNoTracking().Where(c => c.Id == numeros[0].ConexaoId).FirstAsync(ct);
+        if (saida.PhoneNumberId is null || saida.AccessTokenCifrado is null)
+            throw new RegraDeNegocioException("O número oficial desta conta ainda não tem as credenciais da Meta. Abra Conexão › Detalhes.", conflito: true);
+
+        var clinica = await db.Clinicas.AsNoTracking().Where(c => c.Id == contexto.ClinicaId).Select(c => c.Nome).FirstAsync(ct);
+        var dados = PreenchedorModelo.DadosDeExemplo(clinica);
+        var para = CanonicalizadorTelefone.Canonicalizar(teste.Telefone!);
+        try
+        {
+            await cloud.EnviarModeloAsync(saida.PhoneNumberId, Token(saida), para, modelo.Nome, modelo.Idioma,
+                PreenchedorModelo.Valores(modelo.Variaveis, dados), ct);
+        }
+        catch (IntegracaoWhatsAppException e)
+        {
+            throw new RegraDeNegocioException($"A Meta não enviou o teste: {e.Message}", conflito: true);
+        }
+        ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.ModeloTestado, $"modelo:{modelo.Id}");
+        await db.SaveChangesAsync(ct);
+        return new TesteDeModeloDto(CanonicalizadorTelefone.Formatar(para), PreenchedorModelo.Previa(modelo.Corpo, modelo.Variaveis, clinica));
+    }
+
     // ==================================================================== apoio
     /// <summary>403: não é o estado do template que impede, é a clínica que não tem o recurso.</summary>
     private async Task ExigirOficialLiberadoAsync(CancellationToken ct)

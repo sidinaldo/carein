@@ -33,6 +33,10 @@ public class ModelosController(IServicoModelos servico) : ControllerBase
     [HttpPost("{id:long}/submeter")]
     public Task<ModeloDto> Submeter(long id, CancellationToken ct) => servico.SubmeterAsync(id, ct);
 
+    /// <summary>Manda o template aprovado, com dados de exemplo, a um número da própria clínica.</summary>
+    [HttpPost("{id:long}/testar")]
+    public Task<TesteDeModeloDto> Testar(long id, [FromBody] TesteDeModelo teste, CancellationToken ct) => servico.TestarAsync(id, teste, ct);
+
     [HttpPost("{id:long}/atualizar")]
     public Task<ModeloDto> Atualizar(long id, CancellationToken ct) => servico.AtualizarAsync(id, ct);
 

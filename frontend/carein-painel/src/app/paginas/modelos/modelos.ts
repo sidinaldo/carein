@@ -8,6 +8,9 @@ import { ContaDosModelos, ModeloMensagem } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { RouterLink } from '@angular/router';
 import { Situacao } from '../../nucleo/ui/situacao';
+import { avisoTelefone, mascaraTelefone } from '../../nucleo/ui/texto';
+
+const CHAVE_NUMERO_TESTE = 'carein.numeroTeste';
 
 /** OS TEMPLATES DA API OFICIAL (Fase 1, bloco 5).
  *
@@ -133,6 +136,31 @@ export class Modelos implements OnInit {
     this.servico.atualizar(m.id).subscribe({
       next: () => { this.ocupadoId.set(null); this.carregar(); },
       error: e => { this.ocupadoId.set(null); this.toast.erro(erroAo(e, 'consultar a Meta')); }
+    });
+  }
+
+  // ---------------------------------------------------------------- testar no próprio número
+  testandoId = signal<number | null>(null);
+  numeroTeste = signal(localStorage.getItem(CHAVE_NUMERO_TESTE) ?? '');
+  erroTeste = signal('');
+  enviandoTeste = signal(false);
+  abrirTeste(m: ModeloMensagem) {
+    this.erroTeste.set('');
+    this.testandoId.set(this.testandoId() === m.id ? null : m.id);
+    if (this.testandoId()) setTimeout(() => (document.getElementById(`teste-${m.id}`) as HTMLInputElement | null)?.focus());
+  }
+  digitarNumeroTeste(v: string) { this.erroTeste.set(''); this.numeroTeste.set(mascaraTelefone(v)); }
+  enviarTeste(m: ModeloMensagem) {
+    const aviso = avisoTelefone(this.numeroTeste()) || (this.numeroTeste() ? '' : 'Digite o celular que vai receber o teste.');
+    if (aviso) { this.erroTeste.set(aviso); (document.getElementById(`teste-${m.id}`) as HTMLElement | null)?.focus(); return; }
+    this.enviandoTeste.set(true);
+    this.servico.testar(m.id, this.numeroTeste()).subscribe({
+      next: r => {
+        this.enviandoTeste.set(false); this.testandoId.set(null);
+        localStorage.setItem(CHAVE_NUMERO_TESTE, this.numeroTeste());
+        this.toast.sucesso(`Teste enviado para ${r.para}. Confira no WhatsApp.`);
+      },
+      error: e => { this.enviandoTeste.set(false); this.erroTeste.set(erroAo(e, 'enviar o teste')); }
     });
   }
 

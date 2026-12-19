@@ -15,5 +15,9 @@ export class ModelosServico {
   editar(id: number, novo: NovoModelo): Observable<void> { return this.http.put<void>(`${this.base}/${id}`, novo); }
   submeter(id: number): Observable<ModeloMensagem> { return this.http.post<ModeloMensagem>(`${this.base}/${id}/submeter`, {}); }
   atualizar(id: number): Observable<ModeloMensagem> { return this.http.post<ModeloMensagem>(`${this.base}/${id}/atualizar`, {}); }
+  /** Manda o template aprovado, com dados de exemplo, a um número da clínica (não vira conversa). */
+  testar(id: number, telefone: string): Observable<{ para: string; texto: string }> {
+    return this.http.post<{ para: string; texto: string }>(`${this.base}/${id}/testar`, { telefone });
+  }
   excluir(id: number): Observable<void> { return this.http.delete<void>(`${this.base}/${id}`); }
 }

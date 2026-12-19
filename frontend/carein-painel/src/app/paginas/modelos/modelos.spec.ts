@@ -58,4 +58,26 @@ describe('Modelos de mensagem', () => {
     expect((f.nativeElement as HTMLElement).querySelector('form .balao-previa')?.textContent)
       .toContain('Oi Maria, a Clínica Sol espera você às 14:30.');
   });
+
+  it('template aprovado: testar no meu WhatsApp com máscara, aviso no campo e envio', async () => {
+    localStorage.removeItem('carein.numeroTeste');
+    const f = await abrir();
+    const el = f.nativeElement as HTMLElement;
+    const botao = [...el.querySelectorAll('button')].find(b => b.textContent!.includes('Testar no meu WhatsApp')) as HTMLButtonElement;
+    botao.click(); await f.whenStable(); f.detectChanges();
+    const c = f.componentInstance;
+    c.digitarNumeroTeste('849888'); c.enviarTeste(modelo); await f.whenStable(); f.detectChanges();
+    expect(el.querySelector('.testar-modelo .erro-campo')!.textContent).toContain('10 ou 11 números');
+    http.expectNone(`${API}/modelos/1/testar`);
+    c.digitarNumeroTeste('84988887777');
+    expect(c.numeroTeste()).toBe('(84) 98888-7777');
+    c.enviarTeste(modelo);
+    const req = http.expectOne(`${API}/modelos/1/testar`);
+    expect(req.request.body).toEqual({ telefone: '(84) 98888-7777' });
+    req.flush({ para: '(84) 98888-7777', texto: 'Olá Maria' });
+    await f.whenStable(); f.detectChanges();
+    expect(el.querySelector('.testar-modelo')).toBeNull();
+    expect(localStorage.getItem('carein.numeroTeste')).toBe('(84) 98888-7777');
+    localStorage.removeItem('carein.numeroTeste');
+  });
 });

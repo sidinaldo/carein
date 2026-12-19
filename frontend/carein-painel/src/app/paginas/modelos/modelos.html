@@ -84,10 +84,27 @@
                   @if (m.podeEditar) { <button type="button" class="btn btn-neutro btn-pequeno" (click)="editar(m)">Editar</button> }
                   @if (m.podeSubmeter) { <button type="button" class="btn btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="submeter(m)">Enviar à Meta</button> }
                   @if (m.podeAtualizar) { <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="atualizar(m)">Perguntar à Meta agora</button> }
+                  @if (m.status === 'aprovado') {
+                    <button type="button" class="btn btn-neutro btn-pequeno" [attr.aria-expanded]="testandoId() === m.id" (click)="abrirTeste(m)">Testar no meu WhatsApp</button>
+                  }
                   @if (m.podeExcluir) {
                     <button type="button" class="btn btn-perigo btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="confirmarExclusaoId.set(m.id)">Apagar</button>
                   }
                 </div>
+                @if (testandoId() === m.id) {
+                  <form class="testar-modelo" (submit)="$event.preventDefault(); enviarTeste(m)" (keydown.escape)="testandoId.set(null)">
+                    <label [for]="'teste-' + m.id">Celular que recebe o teste</label>
+                    <div class="linha-teste">
+                      <input [id]="'teste-' + m.id" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ex.: (84) 98888-7777" maxlength="20"
+                        [ngModel]="numeroTeste()" (ngModelChange)="digitarNumeroTeste($event)" [ngModelOptions]="{ standalone: true }"
+                        [attr.aria-invalid]="erroTeste() ? true : null" [attr.aria-describedby]="erroTeste() ? 'teste-erro-' + m.id : 'teste-ajuda-' + m.id" />
+                      <button type="submit" class="btn btn-pequeno" [disabled]="enviandoTeste()">{{ enviandoTeste() ? 'Enviando…' : 'Enviar teste' }}</button>
+                      <button type="button" class="btn-texto" (click)="testandoId.set(null)">Cancelar</button>
+                    </div>
+                    @if (erroTeste()) { <span class="erro-campo" [id]="'teste-erro-' + m.id">{{ erroTeste() }}</span> }
+                    @else { <span class="fraco pequeno" [id]="'teste-ajuda-' + m.id">Chega com os dados do exemplo acima, pelo número oficial. Não vira conversa de paciente.</span> }
+                  </form>
+                }
                 @if (confirmarExclusaoId() === m.id) {
                   <div class="confirmar perigo" role="alert">
                     <span>Apagar "{{ m.nome }}"? @if (m.status !== 'rascunho') { Ele sai daqui <strong>e da conta da Meta</strong>, e não dá para desfazer. } @else { O rascunho some daqui. }</span>

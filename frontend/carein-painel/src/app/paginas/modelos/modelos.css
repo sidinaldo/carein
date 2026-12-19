@@ -15,3 +15,10 @@
   color: #17251a; white-space: pre-wrap; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
 .nome-meta { display: block; margin-bottom: 6px; font-size: 12px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+/* Testar no próprio número: o campo e o envio na própria linha do modelo. */
+.testar-modelo { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--cor-borda); border-radius: 10px; background: var(--cor-fundo); }
+.testar-modelo label { font-weight: 600; font-size: 13.5px; }
+.linha-teste { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.linha-teste input { flex: 0 1 220px; min-width: 0; min-height: 44px; }
+.linha-teste .btn { min-height: 44px; }
