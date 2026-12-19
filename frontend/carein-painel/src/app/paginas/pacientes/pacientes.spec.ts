@@ -6,6 +6,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { Pacientes } from './pacientes';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { API } from '../../nucleo/api-base';
+import { DialogoServico } from '../../nucleo/ui/dialogo';
 
 /** A tela de pacientes só desenha o que o servidor manda: a busca vai inteira para a API, e o
  *  cadastro novo pode vir já preenchido da conversa do WhatsApp. */
@@ -76,5 +77,67 @@ describe('Pacientes', () => {
     http.expectOne(r => r.url === `${API}/pacientes`).flush([]);
     f.detectChanges();
     expect(f.nativeElement.textContent).not.toContain('Novo paciente');
+  });
+
+  describe('sistema de formulários', () => {
+    const ficha = {
+      paciente: { id: 7, nome: 'Júlia Souza', telefone: '(84) 98888-7777', email: null, dataNascimento: null, cpf: null,
+        observacao: null, ativo: true, criadoEm: '2026-12-17T08:00' },
+      consultas: [], conversas: []
+    };
+
+    async function editando() {
+      configurar({ id: '7' }, ['ver_pacientes', 'gerenciar_pacientes']);
+      const f = TestBed.createComponent(Pacientes);
+      f.detectChanges();
+      http.expectOne(`${API}/pacientes/7`).flush(ficha);
+      http.expectOne(r => r.url === `${API}/pacientes`).flush([]);
+      f.detectChanges();
+      http.match(`${API}/pacientes/7/privacidade`).forEach(r => r.flush({ naoQuerMensagem: false, historico: [], solicitacoes: [], podeAnonimizar: false, motivoNaoAnonimiza: null }));
+      f.componentInstance.editar();
+      f.detectChanges();
+      return f;
+    }
+
+    it('Salvar só acende quando algo mudou, e o estado aparece escrito', async () => {
+      const f = await editando();
+      const el = f.nativeElement as HTMLElement;
+      const salvar = () => el.querySelector<HTMLButtonElement>('app-acoes-formulario button[type=submit]')!;
+      expect(salvar().disabled).toBeTrue();
+      expect(el.querySelector('.estado-form')!.textContent).toContain('Nada alterado');
+      f.componentInstance.campo('observacao', 'prefere manhã');
+      f.detectChanges();
+      expect(salvar().disabled).toBeFalse();
+      expect(el.querySelector('.estado-form')!.textContent).toContain('Alterações não salvas');
+      expect(f.componentInstance.temAlteracoes()).toBeTrue();
+      // Voltando ao valor de antes, não há o que salvar.
+      f.componentInstance.campo('observacao', '');
+      f.detectChanges();
+      expect(salvar().disabled).toBeTrue();
+    });
+
+    it('trocar de paciente com alteração pergunta antes; "Continuar editando" mantém o formulário', async () => {
+      const f = await editando();
+      f.componentInstance.campo('nome', 'Júlia S. Souza');
+      const dialogo = TestBed.inject(DialogoServico);
+      const troca = f.componentInstance.escolher(9);
+      expect(dialogo.atual()?.titulo).toBe('Sair sem salvar?');
+      dialogo.responder(false);
+      await troca;
+      expect(f.componentInstance.form()?.nome).toBe('Júlia S. Souza');
+      http.expectNone(`${API}/pacientes/9`);
+    });
+
+    it('cadastro novo vindo da conversa já pode ser salvo (o que veio preenchido conta)', () => {
+      configurar({ novo: '1', nome: 'Maria', telefone: '(84) 98888-7777' }, ['ver_pacientes', 'gerenciar_pacientes']);
+      const f = TestBed.createComponent(Pacientes);
+      f.detectChanges();
+      http.expectOne(r => r.url === `${API}/pacientes`).flush([]);
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      const salvar = el.querySelector<HTMLButtonElement>('app-acoes-formulario button[type=submit]')!;
+      expect(salvar.disabled).toBeFalse();
+      expect(salvar.textContent).toContain('Cadastrar paciente');
+    });
   });
 });

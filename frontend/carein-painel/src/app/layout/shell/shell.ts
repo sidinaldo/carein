@@ -1,3 +1,4 @@
+import { Dialogo } from '../../nucleo/ui/dialogo';
 import { Component, ElementRef, Injector, OnDestroy, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
@@ -36,7 +37,7 @@ const I = {
  *  abrindo a gaveta com o resto. */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, ToastPilha, FecharComEscape],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, ToastPilha, FecharComEscape, Dialogo],
   templateUrl: './shell.html',
   styleUrl: './shell.css'
 })

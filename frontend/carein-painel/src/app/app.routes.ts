@@ -1,3 +1,4 @@
+import { guardaAlteracoes } from './nucleo/ui/formulario';
 import { Routes } from '@angular/router';
 import { guardaAceite, guardaAutenticado, guardaDono, guardaGesto, guardaRecepcao, guardaTemplates } from './nucleo/seguranca/guardas';
 
@@ -38,7 +39,7 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/clinica/clinica').then(m => m.ClinicaPagina)
       },
       {
-        path: 'cadastros', canActivate: [guardaGesto('gerenciar_cadastros')],
+        path: 'cadastros', canActivate: [guardaGesto('gerenciar_cadastros')], canDeactivate: [guardaAlteracoes],
         loadComponent: () => import('./paginas/cadastros/cadastros').then(m => m.Cadastros)
       },
       {
@@ -58,7 +59,7 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/prontuario/prontuario').then(m => m.ProntuarioPagina)
       },
       {
-        path: 'pacientes', canActivate: [guardaGesto('ver_pacientes')],
+        path: 'pacientes', canActivate: [guardaGesto('ver_pacientes')], canDeactivate: [guardaAlteracoes],
         loadComponent: () => import('./paginas/pacientes/pacientes').then(m => m.Pacientes)
       },
       {
