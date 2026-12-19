@@ -11,7 +11,13 @@ public sealed record ConsultaDto(long Id, long ProfissionalId, string Profission
 public sealed record EventoConsultaDto(string? De, string Para, string? Motivo, string? UsuarioNome, string Quando,
     string Canal = "recepcao");
 public sealed record ConsultaDetalhe(ConsultaDto Consulta, IReadOnlyList<EventoConsultaDto> Historico,
-    IReadOnlyList<LembreteDto>? Lembretes = null);
+    IReadOnlyList<LembreteDto>? Lembretes = null, AcoesDaConsulta? Acoes = null, long? ConversaId = null);
+
+/// <summary>O que quem está vendo pode fazer com a consulta AGORA, decidido aqui (estado, hora e
+/// permissão): o painel só desenha os botões. `ConversaId` (no detalhe) é a conversa de WhatsApp mais
+/// recente do paciente, só para quem atende conversas.</summary>
+public sealed record AcoesDaConsulta(bool Aprovar, bool Confirmar, bool Chegou, bool Chamar, bool DesfazerChegada,
+    bool Encerrar, bool Atendida, bool Faltou, bool Remarcar, bool Cancelar, bool MarcarDeNovo);
 
 /// <summary>Cadastro mínimo na marcação (o completo é a tela de pacientes).</summary>
 public sealed record NovoPacienteMinimo(string Nome, string? Telefone);

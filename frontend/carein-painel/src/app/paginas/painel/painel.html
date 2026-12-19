@@ -72,9 +72,14 @@
                       @if (i.detalhe) { <span class="apoio detalhe">{{ i.detalhe }}</span> }
                     </div>
                     <div class="acoes-linha">
-                      <app-situacao [estado]="i.situacao" />
-                      <a class="btn btn-neutro btn-pequeno" routerLink="/agenda" [queryParams]="{ data: dia(), consulta: i.consultaId }"
-                         [attr.aria-label]="'Abrir a consulta de ' + i.paciente">Abrir</a>
+                      <app-situacao [estado]="i.situacao" [texto]="ehEsquecido(i) ? 'De outro dia' : null" />
+                      @if (vaiParaSala(i)) {
+                        <a class="btn btn-neutro btn-pequeno" routerLink="/sala-de-espera"
+                           [attr.aria-label]="'Ver ' + i.paciente + ' na sala de espera'">Sala de espera</a>
+                      } @else {
+                        <a class="btn btn-neutro btn-pequeno" routerLink="/agenda" [queryParams]="{ data: dia(), consulta: i.consultaId }"
+                           [attr.aria-label]="'Abrir a consulta de ' + i.paciente">Abrir</a>
+                      }
                     </div>
                   </li>
                 }
@@ -87,28 +92,43 @@
             }
           </div>
 
-          @if (resto().length) {
+          @if (proximas().length) {
             <div class="secao-fila">
-              <h3>Demais consultas <span class="fraco">({{ resto().length }})</span></h3>
+              <h3>{{ ehHoje() ? 'Próximas consultas' : 'Demais consultas' }} <span class="fraco">({{ proximas().length }})</span></h3>
               <ul class="lista-linhas">
-                @for (i of resto(); track i.consultaId) {
-                  <li [attr.data-estado]="i.situacao" [class.apagada]="i.situacao === 'cancelou' || i.situacao === 'remarcou'">
-                    <span class="faixa-prof faixa-situacao" aria-hidden="true"></span>
-                    <span class="hora">{{ hora(i) }}</span>
-                    <div class="quem">
-                      <strong>{{ i.paciente }}</strong>
-                      <span class="apoio">com {{ i.profissional }}@if (i.detalhe) { · {{ i.detalhe }} }</span>
-                    </div>
-                    <div class="acoes-linha">
-                      <app-situacao [estado]="i.situacao" />
-                      <a class="btn btn-neutro btn-pequeno" routerLink="/agenda" [queryParams]="{ data: dia(), consulta: i.consultaId }"
-                         [attr.aria-label]="'Abrir a consulta de ' + i.paciente">Abrir</a>
-                    </div>
-                  </li>
+                @for (i of proximas(); track i.consultaId) {
+                  <ng-container *ngTemplateOutlet="linhaResto; context: { $implicit: i }" />
                 }
               </ul>
             </div>
+          } @else if (ehHoje() && resto().length) {
+            <div class="secao-fila"><p class="fraco sem-proximas">Nenhuma outra consulta para mais tarde hoje.</p></div>
           }
+          @if (passadas().length) {
+            <details class="secao-fila passadas" [open]="!ehHoje()">
+              <summary><span>{{ ehHoje() ? 'Já passaram' : 'Consultas do dia' }} <span class="fraco">({{ passadas().length }})</span></span></summary>
+              <ul class="lista-linhas">
+                @for (i of passadas(); track i.consultaId) {
+                  <ng-container *ngTemplateOutlet="linhaResto; context: { $implicit: i }" />
+                }
+              </ul>
+            </details>
+          }
+          <ng-template #linhaResto let-i>
+            <li [attr.data-estado]="i.situacao" [class.apagada]="i.situacao === 'cancelou' || i.situacao === 'remarcou'">
+              <span class="faixa-prof faixa-situacao" aria-hidden="true"></span>
+              <span class="hora">{{ hora(i) }}</span>
+              <div class="quem">
+                <strong>{{ i.paciente }}</strong>
+                <span class="apoio">com {{ i.profissional }}@if (i.detalhe) { · {{ i.detalhe }} }</span>
+              </div>
+              <div class="acoes-linha">
+                <app-situacao [estado]="i.situacao" />
+                <a class="btn btn-neutro btn-pequeno" routerLink="/agenda" [queryParams]="{ data: dia(), consulta: i.consultaId }"
+                   [attr.aria-label]="'Abrir a consulta de ' + i.paciente">Abrir</a>
+              </div>
+            </li>
+          </ng-template>
         }
       }
     </section>
