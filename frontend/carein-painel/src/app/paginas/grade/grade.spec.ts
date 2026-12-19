@@ -21,6 +21,9 @@ describe('Grade', () => {
   function abrir(especialidades: { id: number; nome: string }[] = [], turnos: object[] = [{ diaSemana: 1, inicio: '08:00', fim: '12:00' }]) {
     const f = TestBed.createComponent(GradePagina);
     f.detectChanges();
+    http.expectOne(`${API}/grade/hoje`).flush({ data: '2030-03-04', profissionais: [
+      { id: 3, nome: 'Dra. A', cor: '#2563eb', situacao: 'atende', excecao: false, feriado: null, turnos: [{ inicio: '08:00', fim: '12:00' }], livre: [], sala: 'Sala 2' },
+      { id: 4, nome: 'Dr. B', cor: '#16a34a', situacao: 'folga', excecao: false, feriado: null, turnos: [], livre: [], sala: null }] });
     http.expectOne(r => r.url === `${API}/profissionais`).flush([{ id: 3, nome: 'Dra. A', especialidades, sala: 'Sala 2' }]);
     http.expectOne(r => r.url === `${API}/tipos-consulta`).flush([]);
     http.expectOne(`${API}/bloqueios`).flush([]);
@@ -88,6 +91,7 @@ describe('Grade', () => {
   it('copia a semana de outro profissional; especialidade que este não tem vira "Todas"', () => {
     const f = TestBed.createComponent(GradePagina);
     f.detectChanges();
+    http.expectOne(`${API}/grade/hoje`).flush({ data: '2030-03-04', profissionais: [] });
     http.expectOne(r => r.url === `${API}/profissionais`).flush([
       { id: 3, nome: 'Dra. A', especialidades: [{ id: 7, nome: 'Cardiologia' }], sala: null },
       { id: 4, nome: 'Dr. B', especialidades: [], sala: null }]);
@@ -110,6 +114,7 @@ describe('Grade', () => {
   it('falha ao carregar os profissionais mostra erro com "Tentar de novo", não "Nenhum profissional"', () => {
     const f = TestBed.createComponent(GradePagina);
     f.detectChanges();
+    http.expectOne(`${API}/grade/hoje`).flush({ data: '2030-03-04', profissionais: [] });
     http.expectOne(r => r.url === `${API}/profissionais`).flush({ erro: 'Muitas tentativas.' }, { status: 429, statusText: 'Too Many Requests' });
     http.expectOne(r => r.url === `${API}/tipos-consulta`).flush([]);
     http.expectOne(`${API}/bloqueios`).flush([]);
@@ -134,6 +139,7 @@ describe('Grade', () => {
   it('bloqueio sobre consultas marcadas mostra quem remarcar e não cancela nada', () => {
     const f = TestBed.createComponent(GradePagina);
     f.detectChanges();
+    http.expectOne(`${API}/grade/hoje`).flush({ data: '2030-03-04', profissionais: [] });
     http.expectOne(r => r.url === `${API}/profissionais`).flush([]);
     http.expectOne(r => r.url === `${API}/tipos-consulta`).flush([]);
     http.expectOne(`${API}/bloqueios`).flush([]);
@@ -160,5 +166,39 @@ describe('Grade', () => {
     const c = abrir();
     expect(c.br('2030-03-04T10:00')).toBe('04/03/2030 10:00');
     expect(c.diaDaSemana('2030-03-04')).toBe('Segunda');
+  });
+
+  it('mostra quem atende hoje, com turnos e sala, e quem não atende', () => {
+    abrir();
+    const linhas = [...document.querySelectorAll('.quem-hoje li')].map(l => l.textContent!.replace(/\s+/g, ' ').trim());
+    expect(linhas[0]).toContain('Dra. A');
+    expect(linhas[0]).toContain('08:00–12:00');
+    expect(linhas[0]).toContain('Sala 2');
+    expect(linhas[1]).toContain('Não atende hoje');
+  });
+
+  it('enquanto edita, confere a semana no servidor e avisa as consultas que ficariam fora, antes de salvar', () => {
+    jasmine.clock().install();
+    try {
+      const c = abrir();
+      c.mudarTurno(1, 0, 'fim', '10:00');
+      TestBed.tick();
+      jasmine.clock().tick(600);
+      const req = http.expectOne(`${API}/profissionais/3/grade/simular`);
+      expect(req.request.body.turnos[0].fim).toBe('10:00');
+      req.flush({ profissionalId: 3, turnos: [], consultasAfetadas: [{ id: 9, profissionalNome: 'Dra. A', pacienteNome: 'Júlia', inicio: '2030-03-04T11:00', motivo: 'fora da grade' }] });
+      TestBed.tick();
+      const previa = document.querySelector('.previa-grade')!.textContent!;
+      expect(previa).toContain('1 consulta fica fora do horário');
+      expect(previa).toContain('Júlia');
+
+      c.mudarTurno(1, 0, 'fim', '07:00');
+      TestBed.tick();
+      expect(c.turnoInvalido(1, 0)).toBeTrue();
+      jasmine.clock().tick(600);
+      http.expectOne(`${API}/profissionais/3/grade/simular`).flush({ erro: 'Turno de segunda: o fim precisa ser depois do início.' }, { status: 400, statusText: 'Bad' });
+      TestBed.tick();
+      expect(document.querySelector('.previa-grade')!.textContent).toContain('Não dá para salvar assim');
+    } finally { jasmine.clock().uninstall(); }
   });
 });

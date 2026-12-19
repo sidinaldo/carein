@@ -324,6 +324,10 @@ export interface TurnoSemanal { diaSemana: number; inicio: string; fim: string; 
 export interface ConsultaAfetada { id: number; profissionalNome: string; pacienteNome: string; inicio: string; motivo: string; }
 export interface Grade { profissionalId: number; turnos: TurnoSemanal[]; consultasAfetadas?: ConsultaAfetada[] | null; }
 export interface Horario { inicio: string; fim: string; }
+/** Quem atende hoje: situação atende, folga, feriado ou bloqueado. */
+export interface ProfissionalHoje { id: number; nome: string; cor: string; situacao: 'atende' | 'folga' | 'feriado' | 'bloqueado'; excecao: boolean;
+  feriado: string | null; turnos: Horario[]; livre: Horario[]; sala: string | null; }
+export interface QuemAtendeHoje { data: string; profissionais: ProfissionalHoje[]; }
 export interface ExcecaoGrade { data: string; motivo: string | null; turnos: Horario[]; consultasAfetadas?: ConsultaAfetada[] | null; }
 export interface Bloqueio {
   id: number; profissionalId: number | null; profissionalNome: string | null; tipo: string;

@@ -34,6 +34,11 @@ public sealed record ImportacaoFeriados(int Ano);
 public sealed record DisponibilidadeDoDia(string Data, bool Feriado, string? NomeFeriado, bool Excecao,
     IReadOnlyList<Horario> Turnos, IReadOnlyList<Horario> Livre);
 
+/// <summary>Quem atende hoje. `Situacao`: atende, folga, feriado ou bloqueado (turno todo bloqueado).</summary>
+public sealed record ProfissionalHojeDto(long Id, string Nome, string Cor, string Situacao, bool Excecao, string? Feriado,
+    IReadOnlyList<Horario> Turnos, IReadOnlyList<Horario> Livre, string? Sala);
+public sealed record QuemAtendeHojeDto(string Data, IReadOnlyList<ProfissionalHojeDto> Profissionais);
+
 // ===================== MOTOR DE SLOTS (FASE 2, BLOCO 4) =====================
 public sealed record HorariosDoDia(string Data, IReadOnlyList<Horario> Horarios);
 /// <summary>Os horários livres de um profissional num intervalo de dias, já na duração pedida.</summary>

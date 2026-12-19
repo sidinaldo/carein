@@ -30,7 +30,15 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
     }
 
     /// <summary>Troca a semana INTEIRA (é assim que a tela edita): o que não veio, sai.</summary>
-    public async Task<GradeDto> AlterarGradeAsync(long profissionalId, AlteracaoGrade a, CancellationToken ct)
+    public Task<GradeDto> AlterarGradeAsync(long profissionalId, AlteracaoGrade a, CancellationToken ct) =>
+        GravarGradeAsync(profissionalId, a, simular: false, ct);
+
+    /// <summary>Mesma validação e mesma conta de consultas afetadas, sem gravar (a transação volta):
+    /// a tela mostra o conflito enquanto edita, antes de salvar.</summary>
+    public Task<GradeDto> SimularGradeAsync(long profissionalId, AlteracaoGrade a, CancellationToken ct) =>
+        GravarGradeAsync(profissionalId, a, simular: true, ct);
+
+    private async Task<GradeDto> GravarGradeAsync(long profissionalId, AlteracaoGrade a, bool simular, CancellationToken ct)
     {
         await ProfissionalAsync(profissionalId, ct);
         var dele = (await db.ProfissionaisEspecialidades.AsNoTracking().Where(v => v.ProfissionalId == profissionalId)
@@ -61,6 +69,17 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.GradeTurnos.Where(g => g.ProfissionalId == profissionalId).ExecuteDeleteAsync(ct);
         db.GradeTurnos.AddRange(novos);
+        if (simular)
+        {
+            await db.SaveChangesAsync(ct);
+            var simulada = await GradeAsync(profissionalId, ct) with
+            {
+                ConsultasAfetadas = await verificador.AfetadasAsync(profissionalId, await HojeAsync(ct), null, ct)
+            };
+            await tx.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            return simulada;
+        }
         ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.GradeAlterada,
             $"profissional:{profissionalId}");
         await db.SaveChangesAsync(ct);
@@ -257,6 +276,26 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
         var d = (await leitor.DiasAsync(profissionalId, dia, dia, await leitor.FusoAsync(ct), ct))[0];
         return new DisponibilidadeDoDia(Texto(dia), d.Feriado is not null, d.Feriado, d.Excecao,
             d.Turnos.Select(Horario).ToList(), d.Livre.Select(Horario).ToList());
+    }
+
+    // ==================================================================== quem atende hoje
+    /// <summary>Cada profissional ativo e como fica o dia de hoje dele: turnos (grade ou exceção),
+    /// o que sobra depois dos bloqueios, feriado e sala.</summary>
+    public async Task<QuemAtendeHojeDto> QuemAtendeHojeAsync(CancellationToken ct)
+    {
+        var hoje = await HojeAsync(ct);
+        var fuso = await leitor.FusoAsync(ct);
+        var profs = await db.Profissionais.AsNoTracking().Where(p => p.Ativo).OrderBy(p => p.Nome).ToListAsync(ct);
+        var linhas = new List<ProfissionalHojeDto>();
+        foreach (var p in profs)
+        {
+            var d = (await leitor.DiasAsync(p.Id, hoje, hoje, fuso, ct))[0];
+            var turnos = d.Turnos.Select(Horario).ToList();
+            var livre = d.Livre.Select(Horario).ToList();
+            var situacao = d.Feriado is not null ? "feriado" : turnos.Count == 0 ? "folga" : livre.Count == 0 ? "bloqueado" : "atende";
+            linhas.Add(new ProfissionalHojeDto(p.Id, p.Nome, p.Cor, situacao, d.Excecao, d.Feriado, turnos, livre, p.Sala));
+        }
+        return new QuemAtendeHojeDto(Texto(hoje), linhas);
     }
 
     // ==================================================================== apoio

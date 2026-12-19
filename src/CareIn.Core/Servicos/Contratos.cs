@@ -86,6 +86,8 @@ public interface IServicoGrade
 {
     Task<GradeDto> GradeAsync(long profissionalId, CancellationToken ct);
     Task<GradeDto> AlterarGradeAsync(long profissionalId, AlteracaoGrade alteracao, CancellationToken ct);
+    Task<GradeDto> SimularGradeAsync(long profissionalId, AlteracaoGrade alteracao, CancellationToken ct);
+    Task<QuemAtendeHojeDto> QuemAtendeHojeAsync(CancellationToken ct);
 
     Task<IReadOnlyList<ExcecaoDto>> ExcecoesAsync(long profissionalId, string? de, string? ate, CancellationToken ct);
     Task<ExcecaoDto> DefinirExcecaoAsync(long profissionalId, string data, DefinicaoExcecao definicao, CancellationToken ct);

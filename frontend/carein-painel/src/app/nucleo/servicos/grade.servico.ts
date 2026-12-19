@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API } from '../api-base';
-import { Bloqueio, DisponibilidadeDoDia, ExcecaoGrade, Feriado, Grade, Horario, NovoBloqueio, OfertaDeHorarios, TurnoSemanal } from '../modelos';
+import { Bloqueio, DisponibilidadeDoDia, ExcecaoGrade, Feriado, Grade, Horario, NovoBloqueio, OfertaDeHorarios, QuemAtendeHoje, TurnoSemanal } from '../modelos';
 
 /** Grade, exceções, bloqueios e feriados. Toda hora é local da clínica, em texto; o servidor converte. */
 @Injectable({ providedIn: 'root' })
@@ -13,6 +13,12 @@ export class GradeServico {
   salvarGrade(prof: number, turnos: TurnoSemanal[]): Observable<Grade> {
     return this.http.put<Grade>(`${API}/profissionais/${prof}/grade`, { turnos });
   }
+
+  /** Valida e conta as consultas que ficariam fora, sem gravar. */
+  simularGrade(prof: number, turnos: TurnoSemanal[]): Observable<Grade> {
+    return this.http.post<Grade>(`${API}/profissionais/${prof}/grade/simular`, { turnos });
+  }
+  hoje(): Observable<QuemAtendeHoje> { return this.http.get<QuemAtendeHoje>(`${API}/grade/hoje`); }
 
   excecoes(prof: number): Observable<ExcecaoGrade[]> { return this.http.get<ExcecaoGrade[]>(`${API}/profissionais/${prof}/excecoes`); }
   definirExcecao(prof: number, data: string, motivo: string | null, turnos: Horario[]): Observable<ExcecaoGrade> {

@@ -40,6 +40,16 @@ public sealed class GradeController(IServicoGrade grade) : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Valida e conta as consultas que ficariam fora, sem gravar (a tela avisa enquanto edita).</summary>
+    [HttpPost("profissionais/{id:long}/grade/simular")]
+    [Authorize(Policy = nameof(Permissao.GerenciarGrade))]
+    public Task<GradeDto> SimularGrade(long id, AlteracaoGrade alteracao, CancellationToken ct) =>
+        grade.SimularGradeAsync(id, alteracao, ct);
+
+    [HttpGet("grade/hoje")]
+    [Authorize(Policy = nameof(Permissao.VerAgenda))]
+    public Task<QuemAtendeHojeDto> QuemAtendeHoje(CancellationToken ct) => grade.QuemAtendeHojeAsync(ct);
+
     [HttpGet("profissionais/{id:long}/disponibilidade")]
     [Authorize(Policy = nameof(Permissao.VerAgenda))]
     public Task<DisponibilidadeDoDia> Disponibilidade(long id, [FromQuery] string data, CancellationToken ct) =>

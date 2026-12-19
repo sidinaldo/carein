@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CampoData, CampoHora } from '../../nucleo/ui/campos-data-hora';
@@ -6,7 +6,7 @@ import { KeyValuePipe } from '@angular/common';
 import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
 import { DIAS_SEMANA, GradeServico, RECORRENCIAS, TIPOS_BLOQUEIO } from '../../nucleo/servicos/grade.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
-import { Bloqueio, ConsultaAfetada, DisponibilidadeDoDia, ExcecaoGrade, Feriado, Horario, NovoBloqueio, OfertaDeHorarios, Profissional, TipoConsulta } from '../../nucleo/modelos';
+import { Bloqueio, ConsultaAfetada, DisponibilidadeDoDia, ExcecaoGrade, Feriado, Horario, NovoBloqueio, OfertaDeHorarios, Profissional, QuemAtendeHoje, TipoConsulta, TurnoSemanal } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, horaAgora, mudou } from '../../nucleo/ui/formulario';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
@@ -24,7 +24,7 @@ interface TurnoEditavel { inicio: string; fim: string; especialidadeId: number |
   templateUrl: './grade.html',
   styleUrl: './grade.css'
 })
-export class GradePagina implements OnInit, ComAlteracoes {
+export class GradePagina implements OnInit, OnDestroy, ComAlteracoes {
   private servico = inject(GradeServico);
   private cadastros = inject(CadastrosServico);
   private toast = inject(ToastServico);
@@ -83,7 +83,45 @@ export class GradePagina implements OnInit, ComAlteracoes {
   ferData = signal('');
   ferNome = signal('');
 
+  // ==================================================================== quem atende hoje / conflito ao editar
+  quemHoje = signal<QuemAtendeHoje | null>(null);
+  /** Enquanto edita: o que o servidor diz da semana como está na tela (sem gravar). */
+  previa = signal<{ afetadas: ConsultaAfetada[]; erro: string } | null>(null);
+  private esperaPrevia?: ReturnType<typeof setTimeout>;
+  private versaoPrevia = 0;
+
+  constructor() {
+    effect(() => {
+      const sujo = this.sujoSemana(), prof = this.profissionalId(), turnos = this.turnosParaEnviar();
+      clearTimeout(this.esperaPrevia);
+      const v = ++this.versaoPrevia;
+      if (!sujo || prof === null) { this.previa.set(null); return; }
+      this.esperaPrevia = setTimeout(() => this.servico.simularGrade(prof, turnos).subscribe({
+        next: g => { if (v === this.versaoPrevia) this.previa.set({ afetadas: g.consultasAfetadas ?? [], erro: '' }); },
+        error: e => { if (v === this.versaoPrevia) this.previa.set({ afetadas: [], erro: erroAo(e, 'conferir a grade') }); }
+      }), 500);
+    });
+  }
+  ngOnDestroy() { clearTimeout(this.esperaPrevia); }
+
+  turnosParaEnviar(): TurnoSemanal[] {
+    return this.semana().flatMap((d, dia) => d.map(t => ({
+      diaSemana: dia, inicio: t.inicio, fim: t.fim, especialidadeId: t.especialidadeId, sala: t.sala.trim() || null
+    })));
+  }
+
+  carregarHoje() { this.servico.hoje().subscribe({ next: h => this.quemHoje.set(h), error: () => this.quemHoje.set(null) }); }
+  turnosTexto(h: Horario[]) { return h.map(x => `${x.inicio}–${x.fim}`).join(' · '); }
+
+  /** Marca no campo o turno que não fecha (fim antes do início) ou que encosta em outro do mesmo dia. */
+  turnoInvalido(dia: number, i: number): boolean {
+    const d = this.semana()[dia], t = d[i];
+    if (!t.inicio || !t.fim || t.fim <= t.inicio) return true;
+    return d.some((o, j) => j !== i && o.inicio < t.fim && t.inicio < o.fim);
+  }
+
   ngOnInit() {
+    this.carregarHoje();
     this.carregarProfissionais();
     this.cadastros.tipos(false).subscribe({ next: t => this.tipos_.set(t), error: () => {} });
     this.carregarBloqueios();
@@ -154,12 +192,10 @@ export class GradePagina implements OnInit, ComAlteracoes {
   salvarSemana() {
     const prof = this.profissionalId();
     if (prof === null) return;
-    const turnos = this.semana().flatMap((d, dia) => d.map(t => ({
-      diaSemana: dia, inicio: t.inicio, fim: t.fim, especialidadeId: t.especialidadeId, sala: t.sala.trim() || null
-    })));
+    const turnos = this.turnosParaEnviar();
     this.salvando.set(true);
     this.servico.salvarGrade(prof, turnos).subscribe({
-      next: g => { this.toast.sucesso('Grade salva.'); this.avisar(g.consultasAfetadas); this.salvando.set(false); this.salvoEm.set(horaAgora()); this.escolher(prof); },
+      next: g => { this.toast.sucesso('Grade salva.'); this.avisar(g.consultasAfetadas); this.salvando.set(false); this.salvoEm.set(horaAgora()); this.escolher(prof); this.carregarHoje(); },
       error: e => { this.toast.erro(erroAo(e, 'salvar a grade')); this.salvando.set(false); }
     });
   }

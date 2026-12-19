@@ -267,6 +267,19 @@ public sealed class ConsultasHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTest
         // Ninguém cancelou nada.
         Assert.Equal("agendada", (await dono.GetFromJsonAsync<Detalhe>($"/api/consultas/{c1.Id}"))!.Consulta.Estado);
 
+        // Simular a grade nova mostra o conflito ANTES de salvar, e não grava nada.
+        var antes = await dono.GetStringAsync($"/api/profissionais/{prof}/grade");
+        var sim = await Ler<Dictionary<string, object>>(await dono.PostAsJsonAsync($"/api/profissionais/{prof}/grade/simular", new
+        {
+            turnos = new[] { new { diaSemana = 2, inicio = "08:00", fim = "12:00" } }
+        }));
+        Assert.Equal(2, ((System.Text.Json.JsonElement)sim["consultasAfetadas"]).GetArrayLength());
+        Assert.Equal(antes, await dono.GetStringAsync($"/api/profissionais/{prof}/grade"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await dono.PostAsJsonAsync($"/api/profissionais/{prof}/grade/simular", new
+        {
+            turnos = new[] { new { diaSemana = 2, inicio = "08:00", fim = "12:00" }, new { diaSemana = 2, inicio = "11:00", fim = "13:00" } }
+        })).StatusCode);
+
         // Grade nova que tira a manhã de segunda: a consulta das 09:00 e a das 11:30 aparecem.
         var grade = await Ler<Dictionary<string, object>>(await dono.PutAsJsonAsync($"/api/profissionais/{prof}/grade", new
         {

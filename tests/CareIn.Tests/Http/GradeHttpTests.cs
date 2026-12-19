@@ -71,6 +71,28 @@ public sealed class GradeHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         Assert.Equal(3, (await dono.GetFromJsonAsync<Grade>($"/api/profissionais/{prof}/grade"))!.Turnos.Count);
     }
 
+    private sealed record ProfHoje(long Id, string Nome, string Situacao, List<Horario> Turnos, List<Horario> Livre);
+    private sealed record Hoje(string Data, List<ProfHoje> Profissionais);
+
+    [Fact]
+    public async Task QUEM_ATENDE_HOJE_MOSTRA_TURNOS_DE_HOJE_E_FOLGA_DE_QUEM_NAO_ATENDE()
+    {
+        var (c, dono, prof) = await PreparaAsync("GradeHoje");
+        var outro = (await (await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Dr. Folga" })).Content.ReadFromJsonAsync<Prof>())!;
+        var hoje = (await dono.GetFromJsonAsync<Hoje>("/api/grade/hoje"))!;
+        var diaSemana = (int)DateOnly.Parse(hoje.Data).DayOfWeek;
+        var semana = new System.Collections.Generic.Dictionary<int, int> { [1] = 2, [5] = 1 };
+        var dela = hoje.Profissionais.Single(p => p.Id == prof);
+        Assert.Equal(semana.GetValueOrDefault(diaSemana), dela.Turnos.Count);
+        Assert.Equal(dela.Turnos.Count == 0 ? "folga" : "atende", dela.Situacao);
+        Assert.Equal("folga", hoje.Profissionais.Single(p => p.Id == outro.Id).Situacao);
+
+        // Outra clínica não vê os profissionais desta.
+        var b = await Semente.ClinicaAsync("GradeHojeB");
+        var donoB = await api.ComoAsync(b.Dono.Email);
+        Assert.DoesNotContain((await donoB.GetFromJsonAsync<Hoje>("/api/grade/hoje"))!.Profissionais, p => p.Id == prof);
+    }
+
     [Fact]
     public async Task EXCECAO_DE_UM_DIA_NAO_APAGA_A_GRADE_E_SAI_SEM_DEIXAR_RASTRO()
     {

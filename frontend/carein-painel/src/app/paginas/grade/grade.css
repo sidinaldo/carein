@@ -61,3 +61,20 @@ td strong + .pequeno { margin-left: 8px; }
 .painel-copia .espaco { flex: 1; }
 @media (pointer: coarse) { .opcao-dia { min-height: 44px; } }
 @media (max-width: 600px) { .painel-copia { grid-column: 1 / -1; } }
+
+/* Quem atende hoje: uma linha por profissional; tocar abre a grade dele. */
+.quem-hoje h2 { font-size: 15px; margin: 0 0 6px; }
+.quem-hoje ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 16px; }
+.quem-hoje li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 44px; font-size: 14px; }
+.quem-hoje .quem { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; }
+.quem-hoje .quem.atual strong { text-decoration: underline; text-underline-offset: 3px; }
+.ponto-prof { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+
+/* Conflito ao editar: o que o servidor diz da semana como está na tela, antes de salvar. */
+.previa-grade { margin: 0 16px 8px; padding: 10px 12px; border-radius: 8px; font-size: 14px;
+  border: 1px solid color-mix(in srgb, var(--cor-destaque) 45%, var(--cor-borda));
+  background: color-mix(in srgb, var(--cor-destaque) 7%, transparent); }
+.previa-grade p { margin: 0 0 4px; }
+.previa-grade ul { margin: 4px 0 0; padding-left: 18px; }
+.previa-grade .ok { color: var(--cor-sucesso, #166534); }
+.campo-invalido ::ng-deep input, ::ng-deep .campo-invalido input { border-color: var(--cor-erro, #b42318) !important; box-shadow: 0 0 0 1px var(--cor-erro, #b42318); }

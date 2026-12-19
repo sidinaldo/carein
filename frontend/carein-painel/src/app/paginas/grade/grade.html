@@ -48,6 +48,30 @@
     }
   }
 
+  @if (aba() === 'semana' && quemHoje(); as h) {
+    <section class="cartao bloco quem-hoje" aria-labelledby="tit-hoje">
+      <div class="cartao-corpo">
+        <h2 id="tit-hoje">Quem atende hoje</h2>
+        <ul>
+          @for (p of h.profissionais; track p.id) {
+            <li>
+              <button type="button" class="btn-texto quem" [class.atual]="p.id === profissionalId()" (click)="trocarProfissional(p.id)"
+                [attr.aria-label]="'Abrir a grade de ' + p.nome">
+                <i class="ponto-prof" [style.background]="p.cor" aria-hidden="true"></i><strong>{{ p.nome }}</strong>
+              </button>
+              @switch (p.situacao) {
+                @case ('atende') { <span>{{ turnosTexto(p.turnos) }}@if (p.sala) { <span class="fraco"> · {{ p.sala }}</span> }@if (p.excecao) { <span class="fraco"> · horário do dia</span> }</span> }
+                @case ('feriado') { <span class="fraco">Feriado: {{ p.feriado }}</span> }
+                @case ('bloqueado') { <span class="fraco">Bloqueado o dia todo</span> }
+                @default { <span class="fraco">Não atende hoje</span> }
+              }
+            </li>
+          }
+        </ul>
+      </div>
+    </section>
+  }
+
   @switch (aba()) {
     @case ('semana') {
       @if (profissionalId() !== null) {
@@ -78,9 +102,11 @@
                     @for (t of semana()[dia]; track $index; let i = $index) {
                       <div class="turno" [class.turno-mudou]="turnoMudou(dia, i)" role="group" [attr.aria-label]="nome + ', turno ' + (i + 1) + (turnoMudou(dia, i) ? ', não salvo' : '')">
                         <div class="turno-horas">
-                          <app-campo-hora [rotulo]="nome + ', início do turno ' + (i + 1)" [ngModel]="t.inicio" (ngModelChange)="mudarTurno(dia, i, 'inicio', $event)" />
+                          <app-campo-hora [rotulo]="nome + ', início do turno ' + (i + 1)" [ngModel]="t.inicio" (ngModelChange)="mudarTurno(dia, i, 'inicio', $event)"
+                            [class.campo-invalido]="turnoInvalido(dia, i)" />
                           <span aria-hidden="true">às</span>
-                          <app-campo-hora [rotulo]="nome + ', fim do turno ' + (i + 1)" [ngModel]="t.fim" (ngModelChange)="mudarTurno(dia, i, 'fim', $event)" />
+                          <app-campo-hora [rotulo]="nome + ', fim do turno ' + (i + 1)" [ngModel]="t.fim" (ngModelChange)="mudarTurno(dia, i, 'fim', $event)"
+                            [class.campo-invalido]="turnoInvalido(dia, i)" />
                           <button type="button" class="x" (click)="removerTurno(dia, i)" [attr.aria-label]="'Remover turno ' + (i + 1) + ' de ' + nome">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
                         </div>
@@ -127,6 +153,22 @@
               }
             </ul>
           </div>
+          @if (previa(); as pv) {
+            <div class="previa-grade" role="status" aria-live="polite">
+              @if (pv.erro) {
+                <p class="erro-campo"><strong>Não dá para salvar assim:</strong> {{ pv.erro }}</p>
+              } @else if (pv.afetadas.length) {
+                <p><strong>Se salvar assim, {{ pv.afetadas.length === 1 ? '1 consulta fica' : pv.afetadas.length + ' consultas ficam' }} fora do horário.</strong>
+                  Nenhuma é cancelada; você remarca com o paciente.</p>
+                <ul>
+                  @for (a of pv.afetadas.slice(0, 5); track a.id) { <li><strong>{{ br(a.inicio) }}</strong> · {{ a.pacienteNome }}</li> }
+                  @if (pv.afetadas.length > 5) { <li class="fraco">e mais {{ pv.afetadas.length - 5 }}</li> }
+                </ul>
+              } @else {
+                <p class="ok">Nenhuma consulta marcada fica fora do horário com esta grade.</p>
+              }
+            </div>
+          }
           <app-acoes-formulario [sujo]="sujoSemana()" [salvando]="salvando()" [salvoEm]="salvoEm()" textoSalvar="Salvar grade"
                                 semMudanca="Grade salva, sem alterações" (descartar)="descartarSemana()" />
         </form>
