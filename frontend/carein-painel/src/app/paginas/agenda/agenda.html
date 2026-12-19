@@ -93,8 +93,9 @@
         <div class="horas" [style.height.px]="alturaTotal()">
           @for (h of horas(); track h) { <span [style.top.px]="topo(h)">{{ h }}</span> }
         </div>
-        @for (col of colunasVisiveis(); track col.chave) {
+        @for (col of colunasVisiveis(); track col.chave; let primeira = $first) {
           <div class="coluna" [class.vazia]="col.vazia" [style.height.px]="alturaTotal()" (dragover)="sobre($event, col)" (drop)="soltar($event, col)">
+            @if (sombraPassado(col); as h) { <div class="passado-sombra" [style.height.px]="h" aria-hidden="true"></div> }
             @for (m of celulas(); track m) {
               <div class="celula" [class.hora-cheia]="m % 60 === 0" [style.top.px]="px(m)" [class.clicavel]="podeAgendar()"
                 (click)="clicarCelula(col, m)" [title]="podeAgendar() ? 'Marcar às ' + deMin(m) : ''"></div>
@@ -105,7 +106,7 @@
                 <span class="mais">+</span> {{ l.inicio }} <span class="rotulo">livre</span></button>
             }
             @for (b of blocos()[col.chave] ?? []; track b.consulta.id) {
-              <button type="button" class="consulta" [attr.data-estado]="b.consulta.estado" [class.encaixe]="b.consulta.encaixe" [class.curta]="b.altura < 42"
+              <button type="button" class="consulta" [attr.data-estado]="b.consulta.estado" [class.passou]="passou(b.consulta)" [class.encaixe]="b.consulta.encaixe" [class.curta]="b.altura < 42"
                 [style.top.px]="b.topo + 1" [style.height.px]="b.altura - 2" [style.--cor-prof]="b.consulta.profissionalCor"
                 [style.left]="'calc(' + (b.faixa * 100 / b.faixas) + '% + 3px)'" [style.width]="'calc(' + (100 / b.faixas) + '% - 6px)'"
                 [attr.draggable]="podeArrastar(b.consulta)" (dragstart)="comecarArraste($event, b.consulta)" (dragend)="fimArraste()"
@@ -114,7 +115,7 @@
                 <span class="linha detalhe"><app-situacao [estado]="b.consulta.estado" modo="texto" />@if (b.consulta.tipoConsultaNome) { <span class="sep">·</span>{{ b.consulta.tipoConsultaNome }} }@if (b.consulta.encaixe) { <span class="marca">encaixe</span> }@if (b.consulta.canal === 'portal' && b.consulta.estado !== 'solicitada') { <span class="marca">portal</span> }</span>
               </button>
             }
-            @if (linhaAgora(col); as y) { <div class="agora" [style.top.px]="y" aria-hidden="true"></div> }
+            @if (linhaAgora(col); as y) { <div class="agora" [style.top.px]="y" aria-hidden="true">@if (primeira || col.data !== colunasVisiveis()[0].data) { <span class="agora-hora">{{ agoraTexto() }}</span> }</div> }
             @if (alvoArraste()?.chave === col.chave) {
               <div class="alvo" [style.top.px]="px(alvoArraste()!.minutos)">{{ deMin(alvoArraste()!.minutos) }}</div>
             }

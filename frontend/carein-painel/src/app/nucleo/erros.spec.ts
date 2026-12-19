@@ -7,7 +7,8 @@ describe('erroAo', () => {
   });
 
   it('sem frase, diz o que falhou', () => {
-    expect(erroAo({ status: 0 }, 'criar o número')).toContain('o CareIn não respondeu');
+    expect(erroAo({ status: 0 }, 'criar o número')).toContain('o servidor do CareIn não respondeu');
+    expect(erroAo({ status: 0 }, 'criar o número')).not.toContain('internet');
     expect(erroAo({ status: 403 }, 'criar o número')).toBe('Você não tem permissão para criar o número.');
   });
 });

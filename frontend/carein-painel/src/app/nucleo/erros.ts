@@ -12,7 +12,8 @@ export function erroAo(e: unknown, acao: string): string {
 
   const status = r?.status;
   if (status === 0) {
-    return `Não foi possível ${acao}: o CareIn não respondeu. Confira a internet e tente de novo.`;
+    // Decisão do Muse: o mais comum é o servidor não responder, não a internet da recepção.
+    return `Não foi possível ${acao}: o servidor do CareIn não respondeu. Tente de novo em instantes.`;
   }
   if (status === 403) return `Você não tem permissão para ${acao}.`;
   if (status === 404) return `Não foi possível ${acao}: o item não existe mais. Atualize a página.`;

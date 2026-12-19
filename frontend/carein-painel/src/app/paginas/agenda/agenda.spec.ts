@@ -115,6 +115,25 @@ describe('Agenda', () => {
     expect(card.textContent).toContain('Agendada');
   });
 
+  it('o que já passou fica esmaecido e a linha do agora mostra a hora', () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    const c = f.componentInstance;
+    c.hojeIso.set('2030-03-11');
+    c.agora.set(10 * 60 + 15);
+    f.detectChanges();
+    expect(c.passou({ inicio: '2030-03-11T09:00', fim: '2030-03-11T09:30' })).toBeTrue();
+    expect(c.passou({ inicio: '2030-03-11T10:00', fim: '2030-03-11T10:30' })).toBeFalse();
+    expect(c.passou({ inicio: '2030-03-10T15:00', fim: '2030-03-10T15:30' })).toBeTrue();
+    expect(c.passou({ inicio: '2030-03-11T09:00', fim: '2030-03-11T09:30', estado: 'aguardando' })).toBeFalse();
+    const col = c.colunasVisiveis()[0];
+    expect(c.sombraPassado(col)).toBeGreaterThan(0);
+    expect(c.sombraPassado({ ...col, data: '2030-03-12' })).toBeNull();
+    expect(c.sombraPassado({ ...col, data: '2030-03-10' })).toBe(c.alturaTotal());
+    const el: HTMLElement = f.nativeElement;
+    expect(el.querySelector('.agora-hora')?.textContent).toContain('10:15');
+    expect(el.querySelector('.passado-sombra')).not.toBeNull();
+  });
+
   it('semana começa na segunda', () => {
     expect(inicioDaSemana('2030-03-17')).toBe('2030-03-11'); // domingo
     expect(inicioDaSemana('2030-03-13')).toBe('2030-03-11');

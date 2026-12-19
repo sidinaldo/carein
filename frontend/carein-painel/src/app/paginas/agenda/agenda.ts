@@ -342,6 +342,23 @@ export class Agenda implements OnInit, OnDestroy {
     const { ini, fim } = this.faixa(), m = this.agora();
     return col.data === this.hojeIso() && m >= ini && m <= fim ? (m - ini) * PX_POR_MIN : null;
   }
+  /** Quanto da coluna já passou (px): o dia inteiro antes de hoje, até a linha do agora hoje. */
+  sombraPassado(col: Coluna): number | null {
+    const hoje = this.hojeIso();
+    if (col.data < hoje) return this.alturaTotal();
+    if (col.data > hoje) return null;
+    const { ini, fim } = this.faixa(), m = this.agora();
+    if (m <= ini) return null;
+    return (Math.min(m, fim) - ini) * PX_POR_MIN;
+  }
+  /** A consulta já terminou: o card fica esmaecido (continua clicável e legível). */
+  passou(c: { inicio: string; fim: string; estado?: string }): boolean {
+    // Quem está na sala ou em atendimento ainda é "agora", mesmo depois do horário marcado.
+    if (c.estado === 'aguardando' || c.estado === 'em_atendimento') return false;
+    const dia = c.fim.slice(0, 10), hoje = this.hojeIso();
+    return dia < hoje || (dia === hoje && paraMin(this.hora(c.fim)) <= this.agora());
+  }
+  agoraTexto = computed(() => deMin(this.agora()));
   iniciais(nome: string) {
     const partes = nome.replace(/^(dra?|dr\(a\))\.?\s+/i, '').split(/\s+/).filter(Boolean);
     return ((partes[0]?.[0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();

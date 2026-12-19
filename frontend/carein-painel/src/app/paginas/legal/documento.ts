@@ -54,7 +54,7 @@ export class DocumentoPublico implements OnInit {
       next: d => this.doc.set(d),
       error: e => this.erro.set(e?.status === 404
         ? 'A versão oficial deste documento ainda não foi publicada pelo CareIn. Volte mais tarde ou fale com a sua clínica.'
-        : 'Não deu para abrir o documento agora. Confira a internet e recarregue a página.')
+        : 'Não deu para abrir o documento agora: o servidor do CareIn não respondeu. Recarregue a página em instantes.')
     });
   }
 }

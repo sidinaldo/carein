@@ -225,3 +225,10 @@
 .acoes-consulta .confirmar { margin-top: 10px; }
 .remarcar-aqui { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--cor-borda); }
 .remarcar-aqui h4 { margin: 0 0 6px; font-size: 13.5px; }
+
+/* O que já passou fica esmaecido: sombra no fundo da coluna e card mais claro (sem sumir: dá para abrir). */
+.passado-sombra { position: absolute; left: 0; right: 0; top: 0; z-index: 1; pointer-events: none;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--cor-texto) 4%, transparent) 0 6px, transparent 6px 12px), color-mix(in srgb, var(--cor-fundo) 70%, transparent); }
+.consulta.passou { opacity: .62; filter: saturate(.55); }
+.consulta.passou:hover, .consulta.passou:focus-visible { opacity: 1; filter: none; }
+.agora-hora { position: absolute; right: 6px; top: -10px; padding: 0 6px; border-radius: 999px; background: var(--cor-erro); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; font-variant-numeric: tabular-nums; }
