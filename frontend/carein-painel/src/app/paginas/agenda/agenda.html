@@ -136,27 +136,6 @@
           </div>
           <div class="painel-lateral-corpo">
             <section class="secao">
-              <h3>Quando</h3>
-              @if (!p.m.retornoDeId) {
-                <label for="mprof">Profissional</label>
-                <select id="mprof" [ngModel]="p.m.coluna.profissionalId" (ngModelChange)="mudarProfissionalDaMarcacao($event)">
-                  @for (pr of profissionais(); track pr.id) { <option [ngValue]="pr.id">{{ pr.nome }}</option> }
-                </select>
-              }
-              <div class="duplo">
-                <div><label for="mdata">Dia</label><app-campo-data idCampo="mdata" [ngModel]="p.m.coluna.data"
-                  (ngModelChange)="mudarDiaDaMarcacao($event)" /></div>
-                <div><label for="mhora">Hora</label><app-campo-hora idCampo="mhora" [ngModel]="p.m.hora" (ngModelChange)="campoMarcacao('hora', $event)" /></div>
-              </div>
-              @if (!p.m.hora) { <p class="dica-campo">Sem horário livre à vista: digite a hora (ex.: 14:30).</p> }
-              <label for="mtipo">Tipo de consulta</label>
-              <select id="mtipo" [ngModel]="p.m.tipoId" (ngModelChange)="campoMarcacao('tipoId', $event)">
-                <option [ngValue]="null">Duração padrão do profissional</option>
-                @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nome }} ({{ t.duracaoMinutos }} min)</option> }
-              </select>
-            </section>
-
-            <section class="secao">
               <h3>Paciente</h3>
               @if (p.m.paciente; as pac) {
                 <div class="escolhido">
@@ -175,7 +154,7 @@
               } @else {
                 <div class="busca-paciente">
                   <svg class="lupa" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                  <input aria-label="Buscar paciente" placeholder="Nome, telefone ou CPF" [ngModel]="p.m.busca" (ngModelChange)="campoMarcacao('busca', $event)" />
+                  <input id="mbusca" aria-label="Buscar paciente" placeholder="Nome, telefone ou CPF" [ngModel]="p.m.busca" (ngModelChange)="campoMarcacao('busca', $event)" />
                 </div>
                 @if (p.m.resultados.length) {
                   <ul class="resultados">
@@ -186,6 +165,53 @@
                   </ul>
                 }
                 @if (podeCadastrar()) { <button type="button" class="link" (click)="campoMarcacao('novo', true)">+ Cadastrar paciente novo</button> }
+              }
+            </section>
+
+            <section class="secao">
+              <h3>Com quem</h3>
+              @if (!p.m.retornoDeId) {
+                @if (especialidadesDaClinica().length) {
+                  <label for="mesp">Especialidade</label>
+                  <select id="mesp" [ngModel]="p.m.especialidadeId" (ngModelChange)="mudarEspecialidadeDaMarcacao($event)">
+                    <option [ngValue]="null">Todas</option>
+                    @for (e of especialidadesDaClinica(); track e.id) { <option [ngValue]="e.id">{{ e.nome }}</option> }
+                  </select>
+                }
+                <label for="mprof">Profissional</label>
+                <select id="mprof" [ngModel]="p.m.coluna.profissionalId" (ngModelChange)="mudarProfissionalDaMarcacao($event)">
+                  @for (pr of profissionaisDaMarcacao(p.m); track pr.id) { <option [ngValue]="pr.id">{{ pr.nome }}</option> }
+                </select>
+              }
+              <label for="mtipo">Tipo de consulta</label>
+              <select id="mtipo" [ngModel]="p.m.tipoId" (ngModelChange)="campoMarcacao('tipoId', $event)">
+                <option [ngValue]="null">Duração padrão do profissional</option>
+                @for (t of tipos(); track t.id) { <option [ngValue]="t.id">{{ t.nome }} ({{ t.duracaoMinutos }} min)</option> }
+              </select>
+            </section>
+
+            <section class="secao">
+              <h3>Quando</h3>
+              @if (p.m.livres === null) {
+                <p class="carregando-linha" role="status">Procurando horários livres…</p>
+              } @else if (p.m.livres.length) {
+                <p class="dica-campo" id="dica-livres">Próximos horários livres de {{ p.m.coluna.subtitulo || p.m.coluna.titulo }}:</p>
+                <div class="livres-marcacao" role="group" aria-labelledby="dica-livres">
+                  @for (l of p.m.livres; track l.data + l.inicio) {
+                    <button type="button" class="livre-opcao" [class.marcado]="livreEscolhido(p.m, l)" [attr.aria-pressed]="livreEscolhido(p.m, l)"
+                            (click)="escolherLivre(l)"><span>{{ rotuloDiaLivre(l.data) }}</span> <strong>{{ l.inicio }}</strong></button>
+                  }
+                </div>
+              } @else {
+                <p class="dica-campo">Nenhum horário livre nos próximos 14 dias a partir de {{ br(p.m.coluna.data) }}. Escolha outro dia ou digite a hora (fica como encaixe se ocupar).</p>
+              }
+              <div class="duplo">
+                <div><label for="mdata">Dia</label><app-campo-data idCampo="mdata" [ngModel]="p.m.coluna.data"
+                  (ngModelChange)="mudarDiaDaMarcacao($event)" /></div>
+                <div><label for="mhora">Hora</label><app-campo-hora idCampo="mhora" [ngModel]="p.m.hora" (ngModelChange)="campoMarcacao('hora', $event)" /></div>
+              </div>
+              @if (terminoDaMarcacao(p.m); as fim) {
+                <p class="termino" role="status">{{ rotuloDiaLivre(p.m.coluna.data) }}, {{ p.m.hora }} às <strong>{{ fim }}</strong>@if (p.m.duracao) { · {{ p.m.duracao }} min }</p>
               }
             </section>
 

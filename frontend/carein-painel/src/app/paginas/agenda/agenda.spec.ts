@@ -64,6 +64,7 @@ describe('Agenda', () => {
     const f = abrir(['ver_agenda', 'agendar', 'forcar_encaixe']);
     const c = f.componentInstance;
     c.abrirMarcacao(c.colunas()[0], '09:00');
+    http.expectOne(r => r.url === `${API}/profissionais/1/horarios`).flush({ profissionalId: 1, duracaoMinutos: 30, antecedenciaMinimaMinutos: 0, dias: [] });
     c.escolherPaciente({ id: 5, nome: 'Júlia', telefone: null, dataNascimento: null, ativo: true });
     c.marcar();
     http.expectOne(r => r.url === `${API}/consultas` && r.method === 'POST').flush(
@@ -118,5 +119,64 @@ describe('Agenda', () => {
     expect(inicioDaSemana('2030-03-17')).toBe('2030-03-11'); // domingo
     expect(inicioDaSemana('2030-03-13')).toBe('2030-03-11');
     expect(somarDias('2030-02-28', 1)).toBe('2030-03-01');
+  });
+
+  it('marcar começa pelo paciente, oferece os próximos livres clicáveis e mostra a hora de término', () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    const c = f.componentInstance;
+    c.abrirMarcacao(c.colunas()[0], '');
+    const req = http.expectOne(r => r.url === `${API}/profissionais/1/horarios`);
+    expect(req.request.params.get('de')).toBe('2030-03-11');
+    expect(req.request.params.get('ate')).toBe('2030-03-24');
+    req.flush({ profissionalId: 1, duracaoMinutos: 40, antecedenciaMinimaMinutos: 0, dias: [
+      { data: '2030-03-11', horarios: [{ inicio: '14:00', fim: '14:40' }] },
+      { data: '2030-03-12', horarios: [{ inicio: '08:00', fim: '08:40' }, { inicio: '08:40', fim: '09:20' }] }
+    ] });
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    const titulos = [...el.querySelectorAll('.painel-lateral h3')].map(h => h.textContent?.trim());
+    expect(titulos.slice(0, 3)).toEqual(['Paciente', 'Com quem', 'Quando']);
+    const opcoes = [...el.querySelectorAll<HTMLButtonElement>('.livre-opcao')];
+    expect(opcoes.length).toBe(3);
+    expect(opcoes[1].textContent).toContain('08:00');
+    opcoes[1].click(); f.detectChanges();
+    const m = (c.painel() as { tipo: 'marcar'; m: { coluna: { data: string }; hora: string } }).m;
+    expect(m.coluna.data).toBe('2030-03-12');
+    expect(m.hora).toBe('08:00');
+    expect(opcoes[1].getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelector('.termino')!.textContent).toContain('08:00 às 08:40');
+    // hora digitada fora dos livres: término pela duração que o servidor usa
+    c.campoMarcacao('hora', '10:10'); f.detectChanges();
+    expect(el.querySelector('.termino')!.textContent).toContain('10:10 às 10:50');
+  });
+
+  it('sem horário livre à vista, diz o que fazer em vez de só pedir a hora', () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    const c = f.componentInstance;
+    c.abrirMarcacao(c.colunas()[0], '');
+    http.expectOne(r => r.url === `${API}/profissionais/1/horarios`).flush({ profissionalId: 1, duracaoMinutos: 30, antecedenciaMinimaMinutos: 0, dias: [] });
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Nenhum horário livre nos próximos 14 dias');
+  });
+
+  it('trocar o profissional relê os livres dele', () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    const c = f.componentInstance;
+    c.abrirMarcacao(c.colunas()[0], '');
+    http.expectOne(r => r.url === `${API}/profissionais/1/horarios`).flush({ profissionalId: 1, duracaoMinutos: 30, antecedenciaMinimaMinutos: 0, dias: [] });
+    c.mudarProfissionalDaMarcacao(2);
+    http.expectOne(r => r.url === `${API}/profissionais/2/horarios`).flush({ profissionalId: 2, duracaoMinutos: 30, antecedenciaMinimaMinutos: 0, dias: [] });
+  });
+
+  it('horário escolhido num livre se apaga ao trocar o profissional (pode não estar livre com o outro)', () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    const c = f.componentInstance;
+    c.abrirMarcacao(c.colunas()[0], '');
+    http.expectOne(r => r.url === `${API}/profissionais/1/horarios`).flush({ profissionalId: 1, duracaoMinutos: 30, antecedenciaMinimaMinutos: 0,
+      dias: [{ data: '2030-03-12', horarios: [{ inicio: '09:00', fim: '09:30' }] }] });
+    c.escolherLivre({ data: '2030-03-12', inicio: '09:00', fim: '09:30' });
+    c.mudarProfissionalDaMarcacao(2);
+    http.expectOne(r => r.url === `${API}/profissionais/2/horarios`).flush({ profissionalId: 2, duracaoMinutos: 20, antecedenciaMinimaMinutos: 0, dias: [] });
+    expect((c.painel() as { m: { hora: string } }).m.hora).toBe('');
   });
 });
