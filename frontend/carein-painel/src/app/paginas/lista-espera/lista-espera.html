@@ -1,12 +1,12 @@
 <div class="pagina">
-  <div class="topo linha-topo">
+  <header class="cabecalho-pagina">
     <div>
       <h1>Lista de espera</h1>
       <p class="sub fraco">Quando uma consulta é cancelada ou remarcada, a vaga é oferecida pelo WhatsApp ao primeiro da fila que combina com ela.
         Quem não responde no prazo perde a vez nesta vaga, e ela passa ao próximo.</p>
     </div>
-    <button type="button" class="btn" (click)="novo()">Incluir paciente</button>
-  </div>
+    <div class="acoes"><button type="button" class="btn" (click)="novo()">Incluir paciente</button></div>
+  </header>
 
   @if (erro()) { <p class="erro">{{ erro() }}</p> }
   @if (lista(); as l) {
@@ -97,23 +97,45 @@
     <div class="colunas">
       <section class="cartao">
         <div class="cartao-topo"><strong>Na fila</strong> <span class="fraco">{{ naFila().length }}</span></div>
-        @if (naFila().length === 0) { <p class="fraco vazio">Ninguém esperando.</p> }
-        @else {
-          <table class="tabela">
-            <thead><tr><th>#</th><th>Paciente</th><th>Espera por</th><th>Preferência</th><th></th></tr></thead>
-            <tbody>
-              @for (e of naFila(); track e.id) {
-                <tr>
-                  <td>{{ e.posicao }}</td>
-                  <td><strong>{{ e.paciente }}</strong><div class="fraco pequeno">{{ e.telefone }} · desde {{ quando(e.desde) }}</div>
-                    @if (e.observacao) { <div class="fraco pequeno">{{ e.observacao }}</div> }</td>
-                  <td>{{ alvo(e) }}</td>
-                  <td>{{ preferencia(e) }}@if (e.estado === 'ofertada') { <div><span class="selo ofertada">com oferta em aberto</span></div> }</td>
-                  <td class="acao"><button type="button" class="btn-link" (click)="retirar(e)">Tirar</button></td>
-                </tr>
-              }
-            </tbody>
-          </table>
+        @if (naFila().length === 0) {
+          <div class="estado-vazio"><strong>Ninguém esperando</strong>
+            <span>Inclua quem quer um horário antes: quando uma consulta vagar, a vaga é oferecida pelo WhatsApp.</span></div>
+        } @else {
+          <ul class="fila">
+            @for (e of naFila(); track e.id) {
+              <li class="entrada">
+                <span class="posicao" [attr.aria-label]="'Posição ' + e.posicao">{{ e.posicao }}</span>
+                <div class="quem">
+                  <strong>{{ e.paciente }}</strong>
+                  <span class="pref">Espera {{ alvo(e) }} · <b>{{ preferencia(e) }}</b></span>
+                  <span class="fraco pequeno">{{ e.telefone ?? 'sem telefone' }} · na lista desde {{ quando(e.desde) }}</span>
+                  @if (e.observacao) { <span class="fraco pequeno">{{ e.observacao }}</span> }
+                  @if (e.estado === 'ofertada') { <span><span class="selo ofertada">com oferta em aberto</span></span> }
+                </div>
+                <div class="acoes-entrada">
+                  @if (tel(e.telefone); as t) {
+                    <a class="btn btn-neutro btn-pequeno" [href]="t" [attr.aria-label]="'Ligar para ' + e.paciente">Ligar</a>
+                    <a class="btn btn-neutro btn-pequeno" routerLink="/conversas" [queryParams]="{ busca: e.telefone }"
+                       [attr.aria-label]="'Abrir a conversa de WhatsApp de ' + e.paciente">WhatsApp</a>
+                  }
+                  @if (e.estado === 'aguardando' && vagasLivres().length) {
+                    <button type="button" class="btn btn-pequeno" [attr.aria-expanded]="oferecendo() === e.id" (click)="abrirOferta(e)">Oferecer vaga</button>
+                  }
+                  <button type="button" class="btn-texto tirar" (click)="retirar(e)" [attr.aria-label]="'Tirar ' + e.paciente + ' da lista'">Tirar</button>
+                </div>
+                @if (oferecendo() === e.id) {
+                  <div class="oferecer-linha">
+                    <select [attr.aria-label]="'Vaga para oferecer a ' + e.paciente" [ngModel]="vagaEscolhida()" (ngModelChange)="vagaEscolhida.set($event)">
+                      <option [ngValue]="null">Escolha a vaga</option>
+                      @for (v of vagasLivres(); track v.id) { <option [ngValue]="v.id">{{ quando(v.inicio) }} · {{ v.profissional }}</option> }
+                    </select>
+                    <button type="button" class="btn btn-pequeno" [disabled]="vagaEscolhida() === null" (click)="oferecerA(e)">Oferecer pelo WhatsApp</button>
+                    <button type="button" class="btn-texto" (click)="oferecendo.set(null)">Cancelar</button>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
         }
         @if (sairam().length) {
           <div class="cartao-corpo sairam">

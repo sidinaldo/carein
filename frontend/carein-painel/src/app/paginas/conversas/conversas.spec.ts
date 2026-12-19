@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Conversas } from './conversas';
@@ -125,6 +125,20 @@ describe('Conversas (caixa da recepção)', () => {
       const el = f.nativeElement as HTMLElement;
       expect(el.querySelector('.lista .estado-vazio')?.textContent).toContain('Nenhuma conversa com “9888”');
       c.ngOnDestroy();
+    });
+
+    it('aberta com ?busca= (WhatsApp da lista de espera) busca o telefone e abre a única conversa', async () => {
+      const rota = TestBed.inject(ActivatedRoute);
+      spyOnProperty(rota.snapshot, 'queryParamMap').and.returnValue(convertToParamMap({ busca: '(84) 98888-7777' }));
+      const f = TestBed.createComponent(Conversas);
+      f.detectChanges();
+      const r = http.expectOne(x => x.url === `${API}/conversas`);
+      expect(r.request.params.get('busca')).toBe('(84) 98888-7777');
+      r.flush({ itens: [resumo], pagina: 1, temMais: false });
+      http.expectOne(`${API}/conversas/7`).flush({ conversa: resumo, envio: { textoLivre: true, motivo: null, janela: null, modelos: [] },
+        mensagens: [mensagem({})], temAnteriores: false } as ConversaAberta);
+      expect(f.componentInstance.abertaId()).toBe(7);
+      f.componentInstance.ngOnDestroy();
     });
 
     it('diz há quanto tempo o paciente espera e sobe o tom depois de 30 min', () => {

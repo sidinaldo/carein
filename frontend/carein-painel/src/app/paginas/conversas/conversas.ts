@@ -129,6 +129,7 @@ export class Conversas implements OnInit, OnDestroy {
   agora = signal(Date.now());
   private relogio?: ReturnType<typeof setInterval>;
   private abriuSozinha = false;
+  private abrirSeUnica = false;
   naoLidas = computed(() => this.lista().filter(c => c.naoLidas > 0).length);
   aguardando = computed(() => Math.max(this.totalAguardando(), this.lista().filter(c => !!c.aguardandoDesde).length));
   listaFiltrada = computed(() => {
@@ -157,6 +158,9 @@ export class Conversas implements OnInit, OnDestroy {
     // Vindo da ficha do paciente: abre a conversa pedida (e não a que espera há mais tempo).
     const id = Number(this.rota.snapshot.queryParamMap.get('id'));
     if (id) { this.abriuSozinha = true; this.abrirPorId(id); }
+    // Vindo da lista de espera (WhatsApp do paciente): já busca pelo telefone e abre se for uma só.
+    const busca = this.rota.snapshot.queryParamMap.get('busca');
+    if (busca) { this.busca.set(busca); this.abrirSeUnica = true; this.abriuSozinha = true; }
     this.carregarLista();
     this.relogio = setInterval(() => this.agora.set(Date.now()), 30_000);
     this.inscricao = merge(this.aoVivo.conversas$, this.aoVivo.reconectou$).subscribe(() => this.atualizar());
@@ -192,6 +196,7 @@ export class Conversas implements OnInit, OnDestroy {
         this.totalAguardando.set(p.aguardando ?? 0);
         this.maisAntigaId.set(p.aguardandoMaisAntiga ?? null);
         this.abrirAMaisAntiga(p.aguardandoMaisAntiga ?? null, p.itens);
+        if (this.abrirSeUnica) { this.abrirSeUnica = false; if (p.itens.length === 1) this.abrir(p.itens[0]); }
         // A página 1 nova, mais as que já estavam carregadas abaixo dela.
         const vistas = new Set(p.itens.map(i => i.id));
         const resto = this.pagina() > 1 ? this.lista().filter(i => !vistas.has(i.id)).slice(p.itens.length) : [];

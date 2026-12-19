@@ -3,7 +3,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ListaEsperaPagina } from './lista-espera';
+import { ListaEsperaPagina, preferenciaLegivel } from './lista-espera';
 import { ListaEspera } from '../../nucleo/modelos';
 import { API } from '../../nucleo/api-base';
 
@@ -53,10 +53,37 @@ describe('Lista de espera', () => {
   it('mostra a fila com a preferência, as vagas e quem ligar', async () => {
     const f = await abrir(lista());
     const el: HTMLElement = f.nativeElement;
-    expect(el.querySelector('tbody')?.textContent).toContain('seg, qua · manhã');
-    expect(el.querySelector('tbody')?.textContent).toContain('qualquer Pediatria');
+    expect(el.querySelector('.fila')?.textContent).toContain('Seg e qua, de manhã');
+    expect(el.querySelector('.fila')?.textContent).toContain('Pediatria (qualquer profissional)');
+    expect(el.querySelector('.fila')?.textContent).toContain('Qualquer dia e horário');
     expect(el.querySelector('.ligar')?.textContent).toContain('Ivo Neto');
     expect(el.querySelector('.vaga')?.textContent).toContain('qui 24/12 09:00');
+  });
+
+  it('a preferência é lida como se fala', () => {
+    expect(preferenciaLegivel([1, 2, 3, 4, 5], 'manha')).toBe('Dias úteis, de manhã');
+    expect(preferenciaLegivel([1, 2, 3, 4], 'tarde')).toBe('Seg a qui, à tarde');
+    expect(preferenciaLegivel([1, 3, 5], 'qualquer')).toBe('Seg, qua e sex, qualquer horário');
+    expect(preferenciaLegivel([0, 6], 'tarde')).toBe('Fim de semana, à tarde');
+    expect(preferenciaLegivel([], 'qualquer')).toBe('Qualquer dia e horário');
+    expect(preferenciaLegivel([], 'manha')).toBe('Qualquer dia, de manhã');
+  });
+
+  it('cada linha tem ligar, WhatsApp e oferecer a vaga aberta direto', async () => {
+    const livre = { ...lista().vagas[0], ofertas: [] };
+    const f = await abrir(lista({ vagas: [livre] }));
+    const el: HTMLElement = f.nativeElement;
+    const linha = el.querySelector('.entrada')!;
+    expect(linha.querySelector('a[href^="tel:"]')?.getAttribute('href')).toBe('tel:+5584988886666');
+    expect(linha.querySelector('a[href*="/conversas"]')?.getAttribute('href')).toContain('busca=');
+    (linha.querySelector('.acoes-entrada .btn:not(.btn-neutro)') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(f.componentInstance.vagaEscolhida()).toBe(7); // a única vaga livre já vem escolhida
+    f.componentInstance.oferecerA(f.componentInstance.naFila()[0]);
+    const o = http.expectOne(`${API}/lista-espera/vagas/7/ofertar`);
+    expect(o.request.body).toEqual({ entradaId: 1 });
+    o.flush(livre);
+    http.expectOne(`${API}/lista-espera`).flush(lista());
   });
 
   it('avisa quando a lista está desligada', async () => {

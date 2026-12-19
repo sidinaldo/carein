@@ -12,6 +12,22 @@ import { erroAo } from '../../nucleo/erros';
 
 export const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
+/** "Dias úteis, de manhã" / "Seg, qua e sex, à tarde" / "Qualquer dia e horário". */
+export function preferenciaLegivel(dias: number[], turno: string): string {
+  const d = [...new Set(dias)].sort((a, b) => a - b);
+  const qualquerDia = d.length === 0 || d.length === 7;
+  const juntar = (xs: string[]) => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`;
+  let textoDias: string;
+  if (qualquerDia) textoDias = 'qualquer dia';
+  else if (d.join() === '1,2,3,4,5') textoDias = 'dias úteis';
+  else if (d.join() === '0,6') textoDias = 'fim de semana';
+  else if (d.length >= 3 && d[d.length - 1] - d[0] === d.length - 1) textoDias = `${DIAS[d[0]]} a ${DIAS[d[d.length - 1]]}`;
+  else textoDias = juntar(d.map(x => DIAS[x]));
+  const textoTurno = turno === 'manha' ? 'de manhã' : turno === 'tarde' ? 'à tarde' : '';
+  const frase = qualquerDia && !textoTurno ? 'qualquer dia e horário' : textoTurno ? `${textoDias}, ${textoTurno}` : `${textoDias}, qualquer horário`;
+  return frase.charAt(0).toUpperCase() + frase.slice(1);
+}
+
 const ESTADOS_OFERTA: Record<string, string> = {
   ofertada: 'esperando resposta', aceita: 'aceitou', recusada: 'recusou (segue na lista)', saiu: 'recusou e saiu da lista',
   expirada: 'não respondeu a tempo', nao_saiu: 'mensagem não saiu: ligar', perdida: 'vaga deixou de existir'
@@ -151,13 +167,33 @@ export class ListaEsperaPagina implements OnInit {
   }
 
   // ---------------------------------------------------------------- texto
-  alvo(e: EntradaLista) { return e.profissional ?? (e.especialidade ? `qualquer ${e.especialidade}` : ''); }
+  alvo(e: EntradaLista) { return e.profissional ?? (e.especialidade ? `${e.especialidade} (qualquer profissional)` : ''); }
 
-  preferencia(e: EntradaLista) {
-    const dias = e.dias.length ? e.dias.map(d => DIAS[d]).join(', ') : 'qualquer dia';
-    const turno = e.turno === 'manha' ? 'manhã' : e.turno === 'tarde' ? 'tarde' : 'qualquer turno';
-    return `${dias} · ${turno}`;
+  /** A preferência como se fala: "Dias úteis, de manhã", "Seg a qui, à tarde", "Qualquer dia e horário". */
+  preferencia(e: EntradaLista) { return preferenciaLegivel(e.dias, e.turno); }
+
+  /** Vagas abertas sem oferta esperando resposta: dá para oferecer agora. */
+  vagasLivres = computed(() => (this.lista()?.vagas ?? []).filter(v => v.estado === 'aberta' && !this.emAberto(v)));
+  /** A linha da fila com "Oferecer vaga" aberto, e a vaga escolhida nela. */
+  oferecendo = signal<number | null>(null);
+  vagaEscolhida = signal<number | null>(null);
+
+  abrirOferta(e: EntradaLista) {
+    this.oferecendo.set(this.oferecendo() === e.id ? null : e.id);
+    const livres = this.vagasLivres();
+    this.vagaEscolhida.set(livres.length === 1 ? livres[0].id : null);
   }
+
+  oferecerA(e: EntradaLista) {
+    const v = this.vagasLivres().find(x => x.id === Number(this.vagaEscolhida()));
+    if (!v) return;
+    this.escolha.set({ ...this.escolha(), [v.id]: e.id });
+    this.oferecendo.set(null);
+    this.ofertar(v);
+  }
+
+  /** Só os dígitos, para o tel: (ligar pelo celular ou pelo softphone). */
+  tel(fone: string | null) { return fone ? 'tel:+' + (fone.replace(/\D/g, '').startsWith('55') ? '' : '55') + fone.replace(/\D/g, '') : null; }
 
   estadoOferta(s: string) { return ESTADOS_OFERTA[s] ?? s; }
   estadoVaga(s: string) { return ESTADOS_VAGA[s] ?? s; }
