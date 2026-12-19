@@ -213,3 +213,6 @@ button.paciente-link { font: inherit; cursor: pointer; }
 .busca-conversas { margin-bottom: .6rem; }
 .busca-conversas input { width: 100%; }
 .inicial .acoes-inicial { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; margin-top: .75rem; }
+
+.aviso-janela { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 8px; padding: 8px 10px; border-radius: 8px;
+  background: var(--cor-aviso-fundo); border: 1px solid var(--cor-aviso-borda); color: color-mix(in srgb, var(--cor-aviso) 70%, var(--cor-texto)); font-size: 13.5px; }

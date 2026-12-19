@@ -17,6 +17,11 @@ import { plural } from '../../nucleo/ui/texto';
 
 export type FiltroConversas = 'todas' | 'nao_lidas' | 'aguardando';
 const dia = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const CHAVE_RASCUNHOS = 'carein.rascunhos';
+const lerRascunhos = (): Record<number, string> => { try { return JSON.parse(sessionStorage.getItem(CHAVE_RASCUNHOS) ?? '{}'); } catch { return {}; } };
+const gravarRascunhos = (r: Record<number, string>) => {
+  try { if (Object.keys(r).length) sessionStorage.setItem(CHAVE_RASCUNHOS, JSON.stringify(r)); else sessionStorage.removeItem(CHAVE_RASCUNHOS); } catch { }
+};
 const agoraLocal = () => { const d = new Date(); return `${dia(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /** O rótulo de cada situação de mensagem (a palavra vem do servidor; aqui só o texto da tela). */
@@ -62,6 +67,28 @@ export class Conversas implements OnInit, OnDestroy {
 
   aberta = signal<ConversaAberta | null>(null);
   abertaId = computed(() => this.aberta()?.conversa.id ?? null);
+  /** Guarda o texto da conversa aberta (vazio apaga). */
+  guardarRascunho() {
+    const id = this.abertaId();
+    if (id == null) return;
+    const r = lerRascunhos(), t = this.texto();
+    if (t.trim()) r[id] = t; else delete r[id];
+    gravarRascunhos(r);
+  }
+  private apagarRascunho(id: number) { const r = lerRascunhos(); delete r[id]; gravarRascunhos(r); }
+  /** Janela de 24 h do oficial: aviso antes de fechar (o servidor manda os instantes, a tela conta). */
+  avisoJanela = computed(() => {
+    const j = this.aberta()?.envio.janela;
+    if (!j?.bloqueia || !j.fechaEm || !this.aberta()?.envio.textoLivre) return null;
+    const fecha = new Date(j.fechaEm).getTime(), agora = this.agora();
+    if (fecha <= agora) return null;
+    const aviso = j.avisoEm ? new Date(j.avisoEm).getTime() : fecha - 2 * 3_600_000;
+    if (agora < aviso) return null;
+    const min = Math.ceil((fecha - agora) / 60_000);
+    const falta = min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ' ' + String(min % 60).padStart(2, '0') : ''}`;
+    const hora = new Date(fecha).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return `A janela de 24 h do WhatsApp oficial fecha às ${hora} (em ${falta}). Depois disso, só dá para mandar modelo aprovado.`;
+  });
   carregandoConversa = signal(false);
 
   texto = signal('');
@@ -270,7 +297,9 @@ export class Conversas implements OnInit, OnDestroy {
     this.fecharFicha();
     this.tirarAnexo();
     this.carregandoConversa.set(true);
-    this.texto.set('');
+    // O rascunho fica guardado por conversa (nesta aba): trocar de conversa ou de tela não apaga.
+    this.guardarRascunho();
+    this.texto.set(lerRascunhos()[c.id] ?? '');
     this.modeloId.set(null);
     this.servico.abrir(c.id).subscribe({
       next: a => {
@@ -320,6 +349,7 @@ export class Conversas implements OnInit, OnDestroy {
       next: r => {
         this.enviando.set(false);
         this.texto.set('');
+        this.apagarRascunho(atual.conversa.id);
         this.avisarResultado(r.resultado, r.erro);
         this.recarregarAberta(atual.conversa.id);
         this.carregarLista(true);

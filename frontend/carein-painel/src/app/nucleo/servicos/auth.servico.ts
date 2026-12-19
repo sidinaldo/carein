@@ -55,6 +55,8 @@ export class AuthServico {
   limpar(): void {
     localStorage.removeItem(CHAVE_TOKEN);
     localStorage.removeItem(CHAVE_USUARIO);
+    // Rascunhos de resposta (texto de paciente) não sobrevivem à saída.
+    try { sessionStorage.removeItem('carein.rascunhos'); } catch { }
     this.usuario.set(null);
   }
 

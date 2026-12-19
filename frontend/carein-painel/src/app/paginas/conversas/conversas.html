@@ -195,6 +195,7 @@
         </div>
 
         <footer class="envio">
+          @if (avisoJanela(); as aj) { <p class="nota aviso-janela" role="status"><span aria-hidden="true">⏱</span> {{ aj }}</p> }
           @if (a.envio.textoLivre) {
             @if (erroAnexo()) {
               <div class="erro-anexo" role="alert">
@@ -239,7 +240,7 @@
                 </label>
               }
               <textarea name="texto" rows="2" placeholder="Escreva a resposta" aria-label="Mensagem" aria-describedby="dica-envio"
-                        [ngModel]="texto()" (ngModelChange)="texto.set($event)"
+                        [ngModel]="texto()" (ngModelChange)="texto.set($event); guardarRascunho()"
                         (keydown.enter)="enter($event)"></textarea>
               <button type="submit" class="btn" [disabled]="enviando() || !texto().trim()">{{ enviando() ? 'Enviando…' : 'Enviar' }}</button>
             </form>

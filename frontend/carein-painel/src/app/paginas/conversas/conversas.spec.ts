@@ -63,6 +63,34 @@ describe('Conversas (caixa da recepção)', () => {
     expect(el.querySelector('.aviso-envio')).toBeNull();
   });
 
+  it('no oficial, avisa antes de a janela de 24 h fechar (fora do aviso, nada)', async () => {
+    const fecha = new Date(Date.now() + 75 * 60_000).toISOString();
+    let el = await abrir({ textoLivre: true, motivo: null, janela: { avisoEm: new Date(Date.now() - 60_000).toISOString(), fechaEm: fecha, bloqueia: true }, modelos: [] });
+    expect(el.querySelector('.aviso-janela')?.textContent).toContain('fecha às');
+    expect(el.querySelector('.aviso-janela')?.textContent).toContain('em 1 h 15');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ imports: [Conversas], providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    el = await abrir({ textoLivre: true, motivo: null, janela: { avisoEm: new Date(Date.now() + 3_600_000).toISOString(), fechaEm: fecha, bloqueia: true }, modelos: [] });
+    expect(el.querySelector('.aviso-janela')).toBeNull();
+  });
+
+  it('o rascunho fica guardado por conversa: sair e voltar não apaga', async () => {
+    sessionStorage.removeItem('carein.rascunhos');
+    const f = await abrirFixture({ textoLivre: true, motivo: null, janela: null, modelos: [] });
+    const area = f.nativeElement.querySelector('textarea[name="texto"]') as HTMLTextAreaElement;
+    area.value = 'Oi, posso confirmar'; area.dispatchEvent(new Event('input'));
+    f.componentInstance.ngOnDestroy();
+    expect(JSON.parse(sessionStorage.getItem('carein.rascunhos')!)['7']).toBe('Oi, posso confirmar');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ imports: [Conversas], providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    const g = await abrirFixture({ textoLivre: true, motivo: null, janela: null, modelos: [] });
+    expect(g.componentInstance.texto()).toBe('Oi, posso confirmar');
+    g.componentInstance.ngOnDestroy();
+    sessionStorage.removeItem('carein.rascunhos');
+  });
+
   it('com a janela fechada, mostra o motivo do servidor e os templates, sem caixa de texto', async () => {
     const el = await abrir({
       textoLivre: false, motivo: 'A janela de 24h do WhatsApp fechou.', janela: null,
