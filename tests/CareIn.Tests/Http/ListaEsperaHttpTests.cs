@@ -289,6 +289,40 @@ public sealed class ListaEsperaHttpTests(ApiComWhatsappDeTeste api) : IClassFixt
         Assert.Equal("Mário Manhã", (await ListaAsync(c)).Vagas.Single().Ofertas.Single().Paciente);
     }
 
+    private sealed record VagaDaConsulta(bool Ativa, VagaR? Vaga, List<Entrada> Candidatos, string? Motivo);
+
+    [Fact]
+    public async Task AO_CANCELAR_O_PAINEL_VE_A_VAGA_E_SO_QUEM_COMBINA_NA_ORDEM_DA_FILA()
+    {
+        var c = await ClinicaAsync("ListaDaConsulta");
+        var tarde = await PacienteAsync(c.Dono, "Tânia Tarde", "(84) 98888-1111");
+        var dono = await PacienteAsync(c.Dono, "Olga Origem", "(84) 98888-3333");
+        var manha = await PacienteAsync(c.Dono, "Mário Manhã", "(84) 98888-4444");
+        var qualquer = await PacienteAsync(c.Dono, "Quitéria Qualquer", "(84) 98888-5555");
+        await NaListaAsync(c, tarde, "tarde");
+        await NaListaAsync(c, dono);
+        await NaListaAsync(c, manha, "manha");
+        await NaListaAsync(c, qualquer);
+
+        var consulta = await MarcarAsync(c, dono, "09:00");
+        await CancelarAsync(c, consulta.Id);
+        var v = (await c.Dono.GetFromJsonAsync<VagaDaConsulta>($"/api/lista-espera/vagas/da-consulta/{consulta.Id}"))!;
+        Assert.True(v.Ativa);
+        Assert.NotNull(v.Vaga);
+        Assert.Equal(["Mário Manhã", "Quitéria Qualquer"], v.Candidatos.Select(x => x.Paciente));
+        Assert.Null(v.Motivo);
+
+        // Consulta que não abriu vaga (não cancelada): o painel recebe o motivo, não um erro.
+        var outra = await MarcarAsync(c, tarde, "15:00");
+        var sem = (await c.Dono.GetFromJsonAsync<VagaDaConsulta>($"/api/lista-espera/vagas/da-consulta/{outra.Id}"))!;
+        Assert.Null(sem.Vaga);
+        Assert.NotNull(sem.Motivo);
+
+        // Outra clínica: 404, igual a inexistente.
+        var b = await ClinicaAsync("ListaDaConsultaB");
+        Assert.Equal(HttpStatusCode.NotFound, (await b.Dono.GetAsync($"/api/lista-espera/vagas/da-consulta/{consulta.Id}")).StatusCode);
+    }
+
     // ==================================================================== ocupado no meio
     [Fact]
     public async Task HORARIO_OCUPADO_ANTES_DO_ACEITE_AVISA_E_MANTEM_NA_LISTA()

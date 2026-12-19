@@ -284,3 +284,14 @@
 /* Ficha rápida por cima do painel da consulta. */
 app-ficha-rapida.sobre-painel ::ng-deep .painel-lateral { z-index: 23; }
 app-ficha-rapida.sobre-painel ::ng-deep .fundo-painel { z-index: 22; }
+
+/* Vaga aberta pelo cancelamento: quem da lista combina, oferecer ali mesmo. */
+.vaga-livre { border: 1px solid color-mix(in srgb, var(--cor-destaque) 45%, var(--cor-borda)); border-radius: 10px; padding: 10px 12px; margin: 10px 0;
+  background: color-mix(in srgb, var(--cor-destaque) 6%, var(--cor-cartao, #fff)); }
+.vaga-livre h3 { margin: 0 0 6px; }
+.vaga-livre p { margin: 4px 0 8px; }
+.candidatos-vaga { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.candidatos-vaga li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.candidatos-vaga .quem { display: grid; min-width: 0; }
+.candidatos-vaga .quem small { color: var(--cor-texto-fraco); }
+.candidatos-vaga .btn { flex: none; min-height: 44px; }

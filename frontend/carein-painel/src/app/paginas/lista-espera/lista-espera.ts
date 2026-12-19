@@ -1,4 +1,4 @@
-import { linkTel } from '../../nucleo/ui/texto';
+import { DIAS, linkTel, preferenciaLegivel } from '../../nucleo/ui/texto';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -11,23 +11,7 @@ import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { EntradaLista, Especialidade, ListaEspera, PacienteResumo, Profissional, VagaLista } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 
-export const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-
-/** "Dias úteis, de manhã" / "Seg, qua e sex, à tarde" / "Qualquer dia e horário". */
-export function preferenciaLegivel(dias: number[], turno: string): string {
-  const d = [...new Set(dias)].sort((a, b) => a - b);
-  const qualquerDia = d.length === 0 || d.length === 7;
-  const juntar = (xs: string[]) => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`;
-  let textoDias: string;
-  if (qualquerDia) textoDias = 'qualquer dia';
-  else if (d.join() === '1,2,3,4,5') textoDias = 'dias úteis';
-  else if (d.join() === '0,6') textoDias = 'fim de semana';
-  else if (d.length >= 3 && d[d.length - 1] - d[0] === d.length - 1) textoDias = `${DIAS[d[0]]} a ${DIAS[d[d.length - 1]]}`;
-  else textoDias = juntar(d.map(x => DIAS[x]));
-  const textoTurno = turno === 'manha' ? 'de manhã' : turno === 'tarde' ? 'à tarde' : '';
-  const frase = qualquerDia && !textoTurno ? 'qualquer dia e horário' : textoTurno ? `${textoDias}, ${textoTurno}` : `${textoDias}, qualquer horário`;
-  return frase.charAt(0).toUpperCase() + frase.slice(1);
-}
+export { DIAS, preferenciaLegivel } from '../../nucleo/ui/texto';
 
 const ESTADOS_OFERTA: Record<string, string> = {
   ofertada: 'esperando resposta', aceita: 'aceitou', recusada: 'recusou (segue na lista)', saiu: 'recusou e saiu da lista',

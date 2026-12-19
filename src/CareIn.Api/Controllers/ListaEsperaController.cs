@@ -32,6 +32,11 @@ public sealed class ListaEsperaController(IServicoListaEspera lista) : Controlle
     [Authorize(Policy = nameof(Permissao.Agendar))]
     public Task<VagaDto> Ofertar(long vagaId, OfertaManual oferta, CancellationToken ct) => lista.OfertarAsync(vagaId, oferta, ct);
 
+    /// <summary>A vaga que o cancelamento da consulta abriu, com quem da fila combina (painel da agenda).</summary>
+    [HttpGet("vagas/da-consulta/{consultaId:long}")]
+    [Authorize(Policy = nameof(Permissao.Agendar))]
+    public Task<VagaDaConsultaDto> VagaDaConsulta(long consultaId, CancellationToken ct) => lista.VagaDaConsultaAsync(consultaId, ct);
+
     [HttpGet("configuracao")]
     [Authorize(Policy = nameof(Permissao.ConfigurarClinica))]
     public Task<ConfiguracaoListaEsperaDto> Configuracao(CancellationToken ct) => lista.ObterConfiguracaoAsync(ct);

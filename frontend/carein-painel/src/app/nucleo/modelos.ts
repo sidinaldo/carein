@@ -439,6 +439,8 @@ export interface VagaLista {
   id: number; profissionalId: number; profissional: string; inicio: string; fim: string; estado: string;
   consultaId: number | null; ofertas: OfertaVaga[];
 }
+/** A vaga aberta pelo cancelamento de uma consulta e quem da fila combina com ela. */
+export interface VagaDaConsulta { ativa: boolean; vaga: VagaLista | null; candidatos: EntradaLista[]; motivo: string | null; }
 export interface ListaEspera { ativa: boolean; entradas: EntradaLista[]; vagas: VagaLista[]; }
 export interface NovaEntradaLista {
   pacienteId: number; profissionalId: number | null; especialidadeId: number | null; dias: number[]; turno: string; observacao: string | null;

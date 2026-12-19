@@ -186,6 +186,7 @@ public interface IServicoListaEspera
     Task<EntradaListaDto> IncluirAsync(NovaEntradaLista nova, CancellationToken ct);
     Task RetirarAsync(long id, CancellationToken ct);
     Task<VagaDto> OfertarAsync(long vagaId, OfertaManual oferta, CancellationToken ct);
+    Task<VagaDaConsultaDto> VagaDaConsultaAsync(long consultaId, CancellationToken ct);
     Task<ConfiguracaoListaEsperaDto> ObterConfiguracaoAsync(CancellationToken ct);
     Task<ConfiguracaoListaEsperaDto> AlterarConfiguracaoAsync(AlteracaoListaEspera alteracao, CancellationToken ct);
 }

@@ -304,6 +304,37 @@
               @if (c.retornoAte) { <div><dt>Retorno até</dt><dd>{{ br(c.retornoAte) }}</dd></div> }
             </dl>
             @if (c.observacao) { <p class="observacao">{{ c.observacao }}</p> }
+            @if (vagaLivre(); as v) {
+              @if (v.consultaId === c.id) {
+                <section class="secao vaga-livre" aria-labelledby="tit-vaga" aria-live="polite">
+                  <h3 id="tit-vaga">Horário livre: {{ brHora(c.inicio) }}</h3>
+                  @if (v.vaga; as vg) {
+                    @if (ofertaEmAberto(v); as o) {
+                      <p><app-situacao estado="aguardando_resposta" [texto]="'Oferecida a ' + o.paciente" /> Resposta até {{ hora(o.prazo) }}. Se não aceitar, a vaga passa ao próximo da lista.</p>
+                    } @else if (vg.estado !== 'aberta') {
+                      <p>{{ vg.estado === 'preenchida' ? 'A vaga já foi preenchida pela lista de espera.' : 'A vaga não está mais aberta.' }}</p>
+                    } @else if (v.candidatos.length) {
+                      <p class="fraco pequeno">Quem da lista de espera combina com este horário, na ordem da fila:</p>
+                      <ul class="candidatos-vaga">
+                        @for (e of v.candidatos; track e.id) {
+                          <li>
+                            <span class="quem"><strong>{{ e.paciente }}</strong><small>{{ preferencia(e) }}</small></span>
+                            <button type="button" class="btn btn-pequeno" [disabled]="oferecendoA() !== null"
+                              [attr.aria-label]="'Oferecer o horário a ' + e.paciente + ' pelo WhatsApp'" (click)="oferecerVaga(e)">
+                              {{ oferecendoA() === e.id ? 'Oferecendo…' : 'Oferecer' }}</button>
+                          </li>
+                        }
+                      </ul>
+                    } @else {
+                      <p>Ninguém da lista combina com este horário agora. A vaga fica aberta e vai sozinha para quem entrar na lista e combinar.</p>
+                    }
+                  } @else {
+                    <p>{{ v.motivo }}</p>
+                  }
+                  <a routerLink="/lista-espera" class="link pequeno">Abrir a lista de espera</a>
+                </section>
+              }
+            }
             @if (c.pacienteTelefone || p.d.conversaId) {
               <div class="contato-paciente" role="group" aria-label="Falar com o paciente">
                 @if (p.d.conversaId) {

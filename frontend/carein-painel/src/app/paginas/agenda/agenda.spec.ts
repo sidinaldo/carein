@@ -316,6 +316,46 @@ describe('Agenda', () => {
     expect(req.request.body.estado).toBe('faltou');
   });
 
+  it('ao cancelar, o painel mostra o horário livre e oferece a quem da lista combina, ali mesmo', () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    const el = abrirPainelDaConsulta(f, { cancelar: true });
+    (el.querySelector('#acao-cancelar') as HTMLButtonElement).click(); f.detectChanges();
+    [...el.querySelectorAll('.confirmar button')].find(b => b.textContent?.includes('Cancelar consulta'))!.dispatchEvent(new Event('click'));
+    http.expectOne(`${API}/consultas/10/estado`).flush(consulta({ estado: 'cancelada' }));
+    http.expectOne(`${API}/consultas/10`).flush({ consulta: consulta({ estado: 'cancelada' }), historico: [], acoes: semAcoes });
+    responder([consulta({ estado: 'cancelada' })]);
+    const entrada = { id: 3, posicao: 1, pacienteId: 8, paciente: 'Mário Manhã', telefone: null, profissionalId: 1, profissional: 'Dra. Ana',
+      especialidadeId: null, especialidade: null, dias: [1, 2, 3, 4, 5], turno: 'manha', estado: 'aguardando', observacao: null, desde: '2030-03-01T10:00', consultaId: null };
+    const vaga = { id: 7, profissionalId: 1, profissional: 'Dra. Ana', inicio: '2030-03-11T09:00', fim: '2030-03-11T09:30', estado: 'aberta', consultaId: null, ofertas: [] };
+    http.expectOne(`${API}/lista-espera/vagas/da-consulta/10`).flush({ ativa: true, vaga, candidatos: [entrada], motivo: null });
+    f.detectChanges();
+    const sec = el.querySelector('.vaga-livre')!;
+    expect(sec.textContent).toContain('Horário livre');
+    expect(sec.textContent).toContain('Mário Manhã');
+    expect(sec.textContent).toContain('Dias úteis, de manhã');
+    (sec.querySelector('.candidatos-vaga button') as HTMLButtonElement).click();
+    const o = http.expectOne(`${API}/lista-espera/vagas/7/ofertar`);
+    expect(o.request.body).toEqual({ entradaId: 3 });
+    const oferta = { id: 1, entradaId: 3, paciente: 'Mário Manhã', estado: 'ofertada', origem: 'manual', prazo: '2030-03-10T12:00', motivo: null, quando: '2030-03-10T11:00', por: 'Rita' };
+    o.flush({ ...vaga, ofertas: [oferta] });
+    http.expectOne(`${API}/lista-espera/vagas/da-consulta/10`).flush({ ativa: true, vaga: { ...vaga, ofertas: [oferta] }, candidatos: [], motivo: null });
+    f.detectChanges();
+    expect(el.querySelector('.vaga-livre')!.textContent).toContain('Oferecida a Mário Manhã');
+    expect(el.querySelector('.vaga-livre')!.textContent).toContain('Resposta até 12:00');
+  });
+
+  it('cancelamento sem vaga (lista desligada) explica o motivo no painel', () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    const el = abrirPainelDaConsulta(f, { cancelar: true });
+    f.componentInstance.mudarEstado('cancelada');
+    http.expectOne(`${API}/consultas/10/estado`).flush(consulta({ estado: 'cancelada' }));
+    http.expectOne(`${API}/consultas/10`).flush({ consulta: consulta({ estado: 'cancelada' }), historico: [], acoes: semAcoes });
+    responder([consulta({ estado: 'cancelada' })]);
+    http.expectOne(`${API}/lista-espera/vagas/da-consulta/10`).flush({ ativa: false, vaga: null, candidatos: [], motivo: 'A lista de espera está desligada: o horário ficou livre na agenda.' });
+    f.detectChanges();
+    expect(el.querySelector('.vaga-livre')!.textContent).toContain('A lista de espera está desligada');
+  });
+
   it('Remarcar mostra os próximos livres do profissional e um clique leva à confirmação de/para', () => {
     const f = abrir(['ver_agenda', 'agendar']);
     const el = abrirPainelDaConsulta(f, { remarcar: true });

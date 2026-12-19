@@ -14,6 +14,9 @@ public sealed record OfertaDto(long Id, long EntradaId, string Paciente, string 
 public sealed record VagaDto(long Id, long ProfissionalId, string Profissional, string Inicio, string Fim, string Estado,
     long? ConsultaId, IReadOnlyList<OfertaDto> Ofertas);
 
+/// <summary>A vaga aberta pelo cancelamento de uma consulta e quem da fila combina com ela.</summary>
+public sealed record VagaDaConsultaDto(bool Ativa, VagaDto? Vaga, IReadOnlyList<EntradaListaDto> Candidatos, string? Motivo);
+
 public sealed record ListaEsperaDto(bool Ativa, IReadOnlyList<EntradaListaDto> Entradas, IReadOnlyList<VagaDto> Vagas);
 
 public sealed record NovaEntradaLista(long PacienteId, long? ProfissionalId, long? EspecialidadeId,

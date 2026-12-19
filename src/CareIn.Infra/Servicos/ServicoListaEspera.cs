@@ -114,7 +114,12 @@ public sealed class ServicoListaEspera(
     }
 
     /// <summary>O primeiro da fila que combina com a vaga.</summary>
-    private async Task<EntradaListaEspera?> ProximaAsync(Vaga v, string fuso, CancellationToken ct)
+    private async Task<EntradaListaEspera?> ProximaAsync(Vaga v, string fuso, CancellationToken ct) =>
+        await (await QueCombinamAsync(v, fuso, ct)).FirstOrDefaultAsync(ct);
+
+    /// <summary>Quem da fila combina com a vaga, na ordem de chegada: profissional ou especialidade,
+    /// dia e turno, sem outra oferta em aberto, sem ter recebido esta, sem consulta no horário.</summary>
+    private async Task<IQueryable<EntradaListaEspera>> QueCombinamAsync(Vaga v, string fuso, CancellationToken ct)
     {
         var local = HorarioDaClinica.ParaLocal(v.Inicio, fuso);
         var bit = 1 << (int)local.DayOfWeek;
@@ -123,7 +128,7 @@ public sealed class ServicoListaEspera(
         var pacienteOrigem = await db.Consultas.Where(c => c.Id == v.ConsultaOrigemId).Select(c => c.PacienteId).FirstAsync(ct);
         var ocupam = TextosConsulta.Ocupam;
 
-        return await db.ListaEspera
+        return db.ListaEspera
             .Where(e => e.Estado == EstadoEntradaLista.Aguardando
                         && (e.ProfissionalId == v.ProfissionalId || (e.EspecialidadeId != null && especialidades.Contains(e.EspecialidadeId.Value)))
                         && (e.DiasSemana == 0 || (e.DiasSemana & bit) != 0)
@@ -138,8 +143,7 @@ public sealed class ServicoListaEspera(
                         && !db.Consultas.Any(c => c.PacienteId == e.PacienteId && c.Inicio < v.Fim && c.Fim > v.Inicio
                                                   && ocupam.Contains(c.Estado))
                         && db.Pacientes.Any(p => p.Id == e.PacienteId && p.Ativo))
-            .OrderBy(e => e.CriadoEm).ThenBy(e => e.Id)
-            .FirstOrDefaultAsync(ct);
+            .OrderBy(e => e.CriadoEm).ThenBy(e => e.Id);
     }
 
     /// <summary>Cria a oferta (a vaga fica prometida) e manda a mensagem. Devolve como ficou:
@@ -346,6 +350,29 @@ public sealed class ServicoListaEspera(
         var vagas = await db.Vagas.AsNoTracking().Where(v => v.Estado == EstadoVaga.Aberta || v.Inicio > desde)
             .OrderBy(v => v.Inicio).ThenBy(v => v.Id).Take(60).ToListAsync(ct);
         return new ListaEsperaDto(cfg.Ativo, entradas, await VagasDtoAsync(vagas, fuso, ct));
+    }
+
+    /// <summary>A vaga que o cancelamento desta consulta abriu e quem da fila combina com ela (até 5),
+    /// para a recepção oferecer ali mesmo. Sem vaga, `Motivo` diz por quê.</summary>
+    public async Task<VagaDaConsultaDto> VagaDaConsultaAsync(long consultaId, CancellationToken ct)
+    {
+        var c = await db.Consultas.AsNoTracking().FirstOrDefaultAsync(x => x.Id == consultaId, ct) ?? throw new NaoEncontradoException();
+        var cfg = await ConfiguracaoAsync(ct);
+        var v = await db.Vagas.AsNoTracking().Where(x => x.ConsultaOrigemId == c.Id).OrderByDescending(x => x.Id).FirstOrDefaultAsync(ct);
+        if (v is null)
+        {
+            var motivo = !cfg.Ativo ? "A lista de espera está desligada: o horário ficou livre na agenda."
+                : c.Inicio <= Agora + AntecedenciaMinima ? "O horário está perto demais para oferecer pelo WhatsApp: ligue para alguém da lista, se quiser."
+                : "O horário ficou livre na agenda.";
+            return new VagaDaConsultaDto(cfg.Ativo, null, [], motivo);
+        }
+        var fuso = await db.Clinicas.AsNoTracking().Select(x => x.FusoHorario).FirstAsync(ct);
+        var dto = (await VagasDtoAsync([v], fuso, ct))[0];
+        if (v.Estado != EstadoVaga.Aberta) return new VagaDaConsultaDto(cfg.Ativo, dto, [], null);
+        var ids = await (await QueCombinamAsync(v, fuso, ct)).Select(e => e.Id).Take(5).ToListAsync(ct);
+        var entradas = ids.Count == 0 ? [] : await EntradasAsync(null, fuso, ct);
+        var candidatos = ids.Select(id => entradas.FirstOrDefault(e => e.Id == id)).OfType<EntradaListaDto>().ToList();
+        return new VagaDaConsultaDto(cfg.Ativo, dto, candidatos, null);
     }
 
     public async Task<EntradaListaDto> IncluirAsync(NovaEntradaLista n, CancellationToken ct)

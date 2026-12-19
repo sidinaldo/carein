@@ -12,13 +12,15 @@ import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import {
-  ConflitoDeAgenda, Consulta, ConsultaDetalhe, ConsultaDoPaciente, NovaConsulta, OfertaDeHorarios, PacienteResumo, Profissional, TipoConsulta
+  ConflitoDeAgenda, Consulta, ConsultaDetalhe, ConsultaDoPaciente, NovaConsulta, OfertaDeHorarios, PacienteResumo, Profissional, TipoConsulta,
+  EntradaLista, VagaDaConsulta
 } from '../../nucleo/modelos';
+import { ListaEsperaServico } from '../../nucleo/servicos/lista-espera.servico';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao, rotuloSituacao } from '../../nucleo/ui/situacao';
 import { CampoData, CampoHora } from '../../nucleo/ui/campos-data-hora';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
-import { linkTel, telefoneBr } from '../../nucleo/ui/texto';
+import { linkTel, preferenciaLegivel, telefoneBr } from '../../nucleo/ui/texto';
 import { teclaDeAtalho } from '../../nucleo/ui/atalhos';
 import { PrenderFoco } from '../../nucleo/ui/prender-foco';
 import { FichaRapida } from '../../nucleo/ui/ficha-rapida';
@@ -92,6 +94,7 @@ export class Agenda implements OnInit, OnDestroy {
   private pacientes = inject(PacientesServico);
   private aoVivo = inject(AoVivoServico);
   private toast = inject(ToastServico);
+  private listaEspera = inject(ListaEsperaServico);
   auth = inject(AuthServico);
   private rota = inject(ActivatedRoute);
   /** Pedido que veio de outra tela (Início): `?marcar=1` abre a marcação no próximo livre depois da carga. */
@@ -637,10 +640,40 @@ export class Agenda implements OnInit, OnDestroy {
         const era = p.d.consulta.estado === 'solicitada';
         this.toast.sucesso(era ? (c.estado === 'agendada' ? 'Pedido aprovado.' : 'Pedido recusado.') : `Consulta ${this.estado(c.estado).toLowerCase()}.`);
         this.abrirConsulta(c); this.carregar(true);
+        if (!era && c.estado === 'cancelada') this.verVagaLivre(c.id);
       },
       error: e => this.erroPainel.set(erroAo(e, 'mudar a consulta'))
     });
   }
+  // ==================================================================== vaga que o cancelamento abriu
+  /** O horário que acabou de ficar livre e quem da lista combina com ele (vem pronto do servidor). */
+  vagaLivre = signal<(VagaDaConsulta & { consultaId: number }) | null>(null);
+  oferecendoA = signal<number | null>(null);
+  verVagaLivre(consultaId: number) {
+    this.listaEspera.vagaDaConsulta(consultaId).subscribe({
+      next: v => this.vagaLivre.set({ ...v, consultaId }),
+      error: () => this.vagaLivre.set(null)
+    });
+  }
+  /** A oferta esperando resposta, se houver (automática ou feita por alguém). */
+  ofertaEmAberto(v: VagaDaConsulta) { return v.vaga?.ofertas.find(o => o.estado === 'ofertada') ?? null; }
+  preferencia(e: EntradaLista) { return preferenciaLegivel(e.dias, e.turno); }
+  oferecerVaga(e: EntradaLista) {
+    const v = this.vagaLivre();
+    if (!v?.vaga || this.oferecendoA()) return;
+    this.oferecendoA.set(e.id);
+    this.listaEspera.ofertar(v.vaga.id, e.id).subscribe({
+      next: n => {
+        this.oferecendoA.set(null);
+        const o = n.ofertas[n.ofertas.length - 1];
+        if (o?.estado === 'nao_saiu') this.toast.erro(`A mensagem não saiu: ${o.motivo ?? ''} Ligue para ${o.paciente}.`);
+        else this.toast.sucesso(`Vaga oferecida a ${e.paciente} pelo WhatsApp.`);
+        this.verVagaLivre(v.consultaId);
+      },
+      error: x => { this.oferecendoA.set(null); this.toast.erro(erroAo(x, 'oferecer a vaga')); this.verVagaLivre(v.consultaId); }
+    });
+  }
+
   /** Chegou: o servidor só aceita no dia da consulta. */
   /** Atalhos com a consulta aberta: C = Chegou, H = Chamar (só quando o servidor libera a ação). */
   atalho(ev: KeyboardEvent) {
@@ -799,7 +832,7 @@ export class Agenda implements OnInit, OnDestroy {
   }
   /** "Forçar encaixe" só faz sentido quando o motivo é agenda (não passado) e a pessoa tem o gesto. */
   ofereceEncaixe = computed(() => this.podeEncaixe() && this.conflitos().length > 0 && !this.conflitos().some(c => c.motivo === 'passado'));
-  fechar() { this.fichaDe.set(null); this.painel.set(null); this.conflitos.set([]); this.erroPainel.set(''); this.errosMarcacao.set({}); }
+  fechar() { this.vagaLivre.set(null); this.fichaDe.set(null); this.painel.set(null); this.conflitos.set([]); this.erroPainel.set(''); this.errosMarcacao.set({}); }
 }
 
 // ==================================================================== datas em texto (hora local da clínica)
