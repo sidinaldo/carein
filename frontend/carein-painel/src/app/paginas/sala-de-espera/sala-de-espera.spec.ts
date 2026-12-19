@@ -214,6 +214,20 @@ describe('Sala de espera', () => {
     f.componentInstance.ngOnDestroy();
   });
 
+  it('C leva o foco ao primeiro a chegar e, no cartão com foco, registra a chegada', async () => {
+    const f = await com({ ...sala, aChegar: [{ ...base, podeCheckIn: true }] });
+    const el = f.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }));
+    const cartao = el.querySelector('#col-aChegar li.cartao-sala') as HTMLElement;
+    expect(document.activeElement).toBe(cartao);
+    cartao.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }));
+    http.expectOne(`${API}/consultas/1/check-in`).flush({ id: 1, estado: 'aguardando' });
+    http.match(r => r.url === `${API}/sala-de-espera`).forEach(r => r.flush(sala));
+    el.remove();
+    f.componentInstance.ngOnDestroy();
+  });
+
   it('coluna vazia encolhe para dar espaço às outras', async () => {
     const f = await com({ ...sala, aChegar: [] });
     const grade = ((f.nativeElement as HTMLElement).querySelector('.colunas') as HTMLElement).style.getPropertyValue('--grade-colunas');

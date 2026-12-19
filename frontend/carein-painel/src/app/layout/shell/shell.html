@@ -2,6 +2,7 @@
   <div class="marca">
     <strong>CareIn</strong>
     <small>{{ auth.usuario()?.clinica?.nome }}</small>
+    @if (!gaveta) { <button type="button" class="atalhos-botao" (click)="ajudaAtalhos.set(true)" aria-label="Atalhos de teclado" title="Atalhos de teclado (?)">⌨</button> }
   </div>
   <div class="grupos">
     @for (g of grupos(); track g.nome) {
@@ -54,6 +55,17 @@
     <button type="button" class="fechar-gaveta" aria-label="Fechar o menu" (click)="fecharGaveta()">×</button>
     <ng-container [ngTemplateOutlet]="menu" [ngTemplateOutletContext]="{ gaveta: true }" />
   </nav>
+}
+@if (ajudaAtalhos()) {
+  <div class="fundo-atalhos" (click)="ajudaAtalhos.set(false)" aria-hidden="true"></div>
+  <div class="janela-atalhos" role="dialog" aria-modal="true" aria-labelledby="tit-atalhos" fecharComEscape (fechar)="ajudaAtalhos.set(false)">
+    <button type="button" class="painel-lateral-fechar" aria-label="Fechar" (click)="ajudaAtalhos.set(false)">×</button>
+    <h2 id="tit-atalhos">Atalhos de teclado</h2>
+    <p class="fraco pequeno">Valem fora dos campos de texto.</p>
+    <dl>
+      @for (a of listaDeAtalhos; track a.tecla) { <div><dt><kbd>{{ a.tecla }}</kbd></dt><dd>{{ a.oQue }}</dd></div> }
+    </dl>
+  </div>
 }
 <app-toast />
 <app-dialogo />

@@ -10,6 +10,7 @@ import { ConexaoServico } from '../../nucleo/servicos/conexao.servico';
 import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
 import { ToastPilha } from '../../nucleo/toast/toast';
 import { PlanoServico } from '../../nucleo/servicos/plano.servico';
+import { LISTA_DE_ATALHOS, teclaDeAtalho } from '../../nucleo/ui/atalhos';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 
 /** Um item do menu. `curto` é o nome na barra de baixo do celular (cabe numa linha). */
@@ -41,6 +42,7 @@ const I = {
  *  abrindo a gaveta com o resto. */
 @Component({
   selector: 'app-shell',
+  host: { '(document:keydown)': 'atalho($event)' },
   imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, ToastPilha, FecharComEscape, Dialogo],
   templateUrl: './shell.html',
   styleUrl: './shell.css'
@@ -73,6 +75,29 @@ export class Shell implements OnInit, OnDestroy {
     this.http.get<ContadoresMenu>(`${API}/menu/contadores`).subscribe({ next: c => this.contadores.set(c), error: () => { } });
   }
   readonly icones = I;
+  // ---------------------------------------------------------------- atalhos de teclado
+  readonly listaDeAtalhos = LISTA_DE_ATALHOS;
+  ajudaAtalhos = signal(false);
+  atalho(ev: KeyboardEvent) {
+    const t = teclaDeAtalho(ev);
+    if (!t) return;
+    if (t === '?') { ev.preventDefault(); this.ajudaAtalhos.update(v => !v); return; }
+    if (t === '/') {
+      ev.preventDefault();
+      const campo = [...document.querySelectorAll<HTMLInputElement>('.conteudo input[type=search]')].find(c => c.offsetParent !== null);
+      if (campo) { campo.focus(); campo.select(); return; }
+      if (this.auth.pode('ver_pacientes'))
+        this.router.navigate(['/pacientes']).then(() => setTimeout(() => document.getElementById('busca-paciente')?.focus(), 50));
+      return;
+    }
+    if (t === 'm' && this.auth.pode('agendar')) {
+      // Com um painel aberto (marcação, consulta, ficha), M não troca de tela por baixo dele.
+      if (document.querySelector('.painel-lateral')) return;
+      ev.preventDefault();
+      this.router.navigate(['/agenda'], { queryParams: { marcar: 1 } });
+    }
+  }
+
   /** Ativo pelo caminho (a aba da Clínica vai em ?aba= e não muda o item ativo). */
   readonly exato = { paths: 'exact', fragment: 'ignored', queryParams: 'ignored', matrixParams: 'ignored' } as const;
 

@@ -16,6 +16,13 @@
 .lista-linhas > li.agir { background: color-mix(in srgb, var(--cor-aviso) 6%, var(--cor-superficie)); }
 .lista-linhas .apoio a { white-space: nowrap; color: var(--cor-primaria-hover); font-variant-numeric: tabular-nums; }
 .lista-linhas .detalhe { font-size: 12.5px; }
+/* Cartão compacto da recepção: no notebook/desktop, apoio e detalhe dividem a mesma linha; a ação fica no canto direito. */
+.lista-linhas > li { padding-top: 7px; padding-bottom: 7px; }
+.linha-apoio { display: flex; flex-direction: column; gap: 2px; }
+@media (min-width: 1200px) {
+  .linha-apoio { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+  .linha-apoio .detalhe::before { content: '·'; margin-right: 6px; }
+}
 .tudo-certo { display: flex; align-items: center; gap: 8px; margin: 6px 20px 8px; color: color-mix(in srgb, var(--cor-sucesso) 70%, var(--cor-texto)); font-weight: 500; }
 
 .periodo { gap: 12px; }

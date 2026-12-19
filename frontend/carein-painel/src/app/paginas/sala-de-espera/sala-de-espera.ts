@@ -13,6 +13,7 @@ import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { plural } from '../../nucleo/ui/texto';
 import { FichaRapida } from '../../nucleo/ui/ficha-rapida';
+import { teclaDeAtalho } from '../../nucleo/ui/atalhos';
 
 export type ColunaSala = 'aChegar' | 'naSala' | 'emAtendimento';
 /** Espera DEPOIS do horário a partir da qual a sala avisa (vermelho + ícone). */
@@ -31,6 +32,7 @@ const CHAVE_ESQUECIDOS_VISTOS = 'carein.sala.esquecidosVistos';
  *  ============================================================================== */
 @Component({
   selector: 'app-sala-de-espera',
+  host: { '(document:keydown)': 'atalho($event)' },
   imports: [FormsModule, RouterLink, Situacao, FichaRapida],
   templateUrl: './sala-de-espera.html',
   styleUrl: './sala-de-espera.css'
@@ -38,6 +40,33 @@ const CHAVE_ESQUECIDOS_VISTOS = 'carein.sala.esquecidosVistos';
 export class SalaDeEsperaPagina implements OnInit, OnDestroy {
   /** Ficha rápida aberta sobre a sala (sem sair da tela). */
   fichaDe = signal<number | null>(null);
+
+  /**
+   * Atalhos: C = Chegou e H = Chamar no cartão com foco (sem foco, o foco vai ao primeiro cartão
+   * da coluna, e a próxima tecla age: nunca age sem a pessoa ver em quem); ↑/↓ andam entre os cartões.
+   */
+  atalho(ev: KeyboardEvent) {
+    const t = teclaDeAtalho(ev);
+    if (!t || this.fichaDe() !== null || document.querySelector('.painel-lateral')) return;
+    const cartao = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('li.cartao-sala') ?? null;
+    if (t === 'ArrowDown' || t === 'ArrowUp') {
+      const todos = [...document.querySelectorAll<HTMLElement>('li.cartao-sala')];
+      if (!todos.length) return;
+      ev.preventDefault();
+      const i = cartao ? todos.indexOf(cartao) : -1;
+      const prox = t === 'ArrowDown' ? todos[Math.min(i + 1, todos.length - 1)] : todos[Math.max(i - 1, 0)];
+      prox.focus();
+      return;
+    }
+    const coluna = t === 'c' ? 'aChegar' : t === 'h' ? 'naSala' : null;
+    if (!coluna) return;
+    ev.preventDefault();
+    if (cartao?.dataset['coluna'] === coluna) {
+      cartao.querySelector<HTMLButtonElement>('.principal .btn:not([disabled])')?.click();
+      return;
+    }
+    document.querySelector<HTMLElement>(`li.cartao-sala[data-coluna="${coluna}"]`)?.focus();
+  }
   private servico = inject(SalaDeEsperaServico);
   private consultas = inject(ConsultasServico);
   private cadastros = inject(CadastrosServico);

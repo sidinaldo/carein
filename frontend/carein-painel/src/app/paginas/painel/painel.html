@@ -68,8 +68,10 @@
                     <span class="hora">{{ hora(i) }}</span>
                     <div class="quem">
                       <strong>{{ i.paciente }}</strong>
-                      <span class="apoio">com {{ i.profissional }}@if (i.telefone) { · <a [href]="tel(i.telefone)">{{ i.telefone }}</a> } @else { · sem telefone }</span>
-                      @if (i.detalhe) { <span class="apoio detalhe">{{ i.detalhe }}</span> }
+                      <span class="linha-apoio">
+                        <span class="apoio">com {{ i.profissional }}@if (i.telefone) { · <a [href]="tel(i.telefone)">{{ i.telefone }}</a> } @else { · sem telefone }</span>
+                        @if (i.detalhe) { <span class="apoio detalhe">{{ i.detalhe }}</span> }
+                      </span>
                     </div>
                     <div class="acoes-linha">
                       <app-situacao [estado]="i.situacao" [texto]="ehEsquecido(i) ? 'De outro dia' : null" />

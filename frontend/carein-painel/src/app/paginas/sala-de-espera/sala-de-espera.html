@@ -87,7 +87,7 @@
           </div>
           <ul class="lista-linhas fila">
             @for (i of itens(s, c.chave); track i.consultaId) {
-              <li [style.--cor-prof]="i.cor">
+              <li [style.--cor-prof]="i.cor" tabindex="-1" class="cartao-sala" [attr.data-coluna]="c.chave" [attr.aria-label]="i.paciente">
                 <span class="faixa-prof" aria-hidden="true"></span>
                 <span class="hora">{{ i.inicio }}</span>
                 <div class="quem">
@@ -114,10 +114,10 @@
                 <!-- a ação principal fica sempre no mesmo canto do cartão -->
                 <div class="principal">
                   @if (c.chave === 'aChegar' && i.podeCheckIn) {
-                    <button type="button" class="btn" [disabled]="ocupado() === i.consultaId" (click)="checkIn(i)" [attr.aria-label]="i.paciente + ' chegou'">Chegou</button>
+                    <button type="button" class="btn" [disabled]="ocupado() === i.consultaId" (click)="checkIn(i)" aria-keyshortcuts="C" title="Atalho: C" [attr.aria-label]="i.paciente + ' chegou'">Chegou</button>
                   }
                   @if (c.chave === 'naSala' && i.podeChamar) {
-                    <button type="button" class="btn" [disabled]="ocupado() === i.consultaId" (click)="chamar(i)" [attr.aria-label]="'Chamar ' + i.paciente">Chamar</button>
+                    <button type="button" class="btn" [disabled]="ocupado() === i.consultaId" (click)="chamar(i)" aria-keyshortcuts="H" title="Atalho: H" [attr.aria-label]="'Chamar ' + i.paciente">Chamar</button>
                   }
                   @if (c.chave === 'emAtendimento' && i.podeFinalizar) {
                     <button type="button" class="btn btn-neutro" [disabled]="ocupado() === i.consultaId" (click)="finalizar(i)" [attr.aria-label]="'Encerrar ' + i.paciente">Encerrar</button>

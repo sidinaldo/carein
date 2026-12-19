@@ -273,8 +273,8 @@
                 <section class="secao acoes-consulta" aria-labelledby="tit-acoes">
                   <h3 id="tit-acoes">O que fazer</h3>
                   <div class="acoes-estado">
-                    @if (a.chegou) { <button type="button" class="btn" (click)="checkIn()">Chegou</button> }
-                    @if (a.chamar) { <button type="button" class="btn" (click)="agirNaConsulta('chamar')">Chamar</button> }
+                    @if (a.chegou) { <button type="button" class="btn" (click)="checkIn()" aria-keyshortcuts="C" title="Atalho: C">Chegou</button> }
+                    @if (a.chamar) { <button type="button" class="btn" (click)="agirNaConsulta('chamar')" aria-keyshortcuts="H" title="Atalho: H">Chamar</button> }
                     @if (a.encerrar) { <button type="button" class="btn" [class.btn-neutro]="a.chamar" (click)="agirNaConsulta('encerrar')">Encerrar atendimento</button> }
                     @if (a.confirmar) { <button type="button" class="btn" [class.btn-neutro]="a.chegou" (click)="mudarEstado('confirmada')">Confirmar</button> }
                     @if (a.remarcar) { <button type="button" class="btn btn-neutro" [attr.aria-expanded]="remarcandoLivres() !== undefined" (click)="abrirRemarcacao()">Remarcar</button> }

@@ -19,6 +19,7 @@ import { Situacao, rotuloSituacao } from '../../nucleo/ui/situacao';
 import { CampoData, CampoHora } from '../../nucleo/ui/campos-data-hora';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 import { linkTel, telefoneBr } from '../../nucleo/ui/texto';
+import { teclaDeAtalho } from '../../nucleo/ui/atalhos';
 
 type Visao = 'dia' | 'semana';
 
@@ -75,6 +76,7 @@ const ESTADOS_LEMBRETE: Record<string, string> = {
  *  ====================================================================================== */
 @Component({
   selector: 'app-agenda',
+  host: { '(document:keydown)': 'atalho($event)' },
   imports: [FormsModule, RouterLink, NgTemplateOutlet, Situacao, CampoData, CampoHora, FecharComEscape],
   templateUrl: './agenda.html',
   styleUrl: './agenda.css'
@@ -548,6 +550,14 @@ export class Agenda implements OnInit, OnDestroy {
     });
   }
   /** Chegou: o servidor só aceita no dia da consulta. */
+  /** Atalhos com a consulta aberta: C = Chegou, H = Chamar (só quando o servidor libera a ação). */
+  atalho(ev: KeyboardEvent) {
+    const t = teclaDeAtalho(ev), p = this.painel();
+    if (!t || p?.tipo !== 'consulta' || this.enviando() || this.confirmando()) return;
+    if (t === 'c' && p.d.acoes?.chegou) { ev.preventDefault(); this.checkIn(); }
+    else if (t === 'h' && p.d.acoes?.chamar) { ev.preventDefault(); this.agirNaConsulta('chamar'); }
+  }
+
   checkIn() {
     const p = this.painel();
     if (p?.tipo !== 'consulta') return;

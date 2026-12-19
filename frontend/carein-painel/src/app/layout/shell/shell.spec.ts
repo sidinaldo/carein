@@ -51,6 +51,21 @@ describe('Casca do painel', () => {
     f.componentInstance.ngOnDestroy();
   });
 
+  it('? mostra os atalhos; / e M não agem dentro de um campo de texto', async () => {
+    const f = await abrir(['ver_agenda', 'agendar', 'ver_pacientes']);
+    const el: HTMLElement = f.nativeElement;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '?' })); f.detectChanges();
+    expect(el.querySelector('.janela-atalhos')?.textContent).toContain('Marcar consulta');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); f.detectChanges();
+    expect(el.querySelector('.janela-atalhos')).toBeNull();
+    const campo = document.createElement('input'); document.body.appendChild(campo);
+    const ev = new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true });
+    campo.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBeFalse();
+    campo.remove();
+    f.componentInstance.ngOnDestroy();
+  });
+
   it('dono vê Gestão, WhatsApp e o Plano em Conta', async () => {
     const f = await abrir(['ver_agenda', 'ver_pacientes', 'gerenciar_cadastros', 'gerenciar_grade', 'gerenciar_equipe', 'configurar_clinica', 'gerenciar_conexoes']);
     const el: HTMLElement = f.nativeElement;
