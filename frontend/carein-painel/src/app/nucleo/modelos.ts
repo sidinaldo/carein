@@ -279,6 +279,10 @@ export interface ModeloMensagem {
   podeAtualizar: boolean;
   podeExcluir: boolean;
   usadoPor: string | null;
+  /** "Lembrete da consulta" (o nome da Meta é lembrete_da_consulta). */
+  titulo?: string | null;
+  /** O texto como o paciente lê, com dados de exemplo: nunca {{1}} cru. */
+  previa?: string | null;
 }
 
 export interface NumeroDaConta { conexaoId: number; nome: string; numero: string | null; }
@@ -292,7 +296,7 @@ export interface ContaDosModelos {
   modelos: ModeloMensagem[];
 }
 
-export interface ModelosDaClinica { escolherConta: boolean; variaveisPermitidas: string[]; contas: ContaDosModelos[]; }
+export interface ModelosDaClinica { escolherConta: boolean; variaveisPermitidas: string[]; contas: ContaDosModelos[]; exemplos?: Record<string, string> | null; }
 
 export interface NovoModelo { nome: string; corpo: string; idioma?: string | null; wabaId?: string | null; }
 

@@ -64,12 +64,15 @@ public class ServicoModelos(
             .Order(StringComparer.Ordinal)
             .ToList();
 
+        var clinica = await db.Clinicas.AsNoTracking().Where(c => c.Id == contexto.ClinicaId)
+            .Select(c => c.Nome).FirstOrDefaultAsync(ct) ?? "a clínica";
         var contas = comNumero
-            .Select(g => Conta(g.Key, g.ToList(), modelos, usados))
-            .Concat(semNumero.Select(waba => Conta(waba, [], modelos, usados)))
+            .Select(g => Conta(g.Key, g.ToList(), modelos, usados, clinica))
+            .Concat(semNumero.Select(waba => Conta(waba, [], modelos, usados, clinica)))
             .ToList();
 
-        return new ModelosDaClinicaDto(comNumero.Count > 1, PreenchedorModelo.Permitidas, contas);
+        return new ModelosDaClinicaDto(comNumero.Count > 1, PreenchedorModelo.Permitidas, contas,
+            PreenchedorModelo.ValoresDeExemplo(clinica));
     }
 
     // ==================================================================== criar e editar
@@ -241,7 +244,7 @@ public class ServicoModelos(
     }
 
     private static ContaDosModelosDto Conta(
-        string wabaId, List<NumeroOficial> numeros, List<ModeloMensagem> modelos, List<long> usados)
+        string wabaId, List<NumeroOficial> numeros, List<ModeloMensagem> modelos, List<long> usados, string clinica)
     {
         var semNumero = numeros.Count == 0;
         return new ContaDosModelosDto(
@@ -253,7 +256,7 @@ public class ServicoModelos(
                 ? "Sem número nesta conta: nenhum número da clínica envia estes templates. Eles ficam para "
                 + "consulta e para apagar."
                 : null,
-            modelos.Where(m => m.WabaId == wabaId).Select(m => Dto(m, !semNumero, usados.Contains(m.Id))).ToList());
+            modelos.Where(m => m.WabaId == wabaId).Select(m => Dto(m, !semNumero, usados.Contains(m.Id), clinica)).ToList());
     }
 
     private async Task<ModeloMensagem> ModeloAsync(long id, CancellationToken ct) =>
@@ -290,7 +293,7 @@ public class ServicoModelos(
         return i;
     }
 
-    private static ModeloDto Dto(ModeloMensagem m, bool temNumero, bool usado)
+    private static ModeloDto Dto(ModeloMensagem m, bool temNumero, bool usado, string clinica = "a clínica")
     {
         var (status, tom) = RevisaoModelo.Rotulo(m.Status);
         var qualidade = SituacaoNaMeta.QualidadeDoModelo(m.Qualidade);
@@ -303,6 +306,8 @@ public class ServicoModelos(
             PodeSubmeter: temNumero && m.Status == StatusModelo.Rascunho,
             PodeAtualizar: temNumero && m.Status == StatusModelo.Enviado,
             PodeExcluir: m.Status != StatusModelo.Enviado && !usado,
-            UsadoPor: usado ? "Já enviado a pacientes: fica no histórico das conversas." : null);
+            UsadoPor: usado ? "Já enviado a pacientes: fica no histórico das conversas." : null,
+            Titulo: PreenchedorModelo.NomeLegivel(m.Nome),
+            Previa: PreenchedorModelo.Previa(m.Corpo, m.Variaveis, clinica));
     }
 }

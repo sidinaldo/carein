@@ -29,6 +29,12 @@
           <textarea id="tcorpo" name="corpo" rows="5" maxlength="1024" [ngModel]="corpo()" (ngModelChange)="corpo.set($event)" required></textarea>
           <div class="dica">Variáveis: {{ ajudaVariaveis() }}. Sem diagnóstico, exame ou motivo da consulta. Não comece nem termine com variável.</div>
         </div>
+        @if (corpo().trim()) {
+          <div class="previa-bloco">
+            <span class="rotulo-previa">Como o paciente recebe <span class="fraco">(com dados de exemplo)</span></span>
+            <p class="balao-previa" aria-live="polite">{{ previaForm() }}</p>
+          </div>
+        }
         <div class="linha-acoes">
           <button type="submit" class="btn" [disabled]="salvando()">{{ editandoId() ? 'Salvar rascunho' : 'Criar rascunho' }}</button>
           <button type="button" class="btn btn-neutro" (click)="cancelar()">Cancelar</button>
@@ -62,12 +68,16 @@
             @for (m of conta.modelos; track m.id) {
               <li class="modelo">
                 <div class="cabeca-modelo">
-                  <strong>{{ m.nome }}</strong>
+                  <strong class="titulo-modelo">{{ m.titulo || m.nome }}</strong>
                   <app-situacao [estado]="'tom_' + m.statusTom" [texto]="m.statusRotulo" />
                   @if (m.qualidade) { <app-situacao [estado]="'tom_' + m.qualidadeTom" [texto]="'Qualidade: ' + m.qualidade" modo="texto" /> }
                   <small class="fraco">{{ idioma(m.idioma) }} · atualizado em {{ m.atualizadoEm | date: 'dd/MM/yyyy HH:mm' }}</small>
                 </div>
-                <p class="corpo">{{ m.corpo }}</p>
+                <div class="previa-bloco">
+                  <span class="rotulo-previa">Como o paciente recebe <span class="fraco">(exemplo)</span></span>
+                  <p class="balao-previa">{{ m.previa ?? m.corpo }}</p>
+                </div>
+                <small class="fraco nome-meta">Nome na Meta: <span class="mono">{{ m.nome }}</span></small>
                 @if (m.motivoRejeicao) { <p class="motivo"><strong>Por que a Meta recusou:</strong> {{ m.motivoRejeicao }}</p> }
                 @if (m.usadoPor) { <p class="fraco pequeno">{{ m.usadoPor }}</p> }
                 <div class="linha-acoes">

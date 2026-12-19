@@ -205,6 +205,11 @@ public sealed class ConversasHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTest
         Assert.Equal("utility", modelo.GetProperty("categoria").GetString());
         Assert.Equal("rascunho", modelo.GetProperty("status").GetString());
         Assert.True(modelo.GetProperty("podeSubmeter").GetBoolean());
+        // A tela lê o nome legível e a prévia como o paciente recebe, sem {{variável}} crua.
+        Assert.Equal("Confirmacao de retorno", modelo.GetProperty("titulo").GetString());
+        Assert.StartsWith("Olá Maria, a ", modelo.GetProperty("previa").GetString());
+        Assert.DoesNotContain("{{", modelo.GetProperty("previa").GetString());
+        Assert.Equal("Maria", lista.GetProperty("exemplos").GetProperty("nome").GetString());
 
         var invalido = await dono.PostAsJsonAsync("/api/modelos", new { nome = "x", corpo = "Olá {{cpf}}, tudo bem?" });
         Assert.Equal(HttpStatusCode.BadRequest, invalido.StatusCode);

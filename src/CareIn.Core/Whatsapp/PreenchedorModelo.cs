@@ -105,6 +105,37 @@ public static class PreenchedorModelo
         Valores(variaveis, new DadosDoModelo(
             "Maria", "Clínica Exemplo", "Dra. Ana Souza", new DateTime(2026, 3, 18, 14, 30, 0)));
 
+    /// <summary>Os dados de exemplo da PRÉVIA da tela ("como o paciente recebe"): o nome da clínica é o
+    /// de verdade; paciente, profissional e horário são exemplos.</summary>
+    public static DadosDoModelo DadosDeExemplo(string nomeClinica) =>
+        new("Maria", nomeClinica, "Dra. Ana Souza", new DateTime(2026, 3, 18, 14, 30, 0));
+
+    /// <summary>O valor de exemplo de cada variável, para a prévia ao vivo enquanto se escreve.</summary>
+    public static IReadOnlyDictionary<string, string> ValoresDeExemplo(string nomeClinica) =>
+        Permitidas.ToDictionary(v => v, v => Valor(v, DadosDeExemplo(nomeClinica)));
+
+    /// <summary>O texto como o paciente lê, com dados de exemplo. Aceita o corpo por NOME (`{{nome}}`) e
+    /// o NUMERADO que veio da Meta (`{{1}}` = a 1ª de `variaveis`). Nada de `{{1}}` cru na tela.</summary>
+    public static string Previa(string corpo, IReadOnlyList<string> variaveis, string nomeClinica)
+    {
+        var dados = DadosDeExemplo(nomeClinica);
+        return Variavel.Replace(corpo, m =>
+        {
+            var chave = m.Groups[1].Value.Trim().ToLowerInvariant();
+            if (int.TryParse(chave, NumberStyles.None, CultureInfo.InvariantCulture, out var n))
+                chave = n >= 1 && n <= variaveis.Count ? variaveis[n - 1] : "";
+            return Permitidas.Contains(chave) ? Valor(chave, dados) : "…";
+        });
+    }
+
+    /// <summary>O nome que a recepção lê: `lembrete_da_consulta` vira "Lembrete da consulta".</summary>
+    public static string NomeLegivel(string nome)
+    {
+        var t = (nome ?? "").Replace('_', ' ').Trim();
+        while (t.Contains("  ", StringComparison.Ordinal)) t = t.Replace("  ", " ", StringComparison.Ordinal);
+        return t.Length == 0 ? nome ?? "" : char.ToUpper(t[0], Br) + t[1..];
+    }
+
     /// <summary>O nome do template na Meta: minúsculas, números e `_`. "Lembrete da consulta" vira
     /// `lembrete_da_consulta`.</summary>
     public static string NomeParaMeta(string nome)

@@ -7,4 +7,11 @@
 .modelo { padding: 14px 20px; border-top: 1px solid var(--cor-borda); }
 .modelo:first-child { border-top: 0; }
 .cabeca-modelo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.corpo { margin: 8px 0; white-space: pre-wrap; font-size: 14px; }
+
+/* Prévia como o paciente recebe: um balão do WhatsApp, sem {{1}} cru. */
+.previa-bloco { margin: 10px 0 6px; max-width: 620px; }
+.rotulo-previa { display: block; font-size: 12px; font-weight: 600; color: var(--cor-texto-suave); margin-bottom: 4px; }
+.balao-previa { margin: 0; padding: 9px 12px; border-radius: 4px 12px 12px 12px; background: #e8f5e3; border: 1px solid #cfe6c6;
+  color: #17251a; white-space: pre-wrap; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.nome-meta { display: block; margin-bottom: 6px; font-size: 12px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }

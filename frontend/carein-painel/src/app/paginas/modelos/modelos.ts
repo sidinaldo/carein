@@ -30,6 +30,10 @@ export class Modelos implements OnInit {
   contas = signal<ContaDosModelos[]>([]);
   escolherConta = signal(false);
   variaveis = signal<string[]>([]);
+  /** O valor de exemplo de cada variável (vem do servidor) para a prévia ao vivo. */
+  exemplos = signal<Record<string, string>>({});
+  /** O rascunho como o paciente vai ler, enquanto se escreve. */
+  previaForm = computed(() => this.preencher(this.corpo()));
   carregando = signal(true);
   erro = signal('');
 
@@ -52,12 +56,19 @@ export class Modelos implements OnInit {
   /** "pt_BR" é o código da Meta; a recepção lê o idioma. */
   idioma(codigo: string) { return ({ pt_BR: 'Português', en_US: 'Inglês', es: 'Espanhol' } as Record<string, string>)[codigo] ?? codigo; }
 
+  /** Troca {{nome}} pelo exemplo; variável desconhecida fica visível como está (o servidor recusa ao salvar). */
+  preencher(texto: string): string {
+    const ex = this.exemplos();
+    return texto.replace(/\{\{\s*([^{}]*?)\s*\}\}/g, (todo, v: string) => ex[v.toLowerCase()] ?? todo);
+  }
+
   carregar() {
     this.servico.listar().subscribe({
       next: r => {
         this.contas.set(r.contas);
         this.escolherConta.set(r.escolherConta);
         this.variaveis.set(r.variaveisPermitidas);
+        this.exemplos.set(r.exemplos ?? {});
         this.erro.set('');
         this.carregando.set(false);
       },

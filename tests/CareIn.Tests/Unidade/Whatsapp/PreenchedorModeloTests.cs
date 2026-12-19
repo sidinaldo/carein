@@ -127,4 +127,24 @@ public class PreenchedorModeloTests
     {
         Assert.Throws<RegraDeNegocioException>(() => PreenchedorModelo.NomeParaMeta("!!! ---"));
     }
+
+    [Fact]
+    public void A_PREVIA_MOSTRA_O_QUE_O_PACIENTE_LE_POR_NOME_OU_NUMERADO_SEM_CHAVES_CRUAS()
+    {
+        var porNome = PreenchedorModelo.Previa("Olá {{nome}}, sua consulta na {{clinica}} é em {{data}} às {{hora}}.", [], "Clínica Sol");
+        Assert.DoesNotContain("{{", porNome);
+        Assert.StartsWith("Olá Maria, sua consulta na Clínica Sol é em ", porNome);
+        Assert.EndsWith(" às 14:30.", porNome);
+
+        var numerado = PreenchedorModelo.Previa("Olá {{1}}, até {{2}}. {{9}}", ["nome", "hora"], "Clínica Sol");
+        Assert.Equal("Olá Maria, até 14:30. …", numerado);
+    }
+
+    [Theory]
+    [InlineData("lembrete_da_consulta", "Lembrete da consulta")]
+    [InlineData("retorno__agendado_", "Retorno agendado")]
+    public void O_NOME_DA_META_VIRA_NOME_LEGIVEL(string meta, string esperado)
+    {
+        Assert.Equal(esperado, PreenchedorModelo.NomeLegivel(meta));
+    }
 }

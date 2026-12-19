@@ -95,7 +95,8 @@ public sealed record ModeloDto(
     long Id, string Nome, string Categoria, string Idioma, string Corpo, IReadOnlyList<string> Variaveis,
     string Status, string StatusRotulo, string StatusTom, string? MotivoRejeicao,
     string? Qualidade, string? QualidadeTom, DateTime AtualizadoEm,
-    bool PodeEditar, bool PodeSubmeter, bool PodeAtualizar, bool PodeExcluir, string? UsadoPor);
+    bool PodeEditar, bool PodeSubmeter, bool PodeAtualizar, bool PodeExcluir, string? UsadoPor,
+    string? Titulo = null, string? Previa = null);
 
 public sealed record NumeroDaContaDto(long ConexaoId, string Nome, string? Numero);
 
@@ -105,7 +106,8 @@ public sealed record ContaDosModelosDto(
 
 /// <summary>`VariaveisPermitidas` para a ajuda da tela; `EscolherConta` = há mais de uma conta.</summary>
 public sealed record ModelosDaClinicaDto(
-    bool EscolherConta, IReadOnlyList<string> VariaveisPermitidas, IReadOnlyList<ContaDosModelosDto> Contas);
+    bool EscolherConta, IReadOnlyList<string> VariaveisPermitidas, IReadOnlyList<ContaDosModelosDto> Contas,
+    IReadOnlyDictionary<string, string>? Exemplos = null);
 
 public interface IServicoModelos
 {
