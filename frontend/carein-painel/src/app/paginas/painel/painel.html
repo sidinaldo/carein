@@ -53,7 +53,7 @@
           <div class="cartao-corpo resumo-dia" [class.carregando]="carregandoFila()">
             <ul class="resumo resumo-situacoes" aria-label="Resumo do dia">
               @for (r of f.resumo; track r.situacao) {
-                <li><app-situacao [estado]="r.situacao" [texto]="r.quantidade + ' ' + rotulo(r.situacao)" /></li>
+                <li><app-situacao [estado]="r.situacao" [texto]="contagem(r.quantidade, r.situacao)" /></li>
               }
             </ul>
           </div>

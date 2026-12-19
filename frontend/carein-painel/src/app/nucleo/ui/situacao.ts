@@ -19,6 +19,17 @@ export const ROTULOS_SITUACAO: Record<string, string> = {
 };
 export function rotuloSituacao(estado: string) { return ROTULOS_SITUACAO[estado] ?? estado; }
 
+/** Plural do nome para contagens ("5 atendidas", "2 faltas"); o que não muda fica igual. */
+const PLURAIS_SITUACAO: Record<string, string> = {
+  agendada: 'Agendadas', confirmada: 'Confirmadas', cancelada: 'Canceladas', remarcada: 'Remarcadas', faltou: 'Faltas',
+  atendida: 'Atendidas', solicitada: 'Pedidos do portal', aguardando_aprovacao: 'Pedidos do portal', atrasado: 'Atrasados',
+  confirmou: 'Confirmaram', cancelou: 'Cancelaram', remarcou: 'Remarcaram', nao_respondeu: 'Não responderam'
+};
+/** "1 Atendida", "5 Atendidas": a contagem com o nome no número certo. */
+export function contagemSituacao(n: number, estado: string) {
+  return `${n} ${n === 1 ? rotuloSituacao(estado) : (PLURAIS_SITUACAO[estado] ?? rotuloSituacao(estado))}`;
+}
+
 /** O ícone de cada situação (traço 24×24). A situação nunca aparece só por cor: sempre ícone e,
  *  fora do modo `so-icone`, texto. */
 const ICONES: Record<string, string> = {

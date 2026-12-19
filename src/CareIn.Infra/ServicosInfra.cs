@@ -139,6 +139,7 @@ public static class ServicosInfra
         services.AddScoped<IServicoPainel, ServicoPainel>();
         // Sala de espera (Fase 4, bloco 1).
         services.AddScoped<IServicoSalaDeEspera, ServicoSalaDeEspera>();
+        services.AddScoped<IServicoContadoresDoMenu, ServicoContadoresDoMenu>();
         // Painel de TV (Fase 4, bloco 2).
         services.AddScoped<IServicoPaineisTv, ServicoPaineisTv>();
         services.AddScoped<IServicoTv, ServicoTv>();

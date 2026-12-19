@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Subject } from 'rxjs';
+import { API } from '../../nucleo/api-base';
 import { provideRouter } from '@angular/router';
 import { Shell } from './shell';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
@@ -12,7 +14,7 @@ describe('Casca do painel', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
-        { provide: AoVivoServico, useValue: { iniciar() { }, parar() { } } }]
+        { provide: AoVivoServico, useValue: { iniciar() { }, parar() { }, agenda$: new Subject(), conversas$: new Subject(), reconectou$: new Subject() } }]
     });
   });
 
@@ -32,6 +34,21 @@ describe('Casca do painel', () => {
     expect(itens(el)).toEqual(['Início', 'Agenda', 'Sala de espera', 'Conversas', 'Pacientes', 'Lista de espera', 'LGPD']);
     // a barra de baixo do celular leva o Dia, com o nome curto que cabe numa linha
     expect([...el.querySelectorAll('.barra-baixo a')].map(a => a.textContent?.trim())).toEqual(['Início', 'Agenda', 'Sala', 'Conversas']);
+  });
+
+  it('o menu conta só o que pede ação: conversas aguardando e pacientes na sala', async () => {
+    const f = await abrir(['ver_agenda', 'agendar', 'ver_pacientes', 'atender_conversas']);
+    const http = TestBed.inject(HttpTestingController);
+    http.match(`${API}/menu/contadores`).forEach(r => r.flush({ conversas: 3, sala: 0 }));
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    const conv = [...el.querySelectorAll('.lateral .grupo a')].find(a => a.textContent?.includes('Conversas'))!;
+    expect(conv.querySelector('.contador-menu')?.textContent?.trim()).toBe('3');
+    expect(conv.querySelector('.contador-menu')?.getAttribute('aria-label')).toBe('3 conversas aguardando resposta');
+    // Sala com zero: nenhum número.
+    const sala = [...el.querySelectorAll('.lateral .grupo a')].find(a => a.textContent?.includes('Sala de espera'))!;
+    expect(sala.querySelector('.contador-menu')).toBeNull();
+    f.componentInstance.ngOnDestroy();
   });
 
   it('dono vê Gestão, WhatsApp e o Plano em Conta', async () => {

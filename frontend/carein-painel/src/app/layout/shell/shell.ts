@@ -2,7 +2,9 @@ import { Dialogo } from '../../nucleo/ui/dialogo';
 import { Component, ElementRef, Injector, OnDestroy, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
-import { Subscription, filter } from 'rxjs';
+import { Subscription, filter, merge, debounceTime } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { API } from '../../nucleo/api-base';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { ConexaoServico } from '../../nucleo/servicos/conexao.servico';
 import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
@@ -11,7 +13,9 @@ import { PlanoServico } from '../../nucleo/servicos/plano.servico';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 
 /** Um item do menu. `curto` é o nome na barra de baixo do celular (cabe numa linha). */
-export interface ItemMenu { rota: string; rotulo: string; curto?: string; icone: string; fragmento?: string; }
+export interface ItemMenu { rota: string; rotulo: string; curto?: string; icone: string; fragmento?: string; contador?: 'conversas' | 'sala'; }
+/** Os números do menu: só o que pede ação (nulo = a pessoa não tem o gesto). */
+export interface ContadoresMenu { conversas: number | null; sala: number | null; }
 export interface GrupoMenu { nome: string; itens: ItemMenu[]; }
 
 /** Desenhos dos itens (traço 24×24). */
@@ -54,6 +58,20 @@ export class Shell implements OnInit, OnDestroy {
   private botaoMenu = viewChild<ElementRef<HTMLButtonElement>>('botaoMenu');
   private gaveta = viewChild<ElementRef<HTMLElement>>('gaveta');
   private navegacao?: Subscription;
+  private http = inject(HttpClient);
+  contadores = signal<ContadoresMenu>({ conversas: null, sala: null });
+  private vivo?: Subscription;
+  private relogioContadores?: ReturnType<typeof setInterval>;
+  /** O número de um item (0 ou sem gesto = nada aparece). */
+  contador(i: ItemMenu): number { return i.contador ? this.contadores()[i.contador] ?? 0 : 0; }
+  rotuloContador(i: ItemMenu): string {
+    const n = this.contador(i);
+    return i.contador === 'conversas' ? `${n} ${n === 1 ? 'conversa aguardando resposta' : 'conversas aguardando resposta'}`
+      : `${n} ${n === 1 ? 'paciente na sala esperando' : 'pacientes na sala esperando'}`;
+  }
+  private lerContadores() {
+    this.http.get<ContadoresMenu>(`${API}/menu/contadores`).subscribe({ next: c => this.contadores.set(c), error: () => { } });
+  }
   readonly icones = I;
   /** Ativo pelo caminho (a aba da Clínica vai em ?aba= e não muda o item ativo). */
   readonly exato = { paths: 'exact', fragment: 'ignored', queryParams: 'ignored', matrixParams: 'ignored' } as const;
@@ -66,8 +84,8 @@ export class Shell implements OnInit, OnDestroy {
       { nome: 'Dia', itens: [
         { rota: '/inicio', rotulo: 'Início', icone: I.inicio },
         ...ou(pode('ver_agenda'), { rota: '/agenda', rotulo: 'Agenda', icone: I.agenda }),
-        ...ou(pode('ver_agenda'), { rota: '/sala-de-espera', rotulo: 'Sala de espera', curto: 'Sala', icone: I.sala }),
-        ...ou(a.atende(), { rota: '/conversas', rotulo: 'Conversas', icone: I.conversas })
+        ...ou(pode('ver_agenda'), { rota: '/sala-de-espera', rotulo: 'Sala de espera', curto: 'Sala', icone: I.sala, contador: 'sala' }),
+        ...ou(a.atende(), { rota: '/conversas', rotulo: 'Conversas', icone: I.conversas, contador: 'conversas' })
       ] },
       { nome: 'Pacientes', itens: [
         ...ou(pode('ver_pacientes'), { rota: '/pacientes', rotulo: 'Pacientes', icone: I.pacientes }),
@@ -99,7 +117,13 @@ export class Shell implements OnInit, OnDestroy {
     this.auth.atualizar().subscribe({ error: () => { } });
     if (this.auth.pode('gerenciar_conexoes') || this.auth.pode('gerenciar_modelos')) this.conexoes.listar().subscribe({ error: () => { } });
     // Agenda e conversas ao vivo para quem tem uma das duas.
-    if (this.auth.pode('ver_agenda') || this.auth.pode('atender_conversas')) this.aoVivo.iniciar();
+    if (this.auth.pode('ver_agenda') || this.auth.pode('atender_conversas')) {
+      this.aoVivo.iniciar();
+      // Contadores do menu: na entrada, a cada aviso ao vivo (agrupado) e a cada minuto.
+      this.lerContadores();
+      this.vivo = merge(this.aoVivo.agenda$, this.aoVivo.conversas$, this.aoVivo.reconectou$).pipe(debounceTime(800)).subscribe(() => this.lerContadores());
+      this.relogioContadores = setInterval(() => this.lerContadores(), 60_000);
+    }
     if (this.auth.pode('configurar_clinica'))
       this.plano.obter().subscribe({
         next: p => this.avisoPlano.set(p.resumo.avisar && p.aviso
@@ -109,7 +133,7 @@ export class Shell implements OnInit, OnDestroy {
     this.navegacao = this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => this.fecharGaveta(false));
   }
 
-  ngOnDestroy() { this.aoVivo.parar(); this.navegacao?.unsubscribe(); }
+  ngOnDestroy() { this.aoVivo.parar(); this.navegacao?.unsubscribe(); this.vivo?.unsubscribe(); clearInterval(this.relogioContadores); }
 
   abrirGaveta() {
     this.gavetaAberta.set(true);

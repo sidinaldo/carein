@@ -6,7 +6,7 @@ import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { PainelServico } from '../../nucleo/servicos/painel.servico';
 import { FilaDoDia, ItemFilaDoDia, MetricasPainel } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
-import { Situacao, rotuloSituacao } from '../../nucleo/ui/situacao';
+import { Situacao, contagemSituacao, rotuloSituacao } from '../../nucleo/ui/situacao';
 import { CampoData } from '../../nucleo/ui/campos-data-hora';
 
 const DIAS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
@@ -97,6 +97,7 @@ export class Painel implements OnInit {
   periodo(de: string, ate: string) { if (de && ate) { this.de.set(de); this.ate.set(ate); this.carregarMetricas(); } }
 
   rotulo(s: string) { return rotuloSituacao(s); }
+  contagem(n: number, s: string) { return contagemSituacao(n, s); }
   hora(i: ItemFilaDoDia) { return i.inicio.split('T')[1]?.slice(0, 5) ?? ''; }
   taxa(v: number | null) { return v === null ? '—' : `${v}%`; }
   /** Link de discagem: só os dígitos, com +55 quando o número veio sem o país. */

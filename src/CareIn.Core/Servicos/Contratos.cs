@@ -148,6 +148,14 @@ public interface IServicoConsultas
 }
 
 /// <summary>A sala de espera do dia (Fase 4, bloco 1).</summary>
+/// <summary>`Conversas` = esperando resposta; `Sala` = na sala esperando ser chamado (hoje). Nulo = sem o gesto.</summary>
+public sealed record ContadoresDoMenuDto(int? Conversas, int? Sala);
+
+public interface IServicoContadoresDoMenu
+{
+    Task<ContadoresDoMenuDto> ObterAsync(CancellationToken ct);
+}
+
 public interface IServicoSalaDeEspera
 {
     Task<SalaDeEsperaDto> ObterAsync(long? profissionalId, CancellationToken ct);
