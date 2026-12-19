@@ -15,6 +15,11 @@
   <div class="caixa" [class.com-aberta]="!!aberta() || carregandoConversa()">
     <aside class="lista cartao" aria-label="Conversas">
       <div class="lista-topo">
+        <div class="busca-conversas">
+          <label class="so-leitor" for="busca-conversa">Buscar conversa</label>
+          <input id="busca-conversa" type="search" placeholder="Buscar por nome ou telefone" autocomplete="off"
+                 [ngModel]="busca()" (ngModelChange)="buscar($event)" />
+        </div>
         <div class="segmentado" role="group" aria-label="Mostrar">
           <button type="button" [attr.aria-pressed]="filtro() === 'todas'" (click)="filtro.set('todas')">Todas</button>
           <button type="button" [attr.aria-pressed]="filtro() === 'nao_lidas'" (click)="filtro.set('nao_lidas')">
@@ -32,6 +37,12 @@
         <div class="erro-carga" role="alert">
           <span>{{ erro() }}</span>
           <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregarLista()">Tentar de novo</button>
+        </div>
+      } @else if (lista().length === 0 && busca().trim()) {
+        <div class="estado-vazio">
+          <strong>Nenhuma conversa com “{{ busca().trim() }}”</strong>
+          <span>Confira o nome ou busque por um pedaço do telefone (ex.: 9888).</span>
+          <button type="button" class="btn btn-neutro" (click)="limparBusca()">Limpar a busca</button>
         </div>
       } @else if (lista().length === 0) {
         <div class="estado-vazio">
@@ -70,7 +81,9 @@
                   </span>
                   <span class="linha3">
                     <span class="fraco conexao">{{ c.conexaoNome }}</span>
-                    @if (c.aguardandoDesde) { <app-situacao estado="aguardando_resposta" modo="texto" /> }
+                    @if (c.aguardandoDesde) {
+                      <app-situacao [estado]="esperaLonga(c.aguardandoDesde) ? 'tom_atencao' : 'aguardando_resposta'" [texto]="aguardandoHa(c.aguardandoDesde)" modo="texto" />
+                    }
                     @if (c.optOut) { <app-situacao estado="sem_mensagem" texto="Sem automáticas" modo="texto" /> }
                   </span>
                 </span>
@@ -255,9 +268,28 @@
       } @else if (carregandoConversa()) {
         <p class="carregando-linha">Abrindo a conversa…</p>
       } @else {
-        <div class="estado-vazio escolha">
-          <strong>Escolha uma conversa</strong>
-          <span>Clique numa conversa à esquerda para ler e responder.</span>
+        <div class="estado-vazio escolha inicial">
+          @if (aguardando() > 0) {
+            <strong>{{ aguardando() === 1 ? '1 paciente aguardando resposta' : aguardando() + ' pacientes aguardando resposta' }}</strong>
+            @if (maisAntiga(); as m) {
+              <span>Quem espera há mais tempo: <b>{{ nome(m) }}</b>, {{ aguardandoHa(m.aguardandoDesde).replace('Aguardando ', '') }}.</span>
+            }
+            <div class="acoes-inicial">
+              <button type="button" class="btn btn-primario" (click)="abrirMaisAntiga()">Responder quem espera há mais tempo</button>
+              <button type="button" class="btn btn-neutro" (click)="filtro.set('aguardando')">Ver só quem aguarda</button>
+            </div>
+          } @else {
+            <strong>Ninguém aguardando resposta</strong>
+            <span>
+              @if (naoLidas() > 0) { {{ plural(naoLidas(), 'conversa ainda não foi lida', 'conversas ainda não foram lidas') }}. }
+              @else { Tudo em dia. Escolha uma conversa à esquerda para ler ou escrever. }
+            </span>
+            @if (naoLidas() > 0) {
+              <div class="acoes-inicial">
+                <button type="button" class="btn btn-neutro" (click)="filtro.set('nao_lidas')">Ver as não lidas</button>
+              </div>
+            }
+          }
         </div>
       }
     </section>

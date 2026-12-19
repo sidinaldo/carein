@@ -52,11 +52,33 @@ public class ServicoConversas(
       + "automações da agenda.";
 
     // ==================================================================== listar
-    public async Task<PaginaConversasDto> ListarAsync(int pagina, CancellationToken ct)
+    public async Task<PaginaConversasDto> ListarAsync(int pagina, string? busca, CancellationToken ct)
     {
         if (pagina < 1) pagina = 1;
 
-        var linhas = await Resumos(db.Conversas.AsNoTracking())
+        var conversas = db.Conversas.AsNoTracking();
+        var termo = busca?.Trim() ?? "";
+        if (termo.Length > 0)
+        {
+            var digitos = new string(termo.Where(char.IsAsciiDigit).ToArray());
+            if (digitos.Length >= 4 && digitos.Length * 2 >= termo.Count(c => !char.IsWhiteSpace(c)))
+            {
+                // Pedaço do número, ou o número inteiro com/sem o nono dígito.
+                var chave = CanonicalizadorTelefone.EhValido(digitos) ? CanonicalizadorTelefone.Chave(digitos) : null;
+                conversas = conversas.Where(c => c.Telefone.Contains(digitos) || c.TelefoneChave.Contains(digitos) || c.TelefoneChave == chave);
+            }
+            else
+            {
+                // O nome do perfil do WhatsApp ou o de um paciente com este número (o elo é a chave do telefone).
+                var padrao = "%" + termo.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+                conversas = conversas.Where(c =>
+                    (c.NomePerfil != null && EF.Functions.ILike(EF.Functions.Unaccent(c.NomePerfil), EF.Functions.Unaccent(padrao)))
+                    || db.Pacientes.Any(p => p.Ativo && p.Telefone == c.TelefoneChave
+                        && EF.Functions.ILike(EF.Functions.Unaccent(p.Nome), EF.Functions.Unaccent(padrao))));
+            }
+        }
+
+        var linhas = await Resumos(conversas)
             .OrderByDescending(c => c.UltimaMensagemEm).ThenByDescending(c => c.Id)
             .Skip((pagina - 1) * TamanhoPagina)
             .Take(TamanhoPagina + 1)
@@ -65,7 +87,12 @@ public class ServicoConversas(
         var temMais = linhas.Count > TamanhoPagina;
         var pagina_ = linhas.Take(TamanhoPagina).ToList();
         var pacientes = await PacientesAsync(pagina_.Select(c => c.TelefoneChave), ct);
-        return new PaginaConversasDto(pagina_.Select(c => Dto(c) with { Pacientes = Deles(pacientes, c) }).ToList(), pagina, temMais);
+        var esperando = db.Conversas.AsNoTracking().Where(c => c.AguardandoDesde != null);
+        var aguardando = await esperando.CountAsync(ct);
+        var maisAntiga = aguardando == 0 ? (long?)null : await esperando
+            .OrderBy(c => c.AguardandoDesde).ThenBy(c => c.Id).Select(c => (long?)c.Id).FirstAsync(ct);
+        return new PaginaConversasDto(pagina_.Select(c => Dto(c) with { Pacientes = Deles(pacientes, c) }).ToList(), pagina, temMais,
+            aguardando, maisAntiga);
     }
 
     /// <summary>O ELO conversa↔paciente: a mesma chave de telefone (`CanonicalizadorTelefone.Chave`)

@@ -572,13 +572,13 @@ public sealed class EnvioEConversasDbTests
         await using var m = Montar(c.Clinica);
 
         await m.Conversas.EnviarTextoAsync(c.PeloQr.Id, new NovaMensagemTexto("mais recente"), default);
-        var pagina = await m.Conversas.ListarAsync(1, default);
+        var pagina = await m.Conversas.ListarAsync(1, null, default);
         Assert.Equal([c.PeloQr.Id, c.PeloOficial.Id], pagina.Itens.Select(i => i.Id));
         Assert.Equal("(84) 98888-7777", pagina.Itens[0].TelefoneFormatado);
         Assert.False(pagina.TemMais);
 
         await m.Conversas.MarcarLidaAsync(c.PeloOficial.Id, default);
-        Assert.Equal(0, (await m.Conversas.ListarAsync(1, default)).Itens.Single(i => i.Id == c.PeloOficial.Id).NaoLidas);
+        Assert.Equal(0, (await m.Conversas.ListarAsync(1, null, default)).Itens.Single(i => i.Id == c.PeloOficial.Id).NaoLidas);
     }
 
     [Fact]
@@ -588,7 +588,7 @@ public sealed class EnvioEConversasDbTests
         var b = await CenarioAsync("EnvIsoB", liberado: true, ultimaEntrada: Agora.AddHours(-1));
         await using var m = Montar(a.Clinica);
 
-        Assert.DoesNotContain((await m.Conversas.ListarAsync(1, default)).Itens, i => i.Id == b.PeloQr.Id);
+        Assert.DoesNotContain((await m.Conversas.ListarAsync(1, null, default)).Itens, i => i.Id == b.PeloQr.Id);
         await Assert.ThrowsAsync<NaoEncontradoException>(() => m.Conversas.ObterAsync(b.PeloQr.Id, null, default));
         await Assert.ThrowsAsync<NaoEncontradoException>(() => m.Conversas.MarcarLidaAsync(b.PeloQr.Id, default));
         await Assert.ThrowsAsync<NaoEncontradoException>(() =>

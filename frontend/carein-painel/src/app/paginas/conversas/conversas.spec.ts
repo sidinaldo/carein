@@ -107,6 +107,72 @@ describe('Conversas (caixa da recepção)', () => {
     f.componentInstance.ngOnDestroy();
   });
 
+  describe('busca, espera e a conversa de abertura', () => {
+    it('busca por nome ou telefone no servidor e explica quando não acha', async () => {
+      const f = TestBed.createComponent(Conversas);
+      f.detectChanges();
+      http.expectOne(r => r.url === `${API}/conversas`).flush({ itens: [resumo], pagina: 1, temMais: false });
+      const c = f.componentInstance;
+      jasmine.clock().install();
+      try {
+        c.buscar('988'); c.buscar('9888');
+        jasmine.clock().tick(310);
+      } finally { jasmine.clock().uninstall(); }
+      const r = http.expectOne(x => x.url === `${API}/conversas`);
+      expect(r.request.params.get('busca')).toBe('9888');
+      r.flush({ itens: [], pagina: 1, temMais: false, aguardando: 1, aguardandoMaisAntiga: 7 });
+      await f.whenStable(); f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      expect(el.querySelector('.lista .estado-vazio')?.textContent).toContain('Nenhuma conversa com “9888”');
+      c.ngOnDestroy();
+    });
+
+    it('diz há quanto tempo o paciente espera e sobe o tom depois de 30 min', () => {
+      const f = TestBed.createComponent(Conversas);
+      const c = f.componentInstance;
+      const agora = Date.parse('2026-12-19T15:00:00Z');
+      c.agora.set(agora);
+      const ha = (min: number) => new Date(agora - min * 60_000).toISOString();
+      expect(c.aguardandoHa(ha(0))).toBe('Aguardando agora');
+      expect(c.aguardandoHa(ha(25))).toBe('Aguardando há 25 min');
+      expect(c.aguardandoHa(ha(150))).toBe('Aguardando há 2 h');
+      expect(c.aguardandoHa(ha(60 * 24))).toBe('Aguardando há 1 dia');
+      expect(c.aguardandoHa(ha(60 * 50))).toBe('Aguardando há 2 dias');
+      expect(c.esperaLonga(ha(25))).toBeFalse();
+      expect(c.esperaLonga(ha(30))).toBeTrue();
+    });
+
+    it('no computador, abre direto na conversa que espera há mais tempo', async () => {
+      spyOn(window, 'matchMedia').and.returnValue({ matches: true } as MediaQueryList);
+      const f = TestBed.createComponent(Conversas);
+      f.detectChanges();
+      const outra = { ...resumo, id: 8, nomePerfil: 'Bia', aguardandoDesde: null };
+      http.expectOne(r => r.url === `${API}/conversas`).flush({ itens: [outra, resumo], pagina: 1, temMais: false, aguardando: 1, aguardandoMaisAntiga: 7 });
+      http.expectOne(`${API}/conversas/7`).flush({ conversa: resumo, envio: { textoLivre: true, motivo: null, janela: null, modelos: [] },
+        mensagens: [mensagem({})], temAnteriores: false } as ConversaAberta);
+      await f.whenStable(); f.detectChanges();
+      expect(f.componentInstance.abertaId()).toBe(7);
+      f.componentInstance.ngOnDestroy();
+    });
+
+    it('sem conversa aberta, o painel diz quem aguarda e leva a quem espera há mais tempo', async () => {
+      spyOn(window, 'matchMedia').and.returnValue({ matches: false } as MediaQueryList);
+      const f = TestBed.createComponent(Conversas);
+      f.detectChanges();
+      http.expectOne(r => r.url === `${API}/conversas`).flush({ itens: [resumo], pagina: 1, temMais: false, aguardando: 3, aguardandoMaisAntiga: 7 });
+      await f.whenStable(); f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      const painel = el.querySelector('.estado-vazio.inicial')!;
+      expect(painel.textContent).toContain('3 pacientes aguardando resposta');
+      expect(painel.textContent).toContain('Maria Souza');
+      (painel.querySelector('.btn-primario') as HTMLButtonElement).click();
+      http.expectOne(`${API}/conversas/7`).flush({ conversa: resumo, envio: { textoLivre: true, motivo: null, janela: null, modelos: [] },
+        mensagens: [mensagem({})], temAnteriores: false } as ConversaAberta);
+      expect(f.componentInstance.abertaId()).toBe(7);
+      f.componentInstance.ngOnDestroy();
+    });
+  });
+
   it('separa as mensagens por dia', async () => {
     const el = await abrir({ textoLivre: true, motivo: null, janela: null, modelos: [] }, [
       mensagem({ id: 1, quando: '2026-12-10T13:00:00Z' }),

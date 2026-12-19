@@ -75,6 +75,38 @@ public sealed class ConversasHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTest
     }
 
     [Fact]
+    public async Task BUSCA_POR_NOME_DO_PACIENTE_OU_TELEFONE_E_DIZ_QUAL_AGUARDA_HA_MAIS_TEMPO()
+    {
+        var c = await CenarioAsync("HttpConvBusca");
+        var dono = await api.ComoAsync(c.Clinica.Dono.Email);
+        // A conversa do QR fica com o paciente "Joaquim Antônio" pelo número; a oficial espera há mais tempo.
+        (await dono.PostAsJsonAsync("/api/pacientes", new { nome = "Joaquim Antônio", telefone = "(84) 98888-7777" })).EnsureSuccessStatusCode();
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+        {
+            await db.Conversas.IgnoreQueryFilters().Where(x => x.Id == c.ConversaQr)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.AguardandoDesde, DateTime.UtcNow.AddMinutes(-5)));
+            await db.Conversas.IgnoreQueryFilters().Where(x => x.Id == c.ConversaOficial)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.AguardandoDesde, DateTime.UtcNow.AddMinutes(-40))
+                    .SetProperty(x => x.Telefone, "5584977776666").SetProperty(x => x.TelefoneChave, CanonicalizadorTelefone.Chave("5584977776666")));
+        }
+
+        async Task<List<long>> Busca(string termo)
+        {
+            var p = await dono.GetFromJsonAsync<JsonElement>("/api/conversas?busca=" + Uri.EscapeDataString(termo));
+            return p.GetProperty("itens").EnumerateArray().Select(i => i.GetProperty("id").GetInt64()).ToList();
+        }
+        Assert.Equal([c.ConversaQr], await Busca("joaquim antonio"));
+        Assert.Equal([c.ConversaOficial], await Busca("7776"));
+        Assert.Equal([c.ConversaOficial], await Busca("84 97777-6666"));
+        Assert.Equal(2, (await Busca("mari")).Count);
+        Assert.Empty(await Busca("ninguém"));
+
+        var lista = await dono.GetFromJsonAsync<JsonElement>("/api/conversas?busca=joaquim");
+        Assert.Equal(2, lista.GetProperty("aguardando").GetInt32());
+        Assert.Equal(c.ConversaOficial, lista.GetProperty("aguardandoMaisAntiga").GetInt64());
+    }
+
+    [Fact]
     public async Task A_CAIXA_E_DE_QUEM_ATENDE_E_O_MEDICO_NAO_ENTRA()
     {
         var c = await CenarioAsync("HttpConvPapel");

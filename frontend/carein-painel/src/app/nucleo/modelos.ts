@@ -193,7 +193,8 @@ export interface ConversaResumo {
   pacientes?: PacienteDaConversa[] | null;
 }
 
-export interface PaginaConversas { itens: ConversaResumo[]; pagina: number; temMais: boolean; }
+/** `aguardando`/`aguardandoMaisAntiga` valem para TODAS as conversas (não só a página ou a busca). */
+export interface PaginaConversas { itens: ConversaResumo[]; pagina: number; temMais: boolean; aguardando?: number; aguardandoMaisAntiga?: number | null; }
 
 export interface JanelaWhatsapp { avisoEm: string | null; fechaEm: string | null; bloqueia: boolean; }
 
