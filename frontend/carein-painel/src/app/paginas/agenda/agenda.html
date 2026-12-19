@@ -293,7 +293,7 @@
             @if (c.encaixe) { <span class="etiqueta">encaixe</span> }
             @if (c.canal === 'portal') { <span class="etiqueta etiqueta-neutra">pelo portal</span> }
             <h2>{{ c.pacienteNome }}</h2>
-            <a class="pequeno" [routerLink]="['/pacientes']" [queryParams]="{ id: c.pacienteId }">Ver ficha do paciente →</a>
+            <button type="button" class="link pequeno" [attr.aria-expanded]="fichaDe() === c.pacienteId" (click)="fichaDe.set(c.pacienteId)">Ver ficha do paciente</button>
           </div>
           <div class="painel-lateral-corpo">
             <dl class="ficha-resumo">
@@ -466,3 +466,5 @@
     }
   </ng-template>
 </div>
+
+@if (fichaDe(); as pid) { <app-ficha-rapida class="sobre-painel" [pacienteId]="pid" (fechar)="fichaDe.set(null)" /> }

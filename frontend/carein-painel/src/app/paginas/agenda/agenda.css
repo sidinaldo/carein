@@ -280,3 +280,7 @@
   .busca-agenda input { width: 100%; }
   .busca-agenda-lista { left: 0; right: 0; width: auto; }
 }
+
+/* Ficha rápida por cima do painel da consulta. */
+app-ficha-rapida.sobre-painel ::ng-deep .painel-lateral { z-index: 23; }
+app-ficha-rapida.sobre-painel ::ng-deep .fundo-painel { z-index: 22; }

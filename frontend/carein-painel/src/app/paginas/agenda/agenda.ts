@@ -21,6 +21,7 @@ import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 import { linkTel, telefoneBr } from '../../nucleo/ui/texto';
 import { teclaDeAtalho } from '../../nucleo/ui/atalhos';
 import { PrenderFoco } from '../../nucleo/ui/prender-foco';
+import { FichaRapida } from '../../nucleo/ui/ficha-rapida';
 
 type Visao = 'dia' | 'semana';
 
@@ -80,7 +81,7 @@ const ESTADOS_LEMBRETE: Record<string, string> = {
 @Component({
   selector: 'app-agenda',
   host: { '(document:keydown)': 'atalho($event)', '(document:click)': 'cliqueFora($event)' },
-  imports: [FormsModule, RouterLink, NgTemplateOutlet, Situacao, CampoData, CampoHora, FecharComEscape, PrenderFoco],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, Situacao, CampoData, CampoHora, FecharComEscape, PrenderFoco, FichaRapida],
   templateUrl: './agenda.html',
   styleUrl: './agenda.css'
 })
@@ -225,6 +226,8 @@ export class Agenda implements OnInit, OnDestroy {
     return { total: Object.values(n).reduce((a, b) => a + b, 0), livres, estados: estados.map(e => ({ estado: e, rotulo: this.estado(e), n: n[e] })) };
   });
 
+  /** Ficha rápida do paciente aberta sobre o painel da consulta (sem sair da agenda). */
+  fichaDe = signal<number | null>(null);
   /** Há encaixe na tela: a legenda explica a marca. */
   temEncaixe = computed(() => Object.values(this.blocos()).some(l => (l ?? []).some(b => b.consulta.encaixe)));
 
@@ -796,7 +799,7 @@ export class Agenda implements OnInit, OnDestroy {
   }
   /** "Forçar encaixe" só faz sentido quando o motivo é agenda (não passado) e a pessoa tem o gesto. */
   ofereceEncaixe = computed(() => this.podeEncaixe() && this.conflitos().length > 0 && !this.conflitos().some(c => c.motivo === 'passado'));
-  fechar() { this.painel.set(null); this.conflitos.set([]); this.erroPainel.set(''); this.errosMarcacao.set({}); }
+  fechar() { this.fichaDe.set(null); this.painel.set(null); this.conflitos.set([]); this.erroPainel.set(''); this.errosMarcacao.set({}); }
 }
 
 // ==================================================================== datas em texto (hora local da clínica)

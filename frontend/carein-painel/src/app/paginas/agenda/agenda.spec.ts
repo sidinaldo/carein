@@ -283,6 +283,19 @@ describe('Agenda', () => {
     expect(el.querySelector('.contato-paciente')?.textContent).toContain('Ainda não há conversa no WhatsApp');
   });
 
+  it('Ver ficha abre a ficha rápida sobre o painel; Escape fecha só a ficha', () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    const el = abrirPainelDaConsulta(f, { faltou: true });
+    const botao = [...el.querySelectorAll('button')].find(b => b.textContent?.includes('Ver ficha do paciente')) as HTMLButtonElement;
+    botao.click(); f.detectChanges();
+    http.expectOne(`${API}/pacientes/5`).flush({ paciente: { id: 5, nome: 'Júlia', telefone: null, observacao: null }, consultas: [], conversas: null });
+    f.detectChanges();
+    expect(el.querySelector('app-ficha-rapida')?.textContent).toContain('Júlia');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); f.detectChanges();
+    expect(el.querySelector('app-ficha-rapida')).toBeNull();
+    expect(el.querySelector('.painel-lateral')).not.toBeNull();
+  });
+
   it('sem ação liberada e sem conversa, não há seção de ações', () => {
     const f = abrir(['ver_agenda']);
     const el = abrirPainelDaConsulta(f, {});
