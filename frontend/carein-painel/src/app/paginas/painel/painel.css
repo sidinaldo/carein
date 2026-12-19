@@ -46,3 +46,14 @@
 }
 .fila .barra-ferramentas app-campo-data { width: 170px; }
 @media (max-width: 860px) { .fila .barra-ferramentas app-campo-data { width: auto; } }
+
+/* o passado do dia fica recolhido: a lista começa da próxima consulta */
+.passadas > summary { cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 20px; font-size: 12px; font-weight: 600;
+  letter-spacing: .05em; text-transform: uppercase; color: var(--cor-texto-suave); list-style: none; }
+.passadas > summary::-webkit-details-marker { display: none; }
+.passadas > summary::before { content: '▸'; font-size: 13px; transition: transform .15s; }
+.passadas[open] > summary::before { transform: rotate(90deg); }
+.passadas .lista-linhas > li { opacity: .85; }
+.sem-proximas { margin: 6px 20px; font-size: 13.5px; }
+@media (max-width: 860px) { .passadas > summary, .sem-proximas { margin-inline: 12px; } }
+@media (prefers-reduced-motion: reduce) { .passadas > summary::before { transition: none; } }
