@@ -114,6 +114,46 @@
           </div>
         </header>
 
+        @if (agenda(); as ag) {
+          @if (ag.length > 0) {
+            <section class="agenda-conversa" aria-label="Consultas de quem escreve">
+              @for (p of ag; track p.pacienteId) {
+                <div class="agenda-item">
+                  <div class="agenda-texto">
+                    @if (ag.length > 1) { <strong class="agenda-nome">{{ p.nome }}</strong> }
+                    @if (p.proxima; as c) {
+                      <span class="agenda-quando">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>
+                        <span>Próxima consulta: <strong>{{ quandoConsulta(c) }}</strong> · {{ c.profissionalNome }}</span>
+                      </span>
+                      <app-situacao [estado]="c.estado" />
+                    } @else {
+                      <span class="agenda-quando fraco">Nenhuma consulta marcada</span>
+                    }
+                    @if (p.naListaDeEspera) { <app-situacao estado="aguardando" texto="Na lista de espera" modo="texto" /> }
+                  </div>
+                  <div class="agenda-acoes">
+                    @if (p.acoes.confirmar && p.proxima) {
+                      <button type="button" class="btn btn-pequeno" [disabled]="confirmando() === p.proxima.id" (click)="confirmar(p)">
+                        {{ confirmando() === p.proxima.id ? 'Confirmando…' : 'Confirmar' }}
+                      </button>
+                    }
+                    @if (p.acoes.remarcar && p.proxima) {
+                      <a class="btn btn-neutro btn-pequeno" routerLink="/agenda" [queryParams]="linkRemarcar(p.proxima)">Remarcar</a>
+                    }
+                    @if (p.acoes.marcar) {
+                      <a class="btn btn-pequeno" routerLink="/agenda" [queryParams]="{ marcar: 1, paciente: p.pacienteId }">Marcar consulta</a>
+                    }
+                    @if (p.acoes.listaDeEspera) {
+                      <a class="btn btn-neutro btn-pequeno" routerLink="/lista-espera" [queryParams]="{ paciente: p.pacienteId }">Lista de espera</a>
+                    }
+                  </div>
+                </div>
+              }
+            </section>
+          }
+        }
+
         <div class="mensagens" role="log" aria-live="polite" aria-label="Mensagens">
           @if (a.temAnteriores) { <button type="button" class="btn btn-neutro btn-pequeno carregar-mais" (click)="carregarAnteriores()">Mensagens anteriores</button> }
           @for (g of dias(); track g.chave) {

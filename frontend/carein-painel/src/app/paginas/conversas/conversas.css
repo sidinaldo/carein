@@ -128,3 +128,19 @@
   .envio { padding: 10px 12px; }
 }
 .item.ativo .avatar { background: var(--cor-superficie); }
+
+/* ---- a consulta de quem escreve, logo abaixo do cabeçalho ---- */
+.agenda-conversa { flex: none; display: flex; flex-direction: column; border-bottom: 1px solid var(--cor-borda); background: var(--cor-fundo); }
+.agenda-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 14px; }
+.agenda-item + .agenda-item { border-top: 1px dashed var(--cor-borda); }
+.agenda-texto { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; font-size: 14px; }
+.agenda-nome { font-weight: 600; }
+.agenda-quando { display: inline-flex; align-items: center; gap: 6px; }
+.agenda-quando svg { flex: none; color: var(--cor-texto-suave); }
+.agenda-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
+
+@media (max-width: 860px) {
+  .agenda-item { padding: 8px 10px; }
+  .agenda-acoes { width: 100%; }
+  .agenda-acoes .btn { flex: 1 1 auto; min-height: 44px; }
+}
