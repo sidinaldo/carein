@@ -78,3 +78,6 @@
 .esquecidos.compacta details { flex: 0 1 auto; }
 .esquecidos.compacta details[open] { flex-basis: 100%; }
 .esquecidos.compacta summary { padding: 6px 0; }
+.esquecidos-acoes { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.esquecidos .confirmar { margin: 8px 0 4px; flex-basis: 100%; }
+.esquecidos.compacta .esquecidos-topo { flex: 1 1 auto; }

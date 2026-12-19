@@ -1,7 +1,8 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Observable, Subscription, merge } from 'rxjs';
+import { Observable, Subscription, forkJoin, merge, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import { SalaDeEsperaServico } from '../../nucleo/servicos/sala-de-espera.servico';
 import { ConsultasServico } from '../../nucleo/servicos/consultas.servico';
 import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
@@ -139,6 +140,25 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
   }
   finalizarEsquecido(e: ItemSalaDeEsperaEsquecido) {
     this.agir({ consultaId: e.consultaId } as ItemSalaDeEspera, this.consultas.finalizar(e.consultaId), `Atendimento de ${e.paciente} encerrado.`, 'encerrar o atendimento');
+  }
+  /** "Encerrar todos" os esquecidos que a pessoa pode encerrar: cada um pela rota de sempre (o servidor
+   *  confere um a um); o que falhar fica na faixa e o aviso diz quantos. */
+  confirmandoEncerrarTodos = signal(false);
+  encerrandoTodos = signal(false);
+  esquecidosEncerraveis(s: SalaDeEspera) { return (s.esquecidos ?? []).filter(e => e.podeFinalizar); }
+  pedirEncerrarTodos() { this.confirmandoEncerrarTodos.set(true); setTimeout(() => document.getElementById('encerrar-todos-sim')?.focus()); }
+  voltarEncerrarTodos() { this.confirmandoEncerrarTodos.set(false); setTimeout(() => document.getElementById('encerrar-todos')?.focus()); }
+  encerrarTodos(s: SalaDeEspera) {
+    const lista = this.esquecidosEncerraveis(s);
+    if (!lista.length) return;
+    this.encerrandoTodos.set(true);
+    forkJoin(lista.map(e => this.consultas.finalizar(e.consultaId).pipe(map(() => true), catchError(() => of(false))))).subscribe(r => {
+      const ok = r.filter(x => x).length, falhou = r.length - ok;
+      this.encerrandoTodos.set(false); this.confirmandoEncerrarTodos.set(false);
+      if (falhou) this.toast.erro(`${plural(ok, 'atendimento encerrado', 'atendimentos encerrados')}; ${plural(falhou, 'não encerrou', 'não encerraram')}. Tente de novo.`);
+      else this.toast.sucesso(`${plural(ok, 'atendimento encerrado', 'atendimentos encerrados')}.`);
+      this.carregar();
+    });
   }
   finalizar(i: ItemSalaDeEspera) { this.agir(i, this.consultas.finalizar(i.consultaId), 'Atendimento encerrado.', 'encerrar o atendimento'); }
 

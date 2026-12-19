@@ -218,4 +218,19 @@ describe('Sala de espera', () => {
     expect(faixa.classList).toContain('compacta');
     f.componentInstance.ngOnDestroy();
   });
+
+  it('"Encerrar todos" pede confirmação e encerra cada esquecido pela rota de sempre', async () => {
+    const esq = (id: number) => ({ consultaId: id, data: '2026-12-17', inicio: '16:00', profissional: 'Dra. Ana', paciente: 'P' + id,
+      estado: 'aguardando', podeFinalizar: true });
+    const f = await com({ ...sala, esquecidos: [esq(9), esq(10), { ...esq(11), podeFinalizar: false }] });
+    const el: HTMLElement = f.nativeElement;
+    (el.querySelector('#encerrar-todos') as HTMLButtonElement).click(); f.detectChanges();
+    expect(el.querySelector('.esquecidos .confirmar')!.textContent).toContain('Encerrar 2 atendimentos de outros dias');
+    (el.querySelector('#encerrar-todos-sim') as HTMLButtonElement).click();
+    http.expectOne(`${API}/consultas/9/finalizar`).flush({ id: 9, estado: 'atendida' });
+    http.expectOne(`${API}/consultas/10/finalizar`).flush({ id: 10, estado: 'atendida' });
+    http.expectNone(`${API}/consultas/11/finalizar`);
+    http.expectOne(r => r.url === `${API}/sala-de-espera`).flush(sala);
+    f.componentInstance.ngOnDestroy();
+  });
 });

@@ -29,10 +29,26 @@
         <div class="esquecidos-topo">
           <h2 id="tit-esquecidos"><app-situacao estado="tom_atencao" modo="so-icone" texto="Atenção:" />
             {{ plural(s.esquecidos!.length, 'atendimento de outro dia sem encerrar', 'atendimentos de outros dias sem encerrar') }}</h2>
-          @if (!esquecidosCompactos()) {
-            <button type="button" class="btn-texto" (click)="compactarEsquecidos()">Entendi</button>
-          }
+          <span class="esquecidos-acoes">
+            @if (esquecidosEncerraveis(s).length > 1 && !confirmandoEncerrarTodos()) {
+              <button type="button" class="btn btn-neutro btn-pequeno" id="encerrar-todos" (click)="pedirEncerrarTodos()">Encerrar todos</button>
+            }
+            @if (!esquecidosCompactos()) {
+              <button type="button" class="btn-texto" (click)="compactarEsquecidos()">Entendi</button>
+            }
+          </span>
         </div>
+        @if (confirmandoEncerrarTodos()) {
+          <div class="confirmar" role="group" aria-label="Confirmar encerrar todos" (keydown.escape)="voltarEncerrarTodos()">
+            <span>Encerrar {{ plural(esquecidosEncerraveis(s).length, 'atendimento', 'atendimentos') }} de outros dias como <strong>atendidos</strong>?
+              Eles passam a contar como atendidos nas métricas.</span>
+            <div class="linha-acoes">
+              <button type="button" class="btn btn-pequeno" id="encerrar-todos-sim" [disabled]="encerrandoTodos()" (click)="encerrarTodos(s)">
+                {{ encerrandoTodos() ? 'Encerrando…' : 'Encerrar todos' }}</button>
+              <button type="button" class="btn-texto" [disabled]="encerrandoTodos()" (click)="voltarEncerrarTodos()">Voltar</button>
+            </div>
+          </div>
+        }
         @if (!esquecidosCompactos()) {
           <p>Atendimento aberto não conta nas métricas (nem atendido, nem falta). Encerre se o paciente já foi atendido.</p>
         }
