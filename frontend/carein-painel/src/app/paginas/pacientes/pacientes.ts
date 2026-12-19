@@ -42,6 +42,12 @@ export class Pacientes implements OnInit, OnDestroy, ComAlteracoes {
 
   busca = signal('');
   inativos = signal(false);
+  /** Filtro rápido da recepção (o servidor filtra). */
+  filtro = signal<'hoje' | 'faltosos' | null>(null);
+  mudarFiltro(f: 'hoje' | 'faltosos' | null) { this.filtro.set(f); this.buscar(); }
+  /** WhatsApp na linha: abre a conversa pelo telefone (quem atende conversas). */
+  podeConversar = computed(() => this.auth.atende());
+  digitosFone(t: string) { return t.replace(/\D/g, ''); }
   resultados = signal<PacienteResumo[]>([]);
   buscando = signal(false);
   erroBusca = signal('');
@@ -87,7 +93,7 @@ export class Pacientes implements OnInit, OnDestroy, ComAlteracoes {
   private carregouUmaVez = false;
   buscar() {
     this.buscando.set(true);
-    this.servico.buscar(this.busca().trim(), this.inativos()).subscribe({
+    this.servico.buscar(this.busca().trim(), this.inativos(), this.filtro()).subscribe({
       next: r => {
         this.resultados.set(r); this.buscando.set(false); this.buscou.set(true); this.erroBusca.set('');
         // Sem painel vazio: no computador, a tela abre na ficha do primeiro da lista (quem vem hoje, se houver).
@@ -113,7 +119,7 @@ export class Pacientes implements OnInit, OnDestroy, ComAlteracoes {
   private hojeIso() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
   /** O rótulo do grupo antes da linha i (só sem busca: "Hoje" e depois "Todos os pacientes"). */
   grupo(i: number): string | null {
-    if (this.busca().trim()) return null;
+    if (this.busca().trim() || this.filtro()) return null;
     const r = this.resultados(), atual = !!r[i]?.hoje, antes = i > 0 ? !!r[i - 1]?.hoje : null;
     if (i === 0) return atual ? 'Vêm hoje' : null;
     return antes && !atual ? 'Todos os pacientes' : null;

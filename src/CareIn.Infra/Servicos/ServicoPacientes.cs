@@ -27,9 +27,12 @@ public sealed class ServicoPacientes(CareInDbContext db, IContextoClinica contex
         [EstadoConsulta.Solicitada, EstadoConsulta.Agendada, EstadoConsulta.Confirmada, EstadoConsulta.Aguardando, EstadoConsulta.EmAtendimento];
 
     // ==================================================================== busca
-    public async Task<IReadOnlyList<PacienteResumo>> BuscarAsync(string? busca, bool incluirInativos, CancellationToken ct)
+    public async Task<IReadOnlyList<PacienteResumo>> BuscarAsync(string? busca, bool incluirInativos, CancellationToken ct, string? filtro = null)
     {
+        if (filtro is not (null or "" or "hoje" or "faltosos"))
+            throw new RegraDeNegocioException("Filtro desconhecido: use hoje ou faltosos.");
         var q = db.Pacientes.AsNoTracking();
+        if (filtro == "faltosos") q = q.Where(p => db.Consultas.Any(c => c.PacienteId == p.Id && c.Estado == EstadoConsulta.Faltou));
         if (!incluirInativos) q = q.Where(p => p.Ativo);
 
         var termo = busca?.Trim() ?? "";
@@ -49,8 +52,6 @@ public sealed class ServicoPacientes(CareInDbContext db, IContextoClinica contex
             }
         }
 
-        var lista = await q.OrderBy(p => p.Nome).ThenBy(p => p.Id).Take(MaxResultados).ToListAsync(ct);
-
         // Sem busca, a lista abre com quem ainda vem HOJE (na ordem do horário) e depois o resto em ordem
         // alfabética. Quem já foi atendido ou faltou hoje não está "vindo": fica no lugar dele.
         var fuso = await leitor.FusoAsync(ct);
@@ -61,7 +62,10 @@ public sealed class ServicoPacientes(CareInDbContext db, IContextoClinica contex
             .Where(c => c.Inicio >= iniHoje && c.Inicio < fimHoje && c.Fim > agora && EstadosMarcados.Contains(c.Estado))
             .OrderBy(c => c.Inicio).Select(c => c.PacienteId).ToListAsync(ct);
         var hoje = deHoje.Distinct().ToList();
-        if (termo.Length == 0 && hoje.Count > 0)
+        if (filtro == "hoje") q = q.Where(p => hoje.Contains(p.Id));
+
+        var lista = await q.OrderBy(p => p.Nome).ThenBy(p => p.Id).Take(MaxResultados).ToListAsync(ct);
+        if (termo.Length == 0 && hoje.Count > 0 && filtro != "faltosos")
         {
             var faltando = hoje.Where(id => lista.All(p => p.Id != id)).ToList();
             var extras = faltando.Count == 0 ? [] : await db.Pacientes.AsNoTracking()
@@ -79,6 +83,8 @@ public sealed class ServicoPacientes(CareInDbContext db, IContextoClinica contex
         var proxima = proximas.GroupBy(x => x.PacienteId).ToDictionary(g => g.Key, g => g.MinBy(x => x.Inicio)!);
         var faltas = await db.Consultas.AsNoTracking().Where(c => ids.Contains(c.PacienteId) && c.Estado == EstadoConsulta.Faltou)
             .GroupBy(c => c.PacienteId).Select(g => new { g.Key, Total = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Total, ct);
+        // Faltosos: quem mais faltou primeiro.
+        if (filtro == "faltosos") lista = lista.OrderByDescending(p => faltas.GetValueOrDefault(p.Id)).ThenBy(p => p.Nome).ToList();
         return lista.Select(p =>
         {
             var px = proxima.GetValueOrDefault(p.Id);

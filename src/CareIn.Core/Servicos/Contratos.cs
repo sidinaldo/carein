@@ -120,7 +120,7 @@ public interface IServicoHorarios
 /// e mudar estado é `Agendar`; forçar encaixe pede também `ForcarEncaixe`.</summary>
 public interface IServicoPacientes
 {
-    Task<IReadOnlyList<PacienteResumo>> BuscarAsync(string? busca, bool incluirInativos, CancellationToken ct);
+    Task<IReadOnlyList<PacienteResumo>> BuscarAsync(string? busca, bool incluirInativos, CancellationToken ct, string? filtro = null);
     Task<PacienteDetalhe> ObterAsync(long id, CancellationToken ct);
     Task<PacienteDto> CriarAsync(DadosPaciente dados, CancellationToken ct);
     Task<PacienteDto> AlterarAsync(long id, DadosPaciente dados, CancellationToken ct);

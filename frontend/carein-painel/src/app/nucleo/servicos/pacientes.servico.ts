@@ -10,8 +10,9 @@ import { DadosPaciente, Paciente, PacienteDetalhe, PacienteResumo } from '../mod
 export class PacientesServico {
   private http = inject(HttpClient);
 
-  buscar(busca: string, inativos = false): Observable<PacienteResumo[]> {
-    return this.http.get<PacienteResumo[]>(`${API}/pacientes`, { params: { busca, inativos } });
+  /** `filtro`: 'hoje' (quem ainda vem hoje) ou 'faltosos' (quem já faltou, quem mais faltou primeiro). */
+  buscar(busca: string, inativos = false, filtro: 'hoje' | 'faltosos' | null = null): Observable<PacienteResumo[]> {
+    return this.http.get<PacienteResumo[]>(`${API}/pacientes`, { params: filtro ? { busca, inativos, filtro } : { busca, inativos } });
   }
   obter(id: number): Observable<PacienteDetalhe> { return this.http.get<PacienteDetalhe>(`${API}/pacientes/${id}`); }
   criar(d: DadosPaciente): Observable<Paciente> { return this.http.post<Paciente>(`${API}/pacientes`, d); }

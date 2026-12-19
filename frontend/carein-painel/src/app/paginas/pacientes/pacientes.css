@@ -93,3 +93,12 @@
 .proxima.hoje { font-weight: 600; color: var(--cor-primaria); }
 .faltas { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 999px; background: var(--cor-aviso-area); border: 1px solid var(--cor-aviso-borda); color: var(--cor-texto); font-weight: 600; }
 .faltas::before { content: '!'; font-weight: 800; }
+
+/* Filtro rápido e WhatsApp na própria linha (fora do botão da linha, para não aninhar link em botão). */
+.filtros-pac { margin-top: 8px; }
+.itens > li:not(.grupo-lista) { position: relative; }
+.itens .whats-linha { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 10px; color: var(--cor-primaria-hover); }
+.itens .whats-linha:hover { background: var(--cor-primaria-suave); }
+.itens li:has(.whats-linha) > button { padding-right: 56px; }
+.link-texto { background: none; border: 0; padding: 0; font: inherit; color: var(--cor-primaria-hover); text-decoration: underline; cursor: pointer; }

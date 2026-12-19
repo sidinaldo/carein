@@ -79,6 +79,26 @@ describe('Pacientes', () => {
     expect(f.nativeElement.textContent).not.toContain('Novo paciente');
   });
 
+  it('filtros Vêm hoje e Faltosos pedem ao servidor; WhatsApp na linha abre a conversa pelo telefone', () => {
+    configurar({}, ['ver_pacientes', 'atender_conversas']);
+    spyOn(window, 'matchMedia').and.returnValue({ matches: false } as MediaQueryList);
+    const f = TestBed.createComponent(Pacientes);
+    f.detectChanges();
+    http.expectOne(r => r.url === `${API}/pacientes`).flush([
+      { id: 4, nome: 'Ana Antes', telefone: '(84) 98888-7777', dataNascimento: null, ativo: true, proxima: null, proximaProfissional: null, faltas: 2, hoje: false }]);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.whats-linha')?.getAttribute('href')).toBe('/conversas?busca=84988887777');
+    const faltosos = [...el.querySelectorAll('.filtros-pac button')].find(b => b.textContent?.trim() === 'Faltosos') as HTMLButtonElement;
+    faltosos.click(); f.detectChanges();
+    const req = http.expectOne(r => r.url === `${API}/pacientes`);
+    expect(req.request.params.get('filtro')).toBe('faltosos');
+    req.flush([]);
+    f.detectChanges();
+    expect(el.querySelector('.estado-vazio')?.textContent).toContain('Nenhum paciente com falta');
+    expect(faltosos.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('abre com contexto: quem vem hoje no topo, próxima consulta e faltas, e a ficha do primeiro no computador', () => {
     configurar({}, ['ver_pacientes']);
     spyOn(window, 'matchMedia').and.returnValue({ matches: true } as MediaQueryList);

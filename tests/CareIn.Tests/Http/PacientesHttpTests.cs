@@ -69,6 +69,13 @@ public sealed class PacientesHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTest
         var busca = (await dono.GetFromJsonAsync<List<ResumoCtx>>("/api/pacientes?busca=a"))!;
         Assert.Equal(ana.Id, busca[0].Id);
         Assert.True(busca.Single(x => x.Id == zu.Id).Hoje);
+
+        // Filtros da recepção: só quem vem hoje; só quem já faltou (quem mais faltou primeiro).
+        var soHoje = (await dono.GetFromJsonAsync<List<ResumoCtx>>("/api/pacientes?filtro=hoje"))!;
+        Assert.True(soHoje.Count == 1 && soHoje[0].Id == zu.Id, string.Join(", ", soHoje.Select(x => $"{x.Id} {x.Nome} {x.Hoje}")) + " zu=" + zu.Id);
+        Assert.Equal([ana.Id], (await dono.GetFromJsonAsync<List<ResumoCtx>>("/api/pacientes?filtro=faltosos"))!.Select(x => x.Id));
+        Assert.Empty((await dono.GetFromJsonAsync<List<ResumoCtx>>("/api/pacientes?filtro=hoje&busca=ana"))!);
+        Assert.Equal(HttpStatusCode.BadRequest, (await dono.GetAsync("/api/pacientes?filtro=xyz")).StatusCode);
     }
 
     private static async Task<T> Ler<T>(HttpResponseMessage r, HttpStatusCode esperado = HttpStatusCode.OK)

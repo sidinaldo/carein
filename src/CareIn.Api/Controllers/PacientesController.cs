@@ -13,8 +13,8 @@ public sealed class PacientesController(IServicoPacientes pacientes) : Controlle
 {
     [HttpGet]
     [Authorize(Policy = nameof(Permissao.VerPacientes))]
-    public Task<IReadOnlyList<PacienteResumo>> Buscar([FromQuery] string? busca, [FromQuery] bool inativos, CancellationToken ct) =>
-        pacientes.BuscarAsync(busca, inativos, ct);
+    public Task<IReadOnlyList<PacienteResumo>> Buscar([FromQuery] string? busca, [FromQuery] bool inativos, [FromQuery] string? filtro, CancellationToken ct) =>
+        pacientes.BuscarAsync(busca, inativos, ct, filtro);
 
     [HttpGet("{id:long}")]
     [Authorize(Policy = nameof(Permissao.VerPacientes))]
