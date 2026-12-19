@@ -84,16 +84,40 @@ export class Pacientes implements OnInit, OnDestroy, ComAlteracoes {
   }
   mudarInativos(v: boolean) { this.inativos.set(v); this.buscar(); }
 
+  private carregouUmaVez = false;
   buscar() {
     this.buscando.set(true);
     this.servico.buscar(this.busca().trim(), this.inativos()).subscribe({
-      next: r => { this.resultados.set(r); this.buscando.set(false); this.buscou.set(true); this.erroBusca.set(''); },
+      next: r => {
+        this.resultados.set(r); this.buscando.set(false); this.buscou.set(true); this.erroBusca.set('');
+        // Sem painel vazio: no computador, a tela abre na ficha do primeiro da lista (quem vem hoje, se houver).
+        const primeira = !this.carregouUmaVez; this.carregouUmaVez = true;
+        if (primeira && !this.ficha() && !this.form() && r.length && !this.rota.snapshot.queryParamMap.get('id')
+            && matchMedia('(min-width: 861px)').matches) this.abrir(r[0].id);
+      },
       error: e => { this.erroBusca.set(erroAo(e, 'buscar pacientes')); this.buscando.set(false); this.buscou.set(true); }
     });
   }
 
   /** A seção de privacidade avisa quando mudou o cadastro (anonimização): a ficha e a busca releem. */
   recarregar = () => { const id = this.ficha()?.paciente?.id; if (id) this.abrir(id); this.buscar(); };
+
+  /** "Hoje 15:00 · Dra. Lia" / "Qui, 21/12 10:00 · Dr. Bruno" / "Sem consulta marcada". */
+  quando(p: PacienteResumo) {
+    if (!p.proxima) return null;
+    const [data, hora] = p.proxima.split('T');
+    const d = new Date(data + 'T12:00');
+    const dia = p.hoje && data === this.hojeIso() ? 'Hoje' : d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '');
+    return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} ${hora}${p.proximaProfissional ? ' · ' + p.proximaProfissional : ''}`;
+  }
+  private hojeIso() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  /** O rótulo do grupo antes da linha i (só sem busca: "Hoje" e depois "Todos os pacientes"). */
+  grupo(i: number): string | null {
+    if (this.busca().trim()) return null;
+    const r = this.resultados(), atual = !!r[i]?.hoje, antes = i > 0 ? !!r[i - 1]?.hoje : null;
+    if (i === 0) return atual ? 'Vêm hoje' : null;
+    return antes && !atual ? 'Todos os pacientes' : null;
+  }
 
   async escolher(id: number) { if (await this.podeSair()) this.abrir(id); }
 

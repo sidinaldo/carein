@@ -79,6 +79,27 @@ describe('Pacientes', () => {
     expect(f.nativeElement.textContent).not.toContain('Novo paciente');
   });
 
+  it('abre com contexto: quem vem hoje no topo, próxima consulta e faltas, e a ficha do primeiro no computador', () => {
+    configurar({}, ['ver_pacientes']);
+    spyOn(window, 'matchMedia').and.returnValue({ matches: true } as MediaQueryList);
+    const f = TestBed.createComponent(Pacientes);
+    f.detectChanges();
+    const hoje = new Date(); const iso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
+    http.expectOne(r => r.url === `${API}/pacientes`).flush([
+      { id: 9, nome: 'Zuleica Hoje', telefone: null, dataNascimento: null, ativo: true, proxima: `${iso}T15:00`, proximaProfissional: 'Dra. Lia', faltas: 0, hoje: true },
+      { id: 4, nome: 'Ana Antes', telefone: null, dataNascimento: null, ativo: true, proxima: null, proximaProfissional: null, faltas: 2, hoje: false }
+    ]);
+    http.expectOne(`${API}/pacientes/9`).flush({ paciente: { id: 9, nome: 'Zuleica Hoje', telefone: null, email: null, dataNascimento: null, cpf: null,
+      observacao: null, ativo: true, criadoEm: '2026-12-17T08:00' }, consultas: [], conversas: [] });
+    f.detectChanges();
+    http.match(r => r.url.includes('/privacidade')).forEach(r => r.flush({ naoQuerMensagem: false, historico: [], solicitacoes: [], podeAnonimizar: false, motivoNaoAnonimiza: null }));
+    const el = f.nativeElement as HTMLElement;
+    expect([...el.querySelectorAll('.grupo-lista')].map(g => g.textContent?.trim())).toEqual(['Vêm hoje', 'Todos os pacientes']);
+    expect(el.querySelector('.proxima.hoje')?.textContent).toContain('Hoje 15:00 · Dra. Lia');
+    expect(el.querySelector('.faltas')?.textContent).toContain('2 faltas');
+    expect(el.textContent).not.toContain('Escolha um paciente na lista');
+  });
+
   describe('sistema de formulários', () => {
     const ficha = {
       paciente: { id: 7, nome: 'Júlia Souza', telefone: '(84) 98888-7777', email: null, dataNascimento: null, cpf: null,

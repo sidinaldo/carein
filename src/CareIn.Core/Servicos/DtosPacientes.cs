@@ -3,8 +3,10 @@ namespace CareIn.Core.Servicos;
 // ===================== PACIENTES (FASE 2, BLOCO 6) =====================
 // Só cadastro: nada clínico (Fase 4). Telefone sai formatado; CPF sai formatado.
 
-/// <summary>Uma linha da busca rápida da recepção.</summary>
-public sealed record PacienteResumo(long Id, string Nome, string? Telefone, string? DataNascimento, bool Ativo);
+/// <summary>Uma linha da busca rápida da recepção. Com contexto (Muse, 19/12): a próxima consulta
+/// (hora local "aaaa-mm-ddTHH:mm" e quem atende), quantas faltas o paciente tem e se ele vem HOJE.</summary>
+public sealed record PacienteResumo(long Id, string Nome, string? Telefone, string? DataNascimento, bool Ativo,
+    string? Proxima = null, string? ProximaProfissional = null, int Faltas = 0, bool Hoje = false);
 
 public sealed record PacienteDto(long Id, string Nome, string? Telefone, string? Email, string? DataNascimento, string? Cpf,
     string? Observacao, bool Ativo, string CriadoEm);

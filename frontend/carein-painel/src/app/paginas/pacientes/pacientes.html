@@ -38,7 +38,8 @@
         </div>
       }
       <ul class="itens" [class.carregando]="buscando()">
-        @for (p of resultados(); track p.id) {
+        @for (p of resultados(); track p.id; let i = $index) {
+          @if (grupo(i); as g) { <li class="grupo-lista" role="presentation">{{ g }}</li> }
           <li>
             <button type="button" [class.selecionado]="ficha()?.paciente?.id === p.id" [class.inativo]="!p.ativo" (click)="escolher(p.id)"
                     [attr.aria-current]="ficha()?.paciente?.id === p.id ? 'true' : null">
@@ -46,6 +47,11 @@
               <span class="quem">
                 <strong>{{ p.nome }}</strong>
                 <span class="apoio">{{ p.telefone ?? 'sem telefone' }}@if (p.dataNascimento) { · {{ idade(p.dataNascimento) }} }</span>
+                <span class="contexto">
+                  @if (quando(p); as q) { <span class="proxima" [class.hoje]="p.hoje">{{ q }}</span> }
+                  @else { <span class="apoio">Sem consulta marcada</span> }
+                  @if (p.faltas) { <span class="faltas">{{ plural(p.faltas, 'falta', 'faltas') }}</span> }
+                </span>
               </span>
               @if (!p.ativo) { <app-situacao estado="desativado" modo="texto" /> }
             </button>

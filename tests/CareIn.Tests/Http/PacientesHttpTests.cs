@@ -27,6 +27,50 @@ public sealed class PacientesHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTest
 
     private const string CpfValido = "529.982.247-25";
 
+    private sealed record ResumoCtx(long Id, string Nome, string? Proxima, string? ProximaProfissional, int Faltas, bool Hoje);
+
+    [Fact]
+    public async Task LISTA_ABRE_COM_QUEM_VEM_HOJE_E_TRAZ_PROXIMA_CONSULTA_E_FALTAS()
+    {
+        var c = await Semente.ClinicaAsync("PacCtx");
+        var dono = await api.ComoAsync(c.Dono.Email);
+        var desloc = 12 - DateTime.UtcNow.Hour;
+        var fuso = desloc == 0 ? "Etc/GMT" : $"Etc/GMT{(desloc > 0 ? "-" : "+")}{Math.Abs(desloc)}";
+        (await dono.PutAsJsonAsync("/api/clinica", new { nome = "Clínica PacCtx", fusoHorario = fuso })).EnsureSuccessStatusCode();
+        var prof = await Ler<Prof>(await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Dra. Lia" }), HttpStatusCode.Created);
+        var ana = await Ler<Resumo>(await dono.PostAsJsonAsync("/api/pacientes", new { nome = "Ana Antes" }), HttpStatusCode.Created);
+        var zu = await Ler<Resumo>(await dono.PostAsJsonAsync("/api/pacientes", new { nome = "Zuleica Hoje" }), HttpStatusCode.Created);
+        var bia = await Ler<Resumo>(await dono.PostAsJsonAsync("/api/pacientes", new { nome = "Bia Já Veio" }), HttpStatusCode.Created);
+
+        var agora = DateTime.UtcNow;
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+        {
+            db.Consultas.Add(new CareIn.Core.Entidades.Consulta { ClinicaId = c.Id, ProfissionalId = prof.Id, PacienteId = zu.Id,
+                Inicio = agora.AddHours(2), Fim = agora.AddHours(2).AddMinutes(30), CriadoEm = agora, AtualizadoEm = agora });
+            db.Consultas.Add(new CareIn.Core.Entidades.Consulta { ClinicaId = c.Id, ProfissionalId = prof.Id, PacienteId = ana.Id,
+                Inicio = agora.AddDays(-20), Fim = agora.AddDays(-20).AddMinutes(30), Estado = EstadoConsulta.Faltou, CriadoEm = agora, AtualizadoEm = agora });
+            // Atendida hoje cedo: já veio, não está "vindo hoje".
+            db.Consultas.Add(new CareIn.Core.Entidades.Consulta { ClinicaId = c.Id, ProfissionalId = prof.Id, PacienteId = bia.Id,
+                Inicio = agora.AddHours(-2), Fim = agora.AddHours(-2).AddMinutes(30), Estado = EstadoConsulta.Atendida, CriadoEm = agora, AtualizadoEm = agora });
+            await db.SaveChangesAsync();
+        }
+
+        var lista = (await dono.GetFromJsonAsync<List<ResumoCtx>>("/api/pacientes"))!;
+        Assert.Equal(zu.Id, lista[0].Id);
+        Assert.True(lista[0].Hoje);
+        Assert.Equal("Dra. Lia", lista[0].ProximaProfissional);
+        Assert.Equal(16, lista[0].Proxima!.Length);
+        var a = lista.Single(x => x.Id == ana.Id);
+        Assert.Equal((1, false, (string?)null), (a.Faltas, a.Hoje, a.Proxima));
+        Assert.Equal((false, (string?)null), (lista[1].Hoje, lista.Single(x => x.Id == bia.Id).Proxima));
+        Assert.False(lista.Single(x => x.Id == bia.Id).Hoje);
+
+        // Com busca, a ordem é a da busca (alfabética), mas o contexto vem junto.
+        var busca = (await dono.GetFromJsonAsync<List<ResumoCtx>>("/api/pacientes?busca=a"))!;
+        Assert.Equal(ana.Id, busca[0].Id);
+        Assert.True(busca.Single(x => x.Id == zu.Id).Hoje);
+    }
+
     private static async Task<T> Ler<T>(HttpResponseMessage r, HttpStatusCode esperado = HttpStatusCode.OK)
     {
         Assert.True(r.StatusCode == esperado, $"{(int)r.StatusCode}: {await r.Content.ReadAsStringAsync()}");

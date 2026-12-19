@@ -84,3 +84,12 @@
   .duas-colunas.editando { grid-template-columns: minmax(0, 1fr); }
   .duas-colunas.editando > .lista { display: none; }
 }
+
+/* Contexto na lista (Muse, 19/12): próxima consulta e faltas, e quem vem hoje no topo. */
+.grupo-lista { padding: 10px 14px 4px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--cor-texto-suave); background: var(--cor-fundo); }
+.itens .grupo-lista + li button { border-top: 0; }
+.contexto { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 2px; font-size: 12.5px; }
+.proxima { color: var(--cor-texto); font-variant-numeric: tabular-nums; }
+.proxima.hoje { font-weight: 600; color: var(--cor-primaria); }
+.faltas { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 999px; background: var(--cor-aviso-area); border: 1px solid var(--cor-aviso-borda); color: var(--cor-texto); font-weight: 600; }
+.faltas::before { content: '!'; font-weight: 800; }
