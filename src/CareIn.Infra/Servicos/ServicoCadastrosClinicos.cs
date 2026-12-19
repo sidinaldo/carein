@@ -143,6 +143,41 @@ public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContex
         return await ProfissionalAsync(p.Id, ct);
     }
 
+    /// <summary>As durações que o formulário oferece em botões (outro valor já gravado continua valendo).</summary>
+    public static readonly int[] DuracoesComuns = [15, 20, 30, 40, 60];
+    public static readonly string[] MotivosDesativacao = ["saiu", "afastado", "outro"];
+
+    public async Task<OpcoesProfissionalDto> OpcoesProfissionalAsync(CancellationToken ct)
+    {
+        var salas = await db.Profissionais.AsNoTracking().Where(p => p.Sala != null).Select(p => p.Sala!)
+            .Union(db.GradeTurnos.AsNoTracking().Where(g => g.Sala != null).Select(g => g.Sala!))
+            .ToListAsync(ct);
+        // "sala 2" e "Sala 2" são a mesma sala: fica a primeira grafia encontrada.
+        var unicas = salas.GroupBy(x => x.Trim().ToLowerInvariant()).Select(g => g.First().Trim())
+            .OrderBy(x => x, StringComparer.Create(new System.Globalization.CultureInfo("pt-BR"), System.Globalization.CompareOptions.IgnoreCase))
+            .ToList();
+        return new OpcoesProfissionalDto(Paleta, DuracoesComuns, unicas);
+    }
+
+    public async Task<ProfissionalDesativadoDto> DesativarProfissionalAsync(long id, DesativacaoProfissional pedido, CancellationToken ct)
+    {
+        var motivo = pedido.Motivo?.Trim().ToLowerInvariant();
+        if (motivo is null || !MotivosDesativacao.Contains(motivo))
+            throw new RegraDeNegocioException("Escolha o motivo: saiu da clínica, férias ou afastamento, ou outro.");
+        var p = await db.Profissionais.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NaoEncontradoException();
+        if (p.Ativo)
+        {
+            p.Ativo = false;
+            p.AtualizadoEm = Agora();
+            await SalvarAsync(AcoesTrilha.ProfissionalAlterado, () => $"profissional:{p.Id} desativado:{motivo}", "Já existe um profissional com esse nome.", ct);
+            await AjustarMensalidadeAsync(ct);
+        }
+        var agora = Agora();
+        var marcadas = await db.Consultas.AsNoTracking().CountAsync(c => c.ProfissionalId == id && c.Inicio > agora
+            && (c.Estado == EstadoConsulta.Agendada || c.Estado == EstadoConsulta.Confirmada || c.Estado == EstadoConsulta.Solicitada), ct);
+        return new ProfissionalDesativadoDto(await ProfissionalAsync(id, ct), marcadas);
+    }
+
     /// <summary>Profissional adicional muda o valor da mensalidade. O profissional JÁ foi salvo: se o
     /// gateway falhar agora, fica no log e o valor se ajusta na próxima mudança (a cobrança não trava o cadastro).</summary>
     private async Task AjustarMensalidadeAsync(CancellationToken ct)

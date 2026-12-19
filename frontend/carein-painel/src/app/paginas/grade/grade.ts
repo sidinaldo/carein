@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CampoData, CampoHora } from '../../nucleo/ui/campos-data-hora';
 import { KeyValuePipe } from '@angular/common';
 import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
@@ -26,6 +26,7 @@ export class GradePagina implements OnInit {
   private servico = inject(GradeServico);
   private cadastros = inject(CadastrosServico);
   private toast = inject(ToastServico);
+  private rota = inject(ActivatedRoute);
 
   readonly dias = DIAS_SEMANA;
   readonly tipos = TIPOS_BLOQUEIO;
@@ -77,7 +78,12 @@ export class GradePagina implements OnInit {
   carregarProfissionais() {
     this.erroProfissionais.set('');
     this.cadastros.profissionais(false).subscribe({
-      next: p => { this.profissionais.set(p); this.carregouProfissionais.set(true); if (p.length) this.escolher(p[0].id); },
+      next: p => {
+        this.profissionais.set(p); this.carregouProfissionais.set(true);
+        // Veio de Cadastros › Ver grade: abre já no profissional pedido.
+        const pedido = Number(this.rota.snapshot.queryParamMap.get('profissional'));
+        if (p.length) this.escolher(p.some(x => x.id === pedido) ? pedido : p[0].id);
+      },
       error: e => this.erroProfissionais.set(erroAo(e, 'carregar os profissionais'))
     });
   }

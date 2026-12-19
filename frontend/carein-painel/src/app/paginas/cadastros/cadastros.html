@@ -5,7 +5,7 @@
       <p class="sub fraco">Quem atende, os tipos de consulta e as especialidades da clínica. Nada se apaga: o que sai de uso é desativado e some das opções da agenda.</p>
     </div>
     <div class="acoes">
-      @if (aba() === 'profissionais' && !formProf()) { <button id="novo-profissional" type="button" class="btn" (click)="pedir(novoProfissional)">Novo profissional</button> }
+      @if (aba() === 'profissionais') { <button id="novo-profissional" type="button" class="btn" (click)="pedir(novoProfissional)">Novo profissional</button> }
       @if (aba() === 'tipos' && !formTipo()) { <button id="novo-tipo" type="button" class="btn" (click)="pedir(novoTipo)">Novo tipo de consulta</button> }
     </div>
   </header>
@@ -24,94 +24,129 @@
   } @else {
     @switch (aba()) {
       @case ('profissionais') {
+        @if (profissionais().length === 0) {
+          <div class="cartao estado-vazio"><strong>Nenhum profissional ainda</strong>
+            <span>Cadastre quem atende para montar a grade e a agenda.</span>
+            <button type="button" class="btn" (click)="pedir(novoProfissional)">Novo profissional</button></div>
+        } @else {
+          <ul class="lista-prof">
+            @for (p of profissionais(); track p.id) {
+              <li class="cartao linha-prof" [class.inativo]="!p.ativo">
+                <span class="avatar-prof" [style.background]="p.cor" aria-hidden="true">{{ iniciais(p.nome) }}</span>
+                <div class="prof-info">
+                  <strong>{{ p.nome }}</strong>
+                  <span class="fraco pequeno">{{ p.registro || 'Sem registro' }} · {{ p.duracaoPadraoMinutos }} min@if (p.sala) { · {{ p.sala }} }
+                    · {{ p.usuarioNome ? 'Login: ' + p.usuarioNome : 'Sem login' }}</span>
+                  <span class="chips">@for (e of p.especialidades; track e.id) { <span class="etiqueta">{{ e.nome }}</span> } @empty { <span class="fraco pequeno">Sem especialidade</span> }</span>
+                  @if (!p.ativo) { <span class="pequeno"><app-situacao estado="desativado" modo="texto" /></span> }
+                </div>
+                <div class="prof-acoes">
+                  @if (p.ativo) { <a class="btn-texto" [routerLink]="['/grade']" [queryParams]="{ profissional: p.id }">Ver grade</a> }
+                  <button type="button" class="btn btn-neutro btn-pequeno" [attr.aria-label]="'Editar ' + p.nome" (click)="pedir(editarProfissional.bind(this, p))">Editar</button>
+                  @if (p.ativo) {
+                    <button type="button" class="btn-texto perigo" [id]="'desativar-' + p.id" [attr.aria-label]="'Desativar ' + p.nome" (click)="pedirDesativar(p)">Desativar</button>
+                  } @else {
+                    <button type="button" class="btn-texto" (click)="reativar(p)">Reativar</button>
+                  }
+                </div>
+                @if (desativando() === p.id) {
+                  <div class="confirmar desativar-prof" role="group" [attr.aria-label]="'Desativar ' + p.nome" fecharComEscape (fechar)="cancelarDesativar()">
+                    <p><strong>Desativar {{ p.nome }}?</strong> Sai das opções da agenda e do portal; o histórico e as consultas já marcadas continuam.</p>
+                    <div class="motivos" role="radiogroup" aria-label="Motivo">
+                      @for (m of motivos; track m.id) {
+                        <label class="opcao-marcavel"><input type="radio" [name]="'motivo-' + p.id" [id]="'motivo-' + p.id + '-' + m.id" [checked]="motivo() === m.id" (change)="motivo.set(m.id)" /> {{ m.rotulo }}</label>
+                      }
+                    </div>
+                    <div class="confirmar-acoes">
+                      <button type="button" class="btn btn-perigo" [disabled]="!motivo() || salvando()" (click)="desativar(p)">Desativar</button>
+                      <button type="button" class="btn btn-neutro" (click)="cancelarDesativar()">Voltar</button>
+                    </div>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        }
+
         @if (formProf(); as f) {
-          <div class="cartao bloco">
-            <form class="formulario form-secao" (ngSubmit)="salvarProfissional()"><div class="cartao-corpo">
-              <strong>{{ f.id === null ? 'Novo profissional' : 'Editar ' + f.nome }}</strong>
-              <div class="form-grade" style="margin-top: 12px">
+          <div class="fundo-painel" (click)="fecharProf()" aria-hidden="true"></div>
+          <aside class="painel-lateral painel-prof" role="dialog" aria-modal="true" aria-labelledby="prof-titulo" fecharComEscape (fechar)="fecharProf()">
+            <button type="button" class="painel-lateral-fechar" aria-label="Fechar" (click)="fecharProf()">×</button>
+            <form class="form-secao painel-form" (ngSubmit)="salvarProfissional()">
+              <div class="painel-lateral-topo">
+                <span class="fraco pequeno">{{ f.id === null ? 'Novo profissional' : 'Editar profissional' }}</span>
+                <h2 id="prof-titulo" class="prof-previa">
+                  <span class="avatar-prof grande" [style.background]="f.cor || opcoes().cores[0] || '#2563eb'" aria-hidden="true">{{ iniciais(f.nome) }}</span>
+                  <span>{{ f.nome || 'Sem nome ainda' }}</span>
+                </h2>
+              </div>
+              <div class="painel-lateral-corpo">
                 <div class="campo">
                   <label for="pnome">Nome</label>
-                  <input id="pnome" name="nome" [ngModel]="f.nome" (ngModelChange)="campoProf('nome', $event)" maxlength="120" required />
+                  <input id="pnome" name="nome" [ngModel]="f.nome" (ngModelChange)="campoProf('nome', $event)" maxlength="120" required placeholder="Ex.: Dra. Ana Souza" />
                 </div>
                 <div class="campo">
                   <label for="preg">Registro (CRM, CRO…)</label>
-                  <input id="preg" name="registro" [ngModel]="f.registro" (ngModelChange)="campoProf('registro', $event)" maxlength="40" />
+                  <input id="preg" name="registro" [ngModel]="f.registro" (ngModelChange)="campoProf('registro', $event)" maxlength="40" placeholder="Ex.: CRM-RN 12345" />
                 </div>
-                <div class="campo curto">
+                <fieldset class="campo grupo">
+                  <legend>Duração padrão da consulta</legend>
+                  <div class="segmentado" role="radiogroup" aria-label="Duração padrão">
+                    @for (d of duracoesDoForm(); track d) {
+                      <button type="button" role="radio" [attr.aria-checked]="+f.duracao === d" (click)="campoProf('duracao', d)">{{ d }} min</button>
+                    }
+                  </div>
+                </fieldset>
+                <fieldset class="campo grupo">
+                  <legend>Cor na agenda e na sala</legend>
+                  <div class="paleta" role="radiogroup" aria-label="Cor">
+                    @for (c of coresDoForm(); track c) {
+                      <button type="button" role="radio" class="cor" [style.background]="c" [attr.aria-checked]="(f.cor || '').toLowerCase() === c"
+                        [attr.aria-label]="nomeCor(c)" (click)="campoProf('cor', c)">{{ iniciais(f.nome) }}</button>
+                    }
+                  </div>
+                  @if (!f.cor) { <span class="ajuda">Sem escolher, o CareIn usa a próxima cor da paleta.</span> }
+                </fieldset>
+                <div class="campo">
                   <label for="psala">Sala (opcional)</label>
-                  <input id="psala" name="sala" placeholder="Ex.: Sala 2" [ngModel]="f.sala" (ngModelChange)="campoProf('sala', $event)" maxlength="40" aria-describedby="psala-dica" />
-                  <p id="psala-dica" class="dica">Aparece na TV e na sala de espera. Um turno da grade pode usar outra.</p>
+                  <input id="psala" name="sala" list="salas-usadas" placeholder="Ex.: Sala 2" [ngModel]="f.sala" (ngModelChange)="campoProf('sala', $event)" maxlength="40" aria-describedby="psala-dica" autocomplete="off" />
+                  <datalist id="salas-usadas">@for (s of opcoes().salas; track s) { <option [value]="s"></option> }</datalist>
+                  @if (opcoes().salas.length) {
+                    <div class="chips salas">@for (s of opcoes().salas; track s) {
+                      <button type="button" class="chip" [attr.aria-pressed]="f.sala === s" (click)="campoProf('sala', s)">{{ s }}</button> }</div>
+                  }
+                  <span id="psala-dica" class="ajuda">Aparece na TV e na sala de espera. Use o mesmo nome das salas já cadastradas.</span>
                 </div>
-                <div class="campo curto">
-                  <label for="pdur">Duração padrão (min)</label>
-                  <input id="pdur" name="duracao" type="number" min="5" max="480" step="5" [ngModel]="f.duracao" (ngModelChange)="campoProf('duracao', $event)" />
-                </div>
-                <div class="campo curto">
-                  <label for="pcor">Cor na agenda</label>
-                  @if (f.id === null && !f.cor) {
-                    <button type="button" class="btn btn-neutro" (click)="campoProf('cor', '#2563eb')">Escolher (senão, a próxima da paleta)</button>
-                  } @else {
-                    <input id="pcor" name="cor" type="color" [ngModel]="f.cor" (ngModelChange)="campoProf('cor', $event)" />
+                <div class="campo">
+                  <span class="rotulo-grupo" id="rot-esp">Especialidades</span>
+                  <div class="chips" aria-labelledby="rot-esp">
+                    @for (e of escolhidas(); track e.id) {
+                      <span class="chip escolhido">{{ e.nome }}<button type="button" [attr.aria-label]="'Tirar ' + e.nome" (click)="alternarEspecialidade(e.id, false)">×</button></span>
+                    } @empty { <span class="fraco pequeno">Nenhuma escolhida.</span> }
+                  </div>
+                  <input id="pesp" name="buscaEsp" type="search" class="busca-esp" placeholder="Buscar especialidade" aria-label="Buscar especialidade para adicionar"
+                    [ngModel]="buscaEsp()" (ngModelChange)="buscaEsp.set($event)" autocomplete="off" />
+                  @if (sugeridas().length) {
+                    <div class="chips sugestoes">@for (e of sugeridas(); track e.id) {
+                      <button type="button" class="chip" (click)="alternarEspecialidade(e.id, true); buscaEsp.set('')">+ {{ e.nome }}</button> }</div>
+                  } @else if (buscaEsp()) {
+                    <span class="ajuda">Nenhuma especialidade com esse nome. Crie na aba Especialidades.</span>
                   }
                 </div>
-                <div class="campo medio">
-                  <label for="plogin">Login no CareIn</label>
+                <div class="campo">
+                  <label for="plogin">Login no CareIn (opcional)</label>
                   <select id="plogin" name="usuario" [ngModel]="f.usuarioId" (ngModelChange)="campoProf('usuarioId', $event)">
                     <option [ngValue]="null">Sem login (só atende)</option>
                     @for (m of membros(); track m.id) { <option [ngValue]="m.id">{{ m.nome }}</option> }
                   </select>
+                  <span class="ajuda">Com login, a pessoa vê a própria agenda e o prontuário. Quem ainda não está na equipe:
+                    <a routerLink="/equipe">convidar pela Equipe</a>.</span>
                 </div>
-                @if (f.id !== null) {
-                  <div class="campo curto">
-                    <label for="pativo">Situação</label>
-                    <select id="pativo" name="ativo" [ngModel]="f.ativo" (ngModelChange)="campoProf('ativo', $event)">
-                      <option [ngValue]="true">Ativo</option>
-                      <option [ngValue]="false">Desativado</option>
-                    </select>
-                  </div>
-                }
-              </div>
-              <div class="campo">
-                <span class="rotulo-grupo" id="rot-esp">Especialidades</span>
-                @if (especialidadesDoForm().length === 0) {
-                  <p class="fraco">Nenhuma especialidade cadastrada ainda (aba Especialidades).</p>
-                } @else {
-                  <div class="marcas" role="group" aria-labelledby="rot-esp">
-                    @for (e of especialidadesDoForm(); track e.id) {
-                      <label class="opcao-marcavel"><input type="checkbox" [checked]="f.especialidades.includes(e.id)"
-                        (change)="alternarEspecialidade(e.id, $any($event.target).checked)" /> {{ e.nome }}</label>
-                    }
-                  </div>
-                }
-              </div>
               </div>
               <app-acoes-formulario [sujo]="sujoProf()" [salvando]="salvando()" textoFechar="Cancelar"
                 [textoSalvar]="f.id === null ? 'Cadastrar profissional' : 'Salvar'" (descartar)="fecharProf()" (fechar)="fecharProf()" />
             </form>
-          </div>
-        }
-        @if (profissionais().length === 0) {
-          <div class="cartao estado-vazio"><strong>Nenhum profissional ainda</strong>
-            <span>Cadastre quem atende para montar a grade e a agenda.</span></div>
-        } @else {
-          <div class="cartao tabela-rolagem">
-            <table class="tabela tabela-cartoes">
-              <thead><tr><th>Profissional</th><th>Especialidades</th><th>Duração</th><th>Login</th><th><span class="so-leitor">Ações</span></th></tr></thead>
-              <tbody>
-                @for (p of profissionais(); track p.id) {
-                  <tr [class.inativo]="!p.ativo">
-                    <td data-rotulo="Profissional"><span class="cor-prof" [style.background]="p.cor" aria-hidden="true"></span><strong>{{ p.nome }}</strong>
-                      @if (p.registro || p.sala) { <div class="fraco pequeno">{{ p.registro }}@if (p.registro && p.sala) { · }{{ p.sala }}</div> }
-                      @if (!p.ativo) { <div class="pequeno"><app-situacao estado="desativado" modo="texto" /></div> }</td>
-                    <td data-rotulo="Especialidades">@for (e of p.especialidades; track e.id) { <span class="etiqueta">{{ e.nome }}</span> } @empty { <span class="fraco">Nenhuma</span> }</td>
-                    <td data-rotulo="Duração" class="nowrap">{{ p.duracaoPadraoMinutos }} min</td>
-                    <td data-rotulo="Login">{{ p.usuarioNome ?? 'Sem login' }}</td>
-                    <td class="acoes"><button type="button" class="btn btn-neutro btn-pequeno" [attr.aria-label]="'Editar ' + p.nome" (click)="pedir(editarProfissional.bind(this, p))">Editar</button></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+          </aside>
         }
       }
 

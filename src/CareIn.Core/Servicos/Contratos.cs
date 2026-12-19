@@ -72,6 +72,8 @@ public interface IServicoCadastrosClinicos
     Task<ProfissionalDto> ProfissionalAsync(long id, CancellationToken ct);
     Task<ProfissionalDto> CriarProfissionalAsync(NovoProfissional novo, CancellationToken ct);
     Task<ProfissionalDto> AlterarProfissionalAsync(long id, AlteracaoProfissional alteracao, CancellationToken ct);
+    Task<OpcoesProfissionalDto> OpcoesProfissionalAsync(CancellationToken ct);
+    Task<ProfissionalDesativadoDto> DesativarProfissionalAsync(long id, DesativacaoProfissional pedido, CancellationToken ct);
 
     Task<IReadOnlyList<TipoConsultaDto>> TiposConsultaAsync(bool incluirInativos, CancellationToken ct);
     Task<TipoConsultaDto> CriarTipoConsultaAsync(NovoTipoConsulta novo, CancellationToken ct);

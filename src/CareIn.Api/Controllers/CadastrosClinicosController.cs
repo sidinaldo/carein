@@ -34,6 +34,15 @@ public sealed class CadastrosClinicosController(IServicoCadastrosClinicos cadast
     public Task<IReadOnlyList<ProfissionalDto>> Profissionais([FromQuery] bool incluirInativos, CancellationToken ct) =>
         cadastros.ProfissionaisAsync(incluirInativos, ct);
 
+    [HttpGet("profissionais/opcoes")]
+    [Authorize(Policy = nameof(Permissao.GerenciarCadastros))]
+    public Task<OpcoesProfissionalDto> OpcoesProfissional(CancellationToken ct) => cadastros.OpcoesProfissionalAsync(ct);
+
+    [HttpPost("profissionais/{id:long}/desativar")]
+    [Authorize(Policy = nameof(Permissao.GerenciarCadastros))]
+    public Task<ProfissionalDesativadoDto> DesativarProfissional(long id, DesativacaoProfissional pedido, CancellationToken ct) =>
+        cadastros.DesativarProfissionalAsync(id, pedido, ct);
+
     [HttpGet("profissionais/{id:long}")]
     public Task<ProfissionalDto> Profissional(long id, CancellationToken ct) => cadastros.ProfissionalAsync(id, ct);
 
