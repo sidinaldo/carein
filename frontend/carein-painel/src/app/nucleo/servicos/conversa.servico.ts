@@ -30,6 +30,14 @@ export class ConversaServico {
     return this.http.post<ResultadoEnvio>(`${this.base}/${id}/modelo`, { modeloId });
   }
 
+  /** Multipart: o arquivo e a legenda. A API confere tipo (pelo conteúdo), tamanho e janela. */
+  enviarAnexo(id: number, arquivo: File, legenda: string): Observable<ResultadoEnvio> {
+    const f = new FormData();
+    f.append('arquivo', arquivo, arquivo.name);
+    if (legenda.trim()) f.append('legenda', legenda.trim());
+    return this.http.post<ResultadoEnvio>(`${this.base}/${id}/anexos`, f);
+  }
+
   alterarOptOut(id: number, ativo: boolean, motivo?: string): Observable<void> {
     return this.http.put<void>(`${this.base}/${id}/opt-out`, { ativo, motivo: motivo ?? null });
   }

@@ -245,4 +245,86 @@ describe('Conversas (caixa da recepção)', () => {
       f.componentInstance.ngOnDestroy();
     });
   });
+
+  describe('anexo: foto, PDF e áudio', () => {
+    const regra = { pode: true, motivo: null, limiteBytes: 16 * 1024 * 1024, limiteFotoBytes: null, tetoLegenda: 1024,
+      aceitos: ['image/jpeg', 'image/png', 'application/pdf', 'audio/mpeg', 'audio/ogg', 'audio/mp4', 'audio/amr'] };
+    const livre: EnvioDaConversa = { textoLivre: true, motivo: null, janela: null, modelos: [], anexo: regra };
+
+    function escolher(el: HTMLElement, arquivo: File) {
+      const input = el.querySelector<HTMLInputElement>('.anexar input[type=file]')!;
+      const dt = new DataTransfer(); dt.items.add(arquivo);
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change'));
+    }
+
+    it('mostra a prévia antes de enviar e envia arquivo e legenda; o texto escrito fica', async () => {
+      const f = await abrirFixture(livre);
+      const el = f.nativeElement as HTMLElement;
+      expect(el.querySelector('#dica-envio')!.textContent).toContain('Foto (JPG ou PNG), PDF ou áudio, até 16 MB');
+      f.componentInstance.texto.set('Segue o pedido');
+      escolher(el, new File(['%PDF-1.4'], 'pedido.pdf', { type: 'application/pdf' }));
+      f.detectChanges();
+      const previa = el.querySelector('.previa-anexo')!;
+      expect(previa.textContent).toContain('pedido.pdf');
+      expect(previa.textContent).toContain('Não entra no prontuário');
+      f.componentInstance.legenda.set('Pedido de exame');
+      (previa.querySelector('.previa-acoes .btn') as HTMLButtonElement).click();
+      const req = http.expectOne(`${API}/conversas/7/anexos`);
+      const corpo = req.request.body as FormData;
+      expect((corpo.get('arquivo') as File).name).toBe('pedido.pdf');
+      expect(corpo.get('legenda')).toBe('Pedido de exame');
+      req.flush({ mensagemId: 9, resultado: 'enviada', erro: null });
+      http.expectOne(`${API}/conversas/7`).flush({ conversa: resumo, envio: livre, mensagens: [], temAnteriores: false });
+      http.expectOne(r => r.url === `${API}/conversas`).flush({ itens: [resumo], pagina: 1, temMais: false });
+      await f.whenStable(); f.detectChanges();
+      expect(el.querySelector('.previa-anexo')).toBeNull();
+      expect(f.componentInstance.texto()).toBe('Segue o pedido');
+      f.componentInstance.ngOnDestroy();
+    });
+
+    it('tipo e tamanho fora do permitido são explicados sem tentar enviar', async () => {
+      const f = await abrirFixture({ ...livre, anexo: { ...regra, limiteFotoBytes: 10 } });
+      const el = f.nativeElement as HTMLElement;
+      escolher(el, new File(['x'], 'planilha.xlsx', { type: 'application/vnd.ms-excel' }));
+      f.detectChanges();
+      expect(el.querySelector('.erro-anexo')!.textContent).toContain('"planilha.xlsx" não sai pela conversa');
+      escolher(el, new File(['12345678901234'], 'foto.jpg', { type: 'image/jpeg' }));
+      f.detectChanges();
+      expect(el.querySelector('.erro-anexo')!.textContent).toContain('diminua a foto ou mande como PDF');
+      expect(el.querySelector('.previa-anexo')).toBeNull();
+      f.componentInstance.ngOnDestroy();
+    });
+
+    it('a recusa da API aparece com a frase dela e o anexo continua escolhido', async () => {
+      const f = await abrirFixture(livre);
+      const el = f.nativeElement as HTMLElement;
+      escolher(el, new File(['x'], 'exame.pdf', { type: 'application/pdf' }));
+      f.detectChanges();
+      (el.querySelector('.previa-acoes .btn') as HTMLButtonElement).click();
+      http.expectOne(`${API}/conversas/7/anexos`).flush({ erro: 'Este arquivo não sai pela conversa.' }, { status: 400, statusText: 'Bad Request' });
+      f.detectChanges();
+      expect(el.querySelector('.erro-anexo')!.textContent).toContain('Este arquivo não sai pela conversa.');
+      expect(el.querySelector('.previa-anexo')).not.toBeNull();
+      f.componentInstance.ngOnDestroy();
+    });
+
+    it('fora da janela do oficial, avisa antes e não oferece anexar', async () => {
+      const f = await abrirFixture({ textoLivre: false, motivo: 'A janela de 24h do WhatsApp fechou.', janela: null, modelos: [],
+        anexo: { ...regra, pode: false, motivo: 'Pela API oficial não sai anexo até o paciente escrever de novo.' } });
+      const el = f.nativeElement as HTMLElement;
+      expect(el.querySelector('.anexar')).toBeNull();
+      expect(el.querySelector('.aviso-anexo')!.textContent).toContain('não sai anexo');
+      f.componentInstance.ngOnDestroy();
+    });
+
+    it('o anexo recebido mostra tipo, nome e tamanho', async () => {
+      const el = await abrir(livre, [mensagem({ texto: null, midia: { tipo: 'documento', nome: 'exame.pdf', estado: 'baixada',
+        mime: 'application/pdf', tamanhoBytes: 2048, motivo: null, expiraEm: null, podeBaixar: true } })]);
+      const anexo = el.querySelector('.anexo')!;
+      expect(anexo.textContent).toContain('Documento');
+      expect(anexo.textContent).toContain('exame.pdf');
+      expect(anexo.textContent).toContain('2 KB');
+    });
+  });
 });

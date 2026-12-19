@@ -98,6 +98,21 @@ export class Conversas implements OnInit, OnDestroy {
     return n > mostradas ? `${base}. As ${mostradas} mais recentes:` : `${base}.`;
   });
 
+  /** O anexo escolhido, ANTES de enviar: a prévia, a legenda e o erro explicado. */
+  anexo = signal<{ arquivo: File; tipo: 'foto' | 'pdf' | 'audio'; url: string | null } | null>(null);
+  legenda = signal('');
+  erroAnexo = signal('');
+  regraAnexo = computed(() => this.aberta()?.envio.anexo ?? null);
+  /** "Foto (JPG ou PNG) até 5 MB, PDF ou áudio até 16 MB." */
+  dicaAnexo = computed(() => {
+    const r = this.regraAnexo();
+    if (!r) return '';
+    const total = this.tamanho(r.limiteBytes);
+    return r.limiteFotoBytes
+      ? `Foto (JPG ou PNG) até ${this.tamanho(r.limiteFotoBytes)}; PDF ou áudio até ${total}.`
+      : `Foto (JPG ou PNG), PDF ou áudio, até ${total}.`;
+  });
+
   readonly rotulo = ROTULO_SITUACAO;
   readonly plural = plural;
 
@@ -137,6 +152,7 @@ export class Conversas implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.inscricao?.unsubscribe();
+    this.tirarAnexo();
   }
 
   private atualizar() {
@@ -188,6 +204,7 @@ export class Conversas implements OnInit, OnDestroy {
   abrir(c: ConversaResumo) {
     if (this.abertaId() === c.id) return;
     this.fecharFicha();
+    this.tirarAnexo();
     this.carregandoConversa.set(true);
     this.texto.set('');
     this.modeloId.set(null);
@@ -247,6 +264,61 @@ export class Conversas implements OnInit, OnDestroy {
         this.enviando.set(false);
         this.toast.erro(erroAo(e, 'enviar a mensagem'));
         this.recarregarAberta(atual.conversa.id);
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- anexo
+  /** Confere o que dá para conferir no navegador (tipo e tamanho), com a frase do motivo. A API
+   *  confere de novo, pelo CONTEÚDO, e é ela quem decide. */
+  escolherAnexo(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const arquivo = input.files?.[0];
+    input.value = '';
+    const r = this.regraAnexo();
+    if (!arquivo || !r) return;
+    this.tirarAnexo();
+    const mime = arquivo.type || (/\.pdf$/i.test(arquivo.name) ? 'application/pdf' : '');
+    const tipo = mime.startsWith('image/') ? 'foto' : mime === 'application/pdf' ? 'pdf' : mime.startsWith('audio/') ? 'audio' : null;
+    if (!tipo || (mime && !r.aceitos.includes(mime) && !(tipo === 'audio' && mime === 'audio/x-m4a'))) {
+      this.erroAnexo.set(`"${arquivo.name}" não sai pela conversa. Dá para enviar foto (JPG ou PNG), PDF ou áudio (MP3, M4A, OGG).`);
+      return;
+    }
+    const limite = tipo === 'foto' && r.limiteFotoBytes ? r.limiteFotoBytes : r.limiteBytes;
+    if (arquivo.size > limite) {
+      this.erroAnexo.set(tipo === 'foto' && r.limiteFotoBytes
+        ? `A foto tem ${this.tamanho(arquivo.size)}. Por este número, foto vai até ${this.tamanho(limite)}: diminua a foto ou mande como PDF.`
+        : `O arquivo tem ${this.tamanho(arquivo.size)}, acima do limite de ${this.tamanho(limite)} do WhatsApp.`);
+      return;
+    }
+    if (arquivo.size === 0) { this.erroAnexo.set('O arquivo está vazio.'); return; }
+    this.anexo.set({ arquivo, tipo, url: tipo === 'pdf' ? null : URL.createObjectURL(arquivo) });
+  }
+
+  tirarAnexo() {
+    const a = this.anexo();
+    if (a?.url) URL.revokeObjectURL(a.url);
+    this.anexo.set(null);
+    this.legenda.set('');
+    this.erroAnexo.set('');
+  }
+
+  enviarAnexo() {
+    const atual = this.aberta(), a = this.anexo();
+    if (!atual || !a || this.enviando()) return;
+    this.enviando.set(true);
+    this.servico.enviarAnexo(atual.conversa.id, a.arquivo, a.tipo === 'audio' ? '' : this.legenda()).subscribe({
+      next: r => {
+        this.enviando.set(false);
+        this.tirarAnexo();
+        this.avisarResultado(r.resultado, r.erro);
+        this.recarregarAberta(atual.conversa.id);
+        this.carregarLista(true);
+      },
+      error: e => {
+        this.enviando.set(false);
+        // O anexo fica escolhido: a recepção lê o motivo e decide (trocar, diminuir, tirar).
+        this.erroAnexo.set(erroAo(e, 'enviar o anexo'));
       }
     });
   }
@@ -406,7 +478,7 @@ export class Conversas implements OnInit, OnDestroy {
 
   tamanho(bytes: number | null) {
     if (!bytes) return '';
-    return bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+    return bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1).replace(/\.0$/, '').replace('.', ',')} MB`;
   }
 
   rotuloMidia(tipo: string) {

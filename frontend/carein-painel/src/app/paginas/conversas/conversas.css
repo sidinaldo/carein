@@ -157,3 +157,31 @@ button.paciente-link { font: inherit; cursor: pointer; }
 .ficha-rodape .btn-texto { flex: none; }
 .ficha-rapida h2:focus { outline: none; }
 .ficha-rapida h2:focus-visible { outline: 2px solid var(--cor-primaria); outline-offset: 2px; }
+
+/* ---- anexo: escolher, ver antes, enviar ---- */
+.escrever .btn.anexar { min-width: 44px; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.escrever .btn.anexar:focus-within { outline: 2px solid var(--cor-primaria); outline-offset: 2px; }
+.previa-anexo {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 14px; align-items: center;
+  padding: 10px; margin-bottom: 10px; border: 1px solid var(--cor-borda); border-radius: 12px; background: var(--cor-fundo);
+}
+.previa-midia img { display: block; width: 72px; height: 72px; object-fit: cover; border-radius: 8px; }
+.previa-midia audio { width: 220px; max-width: 100%; }
+.icone-pdf { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 72px; border-radius: 8px;
+  background: #fff; border: 1px solid var(--cor-borda); font-weight: 700; font-size: 13px; color: var(--cor-erro); }
+.previa-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.previa-nome { overflow-wrap: anywhere; }
+.previa-info .legenda { width: 100%; min-height: 40px; }
+.previa-acoes { display: flex; flex-direction: column; gap: 6px; }
+.erro-anexo, .aviso-anexo { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; }
+.erro-anexo { padding: 8px 10px; border-radius: 10px; background: var(--cor-erro-fundo); border: 1px solid var(--cor-erro-borda); color: var(--cor-texto); font-size: 14px; }
+.erro-anexo svg { color: var(--cor-erro); }
+.erro-anexo svg { flex: none; margin-top: 2px; }
+.erro-anexo span { flex: 1; }
+.anexo-texto { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+.anexo-nome { font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .previa-anexo { grid-template-columns: auto minmax(0, 1fr); }
+  .previa-acoes { grid-column: 1 / -1; flex-direction: row; }
+  .previa-acoes .btn { flex: 1; }
+}

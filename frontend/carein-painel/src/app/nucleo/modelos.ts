@@ -200,10 +200,16 @@ export interface JanelaWhatsapp { avisoEm: string | null; fechaEm: string | null
 export interface ModeloParaConversa { id: number; nome: string; previa: string; }
 
 /** O que dá para mandar AGORA, decidido pelo servidor. */
+/** O anexo que dá para mandar agora, decidido pela API. `limiteFotoBytes` só no oficial (5 MB). */
+export interface AnexoDaConversa {
+  pode: boolean; motivo: string | null; limiteBytes: number; limiteFotoBytes: number | null; tetoLegenda: number; aceitos: string[];
+}
+
 export interface EnvioDaConversa {
   textoLivre: boolean;
   motivo: string | null;
   janela: JanelaWhatsapp | null;
+  anexo?: AnexoDaConversa | null;
   modelos: ModeloParaConversa[];
 }
 
