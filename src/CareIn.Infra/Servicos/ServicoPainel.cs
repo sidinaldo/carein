@@ -76,7 +76,8 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
                 ambiguas.Contains(x.c.Id), remarcadasPara.TryGetValue(x.c.Id, out var para) ? para : null, fuso);
             return new ItemFilaDoDia(x.c.Id, HoraLocal(x.c.Inicio, fuso), HoraLocal(x.c.Fim, fuso), x.c.ProfissionalId, x.Profissional,
                 x.c.PacienteId, x.Paciente, x.Telefone is { } t ? CanonicalizadorTelefone.Formatar(t) : null,
-                EstadosDaConsulta.Nome(x.c.Estado), situacao, detalhe, PrecisamAgir.Contains(situacao), x.c.Fim <= agora);
+                EstadosDaConsulta.Nome(x.c.Estado), situacao, detalhe, PrecisamAgir.Contains(situacao),
+                x.c.Fim <= agora || EstadosDaConsulta.Final(x.c.Estado));
         }).ToList();
 
         // Esquecidos de outros dias (só na fila de hoje): nada se encerra sozinho, a recepção vê e encerra.

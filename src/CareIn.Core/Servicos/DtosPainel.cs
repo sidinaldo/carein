@@ -4,7 +4,8 @@ namespace CareIn.Core.Servicos;
 
 /// <summary>Uma consulta do dia e a situação dela, já decidida pelo servidor. `PrecisaAgir` marca
 /// quem a recepção deve procurar (não respondeu, lembrete não saiu, pedido do portal esperando, quem
-/// está na sala ou em atendimento). `Passou`: a consulta já terminou (o fim é antes de agora).</summary>
+/// está na sala ou em atendimento). `Passou`: a consulta já terminou (o fim é antes de agora) ou já
+/// se resolveu antes da hora (atendida, faltou, cancelada, remarcada).</summary>
 public sealed record ItemFilaDoDia(long ConsultaId, string Inicio, string Fim, long ProfissionalId, string Profissional,
     long PacienteId, string Paciente, string? Telefone, string Estado, string Situacao, string? Detalhe, bool PrecisaAgir,
     bool Passou = false);

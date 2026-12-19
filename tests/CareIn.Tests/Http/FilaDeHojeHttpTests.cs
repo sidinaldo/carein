@@ -57,6 +57,8 @@ public sealed class FilaDeHojeHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTes
         var naSala = await ConsultaAsync(c.Id, prof, -10, EstadoConsulta.Aguardando);
         var atendendo = await ConsultaAsync(c.Id, prof, -50, EstadoConsulta.EmAtendimento);
         var depois = await ConsultaAsync(c.Id, prof, 40, EstadoConsulta.Confirmada);
+        // Atendida antes da hora marcada: já se resolveu, vai para "Já passaram".
+        var atendidaCedo = await ConsultaAsync(c.Id, prof, 70, EstadoConsulta.Atendida);
         var ontem = await ConsultaAsync(c.Id, prof, -26 * 60, EstadoConsulta.EmAtendimento);
 
         // Outra clínica com esquecido: nunca aparece aqui.
@@ -69,6 +71,7 @@ public sealed class FilaDeHojeHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTes
         Assert.True(fila.Itens.Single(i => i.ConsultaId == passou).Passou);
         Assert.False(fila.Itens.Single(i => i.ConsultaId == passou).PrecisaAgir);
         Assert.False(fila.Itens.Single(i => i.ConsultaId == depois).Passou);
+        Assert.True(fila.Itens.Single(i => i.ConsultaId == atendidaCedo).Passou);
 
         var esquecido = Assert.Single(fila.Esquecidos!);
         Assert.Equal(ontem, esquecido.ConsultaId);
