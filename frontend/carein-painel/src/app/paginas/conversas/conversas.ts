@@ -1,19 +1,23 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
 import { Subscription, merge } from 'rxjs';
 import { ConversaServico } from '../../nucleo/servicos/conversa.servico';
+import { ConsultasServico } from '../../nucleo/servicos/consultas.servico';
+import { PacientesServico } from '../../nucleo/servicos/pacientes.servico';
+import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
-import { ConversaAberta, ConversaResumo, MensagemDaConversa } from '../../nucleo/modelos';
+import { AgendaNaConversa, ConsultaDoPaciente, ConversaAberta, ConversaResumo, MensagemDaConversa, PacienteDetalhe, ProximaConsulta } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { plural } from '../../nucleo/ui/texto';
 
 export type FiltroConversas = 'todas' | 'nao_lidas' | 'aguardando';
 const dia = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const agoraLocal = () => { const d = new Date(); return `${dia(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /** O rótulo de cada situação de mensagem (a palavra vem do servidor; aqui só o texto da tela). */
 export const ROTULO_SITUACAO: Record<string, string> = {
@@ -38,12 +42,14 @@ export const ROTULO_SITUACAO: Record<string, string> = {
  *  aberta são relidas. Sem polling. */
 @Component({
   selector: 'app-conversas',
-  imports: [FormsModule, DatePipe, RouterLink, Situacao],
+  imports: [FormsModule, DatePipe, NgTemplateOutlet, RouterLink, Situacao, FecharComEscape],
   templateUrl: './conversas.html',
   styleUrl: './conversas.css'
 })
 export class Conversas implements OnInit, OnDestroy {
   private servico = inject(ConversaServico);
+  private consultas = inject(ConsultasServico);
+  private pacientes = inject(PacientesServico);
   private toast = inject(ToastServico);
   private rota = inject(ActivatedRoute);
   auth = inject(AuthServico);
@@ -62,6 +68,50 @@ export class Conversas implements OnInit, OnDestroy {
   modeloId = signal<number | null>(null);
   previa = computed(() => this.aberta()?.envio.modelos.find(m => m.id === this.modeloId())?.previa ?? null);
   enviando = signal(false);
+
+  /** A próxima consulta de cada paciente do número (nulo = quem não vê a agenda). */
+  agenda = computed(() => this.aberta()?.agenda ?? null);
+  confirmando = signal<number | null>(null);
+
+  /** A ficha rápida do paciente, num painel SOBRE a conversa: fechar volta ao mesmo ponto, com o
+   *  rascunho da resposta intacto. Só cadastro e agenda; nada clínico. */
+  ficha = signal<PacienteDetalhe | null>(null);
+  fichaId = signal<number | null>(null);
+  fichaErro = signal('');
+  private abriuFicha: HTMLElement | null = null;
+  /** A agenda (próxima consulta e ações) do paciente da ficha, a mesma da faixa. */
+  agendaDaFicha = computed(() => this.agenda()?.find(a => a.pacienteId === this.fichaId()) ?? null);
+  /** As últimas consultas que já passaram (as 5 mais recentes) e quantas faltas há entre as que vieram. */
+  passadasDaFicha = computed(() => {
+    const agora = agoraLocal(), proxima = this.agendaDaFicha()?.proxima?.id;
+    // A consulta de agora (na sala, em atendimento) é a "próxima", não uma das últimas. A remarcada
+    // não aconteceu: virou outra consulta, que já está na lista.
+    return (this.ficha()?.consultas ?? []).filter(c => c.inicio < agora && c.id !== proxima && c.estado !== 'remarcada').sort((a, b) => b.inicio.localeCompare(a.inicio));
+  });
+  ultimasDaFicha = computed(() => this.passadasDaFicha().slice(0, 5));
+  faltasDaFicha = computed(() => this.passadasDaFicha().filter(c => c.estado === 'faltou').length);
+  /** "3 faltas nas últimas 10 consultas. As 5 mais recentes:" */
+  resumoFaltas = computed(() => {
+    const n = this.passadasDaFicha().length, f = this.faltasDaFicha(), mostradas = this.ultimasDaFicha().length;
+    const faltas = f > 0 ? plural(f, 'falta', 'faltas') : 'Nenhuma falta';
+    const base = `${faltas} ${n === 1 ? 'na última consulta' : `nas últimas ${n} consultas`}`;
+    return n > mostradas ? `${base}. As ${mostradas} mais recentes:` : `${base}.`;
+  });
+
+  /** O anexo escolhido, ANTES de enviar: a prévia, a legenda e o erro explicado. */
+  anexo = signal<{ arquivo: File; tipo: 'foto' | 'pdf' | 'audio'; url: string | null } | null>(null);
+  legenda = signal('');
+  erroAnexo = signal('');
+  regraAnexo = computed(() => this.aberta()?.envio.anexo ?? null);
+  /** "Foto (JPG ou PNG) até 5 MB, PDF ou áudio até 16 MB." */
+  dicaAnexo = computed(() => {
+    const r = this.regraAnexo();
+    if (!r) return '';
+    const total = this.tamanho(r.limiteBytes);
+    return r.limiteFotoBytes
+      ? `Foto (JPG ou PNG) até ${this.tamanho(r.limiteFotoBytes)}; PDF ou áudio até ${total}.`
+      : `Foto (JPG ou PNG), PDF ou áudio, até ${total}.`;
+  });
 
   readonly rotulo = ROTULO_SITUACAO;
   readonly plural = plural;
@@ -102,6 +152,7 @@ export class Conversas implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.inscricao?.unsubscribe();
+    this.tirarAnexo();
   }
 
   private atualizar() {
@@ -152,6 +203,8 @@ export class Conversas implements OnInit, OnDestroy {
 
   abrir(c: ConversaResumo) {
     if (this.abertaId() === c.id) return;
+    this.fecharFicha();
+    this.tirarAnexo();
     this.carregandoConversa.set(true);
     this.texto.set('');
     this.modeloId.set(null);
@@ -211,6 +264,61 @@ export class Conversas implements OnInit, OnDestroy {
         this.enviando.set(false);
         this.toast.erro(erroAo(e, 'enviar a mensagem'));
         this.recarregarAberta(atual.conversa.id);
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- anexo
+  /** Confere o que dá para conferir no navegador (tipo e tamanho), com a frase do motivo. A API
+   *  confere de novo, pelo CONTEÚDO, e é ela quem decide. */
+  escolherAnexo(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const arquivo = input.files?.[0];
+    input.value = '';
+    const r = this.regraAnexo();
+    if (!arquivo || !r) return;
+    this.tirarAnexo();
+    const mime = arquivo.type || (/\.pdf$/i.test(arquivo.name) ? 'application/pdf' : '');
+    const tipo = mime.startsWith('image/') ? 'foto' : mime === 'application/pdf' ? 'pdf' : mime.startsWith('audio/') ? 'audio' : null;
+    if (!tipo || (mime && !r.aceitos.includes(mime) && !(tipo === 'audio' && mime === 'audio/x-m4a'))) {
+      this.erroAnexo.set(`"${arquivo.name}" não sai pela conversa. Dá para enviar foto (JPG ou PNG), PDF ou áudio (MP3, M4A, OGG).`);
+      return;
+    }
+    const limite = tipo === 'foto' && r.limiteFotoBytes ? r.limiteFotoBytes : r.limiteBytes;
+    if (arquivo.size > limite) {
+      this.erroAnexo.set(tipo === 'foto' && r.limiteFotoBytes
+        ? `A foto tem ${this.tamanho(arquivo.size)}. Por este número, foto vai até ${this.tamanho(limite)}: diminua a foto ou mande como PDF.`
+        : `O arquivo tem ${this.tamanho(arquivo.size)}, acima do limite de ${this.tamanho(limite)} do WhatsApp.`);
+      return;
+    }
+    if (arquivo.size === 0) { this.erroAnexo.set('O arquivo está vazio.'); return; }
+    this.anexo.set({ arquivo, tipo, url: tipo === 'pdf' ? null : URL.createObjectURL(arquivo) });
+  }
+
+  tirarAnexo() {
+    const a = this.anexo();
+    if (a?.url) URL.revokeObjectURL(a.url);
+    this.anexo.set(null);
+    this.legenda.set('');
+    this.erroAnexo.set('');
+  }
+
+  enviarAnexo() {
+    const atual = this.aberta(), a = this.anexo();
+    if (!atual || !a || this.enviando()) return;
+    this.enviando.set(true);
+    this.servico.enviarAnexo(atual.conversa.id, a.arquivo, a.tipo === 'audio' ? '' : this.legenda()).subscribe({
+      next: r => {
+        this.enviando.set(false);
+        this.tirarAnexo();
+        this.avisarResultado(r.resultado, r.erro);
+        this.recarregarAberta(atual.conversa.id);
+        this.carregarLista(true);
+      },
+      error: e => {
+        this.enviando.set(false);
+        // O anexo fica escolhido: a recepção lê o motivo e decide (trocar, diminuir, tirar).
+        this.erroAnexo.set(erroAo(e, 'enviar o anexo'));
       }
     });
   }
@@ -279,6 +387,68 @@ export class Conversas implements OnInit, OnDestroy {
     });
   }
 
+  // ---------------------------------------------------------------- a consulta ao lado da conversa
+  /** "Hoje às 10:00", "Amanhã às 10:00", "Seg 22/12 às 10:00" (hora local da clínica, vinda da API). */
+  quandoConsulta(c: ProximaConsulta) {
+    const [d, h] = c.inicio.split('T');
+    const [a, m, dd] = d.split('-').map(Number);
+    const data = new Date(a, m - 1, dd);
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    const dif = Math.round((data.getTime() - hoje.getTime()) / 86_400_000);
+    const dia = dif === 0 ? 'Hoje' : dif === 1 ? 'Amanhã'
+      : `${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][data.getDay()]} ${String(dd).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
+    return `${dia} às ${h}`;
+  }
+
+  /** Remarcar abre a consulta na agenda, no dia dela, com o painel aberto. */
+  linkRemarcar(c: ProximaConsulta) { return { data: c.inicio.slice(0, 10), consulta: c.id }; }
+
+  confirmar(a: AgendaNaConversa) {
+    const c = a.proxima, conversa = this.abertaId();
+    if (!c || !conversa || this.confirmando()) return;
+    this.confirmando.set(c.id);
+    this.consultas.mudarEstado(c.id, 'confirmada', null).subscribe({
+      next: () => {
+        this.confirmando.set(null);
+        this.toast.sucesso(`Consulta de ${a.nome} confirmada.`);
+        this.recarregarAberta(conversa);
+      },
+      error: e => { this.confirmando.set(null); this.toast.erro(erroAo(e, 'confirmar a consulta')); }
+    });
+  }
+
+  // ---------------------------------------------------------------- ficha rápida
+  abrirFicha(pacienteId: number, ev?: Event) {
+    this.abriuFicha = (ev?.currentTarget as HTMLElement | null) ?? (document.activeElement as HTMLElement | null);
+    this.fichaId.set(pacienteId);
+    this.ficha.set(null);
+    this.fichaErro.set('');
+    this.pacientes.obter(pacienteId).subscribe({
+      next: d => {
+        if (this.fichaId() !== pacienteId) return;
+        this.ficha.set(d);
+        // O foco entra no painel (no título), para quem usa teclado ou leitor de tela.
+        setTimeout(() => document.getElementById('ficha-titulo')?.focus());
+      },
+      error: e => { if (this.fichaId() === pacienteId) this.fichaErro.set(erroAo(e, 'abrir a ficha')); }
+    });
+  }
+
+  fecharFicha() {
+    this.fichaId.set(null);
+    this.ficha.set(null);
+    const voltar = this.abriuFicha;
+    this.abriuFicha = null;
+    if (voltar?.isConnected) setTimeout(() => voltar.focus());
+  }
+
+  /** "Seg 15/12/2026 às 09:30" para a lista da ficha. */
+  quandoPassada(c: ConsultaDoPaciente) {
+    const [d, h] = c.inicio.split('T');
+    const [a, m, dd] = d.split('-').map(Number);
+    return `${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][new Date(a, m - 1, dd).getDay()]} ${String(dd).padStart(2, '0')}/${String(m).padStart(2, '0')}/${a} às ${h}`;
+  }
+
   /** Volta à lista (no celular a conversa ocupa a tela). */
   voltar() { this.aberta.set(null); }
 
@@ -308,7 +478,7 @@ export class Conversas implements OnInit, OnDestroy {
 
   tamanho(bytes: number | null) {
     if (!bytes) return '';
-    return bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+    return bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1).replace(/\.0$/, '').replace('.', ',')} MB`;
   }
 
   rotuloMidia(tipo: string) {

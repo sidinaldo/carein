@@ -63,7 +63,42 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         return new ConsultaDetalhe((await DtosAsync([c], fuso, ct))[0], eventos.Select(e => new EventoConsultaDto(
             e.De is { } d ? EstadosDaConsulta.Nome(d) : null, EstadosDaConsulta.Nome(e.Para), e.Motivo,
             e.UsuarioId is { } u && nomes.TryGetValue(u, out var n) ? n : null,
-            HoraLocal(e.Quando, fuso), TextosConsulta.CanalEvento.Texto(e.Canal))).ToList(), await ServicoLembretes.DaConsultaAsync(db, id, fuso, ct));
+            HoraLocal(e.Quando, fuso), TextosConsulta.CanalEvento.Texto(e.Canal))).ToList(), await ServicoLembretes.DaConsultaAsync(db, id, fuso, ct),
+            await AcoesAsync(c, fuso, ct), await ConversaDoPacienteAsync(c.PacienteId, ct));
+    }
+
+    /// <summary>As mesmas regras das rotas de ação, perguntadas antes: o painel mostra só o que passaria.</summary>
+    private async Task<AcoesDaConsulta> AcoesAsync(Consulta c, string fuso, CancellationToken ct)
+    {
+        var agora = Agora();
+        var agenda = contexto.Pode(Permissao.Agendar);
+        var proprio = agenda || await db.Profissionais.AsNoTracking().Where(p => p.Id == c.ProfissionalId)
+            .Select(p => p.UsuarioId).FirstOrDefaultAsync(ct) is { } u && u == contexto.UsuarioId;
+        bool Pode(EstadoConsulta para) => EstadosDaConsulta.Recusa(c.Estado, para, c.Inicio, agora) is null;
+        var aChegar = c.Estado is EstadoConsulta.Agendada or EstadoConsulta.Confirmada;
+        var hoje = DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(agora, fuso)) == DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(c.Inicio, fuso));
+        return new AcoesDaConsulta(
+            Aprovar: agenda && c.Estado == EstadoConsulta.Solicitada,
+            Confirmar: agenda && c.Estado == EstadoConsulta.Agendada,
+            Chegou: agenda && aChegar && hoje,
+            Chamar: proprio && c.Estado == EstadoConsulta.Aguardando,
+            DesfazerChegada: agenda && c.Estado == EstadoConsulta.Aguardando,
+            Encerrar: proprio && c.Estado is EstadoConsulta.Aguardando or EstadoConsulta.EmAtendimento,
+            Atendida: agenda && aChegar && Pode(EstadoConsulta.Atendida),
+            Faltou: agenda && aChegar && Pode(EstadoConsulta.Faltou),
+            Remarcar: agenda && aChegar,
+            Cancelar: agenda && (aChegar || c.Estado == EstadoConsulta.Solicitada),
+            MarcarDeNovo: agenda && c.Estado is EstadoConsulta.Cancelada or EstadoConsulta.Faltou);
+    }
+
+    /// <summary>A conversa é da recepção (decisão da Fase 1): quem não atende conversas não recebe nem o id.</summary>
+    private async Task<long?> ConversaDoPacienteAsync(long pacienteId, CancellationToken ct)
+    {
+        if (!contexto.Pode(Permissao.AtenderConversas)) return null;
+        var telefone = await db.Pacientes.AsNoTracking().Where(p => p.Id == pacienteId).Select(p => p.Telefone).FirstOrDefaultAsync(ct);
+        if (telefone is null) return null;
+        return await db.Conversas.AsNoTracking().Where(v => v.TelefoneChave == telefone)
+            .OrderByDescending(v => v.UltimaMensagemEm).Select(v => (long?)v.Id).FirstOrDefaultAsync(ct);
     }
 
     // ==================================================================== marcar

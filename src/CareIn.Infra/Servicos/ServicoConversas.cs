@@ -1,6 +1,8 @@
 using CareIn.Core;
 using CareIn.Core.Entidades;
+using CareIn.Core.Seguranca;
 using CareIn.Core.Servicos;
+using CareIn.Core.Tempo;
 using CareIn.Core.Whatsapp;
 using CareIn.Infra.Persistencia;
 using Microsoft.EntityFrameworkCore;
@@ -28,7 +30,10 @@ public class ServicoConversas(
     TimeProvider relogio,
     IDireitoWhatsappOficial direitos,
     EnviadorMensagem enviador,
-    IAvisosAoVivo avisos) : IServicoConversas
+    IAvisosAoVivo avisos,
+    LeitorDeAgenda leitor,
+    IArmazenamentoMidia armazenamento,
+    Midia.OpcoesMidia opcoesMidia) : IServicoConversas
 {
     public const int TamanhoPagina = 30;
     public const int MensagensPorVez = 50;
@@ -37,6 +42,10 @@ public class ServicoConversas(
     public const string JanelaFechada =
         "A janela de 24h do WhatsApp fechou: o paciente não escreve há mais de 24 horas. Pela API oficial, "
       + "só sai um template aprovado pela Meta até ele escrever de novo.";
+
+    public const string AnexoForaDaJanela =
+        "A janela de 24h do WhatsApp fechou: pela API oficial não sai anexo até o paciente escrever de novo. "
+      + "Mande um template aprovado e espere a resposta.";
 
     public const string ModeloComHorario =
         "Este template usa {{data}} ou {{hora}} da consulta, que a conversa ainda não tem. Ele sai pelas "
@@ -167,17 +176,67 @@ public class ServicoConversas(
                 m.Historico, m.EditadaEm))
             .ToList();
 
-        var pacientes = await PacientesAsync([c.TelefoneChave], ct);
-        return new ConversaDto(Dto(c) with { Pacientes = Deles(pacientes, c) }, envio, mensagens, temAnteriores);
+        var pacientes = Deles(await PacientesAsync([c.TelefoneChave], ct), c);
+        return new ConversaDto(Dto(c) with { Pacientes = pacientes }, envio, mensagens, temAnteriores,
+            await AgendaAsync(pacientes, ct));
+    }
+
+    /// <summary>Os estados de uma consulta que ainda vai acontecer (ou está acontecendo).</summary>
+    private static readonly EstadoConsulta[] EmAberto =
+    [
+        EstadoConsulta.Solicitada, EstadoConsulta.Agendada, EstadoConsulta.Confirmada,
+        EstadoConsulta.Aguardando, EstadoConsulta.EmAtendimento
+    ];
+
+    /// <summary>A próxima consulta de cada paciente do número, com as ações já decididas. Quem não vê a
+    /// agenda não recebe nada (nulo); sem paciente cadastrado, lista vazia.</summary>
+    private async Task<IReadOnlyList<AgendaNaConversaDto>?> AgendaAsync(List<PacienteDaConversa> pacientes, CancellationToken ct)
+    {
+        if (!contexto.Pode(Permissao.VerAgenda)) return null;
+        if (pacientes.Count == 0) return [];
+        var agenda = contexto.Pode(Permissao.Agendar);
+        var agora = relogio.GetUtcNow().UtcDateTime;
+        var fuso = await leitor.FusoAsync(ct);
+        var ids = pacientes.Select(p => p.Id).ToList();
+
+        var consultas = await db.Consultas.AsNoTracking()
+            .Where(x => ids.Contains(x.PacienteId) && x.Fim > agora && EmAberto.Contains(x.Estado))
+            .Join(db.Profissionais, x => x.ProfissionalId, p => p.Id,
+                (x, p) => new { x.Id, x.PacienteId, x.Inicio, x.Fim, x.Estado, x.Encaixe, Prof = p.Nome })
+            .OrderBy(x => x.Inicio).ThenBy(x => x.Id)
+            .ToListAsync(ct);
+        var naLista = agenda
+            ? await db.ListaEspera.AsNoTracking()
+                .Where(e => ids.Contains(e.PacienteId)
+                    && (e.Estado == EstadoEntradaLista.Aguardando || e.Estado == EstadoEntradaLista.Ofertada))
+                .Select(e => e.PacienteId).Distinct().ToListAsync(ct)
+            : [];
+
+        string Local(DateTime utc) =>
+            HorarioDaClinica.ParaLocal(utc, fuso).ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+        return pacientes.Select(p =>
+        {
+            var x = consultas.FirstOrDefault(k => k.PacienteId == p.Id);
+            var proxima = x is null ? null
+                : new ProximaConsultaDto(x.Id, Local(x.Inicio), Local(x.Fim), x.Prof, TextosConsulta.Estado.Texto(x.Estado), x.Encaixe);
+            var estaNaLista = naLista.Contains(p.Id);
+            var acoes = new AcoesNaConversaDto(
+                Confirmar: agenda && x is { Estado: EstadoConsulta.Agendada } && x.Inicio > agora,
+                Remarcar: agenda && x is { Estado: EstadoConsulta.Agendada or EstadoConsulta.Confirmada },
+                Marcar: agenda && x is null,
+                ListaDeEspera: agenda && !estaNaLista);
+            return new AgendaNaConversaDto(p.Id, p.Nome, proxima, estaNaLista, acoes);
+        }).ToList();
     }
 
     /// <summary>O que dá para mandar agora, já decidido.</summary>
     private async Task<EnvioDaConversaDto> EnvioAsync(LinhaResumo c, CancellationToken ct)
     {
-        if (c.Canal != CanalWhatsapp.CloudApi) return new EnvioDaConversaDto(true, null, null, []);
+        if (c.Canal != CanalWhatsapp.CloudApi) return new EnvioDaConversaDto(true, null, null, [], Anexo(c, true, null));
 
         if (!await direitos.LiberadoAsync(contexto.ClinicaId, ct))
-            return new EnvioDaConversaDto(false, OficialForaDoPlano.Motivo, null, []);
+            return new EnvioDaConversaDto(false, OficialForaDoPlano.Motivo, null, [], Anexo(c, false, OficialForaDoPlano.Motivo));
 
         var agora = relogio.GetUtcNow().UtcDateTime;
         var aberta = Janela24h.PermiteTextoLivre(c.Canal, c.UltimaEntradaEm, agora);
@@ -194,8 +253,14 @@ public class ServicoConversas(
             .ToList();
 
         return new EnvioDaConversaDto(aberta, aberta ? null : JanelaFechada,
-            JanelaWhatsapp.De(c.Canal.ParaApi(), c.UltimaEntradaEm), modelos);
+            JanelaWhatsapp.De(c.Canal.ParaApi(), c.UltimaEntradaEm), modelos,
+            Anexo(c, aberta, aberta ? null : AnexoForaDaJanela));
     }
+
+    private static AnexoDaConversaDto Anexo(LinhaResumo c, bool pode, string? motivo) => new(
+        pode, motivo, ValidadorMidia.TamanhoMaximoBytes,
+        c.Canal == CanalWhatsapp.CloudApi ? ValidadorMidia.LimiteFotoOficialBytes : null,
+        ValidadorMidia.TetoLegenda, ValidadorMidia.ParaEnviar.Keys.ToList());
 
     /// <summary>Na Fase 1 a conversa não tem paciente nem consulta: o nome é o do perfil do WhatsApp,
     /// e quem fala é a clínica.</summary>
@@ -258,6 +323,77 @@ public class ServicoConversas(
         var feito = await enviador.EnviarModeloAsync(
             Saida(c, PreenchedorModelo.Preencher(modelo.Corpo, dados), modelo.Id), Destino(c), paraEnvio, ct);
         return Dto(feito);
+    }
+
+    // ==================================================================== anexo
+    /// <summary>Foto, PDF ou áudio da recepção. Recusa ANTES de gravar e de tocar o WhatsApp (409 com a
+    /// frase): janela fechada, oficial fora do plano, tamanho, tipo pelo CONTEÚDO. O arquivo vai para o
+    /// armazenamento privado da clínica, com a mesma retenção do que chega, e NUNCA vira prontuário:
+    /// a conversa e o prontuário não se ligam.</summary>
+    public async Task<EnvioDto> EnviarAnexoAsync(long id, AnexoParaEnviar anexo, CancellationToken ct)
+    {
+        var c = await ConversaAsync(id, ct);
+        if (c.Canal == CanalWhatsapp.CloudApi)
+        {
+            await ExigirOficialLiberadoAsync(ct);
+            if (!Janela24h.PermiteTextoLivre(c.Canal, c.UltimaEntradaEm, relogio.GetUtcNow().UtcDateTime))
+                throw new RegraDeNegocioException(AnexoForaDaJanela, conflito: true);
+        }
+
+        var bytes = anexo.Conteudo;
+        if (bytes.LongLength == 0) throw new RegraDeNegocioException("O arquivo está vazio.");
+        if (!ValidadorMidia.TamanhoOk(bytes.LongLength))
+            throw new RegraDeNegocioException(
+                $"O arquivo tem {ValidadorMidia.Megas(bytes.LongLength)} MB, acima do limite de "
+                + $"{ValidadorMidia.Megas(ValidadorMidia.TamanhoMaximoBytes)} MB do WhatsApp.");
+
+        var mime = ValidadorMidia.DetectarTipo(bytes, anexo.MimeAnunciado);
+        if (mime is null || !ValidadorMidia.ParaEnviar.TryGetValue(mime, out var tipo))
+            throw new RegraDeNegocioException(ValidadorMidia.TipoNaoEnviavel);
+        if (tipo.Tipo == TipoMidia.Imagem && c.Canal == CanalWhatsapp.CloudApi
+            && bytes.LongLength > ValidadorMidia.LimiteFotoOficialBytes)
+            throw new RegraDeNegocioException(
+                $"A foto tem {ValidadorMidia.Megas(bytes.LongLength)} MB. Pela API oficial, foto vai até "
+                + $"{ValidadorMidia.Megas(ValidadorMidia.LimiteFotoOficialBytes)} MB: diminua a foto ou mande como PDF.");
+
+        var legenda = (anexo.Legenda ?? "").Trim();
+        if (legenda.Length > 0 && tipo.Tipo == TipoMidia.Audio)
+            throw new RegraDeNegocioException("Áudio vai sem legenda: mande o texto numa mensagem separada.");
+        if (legenda.Length > ValidadorMidia.TetoLegenda)
+            throw new RegraDeNegocioException($"A legenda passa de {ValidadorMidia.TetoLegenda} caracteres.");
+
+        var nome = NomeDoArquivo(anexo.NomeArquivo, tipo.Extensao);
+        var agora = relogio.GetUtcNow().UtcDateTime;
+        var chave = await armazenamento.GravarAsync(contexto.ClinicaId, agora, bytes, ct);
+        var arquivo = new AnexoDaSaida(tipo.Tipo, mime, nome, bytes.LongLength,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant(),
+            chave, agora.AddDays(opcoesMidia.RetencaoDias));
+
+        EnvioFeito feito;
+        try
+        {
+            feito = await enviador.EnviarAnexoAsync(Saida(c, legenda, null) with { Anexo = arquivo }, Destino(c),
+                bytes, tipo.MediaType, ct);
+        }
+        catch
+        {
+            // Sem a linha gravada, o arquivo seria órfão: dado de paciente sem retenção registrada.
+            if (!await db.Midias.AsNoTracking().AnyAsync(m => m.Chave == chave, CancellationToken.None))
+                armazenamento.Apagar(contexto.ClinicaId, chave);
+            throw;
+        }
+        return Dto(feito);
+    }
+
+    /// <summary>Só o nome, sem pasta, sem caractere de controle, até 120 caracteres, com a extensão do
+    /// tipo REAL (o paciente vê "exame.pdf", não "exame.exe").</summary>
+    internal static string NomeDoArquivo(string? anunciado, string extensao)
+    {
+        var nome = Path.GetFileNameWithoutExtension((anunciado ?? "").Replace('\\', '/').Split('/').Last());
+        nome = new string(nome.Where(ch => !char.IsControl(ch) && ch is not ('<' or '>' or ':' or '"' or '|' or '?' or '*')).ToArray()).Trim();
+        if (nome.Length == 0) nome = "anexo";
+        if (nome.Length > 120) nome = nome[..120].Trim();
+        return nome + extensao;
     }
 
     private NovaSaida Saida(LinhaResumo c, string texto, long? modeloId) =>

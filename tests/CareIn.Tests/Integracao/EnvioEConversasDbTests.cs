@@ -3,6 +3,7 @@ using CareIn.Core.Seguranca;
 using CareIn.Core.Servicos;
 using CareIn.Core.Whatsapp;
 using CareIn.Infra.Evolution;
+using CareIn.Infra.Midia;
 using CareIn.Infra.Persistencia;
 using CareIn.Infra.Servicos;
 using CareIn.Infra.Whatsapp;
@@ -110,7 +111,8 @@ public sealed class EnvioEConversasDbTests
         var enviador = new EnviadorMensagem(new DadosEnvio(db, Relogio), roteador,
             new SaidaDaAutomatica(db, Relogio, direitos), log ?? NullLogger<EnviadorMensagem>.Instance);
         return new Montagem(db, evolution, cloud, enviador,
-            new ServicoConversas(db, ctx, Relogio, direitos, enviador, new CareIn.Core.AvisosNulos()));
+            new ServicoConversas(db, ctx, Relogio, direitos, enviador, new CareIn.Core.AvisosNulos(), new LeitorDeAgenda(db),
+                new ArmazenamentoMidiaEmDisco(new OpcoesMidia { Pasta = ApiDeTeste.PastaMidia }), new OpcoesMidia()));
     }
 
     private static async Task<List<Mensagem>> MensagensAsync(long clinicaId, long conversaId)
@@ -252,6 +254,100 @@ public sealed class EnvioEConversasDbTests
         Assert.Equal(ServicoConversas.JanelaFechada, ex.Message);
         Assert.Empty(m.Cloud.Envios);
         Assert.Empty(await MensagensAsync(c.Clinica.Id, c.PeloOficial.Id));
+    }
+
+    // ==================================================================== anexos (Muse 19/12)
+    private static readonly byte[] Pdf = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"u8.ToArray();
+
+    [Fact]
+    public async Task ANEXO_PDF_SAI_PELO_QR_FICA_PRIVADO_COM_RETENCAO_E_NAO_VIRA_PRONTUARIO()
+    {
+        var c = await CenarioAsync("EnvAnexoQr", liberado: false, ultimaEntrada: Agora.AddDays(-5));
+        await using var m = Montar(c.Clinica);
+
+        var dto = await m.Conversas.ObterAsync(c.PeloQr.Id, null, default);
+        Assert.True(dto.Envio.Anexo!.Pode);
+        Assert.Null(dto.Envio.Anexo.LimiteFotoBytes);    // QR: só o teto de 16 MB
+
+        // O nome anunciado diz .exe; o conteúdo é PDF: vale o conteúdo, e o nome sai sem a pasta.
+        var feito = await m.Conversas.EnviarAnexoAsync(c.PeloQr.Id,
+            new AnexoParaEnviar(Pdf, "C:\\Users\\x\\pedido de exame.exe", "application/octet-stream", "  Seu pedido de exame  "), default);
+
+        Assert.Equal("enviada", feito.Resultado);
+        Assert.Contains(m.Evolution.Pedidos, p => p.Contains("/message/sendMedia/"));
+        var saida = Assert.Single(await MensagensAsync(c.Clinica.Id, c.PeloQr.Id));
+        Assert.Equal(TipoMidia.Documento, saida.TipoMidia);
+        Assert.Equal("pedido de exame.pdf", saida.MidiaNome);
+        Assert.Equal("Seu pedido de exame", saida.Texto);
+
+        await using var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Clinica.Id });
+        var arquivo = await db.Midias.SingleAsync(a => a.MensagemId == saida.Id);
+        Assert.Equal(EstadoMidia.Baixada, arquivo.Estado);
+        Assert.Equal("application/pdf", arquivo.Mime);
+        Assert.Equal(Pdf.LongLength, arquivo.TamanhoBytes);
+        Assert.True(arquivo.ExpiraEm > Agora.AddDays(29));
+        Assert.StartsWith($"{c.Clinica.Id}/", arquivo.Chave);
+        Assert.False(await db.DocumentosClinicos.AnyAsync());
+
+        // Volta na conversa com nome e tamanho, e dá para baixar.
+        var aberta = await m.Conversas.ObterAsync(c.PeloQr.Id, null, default);
+        var midia = Assert.Single(aberta.Mensagens).Midia!;
+        Assert.Equal("pedido de exame.pdf", midia.Nome);
+        Assert.True(midia.PodeBaixar);
+    }
+
+    [Fact]
+    public async Task ANEXO_RECUSADO_ANTES_DE_GRAVAR_TIPO_PELO_CONTEUDO_AUDIO_SEM_LEGENDA_E_JANELA()
+    {
+        var c = await CenarioAsync("EnvAnexoRecusa", liberado: true, ultimaEntrada: Agora.AddHours(-30));
+        await using var m = Montar(c.Clinica);
+
+        // Um "PDF" que não tem cabeçalho de PDF.
+        var tipo = await Assert.ThrowsAsync<RegraDeNegocioException>(() => m.Conversas.EnviarAnexoAsync(c.PeloQr.Id,
+            new AnexoParaEnviar("MZ\x90\0fake"u8.ToArray(), "exame.pdf", "application/pdf", null), default));
+        Assert.Equal(ValidadorMidia.TipoNaoEnviavel, tipo.Message);
+
+        var audio = await Assert.ThrowsAsync<RegraDeNegocioException>(() => m.Conversas.EnviarAnexoAsync(c.PeloQr.Id,
+            new AnexoParaEnviar("OggS\0\0\0\0"u8.ToArray(), "recado.ogg", "audio/ogg", "oi"), default));
+        Assert.Contains("sem legenda", audio.Message);
+
+        var grande = new byte[ValidadorMidia.TamanhoMaximoBytes + 1];
+        Pdf.CopyTo(grande, 0);
+        var tamanho = await Assert.ThrowsAsync<RegraDeNegocioException>(() => m.Conversas.EnviarAnexoAsync(c.PeloQr.Id,
+            new AnexoParaEnviar(grande, "grande.pdf", "application/pdf", null), default));
+        Assert.Contains("acima do limite de 16 MB", tamanho.Message);
+
+        // Oficial fora da janela: a tela já sabe antes (Anexo.Pode falso, com o motivo), e o envio é 409.
+        var dto = await m.Conversas.ObterAsync(c.PeloOficial.Id, null, default);
+        Assert.False(dto.Envio.Anexo!.Pode);
+        Assert.Equal(ServicoConversas.AnexoForaDaJanela, dto.Envio.Anexo.Motivo);
+        Assert.Equal(ValidadorMidia.LimiteFotoOficialBytes, dto.Envio.Anexo.LimiteFotoBytes);
+        var janela = await Assert.ThrowsAsync<RegraDeNegocioException>(() => m.Conversas.EnviarAnexoAsync(c.PeloOficial.Id,
+            new AnexoParaEnviar(Pdf, "exame.pdf", "application/pdf", null), default));
+        Assert.True(janela.Conflito);
+
+        Assert.Empty(m.Cloud.Envios);
+        Assert.Equal(0, m.Evolution.Envios);
+        Assert.Empty(await MensagensAsync(c.Clinica.Id, c.PeloQr.Id));
+        Assert.Empty(await MensagensAsync(c.Clinica.Id, c.PeloOficial.Id));
+    }
+
+    [Fact]
+    public async Task FOTO_PELO_OFICIAL_PASSA_DE_5_MB_E_RECUSADA_COM_O_CAMINHO()
+    {
+        var c = await CenarioAsync("EnvAnexoFoto", liberado: true, ultimaEntrada: Agora.AddHours(-1));
+        await using var m = Montar(c.Clinica);
+        var foto = new byte[ValidadorMidia.LimiteFotoOficialBytes + 10];
+        MidiaDeTeste.Jpeg.CopyTo(foto, 0);
+
+        var ex = await Assert.ThrowsAsync<RegraDeNegocioException>(() => m.Conversas.EnviarAnexoAsync(c.PeloOficial.Id,
+            new AnexoParaEnviar(foto, "foto.jpg", "image/jpeg", null), default));
+        Assert.Contains("foto vai até 5 MB", ex.Message);
+
+        var pequena = await m.Conversas.EnviarAnexoAsync(c.PeloOficial.Id,
+            new AnexoParaEnviar(MidiaDeTeste.Jpeg, "foto.jpg", "image/jpeg", "Receita"), default);
+        Assert.Equal("enviada", pequena.Resultado);
+        Assert.Contains(m.Cloud.Envios, e => e.Oque == "midia:image");
     }
 
     [Fact]

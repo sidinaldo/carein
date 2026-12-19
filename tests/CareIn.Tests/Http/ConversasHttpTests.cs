@@ -177,4 +177,43 @@ public sealed class ConversasHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTest
         var invalido = await dono.PostAsJsonAsync("/api/modelos", new { nome = "x", corpo = "Olá {{cpf}}, tudo bem?" });
         Assert.Equal(HttpStatusCode.BadRequest, invalido.StatusCode);
     }
+
+    [Fact]
+    public async Task ANEXO_PELA_API_RECUSA_COM_A_FRASE_E_RESPEITA_PAPEL_E_CLINICA()
+    {
+        var a = await CenarioAsync("HttpConvAnexoA");
+        var b = await CenarioAsync("HttpConvAnexoB");
+        static MultipartFormDataContent Form(byte[] bytes, string nome)
+        {
+            var f = new MultipartFormDataContent();
+            f.Add(new ByteArrayContent(bytes), "arquivo", nome);
+            return f;
+        }
+
+        var recepcao = await api.ComoAsync(a.Clinica.Recepcionista.Email);
+        var sem = await recepcao.PostAsync($"/api/conversas/{a.ConversaQr}/anexos", new MultipartFormDataContent());
+        Assert.Equal(HttpStatusCode.BadRequest, sem.StatusCode);
+        Assert.False(string.IsNullOrEmpty((await sem.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("erro").GetString()));
+
+        var exe = await recepcao.PostAsync($"/api/conversas/{a.ConversaQr}/anexos", Form("MZ fake"u8.ToArray(), "exame.pdf"));
+        Assert.Equal(HttpStatusCode.BadRequest, exe.StatusCode);
+        Assert.Equal(ValidadorMidia.TipoNaoEnviavel, (await exe.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("erro").GetString());
+
+        var medico = await api.ComoAsync(a.Clinica.Medico.Email);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await medico.PostAsync($"/api/conversas/{a.ConversaQr}/anexos", Form(MidiaDeTeste.Jpeg, "f.jpg"))).StatusCode);
+        var recepcaoB = await api.ComoAsync(b.Clinica.Recepcionista.Email);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await recepcaoB.PostAsync($"/api/conversas/{a.ConversaQr}/anexos", Form(MidiaDeTeste.Jpeg, "f.jpg"))).StatusCode);
+
+        // O que a tela precisa para avisar antes: pode, limite e tipos aceitos.
+        var aberta = await recepcao.GetFromJsonAsync<JsonElement>($"/api/conversas/{a.ConversaQr}");
+        var anexo = aberta.GetProperty("envio").GetProperty("anexo");
+        Assert.True(anexo.GetProperty("pode").GetBoolean());
+        Assert.Equal(ValidadorMidia.TamanhoMaximoBytes, anexo.GetProperty("limiteBytes").GetInt64());
+        Assert.Contains("application/pdf", anexo.GetProperty("aceitos").EnumerateArray().Select(x => x.GetString()));
+
+        await using var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = a.Clinica.Id });
+        Assert.Equal(1, await db.Mensagens.CountAsync(m => m.ConversaId == a.ConversaQr));   // só a foto do cenário
+    }
 }

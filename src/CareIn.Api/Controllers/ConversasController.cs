@@ -39,6 +39,22 @@ public class ConversasController(IServicoConversas servico) : ControllerBase
     public Task<EnvioDto> EnviarModelo(long id, [FromBody] NovaMensagemModelo nova, CancellationToken ct) =>
         servico.EnviarModeloAsync(id, nova, ct);
 
+    /// <summary>Multipart: `arquivo` (foto, PDF ou áudio) e `legenda`. Mesmo contrato do texto: 200
+    /// também quando o WhatsApp recusou; 400/409 = nem foi tentado, com a frase do motivo.</summary>
+    [HttpPost("{id:long}/anexos")]
+    [RequestSizeLimit(17 * 1024 * 1024)]
+    public async Task<EnvioDto> EnviarAnexo(long id, [FromForm] IFormFile? arquivo, [FromForm] string? legenda, CancellationToken ct)
+    {
+        if (arquivo is null) throw new CareIn.Core.Servicos.RegraDeNegocioException("Escolha o arquivo.");
+        if (arquivo.Length > ValidadorMidia.TamanhoMaximoBytes)
+            throw new CareIn.Core.Servicos.RegraDeNegocioException(
+                $"O arquivo tem {ValidadorMidia.Megas(arquivo.Length)} MB, acima do limite de "
+                + $"{ValidadorMidia.Megas(ValidadorMidia.TamanhoMaximoBytes)} MB do WhatsApp.");
+        using var m = new MemoryStream();
+        await arquivo.CopyToAsync(m, ct);
+        return await servico.EnviarAnexoAsync(id, new AnexoParaEnviar(m.ToArray(), arquivo.FileName, arquivo.ContentType, legenda), ct);
+    }
+
     [HttpPut("{id:long}/opt-out")]
     public async Task<IActionResult> OptOut(long id, [FromBody] AlteracaoOptOut alteracao, CancellationToken ct)
     {

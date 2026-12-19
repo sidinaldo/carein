@@ -25,10 +25,33 @@
 
   @if (sala(); as s) {
     @if (s.esquecidos?.length) {
-      <section class="faixa-atencao esquecidos" aria-labelledby="tit-esquecidos">
-        <h2 id="tit-esquecidos"><app-situacao estado="tom_atencao" modo="so-icone" texto="Atenção:" />
-          {{ plural(s.esquecidos!.length, 'atendimento de outro dia sem encerrar', 'atendimentos de outros dias sem encerrar') }}</h2>
-        <p>Atendimento aberto não conta nas métricas (nem atendido, nem falta). Encerre se o paciente já foi atendido.</p>
+      <section class="faixa-atencao esquecidos" [class.compacta]="esquecidosCompactos()" aria-labelledby="tit-esquecidos">
+        <div class="esquecidos-topo">
+          <h2 id="tit-esquecidos"><app-situacao estado="tom_atencao" modo="so-icone" texto="Atenção:" />
+            {{ plural(s.esquecidos!.length, 'atendimento de outro dia sem encerrar', 'atendimentos de outros dias sem encerrar') }}</h2>
+          <span class="esquecidos-acoes">
+            @if (esquecidosEncerraveis(s).length > 1 && !confirmandoEncerrarTodos()) {
+              <button type="button" class="btn btn-neutro btn-pequeno" id="encerrar-todos" (click)="pedirEncerrarTodos()">Encerrar todos</button>
+            }
+            @if (!esquecidosCompactos()) {
+              <button type="button" class="btn-texto" (click)="compactarEsquecidos()">Entendi</button>
+            }
+          </span>
+        </div>
+        @if (confirmandoEncerrarTodos()) {
+          <div class="confirmar" role="group" aria-label="Confirmar encerrar todos" (keydown.escape)="voltarEncerrarTodos()">
+            <span>Encerrar {{ plural(esquecidosEncerraveis(s).length, 'atendimento', 'atendimentos') }} de outros dias como <strong>atendidos</strong>?
+              Eles passam a contar como atendidos nas métricas.</span>
+            <div class="linha-acoes">
+              <button type="button" class="btn btn-pequeno" id="encerrar-todos-sim" [disabled]="encerrandoTodos()" (click)="encerrarTodos(s)">
+                {{ encerrandoTodos() ? 'Encerrando…' : 'Encerrar todos' }}</button>
+              <button type="button" class="btn-texto" [disabled]="encerrandoTodos()" (click)="voltarEncerrarTodos()">Voltar</button>
+            </div>
+          </div>
+        }
+        @if (!esquecidosCompactos()) {
+          <p>Atendimento aberto não conta nas métricas (nem atendido, nem falta). Encerre se o paciente já foi atendido.</p>
+        }
         <details>
           <summary>{{ s.esquecidos!.length === 1 ? 'Ver qual' : 'Ver quais' }}</summary>
           <ul>
@@ -54,16 +77,17 @@
       }
     </div>
 
-    <div class="colunas">
+    <div class="colunas" [style.--grade-colunas]="gradeColunas()">
       @for (c of colunas; track c.chave) {
-        <section class="cartao coluna" [id]="'col-' + c.chave" [class.ativa]="aba() === c.chave" [attr.aria-labelledby]="'tit-' + c.chave">
+        <section class="cartao coluna" [id]="'col-' + c.chave" [class.ativa]="aba() === c.chave" [class.vazia]="!itens(s, c.chave).length"
+                 [attr.aria-labelledby]="'tit-' + c.chave">
           <div class="cartao-topo">
             <h2 [id]="'tit-' + c.chave"><app-situacao [estado]="c.estado" modo="so-icone" /> {{ c.nome }}</h2>
             <span class="total" [attr.aria-label]="itens(s, c.chave).length + ' em ' + c.nome">{{ itens(s, c.chave).length }}</span>
           </div>
           <ul class="lista-linhas fila">
             @for (i of itens(s, c.chave); track i.consultaId) {
-              <li [style.--cor-prof]="i.cor" [class.com-encerra]="c.chave === 'naSala' && i.podeChamar && !!i.encerraAntes">
+              <li [style.--cor-prof]="i.cor">
                 <span class="faixa-prof" aria-hidden="true"></span>
                 <span class="hora">{{ i.inicio }}</span>
                 <div class="quem">
@@ -72,38 +96,66 @@
                     @case ('aChegar') {
                       <span class="apoio">{{ i.profissional }}@if (i.sala) { · {{ i.sala }} }@if (i.estado === 'confirmada') { · confirmou }</span>
                       @if (i.atrasoMinutos !== null) {
-                        <span class="atraso"><app-situacao estado="atrasado" modo="texto" [texto]="'Atrasado ' + minutos(i.atrasoMinutos)" /></span>
+                        <span class="tempo"><app-situacao estado="atrasado" modo="texto" [texto]="'Atrasado ' + minutos(i.atrasoMinutos)" /></span>
                       }
                     }
                     @case ('naSala') {
-                      <span class="apoio">{{ i.profissional }}@if (i.sala) { · {{ i.sala }} } · chegou às {{ i.chegouEm }}</span>
-                      <span class="espera" [class.longa]="esperaLonga(i)">
-                        <app-situacao [estado]="esperaLonga(i) ? 'espera_longa' : 'aguardando'" modo="texto" [texto]="'Esperando há ' + minutos(i.esperaMinutos ?? 0)" /></span>
-                      @if (i.podeDesfazerCheckIn) {
-                        <button type="button" class="btn-texto desfazer" [disabled]="ocupado() === i.consultaId" (click)="desfazer(i)">Desfazer chegada</button>
-                      }
+                      <span class="apoio">{{ i.profissional }}@if (i.sala) { · {{ i.sala }} }</span>
+                      <span class="tempo espera" [class.longa]="esperaLonga(i)">
+                        <app-situacao [estado]="estadoEspera(i)" modo="texto" [texto]="textoEspera(i)" /><span class="fraco">chegou {{ i.chegouEm }}</span></span>
                     }
                     @case ('emAtendimento') {
-                      <span class="apoio">{{ i.profissional }}@if (i.sala) { · {{ i.sala }} } · chamado às {{ i.chamadoEm }}</span>
+                      <span class="apoio">{{ i.profissional }}@if (i.sala) { · {{ i.sala }} }</span>
+                      <span class="tempo">
+                        @if (i.emAtendimentoMinutos != null) { <strong>Há {{ minutos(i.emAtendimentoMinutos) }}</strong> }<span class="fraco">chamado {{ i.chamadoEm }}</span></span>
                     }
                   }
                 </div>
-                <div class="acoes-linha">
+                <!-- a ação principal fica sempre no mesmo canto do cartão -->
+                <div class="principal">
                   @if (c.chave === 'aChegar' && i.podeCheckIn) {
                     <button type="button" class="btn" [disabled]="ocupado() === i.consultaId" (click)="checkIn(i)" [attr.aria-label]="i.paciente + ' chegou'">Chegou</button>
                   }
                   @if (c.chave === 'naSala' && i.podeChamar) {
-                    <button type="button" class="btn" [disabled]="ocupado() === i.consultaId" (click)="chamar(i)">Chamar</button>
-                    @if (i.encerraAntes) {
-                      <button type="button" class="btn btn-neutro" [disabled]="ocupado() === i.consultaId" (click)="encerrarEChamar(i)"
-                              [attr.aria-describedby]="'encerra-' + i.consultaId">Encerrar e chamar</button>
-                      <span class="encerra" [id]="'encerra-' + i.consultaId">Encerra {{ i.encerraAntes }}</span>
-                    }
+                    <button type="button" class="btn" [disabled]="ocupado() === i.consultaId" (click)="chamar(i)" [attr.aria-label]="'Chamar ' + i.paciente">Chamar</button>
                   }
                   @if (c.chave === 'emAtendimento' && i.podeFinalizar) {
-                    <button type="button" class="btn btn-neutro" [disabled]="ocupado() === i.consultaId" (click)="finalizar(i)">Encerrar</button>
+                    <button type="button" class="btn btn-neutro" [disabled]="ocupado() === i.consultaId" (click)="finalizar(i)" [attr.aria-label]="'Encerrar ' + i.paciente">Encerrar</button>
                   }
                 </div>
+                @if (confirmandoFalta() === i.consultaId) {
+                  <div class="confirmar perigo confirmar-falta" role="group" [attr.aria-label]="'Confirmar falta de ' + i.paciente" (keydown.escape)="cancelarFalta(i)">
+                    <span>Marcar falta de <strong>{{ i.paciente }}</strong>? Não dá para desfazer.</span>
+                    <div class="linha-acoes">
+                      <button type="button" class="btn btn-perigo btn-pequeno" [id]="'falta-sim-' + i.consultaId" (click)="marcarFalta(i)">Marcar falta</button>
+                      <button type="button" class="btn-texto" (click)="cancelarFalta(i)">Voltar</button>
+                    </div>
+                  </div>
+                } @else if (temRapidas(c.chave, i)) {
+                  <div class="rapidas">
+                    @if (c.chave === 'naSala' && i.podeChamar && i.encerraAntes) {
+                      <span class="encerra-grupo">
+                        <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="ocupado() === i.consultaId" (click)="encerrarEChamar(i)"
+                                [attr.aria-describedby]="'encerra-' + i.consultaId">Encerrar e chamar</button>
+                        <span class="encerra" [id]="'encerra-' + i.consultaId">encerra {{ i.encerraAntes }}</span>
+                      </span>
+                    }
+                    @if (c.chave === 'aChegar' && i.podeMarcarFalta) {
+                      <button type="button" class="btn-texto" [id]="'falta-' + i.consultaId" [disabled]="ocupado() === i.consultaId" (click)="pedirFalta(i)"
+                              [attr.aria-label]="'Marcar falta de ' + i.paciente">Faltou</button>
+                    }
+                    @if (i.podeVerFicha) {
+                      <a class="btn-texto" [routerLink]="['/pacientes']" [queryParams]="{ id: i.pacienteId }" [attr.aria-label]="'Ficha de ' + i.paciente">Ficha</a>
+                    }
+                    @if (i.conversaId) {
+                      <a class="btn-texto" [routerLink]="['/conversas']" [queryParams]="{ id: i.conversaId }" [attr.aria-label]="'WhatsApp de ' + i.paciente">WhatsApp</a>
+                    }
+                    @if (c.chave === 'naSala' && i.podeDesfazerCheckIn) {
+                      <button type="button" class="btn-texto" [disabled]="ocupado() === i.consultaId" (click)="desfazer(i)"
+                              [attr.aria-label]="'Desfazer chegada de ' + i.paciente">Desfazer chegada</button>
+                    }
+                  </div>
+                }
               </li>
             } @empty {
               <li class="vazio-coluna">
