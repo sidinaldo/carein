@@ -106,7 +106,7 @@
   }
 
   @if (permissoes(); as p) {
-    <aside class="painel-lateral" role="dialog" aria-labelledby="titulo-permissoes" fecharComEscape (fechar)="fecharPermissoes()">
+    <aside class="painel-lateral painel-permissoes" role="dialog" aria-labelledby="titulo-permissoes" fecharComEscape (fechar)="fecharPermissoes()">
       <button type="button" class="painel-lateral-fechar" aria-label="Fechar" (click)="fecharPermissoes()">×</button>
       <div class="painel-lateral-topo">
         <span class="sobretitulo">Permissões</span>
@@ -118,9 +118,11 @@
           @for (g of p.gestos; track g.permissao) {
             <li>
               <span class="nome-gesto">{{ gestos[g.permissao] || g.permissao }}
-                <small class="fraco">{{ g.efetiva ? 'Pode' : 'Não pode' }}@if (g.excecao === null) { (padrão de {{ papeis[p.papel] || p.papel }}) }</small></span>
-              <select [attr.aria-label]="gestos[g.permissao]" [ngModel]="escolha(g.excecao)" (ngModelChange)="alterarPermissao(g.permissao, $event)">
-                <option value="papel">Padrão do papel</option>
+                <small class="estado-gesto" [class.pode]="g.efetiva">
+                  <span aria-hidden="true">{{ g.efetiva ? '✓' : '✕' }}</span> {{ g.efetiva ? 'Pode' : 'Não pode' }}@if (g.excecao === null) { <span class="fraco"> · padrão</span> } @else { <span class="fraco"> · ajuste desta pessoa</span> }
+                </small></span>
+              <select class="escolha-gesto" [attr.aria-label]="gestos[g.permissao]" [ngModel]="escolha(g.excecao)" (ngModelChange)="alterarPermissao(g.permissao, $event)">
+                <option value="papel">Padrão</option>
                 <option value="sim">Liberado</option>
                 <option value="nao">Bloqueado</option>
               </select>
