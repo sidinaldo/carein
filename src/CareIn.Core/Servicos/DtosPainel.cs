@@ -3,13 +3,18 @@ namespace CareIn.Core.Servicos;
 // ===================== PAINEL DA RECEPÇÃO (FASE 3, BLOCO 5) =====================
 
 /// <summary>Uma consulta do dia e a situação dela, já decidida pelo servidor. `PrecisaAgir` marca
-/// quem a recepção deve procurar (não respondeu, lembrete não saiu, pedido do portal esperando).</summary>
+/// quem a recepção deve procurar (não respondeu, lembrete não saiu, pedido do portal esperando, quem
+/// está na sala ou em atendimento). `Passou`: a consulta já terminou (o fim é antes de agora).</summary>
 public sealed record ItemFilaDoDia(long ConsultaId, string Inicio, string Fim, long ProfissionalId, string Profissional,
-    long PacienteId, string Paciente, string? Telefone, string Estado, string Situacao, string? Detalhe, bool PrecisaAgir);
+    long PacienteId, string Paciente, string? Telefone, string Estado, string Situacao, string? Detalhe, bool PrecisaAgir,
+    bool Passou = false);
 
 public sealed record ContagemSituacao(string Situacao, int Quantidade);
 
-public sealed record FilaDoDiaDto(string Data, IReadOnlyList<ContagemSituacao> Resumo, IReadOnlyList<ItemFilaDoDia> Itens);
+/// <summary>`Esquecidos` (só na fila de hoje): quem chegou ou foi chamado em outro dia e ninguém
+/// encerrou. Também precisam da recepção.</summary>
+public sealed record FilaDoDiaDto(string Data, IReadOnlyList<ContagemSituacao> Resumo, IReadOnlyList<ItemFilaDoDia> Itens,
+    IReadOnlyList<ItemFilaDoDia>? Esquecidos = null);
 
 /// <summary>As métricas do piloto, pelas consultas com início no período (datas locais, inclusive).
 /// Taxas em porcentagem inteira; nulas quando não há base.</summary>

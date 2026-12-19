@@ -35,12 +35,17 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
         "chegou", "em_atendimento", "atendida", "faltou"
     ];
 
-    private static readonly HashSet<string> PrecisamAgir = ["nao_respondeu", "sem_lembrete", "aguardando_aprovacao"];
+    /// <summary>Quem está na sala ou em atendimento também precisa da recepção (chamar, encerrar).</summary>
+    private static readonly HashSet<string> PrecisamAgir = ["nao_respondeu", "sem_lembrete", "aguardando_aprovacao", "chegou", "em_atendimento"];
+
+    public const int MaxEsquecidos = ServicoSalaDeEspera.MaxEsquecidos;
 
     public async Task<FilaDoDiaDto> FilaDoDiaAsync(string? data, CancellationToken ct)
     {
         var fuso = await leitor.FusoAsync(ct);
-        var dia = data is null ? DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(relogio.GetUtcNow().UtcDateTime, fuso)) : Data(data);
+        var agora = relogio.GetUtcNow().UtcDateTime;
+        var hoje = DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(agora, fuso));
+        var dia = data is null ? hoje : Data(data);
         var (iniUtc, fimUtc) = Periodo(dia, dia, fuso);
 
         var consultas = await (
@@ -71,12 +76,29 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
                 ambiguas.Contains(x.c.Id), remarcadasPara.TryGetValue(x.c.Id, out var para) ? para : null, fuso);
             return new ItemFilaDoDia(x.c.Id, HoraLocal(x.c.Inicio, fuso), HoraLocal(x.c.Fim, fuso), x.c.ProfissionalId, x.Profissional,
                 x.c.PacienteId, x.Paciente, x.Telefone is { } t ? CanonicalizadorTelefone.Formatar(t) : null,
-                EstadosDaConsulta.Nome(x.c.Estado), situacao, detalhe, PrecisamAgir.Contains(situacao));
+                EstadosDaConsulta.Nome(x.c.Estado), situacao, detalhe, PrecisamAgir.Contains(situacao), x.c.Fim <= agora);
         }).ToList();
+
+        // Esquecidos de outros dias (só na fila de hoje): nada se encerra sozinho, a recepção vê e encerra.
+        List<ItemFilaDoDia>? esquecidos = null;
+        if (dia == hoje)
+            esquecidos = (await (
+                    from c in db.Consultas
+                    join p in db.Pacientes on c.PacienteId equals p.Id
+                    join prof in db.Profissionais on c.ProfissionalId equals prof.Id
+                    where c.Inicio < iniUtc && (c.Estado == EstadoConsulta.Aguardando || c.Estado == EstadoConsulta.EmAtendimento)
+                    orderby c.Inicio descending
+                    select new { c, Paciente = p.Nome, p.Telefone, Profissional = prof.Nome })
+                .AsNoTracking().Take(MaxEsquecidos).ToListAsync(ct))
+                .Select(x => new ItemFilaDoDia(x.c.Id, HoraLocal(x.c.Inicio, fuso), HoraLocal(x.c.Fim, fuso), x.c.ProfissionalId, x.Profissional,
+                    x.c.PacienteId, x.Paciente, x.Telefone is { } t ? CanonicalizadorTelefone.Formatar(t) : null,
+                    EstadosDaConsulta.Nome(x.c.Estado), x.c.Estado == EstadoConsulta.EmAtendimento ? "em_atendimento" : "chegou",
+                    $"De {Curta(x.c.Inicio, fuso)} e ninguém encerrou.", true, true))
+                .ToList();
 
         var resumo = OrdemSituacoes.Select(s => new ContagemSituacao(s, itens.Count(i => i.Situacao == s)))
             .Where(c => c.Quantidade > 0).ToList();
-        return new FilaDoDiaDto(dia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), resumo, itens);
+        return new FilaDoDiaDto(dia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), resumo, itens, esquecidos);
     }
 
     private static (string, string?) Situacao(Consulta c, List<Lembrete> lembretes, ConsultaEvento? ultimo, bool ambigua,
