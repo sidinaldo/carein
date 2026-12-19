@@ -139,11 +139,32 @@
 
         <div class="titulo-registros">
           <h2 class="titulo-secao">Registros <span class="fraco">({{ d.registros.length }})</span></h2>
-          @if (d.registros.length > 1) {
-            <button type="button" class="btn-texto" (click)="abrirTodos(!todosAbertos())">{{ todosAbertos() ? 'Recolher todos' : 'Abrir todos' }}</button>
-          }
+          <span class="acoes-registros nao-imprimir">
+            @if (d.registros.length > 1) {
+              <button type="button" class="btn-texto" (click)="abrirTodos(!todosAbertos())">{{ todosAbertos() ? 'Recolher todos' : 'Abrir todos' }}</button>
+            }
+            @if (d.registros.length) { <button type="button" class="btn btn-neutro btn-pequeno" (click)="imprimir()">Imprimir</button> }
+          </span>
         </div>
-        @for (r of d.registros; track r.id) {
+        @if (d.registros.length > 1) {
+          <div class="filtros-registros nao-imprimir">
+            <div class="segmentado" role="group" aria-label="Mostrar registros">
+              @for (o of opcoesTipo; track o.valor) {
+                <button type="button" [attr.aria-pressed]="filtroTipo() === o.valor" (click)="filtroTipo.set(o.valor)">{{ o.rotulo }}</button>
+              }
+            </div>
+            @if (profissionaisDosRegistros().length > 1) {
+              <label class="filtro-prof"><span class="so-leitor">Profissional</span>
+                <select [ngModel]="filtroProf()" (ngModelChange)="filtroProf.set($event)" aria-label="Profissional">
+                  <option [ngValue]="null">Todos os profissionais</option>
+                  @for (p of profissionaisDosRegistros(); track p) { <option [ngValue]="p">{{ p }}</option> }
+                </select></label>
+            }
+          </div>
+        }
+        <p class="so-impressao cabecalho-impressao">Prontuário de {{ d.paciente }} · {{ textoFiltro() }} · impresso em {{ agoraBr() }}</p>
+        <div class="linha-do-tempo">
+        @for (r of registrosFiltrados(); track r.id) {
           <article class="cartao registro" [class.rascunho]="r.estado === 'rascunho'" [attr.aria-label]="tipo(r.tipo) + ' de ' + r.profissional">
             <button type="button" class="cartao-topo topo-botao" [attr.aria-expanded]="aberto(r)" [attr.aria-controls]="'reg-' + r.id" (click)="alternar(r)">
               <span class="topo-registro">
@@ -235,12 +256,20 @@
             }
           </article>
         } @empty {
+          @if (d.registros.length) {
+            <div class="cartao"><div class="estado-vazio">
+              <strong>Nenhum registro neste filtro.</strong>
+              <button type="button" class="btn btn-neutro" (click)="filtroTipo.set('todos'); filtroProf.set(null)">Mostrar todos</button>
+            </div></div>
+          } @else {
           <div class="cartao"><div class="estado-vazio">
             <strong>Nenhum registro ainda.</strong>
             @if (podeEscrever()) { <span>Escreva a primeira evolução ou anamnese.</span>
               <button type="button" class="btn" (click)="abrirNovo()">Novo registro</button> }
           </div></div>
+          }
         }
+        </div>
       </div>
 
       <aside class="lado" aria-labelledby="tit-docs">

@@ -93,8 +93,33 @@ export class ProntuarioPagina implements OnInit {
     if (s.has(r.id)) s.delete(r.id); else s.add(r.id);
     this.abertos.set(s);
   }
-  todosAbertos = computed(() => (this.dados()?.registros ?? []).every(r => this.aberto(r)));
-  abrirTodos(abrir: boolean) { this.abertos.set(new Set(abrir ? (this.dados()?.registros ?? []).map(r => r.id) : [])); }
+  todosAbertos = computed(() => this.registrosFiltrados().every(r => this.aberto(r)));
+  abrirTodos(abrir: boolean) { this.abertos.set(new Set(abrir ? this.registrosFiltrados().map(r => r.id) : [])); }
+
+  // ---------------------------------------------------------------- linha do tempo: filtro e impressão
+  readonly opcoesTipo = [
+    { valor: 'todos', rotulo: 'Todos' }, { valor: 'evolucao', rotulo: 'Evoluções' },
+    { valor: 'anamnese', rotulo: 'Anamneses' }, { valor: 'rascunho', rotulo: 'Rascunhos' }
+  ] as const;
+  filtroTipo = signal<'todos' | 'evolucao' | 'anamnese' | 'rascunho'>('todos');
+  filtroProf = signal<string | null>(null);
+  profissionaisDosRegistros = computed(() => [...new Set((this.dados()?.registros ?? []).map(r => r.profissional))].sort((a, b) => a.localeCompare(b, 'pt-BR')));
+  registrosFiltrados = computed(() => (this.dados()?.registros ?? []).filter(r => {
+    const t = this.filtroTipo();
+    if (t === 'rascunho' ? r.estado !== 'rascunho' : t !== 'todos' && r.tipo !== t) return false;
+    return this.filtroProf() === null || r.profissional === this.filtroProf();
+  }));
+  textoFiltro = computed(() => {
+    const t = this.opcoesTipo.find(o => o.valor === this.filtroTipo())!.rotulo.toLowerCase();
+    const n = this.registrosFiltrados().length;
+    return `${n} ${n === 1 ? 'registro' : 'registros'}${this.filtroTipo() === 'todos' ? '' : ' (' + t + ')'}${this.filtroProf() ? ' de ' + this.filtroProf() : ''}`;
+  });
+  agoraBr() { return new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+  /** Imprime o que está filtrado, tudo aberto (a impressão esconde menu e botões). */
+  imprimir() {
+    this.abrirTodos(true);
+    setTimeout(() => window.print(), 50);
+  }
 
   /** A primeira linha do registro, para ler recolhido. */
   previa(r: RegistroClinico): string {

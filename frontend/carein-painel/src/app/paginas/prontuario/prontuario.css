@@ -72,3 +72,20 @@ select.estreito { width: auto; }
 @media (prefers-reduced-motion: reduce) { .seta { transition: none; } }
 .previa-registro { font-size: 13.5px; color: var(--cor-texto-suave); overflow-wrap: anywhere; }
 @media (max-width: 700px) { .resumo-clinico > div { border-left: 0; border-top: 1px solid var(--cor-borda); } .resumo-clinico > div:first-child { border-top: 0; } }
+
+/* ---- linha do tempo: filtros, marca de data à esquerda e impressão ---- */
+.acoes-registros { display: inline-flex; align-items: center; gap: 8px; }
+.filtros-registros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 12px; }
+.filtro-prof select { min-height: 40px; }
+.linha-do-tempo { position: relative; padding-left: 18px; }
+.linha-do-tempo::before { content: ''; position: absolute; left: 5px; top: 6px; bottom: 6px; width: 2px; background: var(--cor-borda); border-radius: 1px; }
+.linha-do-tempo > .registro { position: relative; }
+.linha-do-tempo > .registro::before { content: ''; position: absolute; left: -18px; top: 20px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--cor-superficie); border: 2px solid var(--cor-primaria); }
+.linha-do-tempo > .registro.rascunho::before { border-color: var(--cor-aviso); border-style: dashed; }
+.so-impressao { display: none; }
+@media print {
+  .so-impressao { display: block; }
+  .nao-imprimir, .lado, .previa-registro { display: none !important; }
+  .registro { break-inside: avoid; }
+}

@@ -1175,3 +1175,13 @@ a.logotipo { min-height: 44px; }
 .dialogo p { margin: 0 0 18px; color: var(--cor-texto-suave); }
 .dialogo-acoes { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 8px; }
 .btn-perigo-texto { color: var(--cor-erro); }
+
+/* ---- impressão: só o conteúdo da tela, sem menu, barra de baixo, avisos e botões ---- */
+@media print {
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  app-shell .lateral, app-shell .barra-baixo, app-shell .faixa-plano, app-toast, app-dialogo, .nao-imprimir { display: none !important; }
+  app-shell .casca, app-shell .conteudo { display: block !important; height: auto !important; overflow: visible !important; }
+  .cartao { box-shadow: none !important; }
+  button { display: none !important; }
+  .registro .topo-botao { display: block !important; }
+}

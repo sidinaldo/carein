@@ -52,6 +52,30 @@ describe('Prontuário', () => {
     expect(botoes).not.toContain('Assinar');
   });
 
+  it('linha do tempo filtra por tipo e profissional; Imprimir abre o que está filtrado e chama a impressão', async () => {
+    const f = abrir(['ler_prontuario', 'escrever_prontuario']);
+    const anam: RegistroClinico = { ...reg, id: 3, tipo: 'anamnese', texto: null, profissional: 'Dr. Beto', adendos: [], respostas: [] };
+    const rasc: RegistroClinico = { ...reg, id: 4, estado: 'rascunho', texto: 'Rascunho.', adendos: [] };
+    http.expectOne(`${API}/pacientes/7/prontuario`).flush({ ...pront, registros: [reg, anam, rasc] });
+    await f.whenStable(); f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    const filtro = (rotulo: string) => [...el.querySelectorAll('.filtros-registros button')].find(b => b.textContent?.trim() === rotulo) as HTMLButtonElement;
+    expect(el.querySelectorAll('.linha-do-tempo > .registro').length).toBe(3);
+    filtro('Anamneses').click(); f.detectChanges();
+    expect(el.querySelectorAll('.linha-do-tempo > .registro').length).toBe(1);
+    filtro('Rascunhos').click(); f.detectChanges();
+    expect(el.querySelector('.linha-do-tempo > .registro')?.classList).toContain('rascunho');
+    filtro('Todos').click(); f.componentInstance.filtroProf.set('Dr. Beto'); f.detectChanges();
+    expect(el.querySelectorAll('.linha-do-tempo > .registro').length).toBe(1);
+    const imprimir = spyOn(window, 'print');
+    f.componentInstance.filtroProf.set(null); f.detectChanges();
+    [...el.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Imprimir')!.dispatchEvent(new Event('click'));
+    await new Promise(r => setTimeout(r, 80)); f.detectChanges();
+    expect(imprimir).toHaveBeenCalled();
+    expect(f.componentInstance.todosAbertos()).toBeTrue();
+    expect(el.querySelector('.cabecalho-impressao')?.textContent).toContain('3 registros');
+  });
+
   it('abre com o resumo no topo: alergias em destaque e, sem anamnese, "Não informadas"; Novo registro só sob demanda', async () => {
     const f = abrir(['ler_prontuario', 'escrever_prontuario']);
     http.expectOne(`${API}/pacientes/7/prontuario`).flush({ ...pront, resumo: {
