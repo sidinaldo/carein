@@ -167,4 +167,16 @@ describe('Agenda', () => {
     c.mudarProfissionalDaMarcacao(2);
     http.expectOne(r => r.url === `${API}/profissionais/2/horarios`).flush({ profissionalId: 2, duracaoMinutos: 30, antecedenciaMinimaMinutos: 0, dias: [] });
   });
+
+  it('horário escolhido num livre se apaga ao trocar o profissional (pode não estar livre com o outro)', () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    const c = f.componentInstance;
+    c.abrirMarcacao(c.colunas()[0], '');
+    http.expectOne(r => r.url === `${API}/profissionais/1/horarios`).flush({ profissionalId: 1, duracaoMinutos: 30, antecedenciaMinimaMinutos: 0,
+      dias: [{ data: '2030-03-12', horarios: [{ inicio: '09:00', fim: '09:30' }] }] });
+    c.escolherLivre({ data: '2030-03-12', inicio: '09:00', fim: '09:30' });
+    c.mudarProfissionalDaMarcacao(2);
+    http.expectOne(r => r.url === `${API}/profissionais/2/horarios`).flush({ profissionalId: 2, duracaoMinutos: 20, antecedenciaMinimaMinutos: 0, dias: [] });
+    expect((c.painel() as { m: { hora: string } }).m.hora).toBe('');
+  });
 });

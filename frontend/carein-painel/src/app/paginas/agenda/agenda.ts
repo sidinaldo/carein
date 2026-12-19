@@ -394,6 +394,8 @@ export class Agenda implements OnInit, OnDestroy {
     });
   }
   private chaveLivres = '';
+  /** Horário escolhido num livre vale para aquele profissional, especialidade e tipo: trocou, limpa. */
+  private semHoraDeLivre(m: Marcacao): Marcacao { return m.livres?.some(l => this.livreEscolhido(m, l)) ? { ...m, hora: '' } : m; }
   escolherLivre(l: LivreDaMarcacao) {
     const p = this.painel();
     if (p?.tipo !== 'marcar') return;
@@ -424,7 +426,7 @@ export class Agenda implements OnInit, OnDestroy {
   mudarEspecialidadeDaMarcacao(id: number | null) {
     const p = this.painel();
     if (p?.tipo !== 'marcar') return;
-    this.painel.set({ tipo: 'marcar', m: { ...p.m, especialidadeId: id } });
+    this.painel.set({ tipo: 'marcar', m: { ...this.semHoraDeLivre(p.m), especialidadeId: id } });
     // Profissional que não atende a especialidade dá lugar ao primeiro que atende.
     const atual = this.profissionais().find(x => x.id === p.m.coluna.profissionalId);
     if (id !== null && atual && !atual.especialidades.some(e => e.id === id)) {
@@ -451,7 +453,7 @@ export class Agenda implements OnInit, OnDestroy {
     const p = this.painel(), prof = this.profissionais().find(x => x.id === id);
     if (p?.tipo !== 'marcar' || !prof) return;
     const c = p.m.coluna;
-    this.painel.set({ tipo: 'marcar', m: { ...p.m, coluna: { ...c, profissionalId: prof.id, titulo: prof.nome, subtitulo: prof.nome, cor: prof.cor, chave: `${prof.id}|${c.data}` } } });
+    this.painel.set({ tipo: 'marcar', m: { ...this.semHoraDeLivre(p.m), coluna: { ...c, profissionalId: prof.id, titulo: prof.nome, subtitulo: prof.nome, cor: prof.cor, chave: `${prof.id}|${c.data}` } } });
     this.carregarLivresDaMarcacao();
   }
   clicarCelula(col: Coluna, minutos: number) { this.abrirMarcacao(col, deMin(minutos)); }
@@ -459,7 +461,7 @@ export class Agenda implements OnInit, OnDestroy {
   campoMarcacao<K extends keyof Marcacao>(campo: K, valor: Marcacao[K]) {
     const p = this.painel();
     if (p?.tipo !== 'marcar') return;
-    this.painel.set({ tipo: 'marcar', m: { ...p.m, [campo]: valor } });
+    this.painel.set({ tipo: 'marcar', m: { ...(campo === 'tipoId' ? this.semHoraDeLivre(p.m) : p.m), [campo]: valor } });
     if (campo === 'tipoId') this.carregarLivresDaMarcacao();
     if (campo === 'busca') {
       if (this.espera) clearTimeout(this.espera);
