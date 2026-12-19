@@ -72,4 +72,42 @@ describe('Sala de espera', () => {
     expect((f.nativeElement as HTMLElement).querySelectorAll('.fila button').length).toBe(0);
     f.componentInstance.ngOnDestroy();
   });
+  it('com o profissional ocupado, Chamar continua e "Encerrar e chamar" aparece ao lado, dizendo quem sai', async () => {
+    const f = abrir();
+    http.expectOne(r => r.url === `${API}/sala-de-espera`).flush({
+      ...sala, naSala: [{ ...sala.naSala[0], encerraAntes: 'Caio L.' }]
+    });
+    await f.whenStable(); f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    const botoes = [...el.querySelectorAll('button')].map(b => b.textContent?.trim());
+    expect(botoes).toContain('Chamar');
+    const botao = [...el.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Encerrar e chamar')!;
+    expect(el.querySelector('#' + botao.getAttribute('aria-describedby'))?.textContent).toContain('Encerra Caio L.');
+    botao.click();
+    const req = http.expectOne(`${API}/consultas/2/encerrar-e-chamar`);
+    expect(req.request.method).toBe('POST');
+    req.flush({ id: 2, estado: 'em_atendimento' });
+    http.expectOne(r => r.url === `${API}/sala-de-espera`).flush(sala);
+    f.componentInstance.ngOnDestroy();
+  });
+
+  it('atendimento esquecido de outro dia aparece com Encerrar, e some sem ele', async () => {
+    const f = abrir();
+    http.expectOne(r => r.url === `${API}/sala-de-espera`).flush({
+      ...sala, esquecidos: [{ consultaId: 9, data: '2026-12-17', inicio: '16:00', profissional: 'Dra. Ana', paciente: 'Lia Souza',
+        estado: 'em_atendimento', podeFinalizar: true }]
+    });
+    await f.whenStable(); f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    const faixa = el.querySelector('.faixa-atencao')!;
+    expect(faixa.textContent).toContain('1 atendimento de outro dia sem encerrar');
+    expect(faixa.textContent).toContain('Lia Souza');
+    expect(faixa.textContent).toContain('17/12/2026 às 16:00');
+    (faixa.querySelector('button') as HTMLButtonElement).click();
+    http.expectOne(`${API}/consultas/9/finalizar`).flush({ id: 9, estado: 'atendida' });
+    http.expectOne(r => r.url === `${API}/sala-de-espera`).flush(sala);
+    await f.whenStable(); f.detectChanges();
+    expect(el.querySelector('.faixa-atencao')).toBeNull();
+    f.componentInstance.ngOnDestroy();
+  });
 });

@@ -24,6 +24,27 @@
   }
 
   @if (sala(); as s) {
+    @if (s.esquecidos?.length) {
+      <section class="faixa-atencao esquecidos" aria-labelledby="tit-esquecidos">
+        <h2 id="tit-esquecidos"><app-situacao estado="tom_atencao" modo="so-icone" texto="Atenção:" />
+          {{ plural(s.esquecidos!.length, 'atendimento de outro dia sem encerrar', 'atendimentos de outros dias sem encerrar') }}</h2>
+        <p>Atendimento aberto não conta nas métricas (nem atendido, nem falta). Encerre se o paciente já foi atendido.</p>
+        <details>
+          <summary>{{ s.esquecidos!.length === 1 ? 'Ver qual' : 'Ver quais' }}</summary>
+          <ul>
+            @for (e of s.esquecidos; track e.consultaId) {
+              <li>
+                <span><strong>{{ e.paciente }}</strong> · {{ e.profissional }} · {{ dataBr(e.data) }} às {{ e.inicio }}
+                  · {{ e.estado === 'em_atendimento' ? 'em atendimento' : 'na sala' }}</span>
+                @if (e.podeFinalizar) {
+                  <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="ocupado() === e.consultaId" (click)="finalizarEsquecido(e)">Encerrar</button>
+                }
+              </li>
+            }
+          </ul>
+        </details>
+      </section>
+    }
     <!-- celular: uma coluna por vez, com a contagem de cada uma -->
     <div class="abas-sala" role="tablist" aria-label="Filas da sala de espera">
       @for (c of colunas; track c.chave) {
@@ -42,7 +63,7 @@
           </div>
           <ul class="lista-linhas fila">
             @for (i of itens(s, c.chave); track i.consultaId) {
-              <li [style.--cor-prof]="i.cor">
+              <li [style.--cor-prof]="i.cor" [class.com-encerra]="c.chave === 'naSala' && i.podeChamar && !!i.encerraAntes">
                 <span class="faixa-prof" aria-hidden="true"></span>
                 <span class="hora">{{ i.inicio }}</span>
                 <div class="quem">
@@ -73,6 +94,11 @@
                   }
                   @if (c.chave === 'naSala' && i.podeChamar) {
                     <button type="button" class="btn" [disabled]="ocupado() === i.consultaId" (click)="chamar(i)">Chamar</button>
+                    @if (i.encerraAntes) {
+                      <button type="button" class="btn btn-neutro" [disabled]="ocupado() === i.consultaId" (click)="encerrarEChamar(i)"
+                              [attr.aria-describedby]="'encerra-' + i.consultaId">Encerrar e chamar</button>
+                      <span class="encerra" [id]="'encerra-' + i.consultaId">Encerra {{ i.encerraAntes }}</span>
+                    }
                   }
                   @if (c.chave === 'emAtendimento' && i.podeFinalizar) {
                     <button type="button" class="btn btn-neutro" [disabled]="ocupado() === i.consultaId" (click)="finalizar(i)">Encerrar</button>

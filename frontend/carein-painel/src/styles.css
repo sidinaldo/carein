@@ -1109,3 +1109,10 @@ a.logotipo { min-height: 44px; }
 .pagina-publica-topo { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 6px 20px; background: var(--cor-superficie); border-bottom: 1px solid var(--cor-borda); }
 .pagina-publica-corpo { max-width: 760px; margin: 0 auto; padding: 28px 20px 48px; line-height: 1.6; }
 .pagina-publica-corpo .texto-legal p { margin: 0 0 14px; white-space: pre-line; }
+
+/* ===================== PADRÕES DE TELA: faixa de atenção =====================
+   Algo pede ação antes do resto (ex.: atendimento de outro dia sem encerrar). Âmbar com ícone + texto,
+   nunca só a cor. */
+.faixa-atencao { background: var(--cor-aviso-fundo); border: 1px solid color-mix(in srgb, var(--cor-aviso) 45%, transparent);
+  border-radius: 12px; padding: 12px 16px; margin: 0 0 16px; color: var(--cor-texto); }
+.faixa-atencao app-situacao, .faixa-atencao .pilula-situacao { color: var(--cor-aviso); }

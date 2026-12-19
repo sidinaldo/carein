@@ -6,7 +6,7 @@ import { ConsultasServico } from '../../nucleo/servicos/consultas.servico';
 import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
 import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
-import { Consulta, ItemSalaDeEspera, Profissional, SalaDeEspera } from '../../nucleo/modelos';
+import { Consulta, ItemSalaDeEspera, ItemSalaDeEsperaEsquecido, Profissional, SalaDeEspera } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { plural } from '../../nucleo/ui/texto';
@@ -78,7 +78,13 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
 
   checkIn(i: ItemSalaDeEspera) { this.agir(i, this.consultas.checkIn(i.consultaId), `${i.paciente} chegou.`, 'registrar a chegada'); }
   desfazer(i: ItemSalaDeEspera) { this.agir(i, this.consultas.desfazerCheckIn(i.consultaId), 'Chegada desfeita.', 'desfazer a chegada'); }
-  chamar(i: ItemSalaDeEspera) { this.agir(i, this.consultas.chamar(i.consultaId), `${i.paciente} chamado.`, 'chamar o paciente'); }
+  chamar(i: ItemSalaDeEspera) { this.agir(i, this.consultas.chamar(i.consultaId), `Chamando ${i.paciente}.`, 'chamar o paciente'); }
+  encerrarEChamar(i: ItemSalaDeEspera) {
+    this.agir(i, this.consultas.encerrarEChamar(i.consultaId), `Encerrado: ${i.encerraAntes}. Chamando ${i.paciente}.`, 'encerrar e chamar');
+  }
+  finalizarEsquecido(e: ItemSalaDeEsperaEsquecido) {
+    this.agir({ consultaId: e.consultaId } as ItemSalaDeEspera, this.consultas.finalizar(e.consultaId), `Atendimento de ${e.paciente} encerrado.`, 'encerrar o atendimento');
+  }
   finalizar(i: ItemSalaDeEspera) { this.agir(i, this.consultas.finalizar(i.consultaId), 'Atendimento encerrado.', 'encerrar o atendimento'); }
 
   private agir(i: ItemSalaDeEspera, pedido: Observable<Consulta>, ok: string, acao: string) {

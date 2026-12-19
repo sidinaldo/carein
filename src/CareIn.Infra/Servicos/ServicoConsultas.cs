@@ -308,25 +308,59 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         return (await DtosAsync([c], await leitor.FusoAsync(ct), ct))[0];
     }
 
-    /// <summary>Chama da sala de espera. Quem agenda, ou o próprio profissional da consulta.</summary>
-    public async Task<ConsultaDto> ChamarAsync(long id, CancellationToken ct)
+    /// <summary>Chama da sala de espera. Quem agenda, ou o próprio profissional da consulta. Chamar com
+    /// outro ainda em atendimento no mesmo profissional CONTINUA PERMITIDO (decisão do Sidinaldo,
+    /// 2026-12-19); "Encerrar e chamar" é a opção a mais que encerra esse e chama este numa transação.</summary>
+    public Task<ConsultaDto> ChamarAsync(long id, CancellationToken ct) => ChamarComoAsync(id, encerrarAtual: false, ct);
+
+    public Task<ConsultaDto> EncerrarEChamarAsync(long id, CancellationToken ct) => ChamarComoAsync(id, encerrarAtual: true, ct);
+
+    private async Task<ConsultaDto> ChamarComoAsync(long id, bool encerrarAtual, CancellationToken ct)
     {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         var c = await db.Consultas.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NaoEncontradoException();
         await ExigirAgendarOuProfissionalAsync(c, "Só quem agenda ou o profissional da consulta chama o paciente.", ct);
+        await TravarAgendaAsync(c.ProfissionalId, ct);
+        await db.Entry(c).ReloadAsync(ct);
         if (c.Estado != EstadoConsulta.Aguardando)
             throw new RegraDeNegocioException(c.Estado == EstadoConsulta.EmAtendimento
                 ? "Este paciente já foi chamado."
                 : "Só se chama quem está na sala de espera.", conflito: true);
+
         var agora = Agora();
+        if (encerrarAtual)
+        {
+            // Só os de HOJE: atendimento esquecido de outro dia sai pela faixa da sala de espera, de
+            // propósito, um por um.
+            var fuso = await leitor.FusoAsync(ct);
+            var hoje = DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(agora, fuso));
+            var iniUtc = HorarioDaClinica.ParaUtc(hoje.ToDateTime(TimeOnly.MinValue), fuso);
+            var fimUtc = HorarioDaClinica.ParaUtc(hoje.AddDays(1).ToDateTime(TimeOnly.MinValue), fuso);
+            var atuais = await db.Consultas
+                .Where(x => x.ProfissionalId == c.ProfissionalId && x.Estado == EstadoConsulta.EmAtendimento && x.Id != c.Id
+                            && x.Inicio >= iniUtc && x.Inicio < fimUtc).ToListAsync(ct);
+            foreach (var a in atuais) Finalizar(a, agora);
+        }
+
         c.Estado = EstadoConsulta.EmAtendimento;
         c.ChamadoEm = agora;
         c.AtualizadoEm = agora;
         db.ConsultasEventos.Add(Evento(c.Id, EstadoConsulta.Aguardando, EstadoConsulta.EmAtendimento, null));
         Trilha(AcoesTrilha.PacienteChamado, $"consulta:{c.Id}");
         await SalvarConcorrenteAsync(ct);
+        await tx.CommitAsync(ct);
         await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
         await avisos.TvMudouAsync(contexto.ClinicaId);
         return (await DtosAsync([c], await leitor.FusoAsync(ct), ct))[0];
+    }
+
+    private void Finalizar(Consulta c, DateTime agora)
+    {
+        var de = c.Estado;
+        c.Estado = EstadoConsulta.Atendida;
+        c.AtualizadoEm = agora;
+        db.ConsultasEventos.Add(Evento(c.Id, de, EstadoConsulta.Atendida, null));
+        Trilha(AcoesTrilha.AtendimentoFinalizado, $"consulta:{c.Id}");
     }
 
     /// <summary>Fim do atendimento: em atendimento (ou na sala, se a recepção encerra sem chamar) →
@@ -337,12 +371,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         await ExigirAgendarOuProfissionalAsync(c, "Só quem agenda ou o profissional da consulta encerra o atendimento.", ct);
         if (c.Estado is not (EstadoConsulta.EmAtendimento or EstadoConsulta.Aguardando))
             throw new RegraDeNegocioException("Só se encerra o atendimento de quem chegou.", conflito: true);
-        var agora = Agora();
-        var de = c.Estado;
-        c.Estado = EstadoConsulta.Atendida;
-        c.AtualizadoEm = agora;
-        db.ConsultasEventos.Add(Evento(c.Id, de, EstadoConsulta.Atendida, null));
-        Trilha(AcoesTrilha.AtendimentoFinalizado, $"consulta:{c.Id}");
+        Finalizar(c, Agora());
         await SalvarConcorrenteAsync(ct);
         await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
         await avisos.TvMudouAsync(contexto.ClinicaId);
@@ -371,8 +400,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         // Trava da agenda DESTE profissional até o fim da transação (advisory lock do Postgres). A
         // constraint cobre a consulta comum; o encaixe fica fora dela, então é esta trava que faz duas
         // marcações simultâneas no mesmo profissional se enfileirarem e a segunda ver a primeira.
-        await db.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT pg_advisory_xact_lock(hashtextextended({"carein:agenda:" + profissionalId}, 0))", ct);
+        await TravarAgendaAsync(profissionalId, ct);
         var pedido = new IntervaloLocal(comeco, comeco.AddMinutes(duracao));
         var dia = DateOnly.FromDateTime(comeco);
         // Com especialidade escolhida, só os turnos dela (e os de "Todas") valem como grade.
@@ -534,6 +562,11 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
     }
 
     // ==================================================================== apoio
+    /// <summary>Trava da agenda do profissional até o fim da transação (advisory lock do Postgres).</summary>
+    private Task TravarAgendaAsync(long profissionalId, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({"carein:agenda:" + profissionalId}, 0))", ct);
+
     private async Task SalvarConcorrenteAsync(CancellationToken ct)
     {
         try

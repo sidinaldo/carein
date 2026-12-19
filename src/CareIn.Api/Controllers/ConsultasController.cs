@@ -54,6 +54,10 @@ public sealed class ConsultasController(IServicoConsultas consultas) : Controlle
     [Authorize(Policy = nameof(Permissao.VerAgenda))]
     public Task<ConsultaDto> Chamar(long id, CancellationToken ct) => consultas.ChamarAsync(id, ct);
 
+    [HttpPost("{id:long}/encerrar-e-chamar")]
+    [Authorize(Policy = nameof(Permissao.VerAgenda))]
+    public Task<ConsultaDto> EncerrarEChamar(long id, CancellationToken ct) => consultas.EncerrarEChamarAsync(id, ct);
+
     [HttpPost("{id:long}/finalizar")]
     [Authorize(Policy = nameof(Permissao.VerAgenda))]
     public Task<ConsultaDto> Finalizar(long id, CancellationToken ct) => consultas.FinalizarAsync(id, ct);

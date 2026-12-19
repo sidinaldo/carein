@@ -430,10 +430,16 @@ export interface ItemSalaDeEspera {
   pacienteId: number; paciente: string; estado: string; chegouEm: string | null; chamadoEm: string | null;
   atrasoMinutos: number | null; esperaMinutos: number | null; podeCheckIn: boolean; podeDesfazerCheckIn: boolean; podeChamar: boolean; podeFinalizar: boolean;
   sala?: string | null;
+  /** O profissional ainda está com este paciente (nome curto): o botão vira "Encerrar e chamar". */
+  encerraAntes?: string | null;
+}
+/** Atendimento de dia anterior que ficou aberto: a recepção vê e encerra (nada se encerra sozinho). */
+export interface ItemSalaDeEsperaEsquecido {
+  consultaId: number; data: string; inicio: string; profissional: string; paciente: string; estado: string; podeFinalizar: boolean;
 }
 export interface SalaDeEspera {
   data: string; agora: string; aChegar: ItemSalaDeEspera[]; naSala: ItemSalaDeEspera[]; emAtendimento: ItemSalaDeEspera[];
-  atendidas: number; faltas: number;
+  atendidas: number; faltas: number; esquecidos?: ItemSalaDeEsperaEsquecido[];
 }
 
 // ===================== PAINEL DE TV (FASE 4, BLOCO 2) =====================

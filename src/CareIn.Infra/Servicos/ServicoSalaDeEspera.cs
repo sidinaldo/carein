@@ -29,6 +29,8 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
         EstadoConsulta.Atendida, EstadoConsulta.Faltou
     ];
 
+    public const int MaxEsquecidos = 20;
+
     public async Task<SalaDeEsperaDto> ObterAsync(long? profissionalId, CancellationToken ct)
     {
         var fuso = await leitor.FusoAsync(ct);
@@ -48,6 +50,13 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
                 select new Linha(c, p.Nome, prof.Nome, prof.Cor, prof.UsuarioId))
             .AsNoTracking().ToListAsync(ct);
 
+        // Quem cada profissional tem em atendimento HOJE. Com alguém lá, a sala oferece também "Encerrar e
+        // chamar", com o nome curto de quem sai. Os de outros dias ficam na faixa de esquecidos.
+        var emAtendimento = linhas.Where(x => x.C.Estado == EstadoConsulta.EmAtendimento)
+            .OrderBy(x => x.C.ChamadoEm)
+            .GroupBy(x => x.C.ProfissionalId)
+            .ToDictionary(g => g.Key, g => Juntar(g.Select(x => ServicoTv.NomeCurto(x.Paciente)).ToList()));
+
         var salas = await leitor.SalasAsync(linhas.Select(x => (x.C.Id, x.C.ProfissionalId, HorarioDaClinica.ParaLocal(x.C.Inicio, fuso))).ToList(), ct);
         var agenda = contexto.Pode(Permissao.Agendar);
         ItemSalaDeEspera Item(Linha x)
@@ -64,16 +73,37 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
                 PodeDesfazerCheckIn: agenda && c.Estado == EstadoConsulta.Aguardando,
                 PodeChamar: proprio && c.Estado == EstadoConsulta.Aguardando,
                 PodeFinalizar: proprio && c.Estado is EstadoConsulta.Aguardando or EstadoConsulta.EmAtendimento,
-                Sala: salas.GetValueOrDefault(c.Id));
+                Sala: salas.GetValueOrDefault(c.Id),
+                EncerraAntes: proprio && c.Estado == EstadoConsulta.Aguardando ? emAtendimento.GetValueOrDefault(c.ProfissionalId) : null);
         }
 
         var itens = linhas.Select(x => (c: x.C, Item: Item(x))).ToList();
+
+        // Esquecidos: chegou ou foi chamado em dia anterior e ninguém encerrou. Só mostra; não encerra.
+        var esquecidos = (await (
+                from c in db.Consultas
+                join p in db.Pacientes on c.PacienteId equals p.Id
+                join prof in db.Profissionais on c.ProfissionalId equals prof.Id
+                where c.Inicio < iniUtc && (c.Estado == EstadoConsulta.EmAtendimento || c.Estado == EstadoConsulta.Aguardando)
+                      && (profissionalId == null || c.ProfissionalId == profissionalId)
+                orderby c.Inicio descending
+                select new Linha(c, p.Nome, prof.Nome, prof.Cor, prof.UsuarioId))
+            .AsNoTracking().Take(MaxEsquecidos).ToListAsync(ct))
+            .Select(x => new ItemSalaDeEsperaEsquecido(x.C.Id,
+                HorarioDaClinica.ParaLocal(x.C.Inicio, fuso).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Hora(x.C.Inicio, fuso),
+                x.Profissional, x.Paciente, EstadosDaConsulta.Nome(x.C.Estado),
+                agenda || (x.UsuarioId is { } u && u == contexto.UsuarioId)))
+            .ToList();
         return new SalaDeEsperaDto(hoje.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), agoraLocal.ToString("HH:mm", CultureInfo.InvariantCulture),
             itens.Where(i => i.c.Estado is EstadoConsulta.Agendada or EstadoConsulta.Confirmada).Select(i => i.Item).ToList(),
             itens.Where(i => i.c.Estado == EstadoConsulta.Aguardando).Select(i => i.Item).ToList(),
             itens.Where(i => i.c.Estado == EstadoConsulta.EmAtendimento).OrderBy(i => i.c.ChamadoEm).Select(i => i.Item).ToList(),
-            itens.Count(i => i.c.Estado == EstadoConsulta.Atendida), itens.Count(i => i.c.Estado == EstadoConsulta.Faltou));
+            itens.Count(i => i.c.Estado == EstadoConsulta.Atendida), itens.Count(i => i.c.Estado == EstadoConsulta.Faltou), esquecidos);
     }
+
+    /// <summary>"Ana", "Ana e Bia", "Ana, Bia e Caio".</summary>
+    public static string Juntar(IReadOnlyList<string> nomes) =>
+        nomes.Count <= 1 ? string.Concat(nomes) : $"{string.Join(", ", nomes.Take(nomes.Count - 1))} e {nomes[^1]}";
 
     private sealed record Linha(Consulta C, string Paciente, string Profissional, string Cor, long? UsuarioId);
 
