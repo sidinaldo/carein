@@ -27,5 +27,7 @@ export class ConsultasServico {
   checkIn(id: number): Observable<Consulta> { return this.http.post<Consulta>(`${API}/consultas/${id}/check-in`, null); }
   desfazerCheckIn(id: number): Observable<Consulta> { return this.http.delete<Consulta>(`${API}/consultas/${id}/check-in`); }
   chamar(id: number): Observable<Consulta> { return this.http.post<Consulta>(`${API}/consultas/${id}/chamar`, null); }
+  /** Encerra quem está em atendimento com o mesmo profissional e chama este, de uma vez. */
+  encerrarEChamar(id: number): Observable<Consulta> { return this.http.post<Consulta>(`${API}/consultas/${id}/encerrar-e-chamar`, null); }
   finalizar(id: number): Observable<Consulta> { return this.http.post<Consulta>(`${API}/consultas/${id}/finalizar`, null); }
 }

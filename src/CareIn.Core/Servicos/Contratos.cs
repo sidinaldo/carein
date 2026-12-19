@@ -139,6 +139,8 @@ public interface IServicoConsultas
     Task<ConsultaDto> DesfazerCheckInAsync(long id, CancellationToken ct);
     /// <summary>Chama da sala de espera → `em_atendimento`. Quem agenda ou o profissional da consulta.</summary>
     Task<ConsultaDto> ChamarAsync(long id, CancellationToken ct);
+    /// <summary>Encerra quem está em atendimento com o mesmo profissional e chama este, numa transação.</summary>
+    Task<ConsultaDto> EncerrarEChamarAsync(long id, CancellationToken ct);
     /// <summary>Fim do atendimento → `atendida`. Quem agenda ou o profissional da consulta.</summary>
     Task<ConsultaDto> FinalizarAsync(long id, CancellationToken ct);
 }
