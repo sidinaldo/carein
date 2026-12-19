@@ -22,6 +22,9 @@ public sealed class ServicoPacientes(CareInDbContext db, IContextoClinica contex
 {
     public const int MaxResultados = 30;
     private const int UltimasConsultas = 10;
+    /// <summary>A "próxima consulta" da lista: o que ainda vai acontecer ou está acontecendo.</summary>
+    private static readonly EstadoConsulta[] EstadosMarcados =
+        [EstadoConsulta.Solicitada, EstadoConsulta.Agendada, EstadoConsulta.Confirmada, EstadoConsulta.Aguardando, EstadoConsulta.EmAtendimento];
 
     // ==================================================================== busca
     public async Task<IReadOnlyList<PacienteResumo>> BuscarAsync(string? busca, bool incluirInativos, CancellationToken ct)
@@ -47,7 +50,42 @@ public sealed class ServicoPacientes(CareInDbContext db, IContextoClinica contex
         }
 
         var lista = await q.OrderBy(p => p.Nome).ThenBy(p => p.Id).Take(MaxResultados).ToListAsync(ct);
-        return lista.Select(p => new PacienteResumo(p.Id, p.Nome, Fone(p.Telefone), DataTexto(p.DataNascimento), p.Ativo)).ToList();
+
+        // Sem busca, a lista abre com quem ainda vem HOJE (na ordem do horário) e depois o resto em ordem
+        // alfabética. Quem já foi atendido ou faltou hoje não está "vindo": fica no lugar dele.
+        var fuso = await leitor.FusoAsync(ct);
+        var agora = relogio.GetUtcNow().UtcDateTime;
+        var hojeLocal = HorarioDaClinica.ParaLocal(agora, fuso).Date;
+        var (iniHoje, fimHoje) = (HorarioDaClinica.ParaUtc(hojeLocal, fuso), HorarioDaClinica.ParaUtc(hojeLocal.AddDays(1), fuso));
+        var deHoje = await db.Consultas.AsNoTracking()
+            .Where(c => c.Inicio >= iniHoje && c.Inicio < fimHoje && c.Fim > agora && EstadosMarcados.Contains(c.Estado))
+            .OrderBy(c => c.Inicio).Select(c => c.PacienteId).ToListAsync(ct);
+        var hoje = deHoje.Distinct().ToList();
+        if (termo.Length == 0 && hoje.Count > 0)
+        {
+            var faltando = hoje.Where(id => lista.All(p => p.Id != id)).ToList();
+            var extras = faltando.Count == 0 ? [] : await db.Pacientes.AsNoTracking()
+                .Where(p => faltando.Contains(p.Id) && (incluirInativos || p.Ativo)).ToListAsync(ct);
+            var todos = lista.Concat(extras).ToList();
+            lista = hoje.Select(id => todos.FirstOrDefault(p => p.Id == id)).Where(p => p is not null).Select(p => p!)
+                .Concat(todos.Where(p => !hoje.Contains(p.Id))).ToList();
+        }
+
+        var ids = lista.Select(p => p.Id).ToList();
+        var proximas = await db.Consultas.AsNoTracking()
+            .Where(c => ids.Contains(c.PacienteId) && c.Fim > agora && EstadosMarcados.Contains(c.Estado))
+            .Join(db.Profissionais, c => c.ProfissionalId, x => x.Id, (c, x) => new { c.PacienteId, c.Inicio, Prof = x.Nome })
+            .ToListAsync(ct);
+        var proxima = proximas.GroupBy(x => x.PacienteId).ToDictionary(g => g.Key, g => g.MinBy(x => x.Inicio)!);
+        var faltas = await db.Consultas.AsNoTracking().Where(c => ids.Contains(c.PacienteId) && c.Estado == EstadoConsulta.Faltou)
+            .GroupBy(c => c.PacienteId).Select(g => new { g.Key, Total = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Total, ct);
+        return lista.Select(p =>
+        {
+            var px = proxima.GetValueOrDefault(p.Id);
+            return new PacienteResumo(p.Id, p.Nome, Fone(p.Telefone), DataTexto(p.DataNascimento), p.Ativo,
+                px is null ? null : HorarioDaClinica.ParaLocal(px.Inicio, fuso).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
+                px?.Prof, faltas.GetValueOrDefault(p.Id), hoje.Contains(p.Id));
+        }).ToList();
     }
 
     // ==================================================================== ficha

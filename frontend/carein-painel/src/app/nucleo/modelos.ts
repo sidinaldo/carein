@@ -333,7 +333,11 @@ export interface DisponibilidadeDoDia { data: string; feriado: boolean; nomeFeri
 
 // ===================== Pacientes (Fase 2, bloco 6) =====================
 /** Só cadastro: nada clínico (Fase 4). Telefone e CPF chegam formatados. */
-export interface PacienteResumo { id: number; nome: string; telefone: string | null; dataNascimento: string | null; ativo: boolean; }
+export interface PacienteResumo {
+  id: number; nome: string; telefone: string | null; dataNascimento: string | null; ativo: boolean;
+  /** Contexto da lista: próxima consulta (hora local), quem atende, faltas e se vem hoje. */
+  proxima?: string | null; proximaProfissional?: string | null; faltas?: number; hoje?: boolean;
+}
 export interface Paciente {
   id: number; nome: string; telefone: string | null; email: string | null; dataNascimento: string | null;
   cpf: string | null; observacao: string | null; ativo: boolean; criadoEm: string;
