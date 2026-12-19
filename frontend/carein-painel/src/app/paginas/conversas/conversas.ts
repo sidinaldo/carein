@@ -118,8 +118,19 @@ export class Conversas implements OnInit, OnDestroy {
 
   /** Filtros nomeados da lista (no que já veio do servidor). */
   filtro = signal<FiltroConversas>('todas');
+  /** Busca no servidor (nome do perfil, nome do paciente com o número ou pedaço do telefone). */
+  busca = signal('');
+  private esperaBusca?: ReturnType<typeof setTimeout>;
+  /** Da clínica inteira, não só da página: quantas esperam resposta e qual espera há mais tempo. */
+  totalAguardando = signal(0);
+  maisAntigaId = signal<number | null>(null);
+  maisAntiga = computed(() => this.lista().find(c => c.id === this.maisAntigaId()) ?? null);
+  /** Relógio da tela: o "aguardando há X" anda sozinho. */
+  agora = signal(Date.now());
+  private relogio?: ReturnType<typeof setInterval>;
+  private abriuSozinha = false;
   naoLidas = computed(() => this.lista().filter(c => c.naoLidas > 0).length);
-  aguardando = computed(() => this.lista().filter(c => !!c.aguardandoDesde).length);
+  aguardando = computed(() => Math.max(this.totalAguardando(), this.lista().filter(c => !!c.aguardandoDesde).length));
   listaFiltrada = computed(() => {
     const f = this.filtro(), l = this.lista();
     return f === 'nao_lidas' ? l.filter(c => c.naoLidas > 0) : f === 'aguardando' ? l.filter(c => !!c.aguardandoDesde) : l;
@@ -143,15 +154,18 @@ export class Conversas implements OnInit, OnDestroy {
   private inscricao?: Subscription;
 
   ngOnInit() {
-    this.carregarLista();
-    // Vindo da ficha do paciente: abre a conversa pedida.
+    // Vindo da ficha do paciente: abre a conversa pedida (e não a que espera há mais tempo).
     const id = Number(this.rota.snapshot.queryParamMap.get('id'));
-    if (id) this.abrirPorId(id);
+    if (id) { this.abriuSozinha = true; this.abrirPorId(id); }
+    this.carregarLista();
+    this.relogio = setInterval(() => this.agora.set(Date.now()), 30_000);
     this.inscricao = merge(this.aoVivo.conversas$, this.aoVivo.reconectou$).subscribe(() => this.atualizar());
   }
 
   ngOnDestroy() {
     this.inscricao?.unsubscribe();
+    clearInterval(this.relogio);
+    clearTimeout(this.esperaBusca);
     this.tirarAnexo();
   }
 
@@ -161,10 +175,23 @@ export class Conversas implements OnInit, OnDestroy {
     if (id) this.recarregarAberta(id);
   }
 
+  /** Digitou na busca: espera parar de digitar e relê a lista do começo. */
+  buscar(termo: string) {
+    this.busca.set(termo);
+    clearTimeout(this.esperaBusca);
+    this.esperaBusca = setTimeout(() => { this.pagina.set(1); this.carregarLista(); }, 300);
+  }
+
+  limparBusca() { this.buscar(''); clearTimeout(this.esperaBusca); this.pagina.set(1); this.carregarLista(); }
+
   carregarLista(silencioso = false) {
     if (!silencioso) this.carregando.set(true);
-    this.servico.listar(1).subscribe({
+    this.agora.set(Date.now());
+    this.servico.listar(1, this.busca()).subscribe({
       next: p => {
+        this.totalAguardando.set(p.aguardando ?? 0);
+        this.maisAntigaId.set(p.aguardandoMaisAntiga ?? null);
+        this.abrirAMaisAntiga(p.aguardandoMaisAntiga ?? null, p.itens);
         // A página 1 nova, mais as que já estavam carregadas abaixo dela.
         const vistas = new Set(p.itens.map(i => i.id));
         const resto = this.pagina() > 1 ? this.lista().filter(i => !vistas.has(i.id)).slice(p.itens.length) : [];
@@ -182,7 +209,7 @@ export class Conversas implements OnInit, OnDestroy {
 
   carregarMais() {
     const proxima = this.pagina() + 1;
-    this.servico.listar(proxima).subscribe({
+    this.servico.listar(proxima, this.busca()).subscribe({
       next: p => {
         const vistas = new Set(this.lista().map(i => i.id));
         this.lista.set([...this.lista(), ...p.itens.filter(i => !vistas.has(i.id))]);
@@ -192,6 +219,38 @@ export class Conversas implements OnInit, OnDestroy {
       error: e => this.toast.erro(erroAo(e, 'carregar mais conversas'))
     });
   }
+
+  /** Ao chegar na tela (no computador, sem conversa pedida), abre a que espera resposta há mais tempo:
+   * é a próxima a responder. No celular a lista vem primeiro, sem pular para dentro da conversa. */
+  private abrirAMaisAntiga(id: number | null, itens: ConversaResumo[]) {
+    if (this.abriuSozinha) return;
+    this.abriuSozinha = true;
+    if (!id || this.aberta() || !matchMedia('(min-width: 861px)').matches) return;
+    const c = itens.find(i => i.id === id);
+    if (c) this.abrir(c); else this.abrirPorId(id);
+  }
+
+  /** Botão do painel inicial: a que espera há mais tempo. */
+  abrirMaisAntiga() {
+    const id = this.maisAntigaId();
+    if (!id) return;
+    const c = this.lista().find(i => i.id === id);
+    if (c) this.abrir(c); else this.abrirPorId(id);
+  }
+
+  /** "Aguardando há 25 min" / "há 2 h" / "há 3 dias", a partir de quando o paciente escreveu sem resposta. */
+  aguardandoHa(desde: string | null): string {
+    if (!desde) return '';
+    const min = Math.max(0, Math.floor((this.agora() - new Date(desde).getTime()) / 60_000));
+    if (min < 1) return 'Aguardando agora';
+    if (min < 60) return `Aguardando há ${min} min`;
+    const h = Math.floor(min / 60);
+    if (h < 24) return `Aguardando há ${h} h`;
+    return `Aguardando há ${plural(Math.floor(h / 24), 'dia', 'dias')}`;
+  }
+
+  /** Esperando há 30 min ou mais: o aviso sobe de tom. */
+  esperaLonga(desde: string | null) { return !!desde && this.agora() - new Date(desde).getTime() >= 30 * 60_000; }
 
   private abrirPorId(id: number) {
     this.carregandoConversa.set(true);

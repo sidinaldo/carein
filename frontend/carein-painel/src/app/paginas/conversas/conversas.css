@@ -208,3 +208,8 @@ button.paciente-link { font: inherit; cursor: pointer; }
   .agenda-item { padding: 6px 12px; }
   .dica .so-desktop { display: none; }
 }
+
+/* Busca e painel inicial */
+.busca-conversas { margin-bottom: .6rem; }
+.busca-conversas input { width: 100%; }
+.inicial .acoes-inicial { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; margin-top: .75rem; }

@@ -12,7 +12,10 @@ public sealed record ConversaResumoDto(
 
 public sealed record PacienteDaConversa(long Id, string Nome);
 
-public sealed record PaginaConversasDto(IReadOnlyList<ConversaResumoDto> Itens, int Pagina, bool TemMais);
+/// <summary>`Aguardando` e `AguardandoMaisAntiga` contam TODAS as conversas da clínica (não só esta página
+/// nem só a busca): a tela abre na que espera resposta há mais tempo.</summary>
+public sealed record PaginaConversasDto(IReadOnlyList<ConversaResumoDto> Itens, int Pagina, bool TemMais,
+    int Aguardando = 0, long? AguardandoMaisAntiga = null);
 
 /// <summary>A conversa aberta: o cabeçalho, o que dá para enviar AGORA e as mensagens (as mais
 /// recentes; `TemAnteriores` = há mais para trás, pedidas com `antes`).</summary>
@@ -74,7 +77,7 @@ public sealed record AlteracaoOptOut(bool Ativo, string? Motivo);
 
 public interface IServicoConversas
 {
-    Task<PaginaConversasDto> ListarAsync(int pagina, CancellationToken ct);
+    Task<PaginaConversasDto> ListarAsync(int pagina, string? busca, CancellationToken ct);
     Task<ConversaDto> ObterAsync(long id, long? antes, CancellationToken ct);
     Task MarcarLidaAsync(long id, CancellationToken ct);
     Task<EnvioDto> EnviarTextoAsync(long id, NovaMensagemTexto nova, CancellationToken ct);

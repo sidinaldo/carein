@@ -10,8 +10,11 @@ export class ConversaServico {
   private http = inject(HttpClient);
   private readonly base = `${API}/conversas`;
 
-  listar(pagina = 1): Observable<PaginaConversas> {
-    return this.http.get<PaginaConversas>(this.base, { params: { pagina } });
+  /** `busca`: nome (do perfil ou do paciente com o número) ou pedaço do telefone. */
+  listar(pagina = 1, busca = ''): Observable<PaginaConversas> {
+    const params: Record<string, string | number> = { pagina };
+    if (busca.trim()) params['busca'] = busca.trim();
+    return this.http.get<PaginaConversas>(this.base, { params });
   }
 
   abrir(id: number, antes?: number): Observable<ConversaAberta> {

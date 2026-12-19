@@ -14,8 +14,9 @@ namespace CareIn.Api.Controllers;
 public class ConversasController(IServicoConversas servico) : ControllerBase
 {
     [HttpGet]
-    public Task<PaginaConversasDto> Listar([FromQuery] int pagina = 1, CancellationToken ct = default) =>
-        servico.ListarAsync(pagina, ct);
+    /// <summary>`busca` = nome (do perfil ou do paciente com o número, com ou sem acento) ou pedaço do telefone.</summary>
+    public Task<PaginaConversasDto> Listar([FromQuery] int pagina = 1, [FromQuery] string? busca = null, CancellationToken ct = default) =>
+        servico.ListarAsync(pagina, busca, ct);
 
     /// <summary>`antes` = id da mensagem mais antiga já na tela, para carregar as anteriores.</summary>
     [HttpGet("{id:long}")]
