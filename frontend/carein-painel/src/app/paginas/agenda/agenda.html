@@ -408,7 +408,7 @@
                   }
                   @if (confirmando() === 'cancelar') {
                     <div class="confirmar perigo" role="group" aria-label="Confirmar cancelamento" (keydown.escape)="voltarDaConfirmacao()">
-                      <span>Cancelar a consulta de <strong>{{ c.pacienteNome }}</strong>? O horário vai para a lista de espera.</span>
+                      <span>Cancelar a consulta de <strong>{{ c.pacienteNome }}</strong>? O horário fica livre e só é oferecido à lista de espera se ela estiver ligada.</span>
                       <label for="cmot">Motivo <span class="fraco">(opcional)</span></label>
                       <input id="cmot" #mot placeholder="Ex.: paciente pediu" maxlength="200" />
                       <div class="linha-acoes">
