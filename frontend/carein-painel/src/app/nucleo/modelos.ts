@@ -200,10 +200,16 @@ export interface JanelaWhatsapp { avisoEm: string | null; fechaEm: string | null
 export interface ModeloParaConversa { id: number; nome: string; previa: string; }
 
 /** O que dá para mandar AGORA, decidido pelo servidor. */
+/** O anexo que dá para mandar agora, decidido pela API. `limiteFotoBytes` só no oficial (5 MB). */
+export interface AnexoDaConversa {
+  pode: boolean; motivo: string | null; limiteBytes: number; limiteFotoBytes: number | null; tetoLegenda: number; aceitos: string[];
+}
+
 export interface EnvioDaConversa {
   textoLivre: boolean;
   motivo: string | null;
   janela: JanelaWhatsapp | null;
+  anexo?: AnexoDaConversa | null;
   modelos: ModeloParaConversa[];
 }
 
@@ -238,7 +244,17 @@ export interface ConversaAberta {
   envio: EnvioDaConversa;
   mensagens: MensagemDaConversa[];
   temAnteriores: boolean;
+  /** Nulo para quem não vê a agenda; vazio quando o número não tem paciente cadastrado. */
+  agenda?: AgendaNaConversa[] | null;
 }
+
+/** A próxima consulta de um paciente do número e o que dá para fazer dela, já decidido pela API. */
+export interface AgendaNaConversa {
+  pacienteId: number; nome: string; proxima: ProximaConsulta | null; naListaDeEspera: boolean;
+  acoes: { confirmar: boolean; remarcar: boolean; marcar: boolean; listaDeEspera: boolean };
+}
+/** `inicio`/`fim` em hora local da clínica (yyyy-MM-ddTHH:mm). */
+export interface ProximaConsulta { id: number; inicio: string; fim: string; profissionalNome: string; estado: string; encaixe: boolean; }
 
 export interface ResultadoEnvio { mensagemId: number; resultado: 'enviada' | 'falhou' | 'incerta' | string; erro: string | null; }
 
@@ -344,7 +360,17 @@ export interface Consulta {
   canal?: 'recepcao' | 'portal' | string;
 }
 export interface EventoConsulta { de: string | null; para: string; motivo: string | null; usuarioNome: string | null; quando: string; canal?: 'recepcao' | 'portal' | 'whatsapp'; }
-export interface ConsultaDetalhe { consulta: Consulta; historico: EventoConsulta[]; lembretes?: LembreteConsulta[] | null; }
+/** O que quem vê pode fazer com a consulta agora (o servidor decide; o painel só desenha). */
+export interface AcoesDaConsulta {
+  aprovar: boolean; confirmar: boolean; chegou: boolean; chamar: boolean; desfazerChegada: boolean; encerrar: boolean;
+  atendida: boolean; faltou: boolean; remarcar: boolean; cancelar: boolean; marcarDeNovo: boolean;
+}
+export interface ConsultaDetalhe {
+  consulta: Consulta; historico: EventoConsulta[]; lembretes?: LembreteConsulta[] | null;
+  acoes?: AcoesDaConsulta | null;
+  /** A conversa de WhatsApp mais recente do paciente (só para quem atende conversas). */
+  conversaId?: number | null;
+}
 
 // ===================== Lembretes D-1 e H-2 (Fase 3, bloco 2) =====================
 export type TipoLembrete = 'd1' | 'h2';
@@ -415,8 +441,14 @@ export interface ConfiguracaoListaEspera extends AlteracaoListaEspera {
 export interface ItemFilaDoDia {
   consultaId: number; inicio: string; fim: string; profissionalId: number; profissional: string; pacienteId: number;
   paciente: string; telefone: string | null; estado: string; situacao: string; detalhe: string | null; precisaAgir: boolean;
+  /** A consulta já terminou (o fim é antes de agora). */
+  passou?: boolean;
 }
-export interface FilaDoDia { data: string; resumo: { situacao: string; quantidade: number }[]; itens: ItemFilaDoDia[]; }
+export interface FilaDoDia {
+  data: string; resumo: { situacao: string; quantidade: number }[]; itens: ItemFilaDoDia[];
+  /** Só na fila de hoje: quem chegou ou foi chamado em outro dia e ninguém encerrou. */
+  esquecidos?: ItemFilaDoDia[] | null;
+}
 export interface MetricasPainel {
   de: string; ate: string; consultas: number; confirmacoes: number; confirmacoesPeloPaciente: number; taxaDeConfirmacao: number | null;
   cancelamentos: number; cancelamentosPeloPaciente: number; remarcacoes: number; atendidas: number; faltas: number;
@@ -432,6 +464,18 @@ export interface ItemSalaDeEspera {
   sala?: string | null;
   /** O profissional ainda está com este paciente (nome curto): o botão vira "Encerrar e chamar". */
   encerraAntes?: string | null;
+  /** Na sala: chegou cedo e faltam X min para o horário (não é espera). */
+  faltamMinutos?: number | null;
+  /** Na sala: espera depois do horário (do horário, ou da chegada se chegou depois). */
+  alemDoHorarioMinutos?: number | null;
+  /** Na sala: chegou X min depois do horário. */
+  chegouAtrasadoMinutos?: number | null;
+  /** Em atendimento: desde a chamada. */
+  emAtendimentoMinutos?: number | null;
+  podeMarcarFalta?: boolean;
+  podeVerFicha?: boolean;
+  /** A conversa de WhatsApp mais recente do paciente (só para quem atende conversas). */
+  conversaId?: number | null;
 }
 /** Atendimento de dia anterior que ficou aberto: a recepção vê e encerra (nada se encerra sozinho). */
 export interface ItemSalaDeEsperaEsquecido {

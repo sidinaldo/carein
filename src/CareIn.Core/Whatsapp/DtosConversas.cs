@@ -17,13 +17,38 @@ public sealed record PaginaConversasDto(IReadOnlyList<ConversaResumoDto> Itens, 
 /// <summary>A conversa aberta: o cabeçalho, o que dá para enviar AGORA e as mensagens (as mais
 /// recentes; `TemAnteriores` = há mais para trás, pedidas com `antes`).</summary>
 public sealed record ConversaDto(
-    ConversaResumoDto Conversa, EnvioDaConversaDto Envio, IReadOnlyList<MensagemDto> Mensagens, bool TemAnteriores);
+    ConversaResumoDto Conversa, EnvioDaConversaDto Envio, IReadOnlyList<MensagemDto> Mensagens, bool TemAnteriores,
+    IReadOnlyList<AgendaNaConversaDto>? Agenda = null);
+
+/// <summary>Ao lado da conversa, para cada paciente do número: a próxima consulta e o que dá para
+/// fazer dela AGORA, já decidido aqui (a tela só mostra). Nulo para quem não vê a agenda.
+/// `NaListaDeEspera` = já tem entrada ativa (aguardando ou com vaga oferecida).</summary>
+public sealed record AgendaNaConversaDto(
+    long PacienteId, string Nome, ProximaConsultaDto? Proxima, bool NaListaDeEspera, AcoesNaConversaDto Acoes);
+
+/// <summary>`Inicio` em hora local da clínica (yyyy-MM-ddTHH:mm). `Estado` em texto minúsculo.</summary>
+public sealed record ProximaConsultaDto(long Id, string Inicio, string Fim, string ProfissionalNome, string Estado, bool Encaixe);
+
+/// <summary>`Confirmar` = agendada e ainda por vir; `Remarcar` = agendada ou confirmada; `Marcar` =
+/// sem próxima consulta; `ListaDeEspera` = quem agenda, e ainda fora da lista.</summary>
+public sealed record AcoesNaConversaDto(bool Confirmar, bool Remarcar, bool Marcar, bool ListaDeEspera);
 
 /// <summary>A regra de envio já decidida pelo backend — a tela só mostra.
 /// `TextoLivre` falso vem com `Motivo` (janela fechada, oficial fora do plano). `Modelos` são os
 /// templates aprovados da conta (WABA) deste número que dá para mandar à mão.</summary>
 public sealed record EnvioDaConversaDto(
-    bool TextoLivre, string? Motivo, JanelaWhatsapp? Janela, IReadOnlyList<ModeloParaConversaDto> Modelos);
+    bool TextoLivre, string? Motivo, JanelaWhatsapp? Janela, IReadOnlyList<ModeloParaConversaDto> Modelos,
+    AnexoDaConversaDto? Anexo = null);
+
+/// <summary>O anexo que dá para mandar AGORA, decidido aqui: `Pode` falso vem com `Motivo` (a tela
+/// avisa antes de tentar). `LimiteFotoBytes` só no oficial (a Meta aceita foto até 5 MB).
+/// `Aceitos` = os tipos (mime) para o seletor de arquivo.</summary>
+public sealed record AnexoDaConversaDto(
+    bool Pode, string? Motivo, long LimiteBytes, long? LimiteFotoBytes, int TetoLegenda, IReadOnlyList<string> Aceitos);
+
+/// <summary>O arquivo que a recepção escolheu, como chegou na requisição. O tipo que vale é o do
+/// conteúdo (`ValidadorMidia.DetectarTipo`), não o anunciado.</summary>
+public sealed record AnexoParaEnviar(byte[] Conteudo, string? NomeArquivo, string? MimeAnunciado, string? Legenda);
 
 /// <summary>`Previa` = o template preenchido para ESTE paciente: o que ele vai ler.</summary>
 public sealed record ModeloParaConversaDto(long Id, string Nome, string Previa);
@@ -54,6 +79,7 @@ public interface IServicoConversas
     Task MarcarLidaAsync(long id, CancellationToken ct);
     Task<EnvioDto> EnviarTextoAsync(long id, NovaMensagemTexto nova, CancellationToken ct);
     Task<EnvioDto> EnviarModeloAsync(long id, NovaMensagemModelo nova, CancellationToken ct);
+    Task<EnvioDto> EnviarAnexoAsync(long id, AnexoParaEnviar anexo, CancellationToken ct);
     Task AlterarOptOutAsync(long id, AlteracaoOptOut alteracao, CancellationToken ct);
 }
 

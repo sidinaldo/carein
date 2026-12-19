@@ -98,7 +98,9 @@
               </div>
               <div class="pacientes-da-conversa pequeno">
                 @for (p of a.conversa.pacientes ?? []; track p.id) {
-                  <a class="paciente-link" [routerLink]="['/pacientes']" [queryParams]="{ id: p.id }">Ficha de {{ p.nome }}</a>
+                  @if (auth.pode('ver_pacientes')) {
+                    <button type="button" class="paciente-link" aria-haspopup="dialog" (click)="abrirFicha(p.id, $event)">Ficha de {{ p.nome }}</button>
+                  }
                 } @empty {
                   @if (auth.pode('gerenciar_pacientes')) {
                     <a class="paciente-link novo" [routerLink]="['/pacientes']"
@@ -114,6 +116,31 @@
           </div>
         </header>
 
+        @if (agenda(); as ag) {
+          @if (ag.length > 0) {
+            <section class="agenda-conversa" aria-label="Consultas de quem escreve">
+              @for (p of ag; track p.pacienteId) {
+                <div class="agenda-item">
+                  <div class="agenda-texto">
+                    @if (ag.length > 1) { <strong class="agenda-nome">{{ p.nome }}</strong> }
+                    @if (p.proxima; as c) {
+                      <span class="agenda-quando">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>
+                        <span>Próxima consulta: <strong>{{ quandoConsulta(c) }}</strong> · {{ c.profissionalNome }}</span>
+                      </span>
+                      <app-situacao [estado]="c.estado" />
+                    } @else {
+                      <span class="agenda-quando fraco">Nenhuma consulta marcada</span>
+                    }
+                    @if (p.naListaDeEspera) { <app-situacao estado="aguardando" texto="Na lista de espera" modo="texto" /> }
+                  </div>
+                  <ng-container *ngTemplateOutlet="acoesTpl; context: { $implicit: p }" />
+                </div>
+              }
+            </section>
+          }
+        }
+
         <div class="mensagens" role="log" aria-live="polite" aria-label="Mensagens">
           @if (a.temAnteriores) { <button type="button" class="btn btn-neutro btn-pequeno carregar-mais" (click)="carregarAnteriores()">Mensagens anteriores</button> }
           @for (g of dias(); track g.chave) {
@@ -123,7 +150,11 @@
                    [class.problema]="m.situacao === 'falhou' || m.situacao === 'incerta' || m.situacao === 'nao_saiu'">
                 @if (m.midia; as md) {
                   <div class="anexo">
-                    <span>{{ rotuloMidia(md.tipo) }}@if (md.tamanhoBytes) { · {{ tamanho(md.tamanhoBytes) }} }</span>
+                    <span class="anexo-texto">
+                      <span>{{ rotuloMidia(md.tipo) }}</span>
+                      @if (md.nome) { <span class="anexo-nome">{{ md.nome }}</span> }
+                      @if (md.tamanhoBytes) { <span class="fraco">{{ tamanho(md.tamanhoBytes) }}</span> }
+                    </span>
                     @if (md.podeBaixar) {
                       <button type="button" class="btn btn-neutro btn-pequeno" (click)="baixar(m)">Baixar</button>
                     } @else if (md.estado === 'pendente') {
@@ -152,18 +183,63 @@
 
         <footer class="envio">
           @if (a.envio.textoLivre) {
+            @if (erroAnexo()) {
+              <div class="erro-anexo" role="alert">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 8v5M12 16h.01" /></svg>
+                <span>{{ erroAnexo() }}</span>
+                <button type="button" class="btn-texto" (click)="erroAnexo.set('')">Entendi</button>
+              </div>
+            }
+            @if (anexo(); as ax) {
+              <div class="previa-anexo" role="group" aria-label="Anexo a enviar">
+                <div class="previa-midia">
+                  @if (ax.tipo === 'foto') { <img [src]="ax.url" alt="Prévia da foto" /> }
+                  @else if (ax.tipo === 'pdf') { <span class="icone-pdf" aria-hidden="true">PDF</span> }
+                  @else { <span class="icone-pdf audio" aria-hidden="true">♪</span> }
+                </div>
+                <div class="previa-info">
+                  <span class="previa-linha">
+                    <strong class="previa-nome" [title]="ax.arquivo.name">{{ ax.arquivo.name }}</strong>
+                    <span class="fraco pequeno">{{ ax.tipo === 'foto' ? 'Foto' : ax.tipo === 'pdf' ? 'PDF' : 'Áudio' }} · {{ tamanho(ax.arquivo.size) }} · não entra no prontuário</span>
+                  </span>
+                  @if (ax.tipo === 'audio') {
+                    <audio [src]="ax.url" controls aria-label="Ouvir o áudio antes de enviar"></audio>
+                  } @else {
+                    <input type="text" class="legenda" aria-label="Legenda (opcional)" placeholder="Legenda (opcional)"
+                           [maxlength]="regraAnexo()?.tetoLegenda ?? 1024" [ngModel]="legenda()" (ngModelChange)="legenda.set($event)"
+                           (keydown.enter)="$event.preventDefault(); enviarAnexo()" />
+                  }
+                </div>
+                <div class="previa-acoes">
+                  <button type="button" class="btn" [disabled]="enviando()" (click)="enviarAnexo()">{{ enviando() ? 'Enviando…' : 'Enviar anexo' }}</button>
+                  <button type="button" class="btn btn-neutro" [disabled]="enviando()" (click)="tirarAnexo()">Tirar</button>
+                </div>
+              </div>
+            }
             <form (ngSubmit)="enviarTexto()" class="escrever">
+              @if (regraAnexo()?.pode) {
+                <label class="btn btn-neutro anexar" title="Anexar foto, PDF ou áudio">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7" /></svg>
+                  <span class="so-leitor">Anexar foto, PDF ou áudio</span>
+                  <input type="file" class="so-leitor" [attr.accept]="(regraAnexo()?.aceitos ?? []).join(',') + ',.m4a,.mp3,.ogg,.pdf,.jpg,.jpeg,.png'"
+                         [disabled]="enviando()" (change)="escolherAnexo($event)" />
+                </label>
+              }
               <textarea name="texto" rows="2" placeholder="Escreva a resposta" aria-label="Mensagem" aria-describedby="dica-envio"
                         [ngModel]="texto()" (ngModelChange)="texto.set($event)"
                         (keydown.enter)="enter($event)"></textarea>
               <button type="submit" class="btn" [disabled]="enviando() || !texto().trim()">{{ enviando() ? 'Enviando…' : 'Enviar' }}</button>
             </form>
-            <p class="dica so-desktop" id="dica-envio">Enter envia · Shift+Enter quebra a linha</p>
+            <p class="dica" id="dica-envio"><span class="so-desktop">Enter envia · Shift+Enter quebra a linha · </span>{{ dicaAnexo() }}</p>
           } @else {
             <p class="nota aviso-envio">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 8v5M12 16h.01" /></svg>
               <span>{{ a.envio.motivo }}</span>
             </p>
+            @if (regraAnexo(); as ra) {
+              @if (!ra.pode && ra.motivo && ra.motivo !== a.envio.motivo) { <p class="nota aviso-anexo">{{ ra.motivo }}</p> }
+              @else if (!ra.pode) { <p class="fraco pequeno aviso-anexo">Anexo também não sai agora, pelo mesmo motivo.</p> }
+            }
             @if (a.envio.modelos.length > 0) {
               <div class="escrever">
                 <select aria-label="Template" [ngModel]="modeloId()" (ngModelChange)="modeloId.set($event)">
@@ -187,3 +263,74 @@
     </section>
   </div>
 </div>
+
+@if (fichaId(); as fid) {
+  <aside class="painel-lateral ficha-rapida" role="dialog" aria-modal="false" aria-labelledby="ficha-titulo" fecharComEscape (fechar)="fecharFicha()">
+    <button type="button" class="painel-lateral-fechar" aria-label="Fechar a ficha e voltar à conversa" (click)="fecharFicha()">×</button>
+    @if (ficha(); as f) {
+      <div class="painel-lateral-topo">
+        <span class="fraco pequeno">Ficha rápida</span>
+        <h2 id="ficha-titulo" tabindex="-1">{{ f.paciente.nome }}</h2>
+        @if (f.paciente.telefone) { <a class="telefone" [href]="tel(f.paciente.telefone)">{{ f.paciente.telefone }}</a> }
+        @else { <span class="fraco">Sem telefone</span> }
+      </div>
+      <div class="painel-lateral-corpo">
+        <section class="secao">
+          <h3>Próxima consulta</h3>
+          @if (agendaDaFicha(); as ag) {
+            @if (ag.proxima; as c) {
+              <p class="ficha-proxima"><strong>{{ quandoConsulta(c) }}</strong> · {{ c.profissionalNome }} <app-situacao [estado]="c.estado" /></p>
+            } @else { <p class="fraco">Nenhuma consulta marcada.</p> }
+            @if (ag.naListaDeEspera) { <p><app-situacao estado="aguardando" texto="Na lista de espera" modo="texto" /></p> }
+            <ng-container *ngTemplateOutlet="acoesTpl; context: { $implicit: ag }" />
+          } @else { <p class="fraco">A agenda não está disponível para o seu acesso.</p> }
+        </section>
+        <section class="secao">
+          <h3>Últimas consultas</h3>
+          @if (ultimasDaFicha().length > 0) {
+            <p class="fraco pequeno">
+              {{ resumoFaltas() }}
+            </p>
+            <ul class="ficha-ultimas">
+              @for (c of ultimasDaFicha(); track c.id) {
+                <li><span>{{ quandoPassada(c) }} · {{ c.profissionalNome }}</span><app-situacao [estado]="c.estado" modo="texto" /></li>
+              }
+            </ul>
+          } @else { <p class="fraco">Nenhuma consulta anterior.</p> }
+        </section>
+        <section class="secao">
+          <h3>Observação da recepção</h3>
+          @if (f.paciente.observacao) { <p class="ficha-obs">{{ f.paciente.observacao }}</p> }
+          @else { <p class="fraco">Sem observação.</p> }
+        </section>
+      </div>
+      <div class="painel-lateral-rodape ficha-rodape">
+        <a class="btn-texto" [routerLink]="['/pacientes']" [queryParams]="{ id: fid }">Abrir ficha completa</a>
+      </div>
+    } @else if (fichaErro()) {
+      <div class="painel-lateral-corpo"><div class="erro-carga" role="alert"><span>{{ fichaErro() }}</span>
+        <button type="button" class="btn btn-neutro btn-pequeno" (click)="abrirFicha(fid)">Tentar de novo</button></div></div>
+    } @else {
+      <div class="painel-lateral-corpo"><p class="carregando-linha">Abrindo a ficha…</p></div>
+    }
+  </aside>
+}
+
+<ng-template #acoesTpl let-p>
+  <div class="agenda-acoes">
+    @if (p.acoes.confirmar && p.proxima) {
+      <button type="button" class="btn btn-pequeno" [disabled]="confirmando() === p.proxima.id" (click)="confirmar(p)">
+        {{ confirmando() === p.proxima.id ? 'Confirmando…' : 'Confirmar' }}
+      </button>
+    }
+    @if (p.acoes.remarcar && p.proxima) {
+      <a class="btn btn-neutro btn-pequeno" routerLink="/agenda" [queryParams]="linkRemarcar(p.proxima)">Remarcar</a>
+    }
+    @if (p.acoes.marcar) {
+      <a class="btn btn-pequeno" routerLink="/agenda" [queryParams]="{ marcar: 1, paciente: p.pacienteId }">Marcar consulta</a>
+    }
+    @if (p.acoes.listaDeEspera) {
+      <a class="btn btn-neutro btn-pequeno" routerLink="/lista-espera" [queryParams]="{ paciente: p.pacienteId }">Lista de espera</a>
+    }
+  </div>
+</ng-template>

@@ -22,8 +22,11 @@ public sealed class DadosEnvio(CareInDbContext db, TimeProvider relogio, IAvisos
             ConexaoId = saida.ConexaoId,
             InstanceName = saida.InstanceName,
             Direcao = DirecaoMensagem.Saida,
-            Texto = saida.Texto,
+            Texto = saida.Anexo is not null && string.IsNullOrWhiteSpace(saida.Texto) ? null : saida.Texto,
             Origem = saida.Origem,
+            TipoMidia = saida.Anexo?.Tipo ?? TipoMidia.Nenhum,
+            MidiaMime = saida.Anexo?.Mime,
+            MidiaNome = saida.Anexo?.NomeArquivo,
             EnviadaPor = saida.EnviadaPor,
             ModeloId = saida.ModeloId,
             Ack = 1,
@@ -34,9 +37,23 @@ public sealed class DadosEnvio(CareInDbContext db, TimeProvider relogio, IAvisos
         await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         db.Mensagens.Add(linha);
         await db.SaveChangesAsync(ct);
+        ArquivoMidia? arquivo = null;
+        if (saida.Anexo is { } a)
+        {
+            // O arquivo que saiu fica como o que chega: privado, da clínica, com a mesma retenção.
+            arquivo = new ArquivoMidia
+            {
+                ClinicaId = saida.ClinicaId, MensagemId = linha.Id, Estado = EstadoMidia.Baixada, Mime = a.Mime,
+                TamanhoBytes = a.TamanhoBytes, Sha256 = a.Sha256, Chave = a.Chave, CriadoEm = agora, BaixadaEm = agora,
+                ExpiraEm = a.ExpiraEm
+            };
+            db.Midias.Add(arquivo);
+            await db.SaveChangesAsync(ct);
+        }
 
         // A conversa em dia: a resposta da equipe é a mensagem mais recente e atende a espera.
-        var previa = RecepcaoMensagem.Previa(saida.Texto, null);
+        var previa = RecepcaoMensagem.Previa(linha.Texto,
+            saida.Anexo is { } an ? new MidiaAnunciada(an.Tipo, an.Mime, an.NomeArquivo) : null);
         var manual = saida.Origem == OrigemMensagem.Manual;
         await db.Conversas.IgnoreQueryFilters()
             .Where(c => c.Id == saida.ConversaId && c.ClinicaId == saida.ClinicaId)
@@ -49,6 +66,7 @@ public sealed class DadosEnvio(CareInDbContext db, TimeProvider relogio, IAvisos
 
         if (tx is not null) await tx.CommitAsync(ct);
         db.Entry(linha).State = EntityState.Detached;
+        if (arquivo is not null) db.Entry(arquivo).State = EntityState.Detached;
         await Avisar(saida.ClinicaId);
         return linha.Id;
     }

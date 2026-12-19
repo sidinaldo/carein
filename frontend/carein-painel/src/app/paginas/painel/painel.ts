@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { PainelServico } from '../../nucleo/servicos/painel.servico';
 import { FilaDoDia, ItemFilaDoDia, MetricasPainel } from '../../nucleo/modelos';
@@ -32,7 +33,7 @@ export function diaPorExtenso(iso: string): string {
  *  recepção primeiro — e as métricas do piloto. A situação de cada consulta vem do servidor. */
 @Component({
   selector: 'app-painel',
-  imports: [FormsModule, RouterLink, Situacao, CampoData],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, Situacao, CampoData],
   templateUrl: './painel.html',
   styleUrl: './painel.css'
 })
@@ -51,8 +52,15 @@ export class Painel implements OnInit {
   carregandoMetricas = signal(false);
   erroMetricas = signal('');
 
-  agir = computed(() => (this.fila()?.itens ?? []).filter(i => i.precisaAgir));
+  /** Precisam de você: o que a recepção resolve (inclui sala, atendimento e esquecidos de outros dias). */
+  agir = computed(() => [...(this.fila()?.itens ?? []).filter(i => i.precisaAgir), ...(this.fila()?.esquecidos ?? [])]);
   resto = computed(() => (this.fila()?.itens ?? []).filter(i => !i.precisaAgir));
+  /** O resto começa da próxima consulta; o que já passou fica recolhido. */
+  proximas = computed(() => this.resto().filter(i => !i.passou));
+  passadas = computed(() => this.resto().filter(i => i.passou));
+  ehEsquecido(i: ItemFilaDoDia) { return (this.fila()?.esquecidos ?? []).includes(i); }
+  /** Na sala, em atendimento ou esquecido: a ação está na sala de espera. */
+  vaiParaSala(i: ItemFilaDoDia) { return i.situacao === 'chegou' || i.situacao === 'em_atendimento'; }
   primeiroNome = computed(() => (this.auth.usuario()?.nome ?? '').split(/\s+/)[0]);
   ehHoje = computed(() => this.dia() === this.hoje());
   tituloFila = computed(() => this.ehHoje() ? 'Fila de hoje' : `Fila de ${diaPorExtenso(this.dia()).replace(/-feira/, '')}`);
