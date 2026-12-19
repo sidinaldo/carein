@@ -155,3 +155,5 @@ button.paciente-link { font: inherit; cursor: pointer; }
 .ficha-obs { white-space: pre-line; overflow-wrap: anywhere; margin: 0; }
 .ficha-rodape { justify-content: flex-end; }
 .ficha-rodape .btn-texto { flex: none; }
+.ficha-rapida h2:focus { outline: none; }
+.ficha-rapida h2:focus-visible { outline: 2px solid var(--cor-primaria); outline-offset: 2px; }

@@ -84,11 +84,19 @@ export class Conversas implements OnInit, OnDestroy {
   /** As últimas consultas que já passaram (as 5 mais recentes) e quantas faltas há entre as que vieram. */
   passadasDaFicha = computed(() => {
     const agora = agoraLocal(), proxima = this.agendaDaFicha()?.proxima?.id;
-    // A consulta de agora (na sala, em atendimento) é a "próxima", não uma das últimas.
-    return (this.ficha()?.consultas ?? []).filter(c => c.inicio < agora && c.id !== proxima).sort((a, b) => b.inicio.localeCompare(a.inicio));
+    // A consulta de agora (na sala, em atendimento) é a "próxima", não uma das últimas. A remarcada
+    // não aconteceu: virou outra consulta, que já está na lista.
+    return (this.ficha()?.consultas ?? []).filter(c => c.inicio < agora && c.id !== proxima && c.estado !== 'remarcada').sort((a, b) => b.inicio.localeCompare(a.inicio));
   });
   ultimasDaFicha = computed(() => this.passadasDaFicha().slice(0, 5));
   faltasDaFicha = computed(() => this.passadasDaFicha().filter(c => c.estado === 'faltou').length);
+  /** "3 faltas nas últimas 10 consultas. As 5 mais recentes:" */
+  resumoFaltas = computed(() => {
+    const n = this.passadasDaFicha().length, f = this.faltasDaFicha(), mostradas = this.ultimasDaFicha().length;
+    const faltas = f > 0 ? plural(f, 'falta', 'faltas') : 'Nenhuma falta';
+    const base = `${faltas} ${n === 1 ? 'na última consulta' : `nas últimas ${n} consultas`}`;
+    return n > mostradas ? `${base}. As ${mostradas} mais recentes:` : `${base}.`;
+  });
 
   readonly rotulo = ROTULO_SITUACAO;
   readonly plural = plural;
@@ -344,7 +352,12 @@ export class Conversas implements OnInit, OnDestroy {
     this.ficha.set(null);
     this.fichaErro.set('');
     this.pacientes.obter(pacienteId).subscribe({
-      next: d => { if (this.fichaId() === pacienteId) this.ficha.set(d); },
+      next: d => {
+        if (this.fichaId() !== pacienteId) return;
+        this.ficha.set(d);
+        // O foco entra no painel (no título), para quem usa teclado ou leitor de tela.
+        setTimeout(() => document.getElementById('ficha-titulo')?.focus());
+      },
       error: e => { if (this.fichaId() === pacienteId) this.fichaErro.set(erroAo(e, 'abrir a ficha')); }
     });
   }

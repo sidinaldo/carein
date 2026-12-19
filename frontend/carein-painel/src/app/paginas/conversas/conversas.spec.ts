@@ -221,7 +221,7 @@ describe('Conversas (caixa da recepção)', () => {
       expect(painel.querySelector('h2')!.textContent).toContain('Maria Souza');
       expect(painel.textContent).toContain('(84) 98888-7777');
       expect(painel.textContent).toContain('Dra. Carla Mendes');
-      expect(painel.textContent).toContain('1 falta nas últimas 2');
+      expect(painel.textContent).toContain('1 falta nas últimas 2 consultas');
       expect(painel.querySelectorAll('.ficha-ultimas li').length).toBe(2);
       expect(painel.textContent).toContain('Prefere ligação à tarde.');
       expect([...painel.querySelectorAll('.agenda-acoes .btn')].map(b => b.textContent!.trim())).toEqual(['Confirmar', 'Remarcar', 'Lista de espera']);
@@ -234,6 +234,8 @@ describe('Conversas (caixa da recepção)', () => {
 
     it('Escape fecha, devolve o foco ao botão da ficha e mantém o rascunho', async () => {
       const { f, botao } = await abrirComFicha();
+      await new Promise(r => setTimeout(r));
+      expect(document.activeElement?.id).toBe('ficha-titulo');
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       f.detectChanges();
       await new Promise(r => setTimeout(r));
