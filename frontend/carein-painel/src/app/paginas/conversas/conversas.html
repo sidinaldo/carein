@@ -98,7 +98,9 @@
               </div>
               <div class="pacientes-da-conversa pequeno">
                 @for (p of a.conversa.pacientes ?? []; track p.id) {
-                  <a class="paciente-link" [routerLink]="['/pacientes']" [queryParams]="{ id: p.id }">Ficha de {{ p.nome }}</a>
+                  @if (auth.pode('ver_pacientes')) {
+                    <button type="button" class="paciente-link" aria-haspopup="dialog" (click)="abrirFicha(p.id, $event)">Ficha de {{ p.nome }}</button>
+                  }
                 } @empty {
                   @if (auth.pode('gerenciar_pacientes')) {
                     <a class="paciente-link novo" [routerLink]="['/pacientes']"
@@ -132,22 +134,7 @@
                     }
                     @if (p.naListaDeEspera) { <app-situacao estado="aguardando" texto="Na lista de espera" modo="texto" /> }
                   </div>
-                  <div class="agenda-acoes">
-                    @if (p.acoes.confirmar && p.proxima) {
-                      <button type="button" class="btn btn-pequeno" [disabled]="confirmando() === p.proxima.id" (click)="confirmar(p)">
-                        {{ confirmando() === p.proxima.id ? 'Confirmando…' : 'Confirmar' }}
-                      </button>
-                    }
-                    @if (p.acoes.remarcar && p.proxima) {
-                      <a class="btn btn-neutro btn-pequeno" routerLink="/agenda" [queryParams]="linkRemarcar(p.proxima)">Remarcar</a>
-                    }
-                    @if (p.acoes.marcar) {
-                      <a class="btn btn-pequeno" routerLink="/agenda" [queryParams]="{ marcar: 1, paciente: p.pacienteId }">Marcar consulta</a>
-                    }
-                    @if (p.acoes.listaDeEspera) {
-                      <a class="btn btn-neutro btn-pequeno" routerLink="/lista-espera" [queryParams]="{ paciente: p.pacienteId }">Lista de espera</a>
-                    }
-                  </div>
+                  <ng-container *ngTemplateOutlet="acoesTpl; context: { $implicit: p }" />
                 </div>
               }
             </section>
@@ -227,3 +214,75 @@
     </section>
   </div>
 </div>
+
+@if (fichaId(); as fid) {
+  <aside class="painel-lateral ficha-rapida" role="dialog" aria-modal="false" aria-labelledby="ficha-titulo" fecharComEscape (fechar)="fecharFicha()">
+    <button type="button" class="painel-lateral-fechar" aria-label="Fechar a ficha e voltar à conversa" (click)="fecharFicha()">×</button>
+    @if (ficha(); as f) {
+      <div class="painel-lateral-topo">
+        <span class="fraco pequeno">Ficha rápida</span>
+        <h2 id="ficha-titulo">{{ f.paciente.nome }}</h2>
+        @if (f.paciente.telefone) { <a class="telefone" [href]="tel(f.paciente.telefone)">{{ f.paciente.telefone }}</a> }
+        @else { <span class="fraco">Sem telefone</span> }
+      </div>
+      <div class="painel-lateral-corpo">
+        <section class="secao">
+          <h3>Próxima consulta</h3>
+          @if (agendaDaFicha(); as ag) {
+            @if (ag.proxima; as c) {
+              <p class="ficha-proxima"><strong>{{ quandoConsulta(c) }}</strong> · {{ c.profissionalNome }} <app-situacao [estado]="c.estado" /></p>
+            } @else { <p class="fraco">Nenhuma consulta marcada.</p> }
+            @if (ag.naListaDeEspera) { <p><app-situacao estado="aguardando" texto="Na lista de espera" modo="texto" /></p> }
+            <ng-container *ngTemplateOutlet="acoesTpl; context: { $implicit: ag }" />
+          } @else { <p class="fraco">A agenda não está disponível para o seu acesso.</p> }
+        </section>
+        <section class="secao">
+          <h3>Últimas consultas</h3>
+          @if (ultimasDaFicha().length > 0) {
+            <p class="fraco pequeno">
+              @if (faltasDaFicha() > 0) { {{ plural(faltasDaFicha(), 'falta', 'faltas') }} nas últimas {{ passadasDaFicha().length }} }
+              @else { Nenhuma falta nas últimas {{ passadasDaFicha().length }} }
+            </p>
+            <ul class="ficha-ultimas">
+              @for (c of ultimasDaFicha(); track c.id) {
+                <li><span>{{ quandoPassada(c) }} · {{ c.profissionalNome }}</span><app-situacao [estado]="c.estado" modo="texto" /></li>
+              }
+            </ul>
+          } @else { <p class="fraco">Nenhuma consulta anterior.</p> }
+        </section>
+        <section class="secao">
+          <h3>Observação da recepção</h3>
+          @if (f.paciente.observacao) { <p class="ficha-obs">{{ f.paciente.observacao }}</p> }
+          @else { <p class="fraco">Sem observação.</p> }
+        </section>
+      </div>
+      <div class="painel-lateral-rodape ficha-rodape">
+        <a class="btn-texto" [routerLink]="['/pacientes']" [queryParams]="{ id: fid }">Abrir ficha completa</a>
+      </div>
+    } @else if (fichaErro()) {
+      <div class="painel-lateral-corpo"><div class="erro-carga" role="alert"><span>{{ fichaErro() }}</span>
+        <button type="button" class="btn btn-neutro btn-pequeno" (click)="abrirFicha(fid)">Tentar de novo</button></div></div>
+    } @else {
+      <div class="painel-lateral-corpo"><p class="carregando-linha">Abrindo a ficha…</p></div>
+    }
+  </aside>
+}
+
+<ng-template #acoesTpl let-p>
+  <div class="agenda-acoes">
+    @if (p.acoes.confirmar && p.proxima) {
+      <button type="button" class="btn btn-pequeno" [disabled]="confirmando() === p.proxima.id" (click)="confirmar(p)">
+        {{ confirmando() === p.proxima.id ? 'Confirmando…' : 'Confirmar' }}
+      </button>
+    }
+    @if (p.acoes.remarcar && p.proxima) {
+      <a class="btn btn-neutro btn-pequeno" routerLink="/agenda" [queryParams]="linkRemarcar(p.proxima)">Remarcar</a>
+    }
+    @if (p.acoes.marcar) {
+      <a class="btn btn-pequeno" routerLink="/agenda" [queryParams]="{ marcar: 1, paciente: p.pacienteId }">Marcar consulta</a>
+    }
+    @if (p.acoes.listaDeEspera) {
+      <a class="btn btn-neutro btn-pequeno" routerLink="/lista-espera" [queryParams]="{ paciente: p.pacienteId }">Lista de espera</a>
+    }
+  </div>
+</ng-template>
