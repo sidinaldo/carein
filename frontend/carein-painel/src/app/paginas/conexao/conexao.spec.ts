@@ -41,6 +41,12 @@ describe('Conexao (tela de WhatsApp da clínica)', () => {
     return f.nativeElement as HTMLElement;
   }
 
+  /** O formulário de número novo só existe depois do clique em "Novo número". */
+  async function abrirNovo(el: HTMLElement) {
+    (el.querySelector('.acoes .btn') as HTMLButtonElement).click();
+    await fixture.whenStable(); fixture.detectChanges();
+  }
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [Conexao],
@@ -60,13 +66,25 @@ describe('Conexao (tela de WhatsApp da clínica)', () => {
 
   it('sem a chave do operador, não oferece o oficial', async () => {
     const el = await abrirCom(lista({ oficialLiberado: false }));
+    await abrirNovo(el);
     expect(el.querySelector('.canais')).toBeNull();
     expect(el.textContent).toContain('O WhatsApp oficial é liberado pela equipe do CareIn');
   });
 
   it('com a chave, oferece os dois canais', async () => {
     const el = await abrirCom(lista({ oficialLiberado: true }));
+    await abrirNovo(el);
     expect(el.querySelectorAll('.canais .canal').length).toBe(2);
+  });
+
+  it('abre na lista; o formulário vem em painel só no "Novo número" e Escape fecha', async () => {
+    const el = await abrirCom(lista({ itens: [numero()] }));
+    expect(el.querySelector('#nome')).toBeNull();
+    await abrirNovo(el);
+    expect(el.querySelector('.painel-novo #nome')).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(el.querySelector('.painel-novo')).toBeNull();
   });
 
   it('número oficial com a chave desligada aparece como "Só recebe", com o aviso do servidor', async () => {

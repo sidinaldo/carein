@@ -11,6 +11,7 @@ import {
   TesteConexao
 } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { telefoneBr } from '../../nucleo/ui/texto';
 
@@ -30,7 +31,7 @@ import { telefoneBr } from '../../nucleo/ui/texto';
  *  que a tela descobre que o pareamento deu certo. */
 @Component({
   selector: 'app-conexao',
-  imports: [FormsModule, DatePipe, RouterLink, Situacao],
+  imports: [FormsModule, DatePipe, RouterLink, Situacao, FecharComEscape],
   templateUrl: './conexao.html',
   styleUrl: './conexao.css'
 })
@@ -335,6 +336,7 @@ export class Conexao implements OnInit, OnDestroy {
         this.toast.sucesso(oficial
           ? `"${nome}" conectado pela API oficial. Falta cadastrar o webhook no app da Meta.`
           : `"${nome}" criado. Agora conecte o celular da clínica.`);
+        this.fecharNovo(false);
         this.recarregarEAbrir(r.id);
       },
       error: e => {
@@ -384,6 +386,7 @@ export class Conexao implements OnInit, OnDestroy {
           this.fCiente.set(false);
           this.fCoexistencia.set(false);
           this.toast.sucesso(`"${nome}" conectado pela Meta.`);
+          this.fecharNovo(false);
           this.recarregarEAbrir(novo.id);
         },
         error: e => {
@@ -514,6 +517,7 @@ export class Conexao implements OnInit, OnDestroy {
         case 'offline': return 'Serviço de WhatsApp indisponível';
       }
     }
+    if (this.aberta()?.problema) return 'Situação não confirmada';
     return this.rotuloDoStatus(this.aberta()?.status ?? '');
   }
 
@@ -534,15 +538,28 @@ export class Conexao implements OnInit, OnDestroy {
       case 'close': case 'offline': return 'tom_atencao';
       case 'nao_criada': return 'tom_neutro';
     }
+    if (this.aberta()?.problema) return 'tom_atencao';
     return this.tomDoStatus(this.aberta()?.status ?? '');
   }
 
   tel(numero: string | null) { return telefoneBr(numero); }
 
   /** A ação do cabeçalho leva ao formulário de baixo e já põe o cursor no nome. */
+  /** O formulário só aparece quando pedem um número novo: a tela abre na lista. */
+  novoAberto = signal(false);
+  private origemNovo: HTMLElement | null = null;
+
   irParaNovo() {
-    document.getElementById('novo-numero')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setTimeout(() => (document.getElementById('nome') as HTMLInputElement | null)?.focus({ preventScroll: true }), 250);
+    this.origemNovo = document.activeElement as HTMLElement | null;
+    this.erroNovo.set('');
+    this.novoAberto.set(true);
+    setTimeout(() => (document.getElementById('nome') as HTMLInputElement | null)?.focus());
+  }
+
+  fecharNovo(devolverFoco = true) {
+    this.novoAberto.set(false);
+    if (devolverFoco) this.origemNovo?.focus?.();
+    this.origemNovo = null;
   }
 
   rotuloDoStatus(status: string): string {

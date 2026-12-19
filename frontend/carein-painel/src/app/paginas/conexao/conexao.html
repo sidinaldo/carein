@@ -53,10 +53,17 @@
         <h2>Números da clínica</h2>
         <span class="fraco contagem">{{ emUso() }} de {{ limite() }} {{ limite() === 1 ? 'número' : 'números' }}</span>
       </div>
+      @if (!podeAdicionar()) {
+        <div class="cartao-corpo">
+          <p class="explica fraco sem-vaga">A clínica pode ter {{ limite() }} {{ limite() === 1 ? 'número' : 'números' }}
+            de WhatsApp, e todos já estão em uso. Fale com o suporte do CareIn para aumentar.</p>
+        </div>
+      }
 
       @if (lista().length === 0) {
         <div class="estado-vazio"><strong>Nenhum número ainda.</strong>
-          <span>Crie o primeiro em "Novo número", logo abaixo, e conecte o celular da clínica.</span></div>
+          <span>Crie o primeiro número e conecte o celular da clínica.</span>
+          @if (podeAdicionar()) { <button type="button" class="btn" (click)="irParaNovo()">Novo número</button> }</div>
       }
 
       <ul class="conexoes">
@@ -204,7 +211,15 @@
             }
           </div>
 
-          @if (a.meta; as s) {
+          @if (a.problema; as problema) {
+            <div class="cartao-corpo">
+              <div class="alerta-meta" role="alert">
+                <app-situacao estado="tom_perigo" texto="Não deu para conferir" modo="texto" />
+                <span>{{ problema }}</span>
+              </div>
+            </div>
+          }
+          @if (a.meta && !a.problema ? a.meta : null; as s) {
             <div class="cartao-corpo">
               <h3>Situação na Meta</h3>
               <div class="situacao-meta">
@@ -351,12 +366,15 @@
     }
 
     <!-- ---------------------------------------------------- novo número -->
-    <section class="cartao bloco" id="novo-numero">
-      <div class="cartao-topo"><h2>Novo número</h2></div>
-      <div class="cartao-corpo">
+    @if (novoAberto()) {
+    <div class="fundo-painel" (click)="fecharNovo()" aria-hidden="true"></div>
+    <aside class="painel-lateral painel-novo" id="novo-numero" role="dialog" aria-modal="true" aria-labelledby="novo-titulo"
+           fecharComEscape (fechar)="fecharNovo()">
+      <button type="button" class="painel-lateral-fechar" aria-label="Fechar sem criar" (click)="fecharNovo()">×</button>
+      <div class="painel-lateral-topo"><h2 id="novo-titulo">Novo número</h2></div>
+      <div class="painel-lateral-corpo">
         @if (!podeAdicionar()) {
-          <p class="explica fraco sem-vaga">A clínica pode ter {{ limite() }} {{ limite() === 1 ? 'número' : 'números' }}
-            de WhatsApp, e todos já estão em uso. Fale com o suporte do CareIn para aumentar.</p>
+
         } @else {
         <!-- O canal é escolhido aqui e nunca muda depois. Sem a chave do operador, não há o que
              escolher: o número novo é pelo QR Code. -->
@@ -479,6 +497,7 @@
         @if (erroNovo()) { <div class="erro">{{ erroNovo() }}</div> }
         }
       </div>
-    </section>
+    </aside>
+    }
   }
 </div>
