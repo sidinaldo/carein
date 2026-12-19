@@ -69,12 +69,20 @@ export class OperadorPagina {
     this.link.set(null);
   }
 
+  /** Falha ao carregar a lista: a tabela diz que não carregou, nunca "Nenhuma clínica ainda". */
+  erroClinicas = signal('');
+  erroPlanos = signal('');
+  carregouPlanos = signal(false);
   carregar() {
+    this.erroClinicas.set(''); this.erroPlanos.set('');
     this.servico.clinicas().subscribe({
       next: l => { this.clinicas.set(l); this.entrando.set(false); },
-      error: e => this.falhou(e, 'carregar as clínicas')
+      error: e => { this.erroClinicas.set(erroAo(e, 'carregar as clínicas')); this.falhou(e, 'carregar as clínicas'); }
     });
-    this.servico.planos().subscribe({ next: p => this.planos.set(p), error: e => this.falhou(e, 'carregar os planos') });
+    this.servico.planos().subscribe({
+      next: p => { this.planos.set(p); this.carregouPlanos.set(true); },
+      error: e => { this.erroPlanos.set(erroAo(e, 'carregar os planos')); this.falhou(e, 'carregar os planos'); }
+    });
   }
 
   abrir(id: number) {

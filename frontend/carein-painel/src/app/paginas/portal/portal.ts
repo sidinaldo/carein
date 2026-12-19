@@ -171,14 +171,18 @@ export class Portal implements OnInit {
     this.carregarSemana();
   }
 
+  /** A última busca de horários falhou: a tela mostra o erro com "Tentar de novo", nunca "Nenhum horário livre"
+   *  nem a lista da busca anterior. */
+  falhouBusca = signal(false);
   carregarSemana(manterErro = false) {
     this.carregando.set(true);
+    this.falhouBusca.set(false);
     if (!manterErro) this.erro.set('');
     const ate = somarDiasPortal(this.semana(), 6);
     this.servico.horarios(this.slug, this.semana(), ate, this.profissionalId(), this.especialidadeId())
       .subscribe({
         next: h => { this.dias.set(h.dias.filter(d => d.horarios.length > 0).map(d => ({ ...d, horarios: this.primeiroPorHora(d.horarios) }))); this.carregando.set(false); },
-        error: e => { this.erro.set(erroAo(e, 'buscar os horários')); this.carregando.set(false); }
+        error: e => { this.erro.set(erroAo(e, 'buscar os horários')); this.falhouBusca.set(true); this.carregando.set(false); }
       });
   }
 

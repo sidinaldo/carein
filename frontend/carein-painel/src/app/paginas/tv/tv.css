@@ -39,3 +39,6 @@ aside .prof { grid-column: 2; color: #94a3b8; font-size: clamp(12px, 2.3vmin, 30
   .tv { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
   aside { max-height: 45dvh; }
 }
+/* Leitura falhou (rede): a tela continua com o que tinha e diz desde quando está sem atualizar. */
+.sem-atualizar { flex: 1 1 auto; min-width: 0; text-align: center; color: #1f1300; background: #f3c96b; border-radius: clamp(6px, 1.2vmin, 16px);
+  padding: clamp(4px, .8vmin, 12px) clamp(8px, 1.6vmin, 22px); font-size: clamp(12px, 2.2vmin, 28px); font-weight: 600; }

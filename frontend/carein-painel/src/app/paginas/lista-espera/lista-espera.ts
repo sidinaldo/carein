@@ -82,6 +82,7 @@ export class ListaEsperaPagina implements OnInit {
   }
 
   carregar() {
+    this.erro.set('');
     this.servico.listar().subscribe({ next: l => this.lista.set(l), error: e => this.erro.set(erroAo(e, 'carregar a lista de espera')) });
   }
 

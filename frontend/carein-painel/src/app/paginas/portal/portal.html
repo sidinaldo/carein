@@ -74,9 +74,12 @@
             <span class="semana-rotulo" aria-live="polite">{{ rotuloSemana() }}</span>
             <button type="button" class="btn btn-neutro" (click)="mudarSemana(1)" [disabled]="!podeAvancarSemana() || carregando()" aria-label="Próxima semana">›</button>
           </div>
-          @if (erro()) { <p class="erro-carga" role="alert">{{ erro() }}</p> }
-          @if (carregando()) { <p class="carregando-linha">Buscando horários…</p> }
-          @else if (dias().length === 0) {
+          @if (erro()) {
+            <div class="erro-carga" role="alert"><span>{{ erro() }}</span>
+              @if (falhouBusca()) { <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="carregando()" (click)="carregarSemana()">Tentar de novo</button> }</div>
+          }
+          @if (carregando()) { <p class="carregando-linha" role="status">Buscando horários…</p> }
+          @else if (!falhouBusca() && dias().length === 0) {
             <div class="estado-vazio">
               <strong>Nenhum horário livre nesta semana</strong>
               @if (podeAvancarSemana()) {
@@ -86,15 +89,17 @@
               }
             </div>
           }
+          @if (!falhouBusca()) {
           @for (d of dias(); track d.data) {
-            <div class="dia">
+            <div class="dia" [class.buscando]="carregando()" [attr.aria-hidden]="carregando() ? 'true' : null">
               <h3>{{ diaPorExtenso(d.data) }}</h3>
               <div class="horas">
                 @for (h of d.horarios; track h.inicio + '-' + h.profissionalId) {
-                  <button type="button" class="hora" [attr.aria-label]="diaPorExtenso(d.data) + ', ' + h.inicio" (click)="escolherHorario(d.data, h)">{{ h.inicio }}</button>
+                  <button type="button" class="hora" [disabled]="carregando()" [attr.aria-label]="diaPorExtenso(d.data) + ', ' + h.inicio" (click)="escolherHorario(d.data, h)">{{ h.inicio }}</button>
                 }
               </div>
             </div>
+          }
           }
         }
         @case ('dados') {

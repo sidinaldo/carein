@@ -110,7 +110,24 @@ export class GradePagina implements OnInit, OnDestroy, ComAlteracoes {
     })));
   }
 
-  carregarHoje() { this.servico.hoje().subscribe({ next: h => this.quemHoje.set(h), error: () => this.quemHoje.set(null) }); }
+  carregarHoje() {
+    this.erroHoje.set('');
+    this.servico.hoje().subscribe({ next: h => this.quemHoje.set(h), error: e => { this.quemHoje.set(null); this.erroHoje.set(erroAo(e, 'ver quem atende hoje')); } });
+  }
+  /** Falhas de carga das partes da tela: viram erro com "Tentar de novo", nunca a lista vazia. */
+  erroHoje = signal('');
+  erroTipos = signal('');
+  erroExcecoes = signal('');
+  erroBloqueios = signal('');
+  erroFeriados = signal('');
+  /** Enquanto a lista não chegou, a tela diz "Carregando…" em vez de "Nenhum…". */
+  carregandoExcecoes = signal(false);
+  carregandoBloqueios = signal(true);
+  carregandoFeriados = signal(true);
+  carregarTipos() {
+    this.erroTipos.set('');
+    this.cadastros.tipos(false).subscribe({ next: t => this.tipos_.set(t), error: e => this.erroTipos.set(erroAo(e, 'carregar os tipos de consulta')) });
+  }
   turnosTexto(h: Horario[]) { return h.map(x => `${x.inicio}–${x.fim}`).join(' · '); }
 
   /** Marca no campo o turno que não fecha (fim antes do início) ou que encosta em outro do mesmo dia. */
@@ -123,7 +140,7 @@ export class GradePagina implements OnInit, OnDestroy, ComAlteracoes {
   ngOnInit() {
     this.carregarHoje();
     this.carregarProfissionais();
-    this.cadastros.tipos(false).subscribe({ next: t => this.tipos_.set(t), error: () => {} });
+    this.carregarTipos();
     this.carregarBloqueios();
     this.carregarFeriados();
   }
@@ -274,7 +291,11 @@ export class GradePagina implements OnInit, OnDestroy, ComAlteracoes {
   carregarExcecoes() {
     const prof = this.profissionalId();
     if (prof === null) return;
-    this.servico.excecoes(prof).subscribe({ next: x => this.excecoes.set(x), error: () => {} });
+    this.erroExcecoes.set(''); this.carregandoExcecoes.set(true);
+    this.servico.excecoes(prof).subscribe({
+      next: x => { this.excecoes.set(x); this.carregandoExcecoes.set(false); },
+      error: e => { this.erroExcecoes.set(erroAo(e, 'carregar as exceções')); this.carregandoExcecoes.set(false); }
+    });
   }
   adicionarTurnoExcecao() { this.excTurnos.set([...this.excTurnos(), { inicio: '08:00', fim: '12:00' }]); }
   mudarTurnoExcecao(i: number, campo: 'inicio' | 'fim', valor: string) {
@@ -308,7 +329,13 @@ export class GradePagina implements OnInit, OnDestroy, ComAlteracoes {
     return { profissionalId: null, tipo: 'ferias', inicio: '', fim: '', motivo: null, recorrencia: 'nenhuma', recorrenteAte: null };
   }
   campoBloq<K extends keyof NovoBloqueio>(campo: K, valor: NovoBloqueio[K]) { this.novoBloq.set({ ...this.novoBloq(), [campo]: valor }); }
-  carregarBloqueios() { this.servico.bloqueios().subscribe({ next: b => this.bloqueios.set(b), error: () => {} }); }
+  carregarBloqueios() {
+    this.erroBloqueios.set(''); this.carregandoBloqueios.set(true);
+    this.servico.bloqueios().subscribe({
+      next: b => { this.bloqueios.set(b); this.carregandoBloqueios.set(false); },
+      error: e => { this.erroBloqueios.set(erroAo(e, 'carregar os bloqueios')); this.carregandoBloqueios.set(false); }
+    });
+  }
   criarBloqueio() {
     const b = this.novoBloq();
     const pedido: NovoBloqueio = {
@@ -328,7 +355,13 @@ export class GradePagina implements OnInit, OnDestroy, ComAlteracoes {
   }
 
   // ==================================================================== feriados
-  carregarFeriados() { this.servico.feriados(this.ano()).subscribe({ next: f => this.feriados.set(f), error: () => {} }); }
+  carregarFeriados() {
+    this.erroFeriados.set(''); this.carregandoFeriados.set(true);
+    this.servico.feriados(this.ano()).subscribe({
+      next: f => { this.feriados.set(f); this.carregandoFeriados.set(false); },
+      error: e => { this.erroFeriados.set(erroAo(e, 'carregar os feriados')); this.carregandoFeriados.set(false); }
+    });
+  }
   mudarAno(delta: number) { this.ano.set(this.ano() + delta); this.carregarFeriados(); }
   importar() {
     this.servico.importarFeriados(this.ano()).subscribe({

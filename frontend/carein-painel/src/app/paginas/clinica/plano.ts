@@ -38,12 +38,15 @@ export class PlanoClinica implements OnInit {
   paraAnual = signal<Periodicidade | null>(null);
 
   ngOnInit() { this.carregar(); }
+  /** Falha ao carregar o plano: erro com "Tentar de novo", nunca a tela em branco. */
+  erroCarga = signal('');
   carregar() {
+    this.erroCarga.set('');
     this.servico.obter().subscribe({
       next: p => {
         this.plano.set(p); this.documento.set(p.documentoCobranca ?? '');
       },
-      error: () => { }
+      error: e => this.erroCarga.set(erroAo(e, 'carregar o plano'))
     });
   }
 

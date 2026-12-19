@@ -28,6 +28,10 @@ export class TelaTvPagina implements OnInit, OnDestroy {
   /** Abriram /tv sem o código: não é painel desligado, é link incompleto. */
   semLink = signal(false);
   nova = signal(false);
+  /** Última leitura falhou (rede): a tela mantém o que tinha e avisa desde quando está sem atualizar.
+   *  Guarda a hora da última leitura que deu certo ("14:32"), ou '' se nenhuma deu. null = tudo em dia. */
+  semAtualizarDesde = signal<string | null>(null);
+  private ultimaOk = '';
 
   private token = '';
   private relogio?: ReturnType<typeof setInterval>;
@@ -55,6 +59,7 @@ export class TelaTvPagina implements OnInit, OnDestroy {
     this.parar();
     this.token = token;
     this.tela.set(null); this.desligado.set(false); this.nova.set(false); this.ultimaChave = null;
+    this.semAtualizarDesde.set(null); this.ultimaOk = '';
     this.semLink.set(!token);
     if (!token) return;
     this.ler();
@@ -85,11 +90,19 @@ export class TelaTvPagina implements OnInit, OnDestroy {
         }
         this.ultimaChave = chave;
         this.tela.set(t); this.desligado.set(false);
+        this.semAtualizarDesde.set(null); this.ultimaOk = horaLocal();
       },
       error: (e: HttpErrorResponse) => {
         // 404 = revogado ou inexistente: esvazia já. Outra falha (rede): mantém a última tela.
-        if (e.status === 404) { this.tela.set(null); this.desligado.set(true); this.parar(); }
+        if (e.status === 404) { this.tela.set(null); this.desligado.set(true); this.parar(); return; }
+        this.semAtualizarDesde.set(this.ultimaOk);
       }
     });
   }
+}
+
+/** "14:32", a hora local agora. */
+function horaLocal() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }

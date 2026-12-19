@@ -67,13 +67,22 @@ export class Shell implements OnInit, OnDestroy {
   private relogioContadores?: ReturnType<typeof setInterval>;
   /** O número de um item (0 ou sem gesto = nada aparece). */
   contador(i: ItemMenu): number { return i.contador ? this.contadores()[i.contador] ?? 0 : 0; }
+  /** A última leitura dos contadores falhou: o número mostrado (ou a falta dele) pode não valer mais. */
+  contadoresDesatualizados = signal(false);
   rotuloContador(i: ItemMenu): string {
+    if (this.contadoresDesatualizados()) {
+      const o = i.contador === 'conversas' ? 'quantas conversas aguardam resposta' : 'quantos pacientes estão na sala';
+      return this.contador(i) > 0 ? `${this.contador(i)}, número sem atualizar: não foi possível ver ${o}` : `Não foi possível ver ${o}`;
+    }
     const n = this.contador(i);
     return i.contador === 'conversas' ? `${n} ${n === 1 ? 'conversa aguardando resposta' : 'conversas aguardando resposta'}`
       : `${n} ${n === 1 ? 'paciente na sala esperando' : 'pacientes na sala esperando'}`;
   }
   private lerContadores() {
-    this.http.get<ContadoresMenu>(`${API}/menu/contadores`).subscribe({ next: c => this.contadores.set(c), error: () => { } });
+    this.http.get<ContadoresMenu>(`${API}/menu/contadores`).subscribe({
+      next: c => { this.contadores.set(c); this.contadoresDesatualizados.set(false); },
+      error: () => this.contadoresDesatualizados.set(true)
+    });
   }
   readonly icones = I;
   // ---------------------------------------------------------------- atalhos de teclado

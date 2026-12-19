@@ -227,4 +227,9 @@
       }
     </div>
   </div>
+} @else if (erroCarga()) {
+  <div class="erro-carga" role="alert"><span><strong>O plano não carregou.</strong> {{ erroCarga() }}</span>
+    <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar()">Tentar de novo</button></div>
+} @else {
+  <p class="carregando-linha" role="status">Carregando o plano…</p>
 }

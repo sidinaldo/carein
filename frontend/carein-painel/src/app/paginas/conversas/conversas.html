@@ -32,10 +32,10 @@
       </div>
 
       @if (carregando()) {
-        <p class="carregando-linha">Carregando as conversas…</p>
+        <p class="carregando-linha" role="status">Carregando as conversas…</p>
       } @else if (erro()) {
         <div class="erro-carga" role="alert">
-          <span>{{ erro() }}</span>
+          <span><strong>As conversas não carregaram.</strong> {{ erro() }}</span>
           <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregarLista()">Tentar de novo</button>
         </div>
       } @else if (lista().length === 0 && busca().trim()) {
@@ -341,7 +341,7 @@
         <a class="btn-texto" [routerLink]="['/pacientes']" [queryParams]="{ id: fid }">Abrir ficha completa</a>
       </div>
     } @else if (fichaErro()) {
-      <div class="painel-lateral-corpo"><div class="erro-carga" role="alert"><span>{{ fichaErro() }}</span>
+      <div class="painel-lateral-corpo"><div class="erro-carga" role="alert"><span><strong>A ficha não abriu.</strong> {{ fichaErro() }}</span>
         <button type="button" class="btn btn-neutro btn-pequeno" (click)="abrirFicha(fid)">Tentar de novo</button></div></div>
     } @else {
       <div class="painel-lateral-corpo"><p class="carregando-linha">Abrindo a ficha…</p></div>

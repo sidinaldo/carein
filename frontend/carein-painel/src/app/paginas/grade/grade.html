@@ -48,6 +48,10 @@
     }
   }
 
+  @if (aba() === 'semana' && erroHoje()) {
+    <div class="erro-carga" role="alert"><span><strong>Quem atende hoje não carregou.</strong> {{ erroHoje() }}</span>
+      <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregarHoje()">Tentar de novo</button></div>
+  }
   @if (aba() === 'semana' && quemHoje(); as h) {
     <section class="cartao bloco quem-hoje" aria-labelledby="tit-hoje">
       <div class="cartao-corpo">
@@ -184,6 +188,10 @@
               </select>
               <button type="button" class="btn btn-neutro" (click)="verDia()" [disabled]="!diaTeste()">Ver</button>
             </div>
+            @if (erroTipos()) {
+              <div class="erro-carga" role="alert"><span>{{ erroTipos() }} Dá para conferir com a duração padrão do profissional.</span>
+                <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregarTipos()">Tentar de novo</button></div>
+            }
             @if (teste(); as d) {
               <div class="teste">
                 <div><strong>{{ diaDaSemana(d.data) }}, {{ br(d.data) }}</strong>
@@ -229,7 +237,12 @@
             <div class="linha-acoes"><button type="submit" class="btn" [disabled]="!excData()">Salvar exceção</button></div>
           </form>
         </div>
-        @if (excecoes().length === 0) {
+        @if (carregandoExcecoes()) {
+          <p class="carregando-linha" role="status">Carregando as exceções…</p>
+        } @else if (erroExcecoes()) {
+          <div class="erro-carga" role="alert"><span><strong>As exceções não carregaram.</strong> {{ erroExcecoes() }}</span>
+            <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregarExcecoes()">Tentar de novo</button></div>
+        } @else if (excecoes().length === 0) {
           <div class="cartao estado-vazio"><strong>Nenhuma exceção daqui para a frente</strong>
             <span>Use uma exceção para um dia com horário diferente do padrão.</span></div>
         } @else {
@@ -296,7 +309,12 @@
           <div class="linha-acoes"><button type="submit" class="btn" [disabled]="!novoBloq().inicio || !novoBloq().fim">Criar bloqueio</button></div>
         </form>
       </div>
-      @if (bloqueios().length === 0) {
+      @if (carregandoBloqueios() && bloqueios().length === 0) {
+        <p class="carregando-linha" role="status">Carregando os bloqueios…</p>
+      } @else if (erroBloqueios()) {
+        <div class="erro-carga" role="alert"><span><strong>Os bloqueios não carregaram.</strong> {{ erroBloqueios() }}</span>
+          <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregarBloqueios()">Tentar de novo</button></div>
+      } @else if (bloqueios().length === 0) {
         <div class="cartao estado-vazio"><strong>Nenhum bloqueio vigente</strong>
           <span>Férias, congresso ou almoço fixo: crie um bloqueio acima e a agenda deixa de oferecer o horário.</span></div>
       } @else {
@@ -339,7 +357,12 @@
         <div><label for="fnome">Nome</label><input id="fnome" name="nome" maxlength="80" [ngModel]="ferNome()" (ngModelChange)="ferNome.set($event)" placeholder="Aniversário da cidade" /></div>
         <button type="submit" class="btn btn-neutro" [disabled]="!ferData() || !ferNome().trim()">Adicionar feriado</button>
       </form>
-      @if (feriados().length === 0) {
+      @if (carregandoFeriados()) {
+        <p class="carregando-linha" role="status">Carregando os feriados…</p>
+      } @else if (erroFeriados()) {
+        <div class="erro-carga" role="alert"><span><strong>Os feriados de {{ ano() }} não carregaram.</strong> {{ erroFeriados() }}</span>
+          <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregarFeriados()">Tentar de novo</button></div>
+      } @else if (feriados().length === 0) {
         <div class="cartao estado-vazio"><strong>Nenhum feriado em {{ ano() }}</strong>
           <span>Importe os nacionais e acrescente os da cidade.</span>
           <button type="button" class="btn" (click)="importar()">Importar feriados nacionais de {{ ano() }}</button></div>

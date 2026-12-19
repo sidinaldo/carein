@@ -45,7 +45,14 @@
                 </div></td>
                 <td data-rotulo="Último acesso">{{ br(c.ultimoAcessoEm) }}</td>
               </tr>
-            } @empty { <tr><td colspan="6"><div class="estado-vazio"><strong>Nenhuma clínica ainda.</strong><span>As clínicas aparecem aqui assim que se cadastram no CareIn.</span></div></td></tr> }
+            } @empty {
+              @if (erroClinicas()) {
+                <tr><td colspan="6"><div class="erro-carga" role="alert"><span><strong>A lista de clínicas não carregou.</strong> {{ erroClinicas() }}</span>
+                  <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar()">Tentar de novo</button></div></td></tr>
+              } @else if (clinicas() === null) {
+                <tr><td colspan="6"><p class="carregando-linha" role="status">Carregando as clínicas…</p></td></tr>
+              } @else { <tr><td colspan="6"><div class="estado-vazio"><strong>Nenhuma clínica ainda.</strong><span>As clínicas aparecem aqui assim que se cadastram no CareIn.</span></div></td></tr> }
+            }
           </tbody>
         </table>
       </div>
@@ -70,6 +77,15 @@
                 <td data-rotulo="Clínicas">{{ p.clinicas }}</td>
                 <td class="acoes"><button type="button" class="btn btn-neutro" (click)="editarPlano(p)" [attr.aria-label]="'Editar plano ' + p.nome">Editar</button></td>
               </tr>
+            } @empty {
+              @if (erroPlanos()) {
+                <tr><td colspan="8"><div class="erro-carga" role="alert"><span><strong>Os planos não carregaram.</strong> {{ erroPlanos() }}</span>
+                  <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar()">Tentar de novo</button></div></td></tr>
+              } @else if (!carregouPlanos()) {
+                <tr><td colspan="8"><p class="carregando-linha" role="status">Carregando os planos…</p></td></tr>
+              } @else {
+                <tr><td colspan="8"><div class="estado-vazio"><strong>Nenhum plano no catálogo.</strong><span>Crie o primeiro em Novo plano.</span></div></td></tr>
+              }
             }
           </tbody>
         </table>

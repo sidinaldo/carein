@@ -470,6 +470,7 @@ export class Agenda implements OnInit, OnDestroy {
     const m = p.m, hoje = this.hojeIso(), de = m.coluna.data < hoje ? hoje : m.coluna.data;
     const chave = `${m.coluna.profissionalId}|${de}|${m.tipoId}|${m.especialidadeId}`;
     this.chaveLivres = chave;
+    this.livresFalhou.set('');
     this.campoMarcacaoSemBusca('livres', null);
     this.grade.horarios(m.coluna.profissionalId, de, m.tipoId, somarDias(de, DIAS_DE_PROCURA - 1), m.especialidadeId).subscribe({
       next: o => {
@@ -482,9 +483,12 @@ export class Agenda implements OnInit, OnDestroy {
         const atual = this.painel();
         if (atual?.tipo === 'marcar') this.painel.set({ tipo: 'marcar', m: { ...atual.m, livres: lista, duracao: o.duracaoMinutos } });
       },
-      error: () => { if (this.chaveLivres === chave) this.campoMarcacaoSemBusca('livres', []); }
+      // Falha na busca não é "nenhum horário livre": a tela diz que não conseguiu buscar.
+      error: e => { if (this.chaveLivres === chave) { this.livresFalhou.set(erroAo(e, 'buscar os horários livres')); this.campoMarcacaoSemBusca('livres', []); } }
     });
   }
+  /** Frase da falha ao buscar os livres da marcação ('' = não falhou). */
+  livresFalhou = signal('');
   private chaveLivres = '';
   /** Horário escolhido num livre vale para aquele profissional, especialidade e tipo: trocou, limpa. */
   private semHoraDeLivre(m: Marcacao): Marcacao { return m.livres?.some(l => this.livreEscolhido(m, l)) ? { ...m, hora: '' } : m; }
@@ -749,6 +753,7 @@ export class Agenda implements OnInit, OnDestroy {
     if (p?.tipo !== 'consulta') return;
     const c = p.d.consulta, hoje = this.hojeIso(), agora = deMin(this.agora());
     this.remarcandoLivres.set(null);
+    this.remarcarLivresFalhou.set('');
     this.grade.horarios(c.profissionalId, hoje, c.tipoConsultaId, somarDias(hoje, DIAS_DE_PROCURA - 1)).subscribe({
       next: o => {
         const lista: LivreDaMarcacao[] = [];
@@ -758,9 +763,11 @@ export class Agenda implements OnInit, OnDestroy {
         }
         this.remarcandoLivres.set(lista);
       },
-      error: () => this.remarcandoLivres.set([])
+      error: e => { this.remarcarLivresFalhou.set(erroAo(e, 'buscar os horários livres')); this.remarcandoLivres.set([]); }
     });
   }
+  /** Frase da falha ao buscar os livres da remarcação ('' = não falhou). */
+  remarcarLivresFalhou = signal('');
   /** Remarcar pelo painel (sem arrastar): escolhe dia e hora. */
   remarcarPeloPainel(data: string, hora: string) {
     const p = this.painel();

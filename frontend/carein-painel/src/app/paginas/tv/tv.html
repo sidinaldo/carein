@@ -12,9 +12,14 @@
       <p>Este link não está mais ligado a nenhuma clínica. Gere um novo em <strong>Clínica › TV da sala</strong> e abra nesta TV.</p>
     </div>
   } @else if (!tela()) {
-    <div class="desligado" role="status"><p class="marca-tv"><span class="ponto" aria-hidden="true"></span>CareIn</p><p>Abrindo o painel…</p></div>
+    <div class="desligado" role="status"><p class="marca-tv"><span class="ponto" aria-hidden="true"></span>CareIn</p>
+      @if (semAtualizarDesde() !== null) { <p>Não foi possível abrir o painel. Tentando de novo…</p> } @else { <p>Abrindo o painel…</p> }</div>
   } @else if (tela(); as t) {
-    <header><strong>{{ t.clinica }}</strong><span class="relogio">{{ t.agora }}</span></header>
+    <header><strong>{{ t.clinica }}</strong>
+      @if (semAtualizarDesde() !== null) {
+        <span class="sem-atualizar" role="status">Sem atualizar desde {{ semAtualizarDesde() }}: as chamadas podem estar desatualizadas. Tentando de novo…</span>
+      }
+      <span class="relogio">{{ t.agora }}</span></header>
     <section class="atual" [class.nova]="nova()">
       @if (t.atual; as a) {
         <p class="rotulo">Chamando agora</p>

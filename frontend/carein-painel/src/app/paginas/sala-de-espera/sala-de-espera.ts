@@ -8,6 +8,7 @@ import { ConsultasServico } from '../../nucleo/servicos/consultas.servico';
 import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
 import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
+import { horaAgora } from '../../nucleo/ui/formulario';
 import { Consulta, ItemSalaDeEspera, ItemSalaDeEsperaEsquecido, Profissional, SalaDeEspera } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
@@ -77,6 +78,8 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
   profissionais = signal<Profissional[]>([]);
   profissionalId = signal<number | null>(null);
   erro = signal('');
+  /** Hora da última leitura que deu certo: com erro e dados na tela, diz de quando eles são. */
+  atualizadaAs = signal('');
   ocupado = signal<number | null>(null);
   /** No celular uma coluna por vez; abre em "Na sala" quando tem gente lá. */
   aba = signal<ColunaSala>('aChegar');
@@ -113,7 +116,7 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
   carregar() {
     this.servico.obter(this.profissionalId()).subscribe({
       next: s => {
-        this.sala.set(s); this.erro.set('');
+        this.sala.set(s); this.erro.set(''); this.atualizadaAs.set(horaAgora());
         this.notarEsquecidos(s);
         if (!this.abaEscolhida) this.aba.set(s.naSala.length ? 'naSala' : s.aChegar.length || !s.emAtendimento.length ? 'aChegar' : 'emAtendimento');
       },

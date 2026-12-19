@@ -52,6 +52,14 @@ import { ESTADOS_PEDIDO, TIPOS_PEDIDO, dataBr } from '../lgpd/lgpd';
           @if (auth.pode('configurar_clinica') && !d.podeAnonimizar && d.motivoNaoAnonimiza) { <p class="fraco pequeno">{{ d.motivoNaoAnonimiza }}</p> }
         </div>
       </section>
+    } @else if (erro()) {
+      <section class="cartao" aria-labelledby="tit-lgpd">
+        <div class="cartao-topo"><h2 id="tit-lgpd">Privacidade (LGPD)</h2></div>
+        <div class="cartao-corpo">
+          <div class="erro-carga" role="alert"><span><strong>A privacidade deste paciente não carregou.</strong> {{ erro() }}</span>
+            <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar()">Tentar de novo</button></div>
+        </div>
+      </section>
     }`,
   styles: [`.nao { color: var(--cor-erro); font-weight: 500; } .hist { margin: 4px 0 8px; padding-left: 18px; } .pequeno { font-size: 12.5px; }
     .cartao-topo h2 { font-size: 16px; } .linha-estado { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
@@ -68,11 +76,14 @@ export class PrivacidadePacienteSecao {
   mudou = input<() => void>(() => { });
   dados = signal<PrivacidadePaciente | null>(null);
   confirmando = signal(false);
+  /** Falha ao carregar: a seção aparece com o erro, nunca some em silêncio. */
+  erro = signal('');
 
   constructor() { effect(() => { const id = this.pacienteId(); this.confirmando.set(false); this.carregar(id); }); }
 
   carregar(id = this.pacienteId()) {
-    this.servico.privacidade(id).subscribe({ next: d => this.dados.set(d), error: () => this.dados.set(null) });
+    this.erro.set('');
+    this.servico.privacidade(id).subscribe({ next: d => this.dados.set(d), error: e => { this.dados.set(null); this.erro.set(erroAo(e, 'carregar a privacidade do paciente')); } });
   }
   tipo(t: string) { return TIPOS_PEDIDO[t] ?? t; }
   estado(e: string) { return ESTADOS_PEDIDO[e] ?? e; }

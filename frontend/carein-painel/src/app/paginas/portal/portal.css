@@ -102,3 +102,6 @@ footer { text-align: center; }
 .resumo .linha-onde { display: flex; align-items: flex-start; gap: 6px; min-height: 24px; }
 .resumo .linha-onde svg { flex: none; margin-top: 3px; color: var(--cor-primaria); }
 .resumo .linha-onde a { font-weight: 600; }
+/* Durante a busca, a lista anterior fica esmaecida e não clicável (ela pode não valer mais). */
+.dia.buscando { opacity: .45; }
+.dia.buscando .hora { cursor: default; pointer-events: none; }

@@ -8,7 +8,12 @@
     <div class="acoes"><button type="button" class="btn" (click)="novo()">Incluir paciente</button></div>
   </header>
 
-  @if (erro()) { <p class="erro">{{ erro() }}</p> }
+  @if (erro()) {
+    <div class="erro-carga" role="alert"><span><strong>A lista de espera não carregou.</strong> {{ erro() }}</span>
+      <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar()">Tentar de novo</button></div>
+  } @else if (lista() === null) {
+    <p class="carregando-linha" role="status">Carregando a lista de espera…</p>
+  }
   @if (lista(); as l) {
     @if (!l.ativa) {
       <p class="aviso-faixa">A lista está desligada: vagas novas não são oferecidas.

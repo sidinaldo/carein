@@ -18,7 +18,11 @@
 
   @if (erro()) {
     <div class="erro-carga" role="alert">
-      <span><strong>A sala de espera não carregou.</strong> {{ erro() }}</span>
+      @if (sala() && atualizadaAs()) {
+        <span><strong>A sala de espera não atualizou.</strong> A lista abaixo é de {{ atualizadaAs() }} e pode estar desatualizada. {{ erro() }}</span>
+      } @else {
+        <span><strong>A sala de espera não carregou.</strong> {{ erro() }}</span>
+      }
       <button type="button" class="btn btn-neutro" (click)="carregar()">Tentar de novo</button>
     </div>
   }

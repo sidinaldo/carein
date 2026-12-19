@@ -239,6 +239,9 @@
                             (click)="escolherLivre(l)"><span>{{ rotuloDiaLivre(l.data) }}</span> <strong>{{ l.inicio }}</strong></button>
                   }
                 </div>
+              } @else if (livresFalhou()) {
+                <div class="erro-carga" role="alert"><span>{{ livresFalhou() }} Você ainda pode escolher o dia e digitar a hora.</span>
+                  <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregarLivresDaMarcacao()">Tentar de novo</button></div>
               } @else {
                 <p class="dica-campo">Nenhum horário livre nos próximos 14 dias a partir de {{ br(p.m.coluna.data) }}. Escolha outro dia ou digite a hora (fica como encaixe se ocupar).</p>
               }
@@ -407,6 +410,9 @@
                                 <span>{{ rotuloDiaLivre(l.data) }}</span> <strong>{{ l.inicio }}</strong></button>
                             }
                           </div>
+                        } @else if (remarcarLivresFalhou()) {
+                          <div class="erro-carga" role="alert"><span>{{ remarcarLivresFalhou() }} Você ainda pode escolher dia e hora abaixo.</span>
+                            <button type="button" class="btn btn-neutro btn-pequeno" (click)="abrirRemarcacao()">Tentar de novo</button></div>
                         } @else {
                           <p class="dica-campo">Nenhum horário livre de {{ c.profissionalNome }} nos próximos 14 dias. Escolha dia e hora abaixo.</p>
                         }
