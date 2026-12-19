@@ -68,7 +68,7 @@
 
       <ul class="conexoes">
         @for (c of lista(); track c.id) {
-          <li [class.aberta]="abertaId() === c.id">
+          <li [id]="'conexao-' + c.id" [class.aberta]="abertaId() === c.id">
             @if (editandoId() === c.id) {
               <div class="edicao">
                 <div class="campo cresce">
@@ -89,14 +89,9 @@
                 <div class="identidade">
                   <span class="nome">{{ c.nome }}</span>
                   <span class="selos">
-                    @if (c.problema) {
-                      <!-- A conferência não respondeu por este número: o último estado do banco não é afirmado como atual. -->
-                      <app-situacao estado="tom_atencao" texto="Situação não confirmada" />
-                    } @else {
-                      <app-situacao [estado]="tomDoStatus(c.status)" [texto]="rotuloDoStatus(c.status)" />
-                    }
-                    @if (c.meta; as s) { @if (!c.problema) { <app-situacao [estado]="'tom_' + s.qualidadeTom" [texto]="'Qualidade: ' + s.qualidade" modo="texto" /> } }
-                    @if (c.soRecebe) { <app-situacao estado="tom_atencao" texto="Só recebe" modo="texto" /> }
+                    <!-- Saúde em uma frase: sem conferência válida, nada diz "Funcionando". -->
+                    @let sd = saude(c);
+                    <app-situacao class="saude" [estado]="sd.tom" [texto]="sd.texto" />
                     @if (c.coexistencia) { <span class="selo">Também no app do celular</span> }
                   </span>
                   <span class="meta fraco">
@@ -114,8 +109,12 @@
                 </div>
 
                 <div class="linha-acoes">
+                  @if (reconectaComUmToque(c)) {
+                    <button type="button" class="btn" (click)="reconectar(c)" [disabled]="gerandoQr()"
+                      [attr.aria-label]="'Reconectar ' + c.nome + ' com QR Code'">{{ gerandoQr() && abertaId() === c.id ? 'Gerando QR…' : 'Reconectar' }}</button>
+                  }
                   <button type="button" class="btn btn-neutro" (click)="abrir(c)" [attr.aria-expanded]="abertaId() === c.id">
-                    {{ abertaId() === c.id ? 'Fechar' : (estaConectada(c) || ehOficial(c) || !qrConfigurado() ? 'Detalhes' : 'Conectar') }}
+                    {{ abertaId() === c.id ? 'Fechar' : (estaConectada(c) || ehOficial(c) || !qrConfigurado() || reconectaComUmToque(c) ? 'Detalhes' : 'Conectar') }}
                   </button>
                   <button type="button" class="btn btn-neutro" (click)="editar(c)">Renomear</button>
                   @if (c.podeRemover) {

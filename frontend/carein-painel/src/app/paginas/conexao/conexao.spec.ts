@@ -92,7 +92,7 @@ describe('Conexao (tela de WhatsApp da clínica)', () => {
       itens: [numero({ canal: 'cloud_api', status: 'conectado', soRecebe: true })],
       avisoOficial: 'O WhatsApp oficial não está liberado: o número recebe, mas não envia.'
     }));
-    expect(el.textContent).toContain('Só recebe');
+    expect(el.textContent).toContain('só recebe');
     expect(el.querySelector('.aviso-oficial-desligado')!.textContent).toContain('recebe, mas não envia');
   });
 
@@ -130,7 +130,8 @@ describe('Conexao (tela de WhatsApp da clínica)', () => {
     expect(linhas[0].textContent).toContain('Não deu para conferir');
     expect(linhas[0].textContent).toContain('token da Meta');
     expect(linhas[1].textContent).not.toContain('Não deu para conferir');
-    expect(linhas[0].textContent).toContain('Situação não confirmada');
+    expect(linhas[0].textContent).toContain('Não deu para conferir agora');
+    expect(linhas[0].textContent).not.toContain('Funcionando');
     expect(linhas[0].textContent).not.toContain('Conectado');
     expect(linhas[0].textContent).not.toContain('Qualidade');
   });
@@ -185,5 +186,21 @@ describe('Conexao (tela de WhatsApp da clínica)', () => {
     await f.whenStable();
     f.detectChanges();
     expect((f.nativeElement as HTMLElement).querySelector('a[href="/modelos"]')).toBeNull();
+  });
+
+  it('saúde em uma frase e "Reconectar" de um toque no número que caiu', async () => {
+    const el = await abrirCom(lista({ itens: [
+      numero({ id: 1, nome: 'Recepção', status: 'conectado', numero: '5584988887777' }),
+      numero({ id: 2, nome: 'Segundo', status: 'desconectado', numero: '5584977776666' })] }));
+    const linhas = el.querySelectorAll('ul.conexoes > li');
+    expect(linhas[0].querySelector('.saude')!.textContent).toContain('Funcionando');
+    expect(linhas[0].textContent).not.toContain('Reconectar');
+    expect(linhas[1].querySelector('.saude')!.textContent).toContain('Desconectado: mensagens não saem');
+    const botao = [...linhas[1].querySelectorAll('button')].find(b => b.textContent!.trim() === 'Reconectar') as HTMLButtonElement;
+    botao.click();
+    const req = http.expectOne(r => r.url === `${API}/conexoes/2/conectar`);
+    expect(req.request.method).toBe('POST');
+    expect(fixture.componentInstance.abertaId()).toBe(2);
+    fixture.destroy();
   });
 });

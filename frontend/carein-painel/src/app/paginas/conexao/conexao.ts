@@ -503,6 +503,35 @@ export class Conexao implements OnInit, OnDestroy {
     });
   }
 
+  // ---------------------------------------------------------------- saúde em uma frase + reconectar
+  /** Uma frase por número, do que vem do servidor: sem conferência válida nada afirma "Funcionando". */
+  saude(c: ConexaoModel): { tom: string; texto: string } {
+    if (c.problema) return { tom: 'tom_atencao', texto: 'Não deu para conferir agora' };
+    switch (c.status) {
+      case 'conectado': {
+        if (c.soRecebe) return { tom: 'tom_atencao', texto: 'Funcionando · só recebe' };
+        const q = c.meta;
+        if (q && (q.qualidadeTom === 'perigo' || q.qualidadeTom === 'atencao'))
+          return { tom: 'tom_' + q.qualidadeTom, texto: `Funcionando · qualidade ${q.qualidade.toLowerCase()}` };
+        return { tom: 'tom_ok', texto: 'Funcionando' };
+      }
+      case 'conectando': return { tom: 'tom_info', texto: 'Conectando' };
+      case 'offline': return { tom: 'tom_atencao', texto: 'Serviço de WhatsApp fora do ar' };
+      case 'nao_criada': return { tom: 'tom_neutro', texto: 'Ainda não conectado' };
+      case 'desconectado': return { tom: 'tom_perigo', texto: 'Desconectado: mensagens não saem' };
+      default: return { tom: 'tom_neutro', texto: this.rotuloDoStatus(c.status) };
+    }
+  }
+  /** Número por QR que caiu: reconecta com um toque (abre e já gera o QR). */
+  reconectaComUmToque(c: ConexaoModel) {
+    return !this.ehOficial(c) && this.qrConfigurado() && !c.problema && c.status === 'desconectado';
+  }
+  reconectar(c: ConexaoModel) {
+    if (this.abertaId() !== c.id) this.abrir(c);
+    this.gerarQr(c.id);
+    setTimeout(() => document.getElementById(`conexao-${c.id}`)?.scrollIntoView({ block: 'nearest' }));
+  }
+
   // ---------------------------------------------------------------- rótulos
   ehOficial(c: ConexaoModel): boolean { return c.canal === 'cloud_api'; }
   estaConectada(c: ConexaoModel): boolean { return c.status === 'conectado'; }
