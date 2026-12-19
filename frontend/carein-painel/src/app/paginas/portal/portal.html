@@ -114,6 +114,7 @@
             <p class="resumo">
               <strong>{{ diaPorExtenso(e.data) }}, {{ e.horario.inicio }}</strong>
               <span>{{ nomeDoProfissional(e.horario.profissionalId) }}</span>
+              <ng-container *ngTemplateOutlet="onde; context: { endereco: c.endereco, telefone: c.telefone }" />
               <button type="button" class="btn-texto trocar" (click)="voltar()">Trocar horário</button>
             </p>
             <form (ngSubmit)="marcar()" class="formulario">
@@ -143,14 +144,14 @@
                 </svg>
               </div>
               <h2 id="titulo-passo">{{ remarcacao() ? 'Consulta remarcada' : f.aguardaAprovacao ? 'Pedido enviado' : 'Consulta marcada' }}</h2>
-              <p class="resumo"><strong>{{ diaPorExtenso(f.data) }}, {{ f.hora }}</strong><span>{{ f.profissional }} · {{ f.clinica }}</span></p>
+              <p class="resumo"><strong>{{ diaPorExtenso(f.data) }}, {{ f.hora }}</strong><span>{{ f.profissional }} · {{ f.clinica }}</span>
+                <ng-container *ngTemplateOutlet="onde; context: { endereco: f.endereco, telefone: f.telefoneClinica }" /></p>
               @if (f.aguardaAprovacao) {
                 <p>O horário fica guardado para você. A clínica confirma o pedido pelo WhatsApp informado.</p>
               } @else {
                 <p>Guarde este horário. A clínica fala com você pelo WhatsApp informado.</p>
               }
-              @if (f.endereco) { <p class="fraco">{{ f.endereco }}</p> }
-              @if (f.telefoneClinica) { <p class="fraco">Precisa mudar? Fale com a clínica: <a class="telefone" [href]="telefoneLink(f.telefoneClinica)">{{ f.telefoneClinica }}</a></p> }
+              @if (f.telefoneClinica) { <p class="fraco">Precisa mudar? Ligue ou mande WhatsApp para a clínica.</p> }
               <button type="button" class="btn btn-neutro" (click)="novaMarcacao()">Marcar outra consulta</button>
             </div>
           }
@@ -158,6 +159,21 @@
       }
     </section>
     <footer class="fraco pequeno">Agenda online pelo CareIn</footer>
+    <!-- Onde é e como falar com a clínica, dentro do resumo (Muse, 19/12). -->
+    <ng-template #onde let-endereco="endereco" let-telefone="telefone">
+      @if (endereco || telefone) {
+        <span class="onde">
+          @if (endereco) {
+            <span class="linha-onde"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+              <span>{{ endereco }} · <a [href]="mapa(endereco)" target="_blank" rel="noopener">Como chegar</a></span></span>
+          }
+          @if (telefone) {
+            <span class="linha-onde"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>
+              <a class="telefone" [href]="telefoneLink(telefone)" [attr.aria-label]="'Ligar para a clínica: ' + telefone">{{ telefone }}</a></span>
+          }
+        </span>
+      }
+    </ng-template>
   } @else if (erro()) {
     <section class="cartao estado-vazio">
       <strong>Não deu para abrir a agenda agora</strong>

@@ -73,6 +73,11 @@ describe('Portal', () => {
 
     (el.querySelectorAll('.hora')[1] as HTMLButtonElement).click();
     f.detectChanges();
+    // O resumo de "Seus dados" já diz onde é e o telefone da clínica.
+    const onde = el.querySelector('.resumo .onde')!.textContent!;
+    expect(onde).toContain('Rua A, 10');
+    expect(onde).toContain('(84) 3333-0000');
+    expect(el.querySelector('.resumo .onde a')!.getAttribute('href')).toContain('maps');
     f.componentInstance.nome.set('Joana Silva');
     f.componentInstance.whatsapp.set('(84) 99777-1111');
     f.componentInstance.marcar();
@@ -80,10 +85,13 @@ describe('Portal', () => {
     // A especialidade escolhida vai junto: o servidor confere que o horário é de um turno dela.
     expect(m.request.body).toEqual({ profissionalId: 2, inicio: '2030-03-12T08:30', nome: 'Joana Silva', whatsapp: '(84) 99777-1111', especialidadeId: 7 });
     expect(m.request.headers.has('Authorization')).toBeFalse();
-    m.flush({ clinica: 'Clínica Sol', profissional: 'Dr. Bruno', data: '2030-03-12', hora: '08:30', aguardaAprovacao: false, telefoneClinica: null, endereco: null });
+    m.flush({ clinica: 'Clínica Sol', profissional: 'Dr. Bruno', data: '2030-03-12', hora: '08:30', aguardaAprovacao: false, telefoneClinica: '(84) 3333-0000', endereco: 'Rua A, 10' });
     f.detectChanges();
     expect(el.textContent).toContain('Consulta marcada');
     expect(el.textContent).toContain('08:30');
+    const ondeFeito = el.querySelector('.feito .resumo .onde')!;
+    expect(ondeFeito.textContent).toContain('Rua A, 10');
+    expect(ondeFeito.querySelector('a.telefone')!.getAttribute('href')).toBe('tel:+558433330000');
   });
 
   it('horário tomado no meio do caminho volta para a lista atualizada', () => {

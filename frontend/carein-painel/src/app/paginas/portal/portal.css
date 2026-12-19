@@ -96,3 +96,9 @@ footer { text-align: center; }
   .marca { width: 52px; height: 52px; font-size: 24px; }
   .cartao { padding: 22px 24px; }
 }
+
+/* Onde é e o telefone, dentro do resumo. */
+.resumo .onde { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--cor-primaria) 18%, transparent); font-size: .92rem; text-align: left; }
+.resumo .linha-onde { display: flex; align-items: flex-start; gap: 6px; min-height: 24px; }
+.resumo .linha-onde svg { flex: none; margin-top: 3px; color: var(--cor-primaria); }
+.resumo .linha-onde a { font-weight: 600; }

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -42,7 +43,7 @@ export function rotuloSemanaPortal(inicio: string): string {
  *  Toda regra é do servidor: aqui só se mostra o que a API ofereceu e se manda o escolhido. */
 @Component({
   selector: 'app-portal',
-  imports: [FormsModule],
+  imports: [FormsModule, NgTemplateOutlet],
   templateUrl: './portal.html',
   styleUrl: './portal.css'
 })
@@ -95,6 +96,8 @@ export class Portal implements OnInit {
   readonly quantosProfissionais = (especialidadeId: number) =>
     (this.clinica()?.profissionais ?? []).filter(p => p.especialidadeIds.includes(especialidadeId)).length;
   readonly telefoneLink = (t: string) => 'tel:+55' + t.replace(/\D/g, '');
+  /** "Como chegar": abre o mapa do celular com o endereço da clínica. */
+  readonly mapa = (endereco: string) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(endereco);
   readonly whatsappValido = computed(() => { const n = this.whatsapp().replace(/\D/g, '').length; return n === 10 || n === 11; });
 
   digitarWhatsapp(v: string) { this.whatsapp.set(formatarTelefonePortal(v)); }
