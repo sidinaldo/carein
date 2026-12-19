@@ -143,13 +143,33 @@ public sealed class UmEmAtendimentoHttpTests(ApiDeTeste api) : IClassFixture<Api
         var esquecido = Assert.Single(sala.Esquecidos);
         Assert.Equal(ontem, esquecido.ConsultaId);
         Assert.True(esquecido.PodeFinalizar);
-        Assert.Equal("Esquecida O.", Assert.Single(sala.NaSala).EncerraAntes);
+        // O de ontem não entra no "Encerrar e chamar": sai pela faixa, um por um.
+        Assert.Null(Assert.Single(sala.NaSala).EncerraAntes);
 
-        // Ler a sala não muda nada; encerrar e chamar resolve.
+        // Ler a sala não muda nada; encerrar e chamar não toca no de ontem; o Encerrar da faixa resolve.
         Assert.Equal("em_atendimento", await EstadoAsync(c, ontem));
         (await c.Dono.PostAsync($"/api/consultas/{hoje}/encerrar-e-chamar", null)).EnsureSuccessStatusCode();
+        Assert.Equal("em_atendimento", await EstadoAsync(c, ontem));
+        Assert.Equal("em_atendimento", await EstadoAsync(c, hoje));
+        (await c.Dono.PostAsync($"/api/consultas/{ontem}/finalizar", null)).EnsureSuccessStatusCode();
         Assert.Equal("atendida", await EstadoAsync(c, ontem));
         Assert.Empty((await c.Dono.GetFromJsonAsync<Sala>("/api/sala-de-espera"))!.Esquecidos);
+    }
+
+    [Fact]
+    public async Task COM_VARIOS_EM_ATENDIMENTO_A_SALA_LISTA_TODOS_E_ENCERRAR_E_CHAMAR_FECHA_TODOS_DE_HOJE()
+    {
+        var c = await PreparaAsync("UmAtendVarios");
+        var a = await NaSalaAsync(c, "Ana Lima", "13:00");
+        var b = await NaSalaAsync(c, "Bia Costa", "13:30");
+        var d = await NaSalaAsync(c, "Davi Melo", "14:00");
+        var e = await NaSalaAsync(c, "Edu Prado", "14:30");
+        foreach (var id in new[] { a, b, d }) (await c.Dono.PostAsync($"/api/consultas/{id}/chamar", null)).EnsureSuccessStatusCode();
+        var sala = (await c.Dono.GetFromJsonAsync<Sala>("/api/sala-de-espera"))!;
+        Assert.Equal("Ana L., Bia C. e Davi M.", Assert.Single(sala.NaSala).EncerraAntes);
+        (await c.Dono.PostAsync($"/api/consultas/{e}/encerrar-e-chamar", null)).EnsureSuccessStatusCode();
+        foreach (var id in new[] { a, b, d }) Assert.Equal("atendida", await EstadoAsync(c, id));
+        Assert.Equal("em_atendimento", await EstadoAsync(c, e));
     }
 
     [Fact]

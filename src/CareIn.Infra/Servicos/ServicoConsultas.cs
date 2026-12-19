@@ -330,8 +330,15 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         var agora = Agora();
         if (encerrarAtual)
         {
+            // Só os de HOJE: atendimento esquecido de outro dia sai pela faixa da sala de espera, de
+            // propósito, um por um.
+            var fuso = await leitor.FusoAsync(ct);
+            var hoje = DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(agora, fuso));
+            var iniUtc = HorarioDaClinica.ParaUtc(hoje.ToDateTime(TimeOnly.MinValue), fuso);
+            var fimUtc = HorarioDaClinica.ParaUtc(hoje.AddDays(1).ToDateTime(TimeOnly.MinValue), fuso);
             var atuais = await db.Consultas
-                .Where(x => x.ProfissionalId == c.ProfissionalId && x.Estado == EstadoConsulta.EmAtendimento && x.Id != c.Id).ToListAsync(ct);
+                .Where(x => x.ProfissionalId == c.ProfissionalId && x.Estado == EstadoConsulta.EmAtendimento && x.Id != c.Id
+                            && x.Inicio >= iniUtc && x.Inicio < fimUtc).ToListAsync(ct);
             foreach (var a in atuais) Finalizar(a, agora);
         }
 

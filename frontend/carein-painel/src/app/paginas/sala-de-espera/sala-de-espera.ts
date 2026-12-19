@@ -78,9 +78,9 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
 
   checkIn(i: ItemSalaDeEspera) { this.agir(i, this.consultas.checkIn(i.consultaId), `${i.paciente} chegou.`, 'registrar a chegada'); }
   desfazer(i: ItemSalaDeEspera) { this.agir(i, this.consultas.desfazerCheckIn(i.consultaId), 'Chegada desfeita.', 'desfazer a chegada'); }
-  chamar(i: ItemSalaDeEspera) { this.agir(i, this.consultas.chamar(i.consultaId), `${i.paciente} chamado.`, 'chamar o paciente'); }
+  chamar(i: ItemSalaDeEspera) { this.agir(i, this.consultas.chamar(i.consultaId), `Chamando ${i.paciente}.`, 'chamar o paciente'); }
   encerrarEChamar(i: ItemSalaDeEspera) {
-    this.agir(i, this.consultas.encerrarEChamar(i.consultaId), `Atendimento de ${i.encerraAntes} encerrado. ${i.paciente} chamado.`, 'encerrar e chamar');
+    this.agir(i, this.consultas.encerrarEChamar(i.consultaId), `Encerrado: ${i.encerraAntes}. Chamando ${i.paciente}.`, 'encerrar e chamar');
   }
   finalizarEsquecido(e: ItemSalaDeEsperaEsquecido) {
     this.agir({ consultaId: e.consultaId } as ItemSalaDeEspera, this.consultas.finalizar(e.consultaId), `Atendimento de ${e.paciente} encerrado.`, 'encerrar o atendimento');

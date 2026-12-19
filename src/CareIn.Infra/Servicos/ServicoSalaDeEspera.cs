@@ -50,16 +50,12 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
                 select new Linha(c, p.Nome, prof.Nome, prof.Cor, prof.UsuarioId))
             .AsNoTracking().ToListAsync(ct);
 
-        // Quem cada profissional tem em atendimento agora (de qualquer dia). Com alguém lá, a sala oferece
-        // também "Encerrar e chamar", com o nome curto de quem sai.
-        var emAtendimento = (await (
-                from c in db.Consultas
-                join p in db.Pacientes on c.PacienteId equals p.Id
-                where c.Estado == EstadoConsulta.EmAtendimento && (profissionalId == null || c.ProfissionalId == profissionalId)
-                select new { c.ProfissionalId, p.Nome })
-            .AsNoTracking().ToListAsync(ct))
-            .GroupBy(x => x.ProfissionalId)
-            .ToDictionary(g => g.Key, g => string.Join(" e ", g.Select(x => ServicoTv.NomeCurto(x.Nome))));
+        // Quem cada profissional tem em atendimento HOJE. Com alguém lá, a sala oferece também "Encerrar e
+        // chamar", com o nome curto de quem sai. Os de outros dias ficam na faixa de esquecidos.
+        var emAtendimento = linhas.Where(x => x.C.Estado == EstadoConsulta.EmAtendimento)
+            .OrderBy(x => x.C.ChamadoEm)
+            .GroupBy(x => x.C.ProfissionalId)
+            .ToDictionary(g => g.Key, g => Juntar(g.Select(x => ServicoTv.NomeCurto(x.Paciente)).ToList()));
 
         var salas = await leitor.SalasAsync(linhas.Select(x => (x.C.Id, x.C.ProfissionalId, HorarioDaClinica.ParaLocal(x.C.Inicio, fuso))).ToList(), ct);
         var agenda = contexto.Pode(Permissao.Agendar);
@@ -104,6 +100,10 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
             itens.Where(i => i.c.Estado == EstadoConsulta.EmAtendimento).OrderBy(i => i.c.ChamadoEm).Select(i => i.Item).ToList(),
             itens.Count(i => i.c.Estado == EstadoConsulta.Atendida), itens.Count(i => i.c.Estado == EstadoConsulta.Faltou), esquecidos);
     }
+
+    /// <summary>"Ana", "Ana e Bia", "Ana, Bia e Caio".</summary>
+    public static string Juntar(IReadOnlyList<string> nomes) =>
+        nomes.Count <= 1 ? string.Concat(nomes) : $"{string.Join(", ", nomes.Take(nomes.Count - 1))} e {nomes[^1]}";
 
     private sealed record Linha(Consulta C, string Paciente, string Profissional, string Cor, long? UsuarioId);
 

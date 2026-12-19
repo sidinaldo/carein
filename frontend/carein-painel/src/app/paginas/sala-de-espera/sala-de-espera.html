@@ -26,7 +26,7 @@
   @if (sala(); as s) {
     @if (s.esquecidos?.length) {
       <section class="faixa-atencao esquecidos" aria-labelledby="tit-esquecidos">
-        <h2 id="tit-esquecidos"><app-situacao estado="tom_atencao" modo="so-icone" />
+        <h2 id="tit-esquecidos"><app-situacao estado="tom_atencao" modo="so-icone" texto="Atenção:" />
           {{ plural(s.esquecidos!.length, 'atendimento de outro dia sem encerrar', 'atendimentos de outros dias sem encerrar') }}</h2>
         <p>Atendimento aberto não conta nas métricas (nem atendido, nem falta). Encerre se o paciente já foi atendido.</p>
         <details>
