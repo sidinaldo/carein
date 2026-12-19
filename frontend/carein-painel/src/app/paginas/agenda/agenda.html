@@ -246,42 +246,83 @@
             </dl>
             @if (c.observacao) { <p class="observacao">{{ c.observacao }}</p> }
 
-            @if (c.estado === 'aguardando' || c.estado === 'em_atendimento') {
-              <p class="nota"><a routerLink="/sala-de-espera">Abrir a sala de espera</a> para chamar ou encerrar.</p>
-            }
-            @if (podeAgendar() && c.estado === 'solicitada') {
-              <div class="pedido">
-                <p><strong>Pedido feito pelo portal.</strong> O horário fica guardado até alguém aprovar ou recusar.</p>
-                <button type="button" class="btn largo" (click)="mudarEstado('agendada')">Aprovar pedido</button>
-                <div class="em-linha"><input #mrec placeholder="Motivo da recusa (opcional)" maxlength="200" />
-                  <button type="button" class="btn btn-perigo" (click)="mudarEstado('cancelada', mrec.value || null)">Recusar</button></div>
-              </div>
-            }
-            @if (podeAgendar() && (c.estado === 'agendada' || c.estado === 'confirmada')) {
-              <section class="secao">
-                <h3>O que aconteceu?</h3>
-                <div class="acoes-estado">
-                  @if (ehHoje(c.inicio)) { <button type="button" class="btn" (click)="checkIn()">Chegou</button> }
-                  @if (c.estado === 'agendada') { <button type="button" class="btn" [class.btn-neutro]="ehHoje(c.inicio)" (click)="mudarEstado('confirmada')">Confirmar</button> }
-                  <button type="button" class="btn btn-neutro" (click)="mudarEstado('atendida')">Atendida</button>
-                  <button type="button" class="btn btn-neutro" (click)="mudarEstado('faltou')">Faltou</button>
+            @if (p.d.acoes; as a) {
+              @if (a.aprovar) {
+                <div class="pedido">
+                  <p><strong>Pedido feito pelo portal.</strong> O horário fica guardado até alguém aprovar ou recusar.</p>
+                  <button type="button" class="btn largo" (click)="mudarEstado('agendada')">Aprovar pedido</button>
+                  <div class="em-linha"><input #mrec aria-label="Motivo da recusa" placeholder="Motivo da recusa (opcional)" maxlength="200" />
+                    <button type="button" class="btn btn-perigo" (click)="mudarEstado('cancelada', mrec.value || null)">Recusar</button></div>
                 </div>
-              </section>
-              <details class="dobra">
-                <summary>Remarcar</summary>
-                <div class="duplo">
-                  <div><label for="rdia">Novo dia</label><app-campo-data idCampo="rdia" #rd [ngModel]="c.inicio.slice(0, 10)" /></div>
-                  <div><label for="rhora">Nova hora</label><app-campo-hora idCampo="rhora" #rh [ngModel]="hora(c.inicio)" /></div>
-                </div>
-                <button type="button" class="btn btn-neutro largo" (click)="remarcarPeloPainel(rd.valor() ?? '', rh.valor() ?? '')">Remarcar…</button>
-                <p class="fraco pequeno">Ou arraste a consulta na agenda.</p>
-              </details>
-              <details class="dobra">
-                <summary>Cancelar consulta</summary>
-                <label for="cmot">Motivo <span class="fraco">(opcional)</span></label>
-                <input id="cmot" #mot placeholder="Ex.: paciente pediu" maxlength="200" />
-                <button type="button" class="btn btn-perigo largo" (click)="mudarEstado('cancelada', mot.value || null)">Cancelar consulta</button>
-              </details>
+              }
+              @if (a.chegou || a.confirmar || a.chamar || a.encerrar || a.atendida || a.faltou || a.remarcar || a.marcarDeNovo || a.desfazerChegada || (a.cancelar && !a.aprovar) || p.d.conversaId) {
+                <section class="secao acoes-consulta" aria-labelledby="tit-acoes">
+                  <h3 id="tit-acoes">O que fazer</h3>
+                  <div class="acoes-estado">
+                    @if (a.chegou) { <button type="button" class="btn" (click)="checkIn()">Chegou</button> }
+                    @if (a.chamar) { <button type="button" class="btn" (click)="agirNaConsulta('chamar')">Chamar</button> }
+                    @if (a.encerrar) { <button type="button" class="btn" [class.btn-neutro]="a.chamar" (click)="agirNaConsulta('encerrar')">Encerrar atendimento</button> }
+                    @if (a.confirmar) { <button type="button" class="btn" [class.btn-neutro]="a.chegou" (click)="mudarEstado('confirmada')">Confirmar</button> }
+                    @if (a.remarcar) { <button type="button" class="btn btn-neutro" [attr.aria-expanded]="remarcandoLivres() !== undefined" (click)="abrirRemarcacao()">Remarcar</button> }
+                    @if (a.atendida) { <button type="button" class="btn btn-neutro" (click)="mudarEstado('atendida')">Atendida</button> }
+                    @if (a.faltou) { <button type="button" class="btn btn-neutro" id="acao-faltou" (click)="pedirConfirmacao('faltou')">Faltou</button> }
+                    @if (a.marcarDeNovo) { <button type="button" class="btn" (click)="marcarDeNovo()">Marcar de novo</button> }
+                  </div>
+                  <div class="acoes-discretas">
+                    @if (p.d.conversaId) {
+                      <a class="btn-texto" [routerLink]="['/conversas']" [queryParams]="{ id: p.d.conversaId }">WhatsApp</a>
+                    }
+                    @if (a.desfazerChegada) { <button type="button" class="btn-texto" (click)="agirNaConsulta('desfazer')">Desfazer chegada</button> }
+                    @if (a.cancelar && !a.aprovar) { <button type="button" class="btn-texto perigo" id="acao-cancelar" (click)="pedirConfirmacao('cancelar')">Cancelar consulta</button> }
+                  </div>
+
+                  @if (confirmando() === 'faltou') {
+                    <div class="confirmar perigo" role="group" aria-label="Confirmar falta" (keydown.escape)="voltarDaConfirmacao()">
+                      <span>Marcar falta de <strong>{{ c.pacienteNome }}</strong>? Não dá para desfazer.</span>
+                      <div class="linha-acoes">
+                        <button type="button" class="btn btn-perigo btn-pequeno" id="conf-faltou" (click)="mudarEstado('faltou')">Marcar falta</button>
+                        <button type="button" class="btn-texto" (click)="voltarDaConfirmacao()">Voltar</button>
+                      </div>
+                    </div>
+                  }
+                  @if (confirmando() === 'cancelar') {
+                    <div class="confirmar perigo" role="group" aria-label="Confirmar cancelamento" (keydown.escape)="voltarDaConfirmacao()">
+                      <span>Cancelar a consulta de <strong>{{ c.pacienteNome }}</strong>? O horário vai para a lista de espera.</span>
+                      <label for="cmot">Motivo <span class="fraco">(opcional)</span></label>
+                      <input id="cmot" #mot placeholder="Ex.: paciente pediu" maxlength="200" />
+                      <div class="linha-acoes">
+                        <button type="button" class="btn btn-perigo btn-pequeno" (click)="mudarEstado('cancelada', mot.value || null)">Cancelar consulta</button>
+                        <button type="button" class="btn-texto" (click)="voltarDaConfirmacao()">Voltar</button>
+                      </div>
+                    </div>
+                  }
+                  @if (remarcandoLivres() !== undefined) {
+                    <div class="remarcar-aqui">
+                      <h4>Remarcar para</h4>
+                      @if (remarcandoLivres(); as livres) {
+                        @if (livres.length) {
+                          <div class="livres-marcacao" role="group" aria-label="Próximos horários livres">
+                            @for (l of livres; track l.data + l.inicio) {
+                              <button type="button" class="livre-opcao" (click)="remarcarPeloPainel(l.data, l.inicio)">
+                                <span>{{ rotuloDiaLivre(l.data) }}</span> <strong>{{ l.inicio }}</strong></button>
+                            }
+                          </div>
+                        } @else {
+                          <p class="dica-campo">Nenhum horário livre de {{ c.profissionalNome }} nos próximos 14 dias. Escolha dia e hora abaixo.</p>
+                        }
+                      } @else {
+                        <p class="carregando-linha" role="status">Procurando horários livres…</p>
+                      }
+                      <div class="duplo">
+                        <div><label for="rdia">Outro dia</label><app-campo-data idCampo="rdia" #rd [ngModel]="c.inicio.slice(0, 10)" /></div>
+                        <div><label for="rhora">Hora</label><app-campo-hora idCampo="rhora" #rh [ngModel]="hora(c.inicio)" /></div>
+                      </div>
+                      <button type="button" class="btn btn-neutro largo" (click)="remarcarPeloPainel(rd.valor() ?? '', rh.valor() ?? '')">Continuar…</button>
+                      <p class="fraco pequeno">Ou arraste a consulta na agenda.</p>
+                    </div>
+                  }
+                </section>
+              }
             }
             @if (c.estado !== 'cancelada' && c.estado !== 'remarcada' && c.estado !== 'faltou' && c.estado !== 'solicitada') {
               <details class="dobra">

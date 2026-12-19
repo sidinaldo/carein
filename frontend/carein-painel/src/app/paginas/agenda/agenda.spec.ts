@@ -179,4 +179,63 @@ describe('Agenda', () => {
     http.expectOne(r => r.url === `${API}/profissionais/2/horarios`).flush({ profissionalId: 2, duracaoMinutos: 20, antecedenciaMinimaMinutos: 0, dias: [] });
     expect((c.painel() as { m: { hora: string } }).m.hora).toBe('');
   });
+
+  const semAcoes = { aprovar: false, confirmar: false, chegou: false, chamar: false, desfazerChegada: false, encerrar: false,
+    atendida: false, faltou: false, remarcar: false, cancelar: false, marcarDeNovo: false };
+  function abrirPainelDaConsulta(f: ReturnType<typeof abrir>, acoes: Partial<typeof semAcoes>, extra: object = {}) {
+    f.componentInstance.abrirConsulta(consulta({}));
+    http.expectOne(`${API}/consultas/10`).flush({ consulta: consulta({}), historico: [], acoes: { ...semAcoes, ...acoes }, ...extra });
+    f.detectChanges();
+    return f.nativeElement as HTMLElement;
+  }
+  const botoes = (el: HTMLElement) => [...el.querySelectorAll('.acoes-consulta button, .acoes-consulta a')].map(b => b.textContent?.trim());
+
+  it('painel da consulta mostra só as ações que o servidor libera, com WhatsApp quando há conversa', () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    const el = abrirPainelDaConsulta(f, { confirmar: true, remarcar: true, cancelar: true, faltou: true }, { conversaId: 7 });
+    expect(botoes(el)).toEqual(['Confirmar', 'Remarcar', 'Faltou', 'WhatsApp', 'Cancelar consulta']);
+    expect(el.querySelector('.acoes-consulta a')!.getAttribute('href')).toBe('/conversas?id=7');
+  });
+
+  it('sem ação liberada e sem conversa, não há seção de ações', () => {
+    const f = abrir(['ver_agenda']);
+    const el = abrirPainelDaConsulta(f, {});
+    expect(el.querySelector('.acoes-consulta')).toBeNull();
+  });
+
+  it('Faltou e Cancelar pedem confirmação antes de mudar; Escape volta', () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    const el = abrirPainelDaConsulta(f, { faltou: true, cancelar: true });
+    (el.querySelector('#acao-cancelar') as HTMLButtonElement).click(); f.detectChanges();
+    const conf = el.querySelector('.acoes-consulta .confirmar')!;
+    expect(conf.textContent).toContain('Cancelar a consulta de');
+    conf.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); f.detectChanges();
+    expect(el.querySelector('.acoes-consulta .confirmar')).toBeNull();
+    (el.querySelector('#acao-faltou') as HTMLButtonElement).click(); f.detectChanges();
+    (el.querySelector('#conf-faltou') as HTMLButtonElement).click();
+    const req = http.expectOne(`${API}/consultas/10/estado`);
+    expect(req.request.body.estado).toBe('faltou');
+  });
+
+  it('Remarcar mostra os próximos livres do profissional e um clique leva à confirmação de/para', () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    const el = abrirPainelDaConsulta(f, { remarcar: true });
+    [...el.querySelectorAll<HTMLButtonElement>('.acoes-consulta button')].find(b => b.textContent?.trim() === 'Remarcar')!.click();
+    http.expectOne(r => r.url === `${API}/profissionais/1/horarios`).flush({ profissionalId: 1, duracaoMinutos: 30, antecedenciaMinimaMinutos: 0,
+      dias: [{ data: '2030-03-14', horarios: [{ inicio: '15:00', fim: '15:30' }] }] });
+    f.detectChanges();
+    (el.querySelector('.remarcar-aqui .livre-opcao') as HTMLButtonElement).click(); f.detectChanges();
+    const p = f.componentInstance.painel() as { tipo: string; r: { hora: string; coluna: { data: string } } };
+    expect(p.tipo).toBe('remarcar');
+    expect(p.r.coluna.data).toBe('2030-03-14');
+    expect(p.r.hora).toBe('15:00');
+  });
+
+  it('na sala: Chamar direto do painel', () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    const el = abrirPainelDaConsulta(f, { chamar: true, encerrar: true, desfazerChegada: true });
+    expect(botoes(el)).toEqual(['Chamar', 'Encerrar atendimento', 'Desfazer chegada']);
+    [...el.querySelectorAll<HTMLButtonElement>('.acoes-consulta button')][0].click();
+    expect(http.expectOne(`${API}/consultas/10/chamar`).request.method).toBe('POST');
+  });
 });

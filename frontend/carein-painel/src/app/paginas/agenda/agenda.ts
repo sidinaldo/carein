@@ -2,7 +2,7 @@ import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, sig
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
-import { Subscription, forkJoin, merge, of } from 'rxjs';
+import { Observable, Subscription, forkJoin, merge, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { ConsultasServico } from '../../nucleo/servicos/consultas.servico';
 import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
@@ -358,18 +358,18 @@ export class Agenda implements OnInit, OnDestroy {
   deMin(m: number) { return deMin(m); }
 
   // ==================================================================== marcar
-  abrirMarcacao(col: Coluna, hora: string, retorno?: Consulta) {
+  abrirMarcacao(col: Coluna, hora: string, retorno?: Consulta, paciente?: PacienteResumo) {
     if (!this.podeAgendar()) return;
     this.conflitos.set([]); this.erroPainel.set('');
     this.painel.set({ tipo: 'marcar', m: {
       coluna: col, hora, tipoId: retorno?.tipoConsultaId ?? this.tipoId(), observacao: '', busca: '', resultados: [],
-      paciente: retorno ? { id: retorno.pacienteId, nome: retorno.pacienteNome, telefone: retorno.pacienteTelefone, dataNascimento: null, ativo: true } : null,
+      paciente: retorno ? { id: retorno.pacienteId, nome: retorno.pacienteNome, telefone: retorno.pacienteTelefone, dataNascimento: null, ativo: true } : (paciente ?? null),
       novo: false, novoNome: '', novoTelefone: '', retornoDeId: retorno?.id ?? null,
       especialidadeId: this.especialidadeId(), livres: null, duracao: null
     } });
     this.carregarLivresDaMarcacao();
     // A recepção começa pelo paciente: o foco vai para a busca (retorno já vem com ele).
-    if (!retorno) setTimeout(() => document.getElementById('mbusca')?.focus());
+    if (!retorno && !paciente) setTimeout(() => document.getElementById('mbusca')?.focus());
   }
   /** Os próximos livres do profissional a partir do dia escolhido (hoje, só daqui para a frente). */
   carregarLivresDaMarcacao() {
@@ -504,8 +504,12 @@ export class Agenda implements OnInit, OnDestroy {
   }
 
   // ==================================================================== consulta
+  /** Confirmação aberta no painel da consulta (falta e cancelamento não se desfazem). */
+  confirmando = signal<'faltou' | 'cancelar' | null>(null);
+  /** Remarcar pelo painel: próximos livres do profissional (null = carregando). */
+  remarcandoLivres = signal<LivreDaMarcacao[] | null | undefined>(undefined);
   abrirConsulta(c: Consulta) {
-    this.conflitos.set([]); this.erroPainel.set('');
+    this.conflitos.set([]); this.erroPainel.set(''); this.confirmando.set(null); this.remarcandoLivres.set(undefined);
     this.consultas_.obter(c.id).subscribe({
       next: d => this.painel.set({ tipo: 'consulta', d }),
       error: e => this.toast.erro(erroAo(e, 'abrir a consulta'))
@@ -548,6 +552,59 @@ export class Agenda implements OnInit, OnDestroy {
     const prof = this.profissionais().find(x => x.id === c.profissionalId);
     const data = c.retornoAte ?? c.inicio.slice(0, 10);
     this.abrirMarcacao({ chave: `${c.profissionalId}|${data}`, titulo: c.profissionalNome, subtitulo: '', data, profissionalId: c.profissionalId, cor: prof?.cor ?? c.profissionalCor }, '08:00', c);
+  }
+  pedirConfirmacao(qual: 'faltou' | 'cancelar') {
+    this.confirmando.set(qual);
+    setTimeout(() => document.getElementById(qual === 'faltou' ? 'conf-faltou' : 'cmot')?.focus());
+  }
+  voltarDaConfirmacao() {
+    const qual = this.confirmando();
+    this.confirmando.set(null);
+    setTimeout(() => document.getElementById(qual === 'faltou' ? 'acao-faltou' : 'acao-cancelar')?.focus());
+  }
+  /** Ações da sala de espera direto do painel: chamar, desfazer a chegada, encerrar. */
+  agirNaConsulta(qual: 'chamar' | 'desfazer' | 'encerrar') {
+    const p = this.painel();
+    if (p?.tipo !== 'consulta') return;
+    const id = p.d.consulta.id, nome = p.d.consulta.pacienteNome;
+    const opcoes: Record<typeof qual, [Observable<Consulta>, string, string]> = {
+      chamar: [this.consultas_.chamar(id), `Chamando ${nome}.`, 'chamar o paciente'],
+      desfazer: [this.consultas_.desfazerCheckIn(id), 'Chegada desfeita.', 'desfazer a chegada'],
+      encerrar: [this.consultas_.finalizar(id), 'Atendimento encerrado.', 'encerrar o atendimento']
+    };
+    const [pedido, ok, acao] = opcoes[qual];
+    pedido.subscribe({
+      next: c => { this.toast.sucesso(ok); this.abrirConsulta(c); this.carregar(true); },
+      error: e => this.erroPainel.set(erroAo(e, acao))
+    });
+  }
+  /** Faltou ou cancelou: abre a marcação já com o paciente. */
+  marcarDeNovo() {
+    const p = this.painel();
+    if (p?.tipo !== 'consulta') return;
+    const c = p.d.consulta, hoje = this.hojeIso();
+    const prof = this.profissionais().find(x => x.id === c.profissionalId);
+    this.abrirMarcacao({ chave: `${c.profissionalId}|${hoje}`, titulo: c.profissionalNome, subtitulo: '', data: hoje, profissionalId: c.profissionalId,
+      cor: prof?.cor ?? c.profissionalCor }, '', undefined,
+      { id: c.pacienteId, nome: c.pacienteNome, telefone: c.pacienteTelefone, dataNascimento: null, ativo: true });
+  }
+  /** "Remarcar": os próximos livres do mesmo profissional, clicáveis, a partir de hoje. */
+  abrirRemarcacao() {
+    const p = this.painel();
+    if (p?.tipo !== 'consulta') return;
+    const c = p.d.consulta, hoje = this.hojeIso(), agora = deMin(this.agora());
+    this.remarcandoLivres.set(null);
+    this.grade.horarios(c.profissionalId, hoje, c.tipoConsultaId, somarDias(hoje, DIAS_DE_PROCURA - 1)).subscribe({
+      next: o => {
+        const lista: LivreDaMarcacao[] = [];
+        for (const d of o.dias) for (const h of d.horarios) {
+          if (d.data === hoje && h.inicio < agora) continue;
+          if (lista.length < LIVRES_NA_MARCACAO) lista.push({ data: d.data, inicio: h.inicio, fim: h.fim });
+        }
+        this.remarcandoLivres.set(lista);
+      },
+      error: () => this.remarcandoLivres.set([])
+    });
   }
   /** Remarcar pelo painel (sem arrastar): escolhe dia e hora. */
   remarcarPeloPainel(data: string, hora: string) {
