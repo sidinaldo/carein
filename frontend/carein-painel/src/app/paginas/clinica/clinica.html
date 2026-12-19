@@ -100,7 +100,7 @@
                 <input id="kend" name="endereco" placeholder="Ex.: Rua das Flores, 120, sala 3, Petrópolis, Natal/RN" [ngModel]="d.endereco" (ngModelChange)="campo('endereco', $event)" maxlength="300" autocomplete="street-address" />
               </div>
               <fieldset class="campo inteiro opcoes-campo">
-                <legend id="kante-rotulo">Antecedência mínima para marcar</legend>
+                <legend id="kante-rotulo">Antecedência mínima na agenda online</legend>
                 <div class="segmentado opcoes-antecedencia" role="radiogroup" aria-labelledby="kante-rotulo" aria-describedby="kante-ajuda">
                   @for (o of antecedencias; track o.minutos) {
                     <button type="button" role="radio" [attr.aria-checked]="+d.antecedenciaMinimaMinutos === o.minutos" (click)="campo('antecedenciaMinimaMinutos', o.minutos)">{{ o.rotulo }}</button>
@@ -109,7 +109,7 @@
                     <button type="button" role="radio" [attr.aria-checked]="+d.antecedenciaMinimaMinutos === m" (click)="campo('antecedenciaMinimaMinutos', m)">{{ minutos(m) }} (atual)</button>
                   }
                 </div>
-                <span class="ajuda" id="kante-ajuda">Vale para a recepção e para a agenda online: horário que começa antes disso, contando de agora, não é oferecido.</span>
+                <span class="ajuda" id="kante-ajuda">Vale para a agenda online; a recepção marca na hora. O paciente não vê horário que começa antes disso, contando de agora.</span>
               </fieldset>
             </div>
             <app-acoes-formulario [sujo]="sujoDados()" [salvando]="salvando()" [salvoEm]="salvoEm()" (descartar)="pedirDescarte()" />

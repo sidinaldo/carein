@@ -20,7 +20,9 @@ public sealed class ServicoHorarios(CareInDbContext db, LeitorDeAgenda leitor, T
     public async Task<OfertaDeHorarios> HorariosAsync(long profissionalId, long? tipoConsultaId, string de, string? ate, CancellationToken ct,
         long? especialidadeId = null)
     {
-        var (duracao, antecedencia, fuso) = await ParametrosAsync(profissionalId, tipoConsultaId, ct);
+        // Recepção marca na hora e encaixa: a antecedência mínima da clínica é só da agenda online (portal).
+        var (duracao, _, fuso) = await ParametrosAsync(profissionalId, tipoConsultaId, ct);
+        const int antecedencia = 0;
         var inicio = Data(de);
         var fim = ate is null ? inicio : Data(ate);
         if (fim < inicio) throw new RegraDeNegocioException("O fim do período vem antes do início.");
@@ -38,7 +40,8 @@ public sealed class ServicoHorarios(CareInDbContext db, LeitorDeAgenda leitor, T
     public async Task<ConferenciaDeHorario> ConferirAsync(long profissionalId, long? tipoConsultaId, string inicio, CancellationToken ct,
         long? especialidadeId = null)
     {
-        var (duracao, antecedencia, fuso) = await ParametrosAsync(profissionalId, tipoConsultaId, ct);
+        var (duracao, _, fuso) = await ParametrosAsync(profissionalId, tipoConsultaId, ct);
+        const int antecedencia = 0; // idem: só o portal respeita a antecedência mínima
         if (!DateTime.TryParseExact(inicio?.Trim(), "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var comeco))
             throw new RegraDeNegocioException("Início inválido. Use AAAA-MM-DDTHH:mm.");
         var pedido = new IntervaloLocal(comeco, comeco.AddMinutes(duracao));

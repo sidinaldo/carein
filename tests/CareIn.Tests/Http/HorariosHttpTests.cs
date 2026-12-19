@@ -65,7 +65,7 @@ public sealed class HorariosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste
     }
 
     [Fact]
-    public async Task ANTECEDENCIA_DA_CLINICA_TIRA_O_QUE_ESTA_PERTO_DEMAIS()
+    public async Task ANTECEDENCIA_DA_CLINICA_E_SO_DO_PORTAL_A_RECEPCAO_MARCA_NA_HORA()
     {
         var (_, dono, prof) = await PreparaAsync("Antecedencia", todosOsDias: true);
         var amanha = DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(DateTime.UtcNow, "America/Fortaleza")).AddDays(1).ToString("yyyy-MM-dd");
@@ -79,13 +79,14 @@ public sealed class HorariosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste
         });
         Assert.Equal(HttpStatusCode.OK, alt.StatusCode);
 
+        // A recepção continua vendo e marcando o horário de amanhã: a antecedência vale só para a agenda online.
         var oferta = await dono.GetFromJsonAsync<Oferta>($"/api/profissionais/{prof}/horarios?de={amanha}");
-        Assert.Equal(3 * 24 * 60, oferta!.AntecedenciaMinimaMinutos);
-        Assert.Empty(oferta.Dias[0].Horarios);
+        Assert.Equal(0, oferta!.AntecedenciaMinimaMinutos);
+        Assert.NotEmpty(oferta.Dias[0].Horarios);
 
         var conf = await dono.GetFromJsonAsync<Conferencia>($"/api/profissionais/{prof}/conferir?inicio={amanha}T08:00");
-        Assert.False(conf!.Livre);
-        Assert.Contains(conf.Conflitos, x => x.Motivo == "antecedencia");
+        Assert.True(conf!.Livre);
+        Assert.DoesNotContain(conf.Conflitos, x => x.Motivo == "antecedencia");
 
         Assert.Equal(HttpStatusCode.BadRequest, (await dono.PutAsJsonAsync("/api/clinica", new
         { nome = clinica["nome"].ToString(), fusoHorario = "America/Fortaleza", antecedenciaMinimaMinutos = -5 })).StatusCode);

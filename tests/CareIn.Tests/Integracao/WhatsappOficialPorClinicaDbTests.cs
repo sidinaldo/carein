@@ -194,8 +194,8 @@ public sealed class WhatsappOficialPorClinicaDbTests
         var porModelo = await DecidirAsync(Pedido(c, c.Oficial, agora.AddDays(-3), c.Modelo.Id));
         Assert.False(porModelo.Descartada);
         Assert.Equal(c.Modelo.Id, porModelo.ModeloId);
-        Assert.Equal(["Maria", "Clínica Teste", "18/03/2026", "14:30"], porModelo.Modelo!.Parametros);
-        Assert.Equal("Olá Maria, sua consulta na Clínica Teste é 18/03/2026 às 14:30. Até lá!", porModelo.Texto);
+        Assert.Equal(["Maria", "Clínica Teste", "qua 18/03", "14:30"], porModelo.Modelo!.Parametros);
+        Assert.Equal("Olá Maria, sua consulta na Clínica Teste é qua 18/03 às 14:30. Até lá!", porModelo.Texto);
 
         // Janela fechada sem template: não sai, e diz por quê.
         var semModelo = await DecidirAsync(Pedido(c, c.Oficial, agora.AddDays(-3), null));

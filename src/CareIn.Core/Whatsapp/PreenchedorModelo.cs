@@ -88,8 +88,11 @@ public static class PreenchedorModelo
         });
 
     /// <summary>Os parâmetros do envio, na ordem das variáveis.</summary>
-    public static IReadOnlyList<string> Valores(IReadOnlyList<string> variaveis, DadosDoModelo dados) =>
-        variaveis.Select(v => Valor(v, dados)).ToList();
+    public static IReadOnlyList<string> Valores(IReadOnlyList<string> variaveis, DadosDoModelo dados)
+    {
+        var comHora = variaveis.Contains("hora");
+        return variaveis.Select(v => Valor(v, dados, comHora)).ToList();
+    }
 
     /// <summary>As variáveis que ESTE envio não tem como preencher (hoje: data e hora sem consulta).
     /// Decisão do Muse: template só sai com todas preenchidas — nada de mensagem com buraco.</summary>
@@ -97,8 +100,15 @@ public static class PreenchedorModelo
         dados.Horario is null ? variaveis.Where(v => v is "data" or "hora").ToList() : [];
 
     /// <summary>O texto que o paciente vai ler — o que fica na conversa.</summary>
-    public static string Preencher(string corpo, DadosDoModelo dados) =>
-        Variavel.Replace(corpo, m => Valor(m.Groups[1].Value.ToLowerInvariant(), dados));
+    public static string Preencher(string corpo, DadosDoModelo dados)
+    {
+        var comHora = TemHora(corpo, []);
+        return Variavel.Replace(corpo, m => Valor(m.Groups[1].Value.ToLowerInvariant(), dados, comHora));
+    }
+
+    /// <summary>O texto pede a hora à parte? Sem `{{hora}}`, a `{{data}}` já leva a hora junto.</summary>
+    private static bool TemHora(string corpo, IReadOnlyList<string> variaveis) =>
+        variaveis.Contains("hora") || Variavel.Matches(corpo).Any(m => m.Groups[1].Value.Trim().Equals("hora", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Exemplos para a revisão da Meta: ela exige um valor por variável ao criar.</summary>
     public static IReadOnlyList<string> Exemplos(IReadOnlyList<string> variaveis) =>
@@ -108,23 +118,39 @@ public static class PreenchedorModelo
     /// <summary>Os dados de exemplo da PRÉVIA da tela ("como o paciente recebe"): o nome da clínica é o
     /// de verdade; paciente, profissional e horário são exemplos.</summary>
     public static DadosDoModelo DadosDeExemplo(string nomeClinica) =>
-        new("Maria", nomeClinica, "Dra. Ana Souza", new DateTime(2026, 3, 18, 14, 30, 0));
+        DadosDeExemplo(nomeClinica, DateTime.UtcNow);
 
-    /// <summary>O valor de exemplo de cada variável, para a prévia ao vivo enquanto se escreve.</summary>
-    public static IReadOnlyDictionary<string, string> ValoresDeExemplo(string nomeClinica) =>
-        Permitidas.ToDictionary(v => v, v => Valor(v, DadosDeExemplo(nomeClinica)));
+    /// <summary>O horário de exemplo é sempre FUTURO e legível (Muse): o próximo dia útil a partir de
+    /// depois de amanhã, às 15:30. Uma data passada na prévia parece erro.</summary>
+    public static DadosDoModelo DadosDeExemplo(string nomeClinica, DateTime agora)
+    {
+        var dia = agora.Date.AddDays(2);
+        while (dia.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) dia = dia.AddDays(1);
+        return new("Maria", nomeClinica, "Dra. Ana Souza", dia.AddHours(15).AddMinutes(30));
+    }
+
+    /// <summary>O valor de exemplo de cada variável, para a prévia ao vivo enquanto se escreve.
+    /// `data_e_hora` é a `{{data}}` de um texto que não tem `{{hora}}` ("seg 21/12 às 15:30").</summary>
+    public static IReadOnlyDictionary<string, string> ValoresDeExemplo(string nomeClinica)
+    {
+        var dados = DadosDeExemplo(nomeClinica);
+        var valores = Permitidas.ToDictionary(v => v, v => Valor(v, dados, comHora: true));
+        valores["data_e_hora"] = Valor("data", dados, comHora: false);
+        return valores;
+    }
 
     /// <summary>O texto como o paciente lê, com dados de exemplo. Aceita o corpo por NOME (`{{nome}}`) e
     /// o NUMERADO que veio da Meta (`{{1}}` = a 1ª de `variaveis`). Nada de `{{1}}` cru na tela.</summary>
     public static string Previa(string corpo, IReadOnlyList<string> variaveis, string nomeClinica)
     {
         var dados = DadosDeExemplo(nomeClinica);
+        var comHora = TemHora(corpo, variaveis);
         return Variavel.Replace(corpo, m =>
         {
             var chave = m.Groups[1].Value.Trim().ToLowerInvariant();
             if (int.TryParse(chave, NumberStyles.None, CultureInfo.InvariantCulture, out var n))
                 chave = n >= 1 && n <= variaveis.Count ? variaveis[n - 1] : "";
-            return Permitidas.Contains(chave) ? Valor(chave, dados) : "…";
+            return Permitidas.Contains(chave) ? Valor(chave, dados, comHora) : "…";
         });
     }
 
@@ -161,7 +187,7 @@ public static class PreenchedorModelo
         return final;
     }
 
-    private static string Valor(string variavel, DadosDoModelo dados)
+    private static string Valor(string variavel, DadosDoModelo dados, bool comHora)
     {
         switch (variavel)
         {
@@ -177,7 +203,10 @@ public static class PreenchedorModelo
 
             case "data":
                 // ⚠️ Sem consulta, FALHA ALTO: um lembrete com a data errada ou vazia é pior que nenhum.
-                return HorarioOuFalha(dados).ToString("dd/MM/yyyy", Br);
+                // "seg 21/12": o dia da semana é o que o paciente confere primeiro (Muse). Texto sem
+                // {{hora}} ("sua consulta das {{data}}") leva a hora junto: "seg 21/12 às 15:30".
+                var h = HorarioOuFalha(dados);
+                return comHora ? DataLegivel(h) : DataLegivel(h) + " às " + h.ToString("HH:mm", CultureInfo.InvariantCulture);
 
             case "hora":
                 return HorarioOuFalha(dados).ToString("HH:mm", Br);
@@ -186,6 +215,12 @@ public static class PreenchedorModelo
                 return dados.NomeClinica;
         }
     }
+
+    private static readonly string[] DiasCurtos = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+    /// <summary>"seg 21/12": dia da semana curto, sem ponto, e dia/mês.</summary>
+    public static string DataLegivel(DateTime d) =>
+        DiasCurtos[(int)d.DayOfWeek] + " " + d.ToString("dd/MM", CultureInfo.InvariantCulture);
 
     private static DateTime HorarioOuFalha(DadosDoModelo dados) =>
         dados.Horario ?? throw new RegraDeNegocioException(

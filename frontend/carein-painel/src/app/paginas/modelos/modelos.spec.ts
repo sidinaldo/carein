@@ -33,7 +33,7 @@ describe('Modelos de mensagem', () => {
     const r: ModelosDaClinica = {
       escolherConta: false, variaveisPermitidas: ['nome', 'clinica', 'hora'],
       contas: [{ wabaId: 'w1', rotulo: 'Conta da Meta …6677', numeros: [], semNumero: false, aviso: null, modelos: [modelo] }],
-      exemplos: { nome: 'Maria', clinica: 'Clínica Sol', hora: '14:30' }
+      exemplos: { nome: 'Maria', clinica: 'Clínica Sol', hora: '14:30', data: 'seg 21/12', data_e_hora: 'seg 21/12 às 14:30' }
     } as unknown as ModelosDaClinica;
     http.expectOne(`${API}/modelos`).flush(r);
     await f.whenStable(); f.detectChanges();
@@ -57,6 +57,13 @@ describe('Modelos de mensagem', () => {
     f.detectChanges();
     expect((f.nativeElement as HTMLElement).querySelector('form .balao-previa')?.textContent)
       .toContain('Oi Maria, a Clínica Sol espera você às 14:30.');
+  });
+
+  it('rascunho sem {{hora}}: a data de exemplo já sai com a hora, no futuro e legível', async () => {
+    const f = await abrir();
+    const c = f.componentInstance;
+    expect(c.preencher('Sua consulta das {{data}} vai atrasar.')).toBe('Sua consulta das seg 21/12 às 14:30 vai atrasar.');
+    expect(c.preencher('Até {{data}} às {{hora}}.')).toBe('Até seg 21/12 às 14:30.');
   });
 
   it('template aprovado: testar no meu WhatsApp com máscara, aviso no campo e envio', async () => {

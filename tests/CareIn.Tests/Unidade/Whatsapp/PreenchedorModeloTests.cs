@@ -28,7 +28,7 @@ public class PreenchedorModeloTests
         var variaveis = PreenchedorModelo.VariaveisDe(corpo);
 
         Assert.Equal("Olá {{1}}, aqui é da {{2}}. Até {{3}}, {{1}}!", PreenchedorModelo.ParaMeta(corpo, variaveis));
-        Assert.Equal(["Maria", "Clínica Centro", "18/03/2026"], PreenchedorModelo.Valores(variaveis, Dados));
+        Assert.Equal(["Maria", "Clínica Centro", "qua 18/03 às 14:30"], PreenchedorModelo.Valores(variaveis, Dados));
     }
 
     /// <summary>O texto que fica na conversa é o que o paciente lê: o PRIMEIRO nome dele, o nome do
@@ -36,7 +36,7 @@ public class PreenchedorModeloTests
     [Fact]
     public void O_TEXTO_PREENCHIDO_USA_O_PRIMEIRO_NOME_E_O_HORARIO_DA_CLINICA()
     {
-        Assert.Equal("Olá Maria, sua consulta com Dra. Ana Souza na Clínica Centro é 18/03/2026 às 14:30. Até lá!",
+        Assert.Equal("Olá Maria, sua consulta com Dra. Ana Souza na Clínica Centro é qua 18/03 às 14:30. Até lá!",
             PreenchedorModelo.Preencher(
                 "Olá {{nome}}, sua consulta com {{profissional}} na {{clinica}} é {{data}} às {{hora}}. Até lá!", Dados));
     }
@@ -134,10 +134,27 @@ public class PreenchedorModeloTests
         var porNome = PreenchedorModelo.Previa("Olá {{nome}}, sua consulta na {{clinica}} é em {{data}} às {{hora}}.", [], "Clínica Sol");
         Assert.DoesNotContain("{{", porNome);
         Assert.StartsWith("Olá Maria, sua consulta na Clínica Sol é em ", porNome);
-        Assert.EndsWith(" às 14:30.", porNome);
+        Assert.EndsWith(" às 15:30.", porNome);
 
         var numerado = PreenchedorModelo.Previa("Olá {{1}}, até {{2}}. {{9}}", ["nome", "hora"], "Clínica Sol");
-        Assert.Equal("Olá Maria, até 14:30. …", numerado);
+        Assert.Equal("Olá Maria, até 15:30. …", numerado);
+    }
+
+    /// <summary>Prévia com data passada parece erro (Muse): o exemplo é o próximo dia útil a partir de
+    /// depois de amanhã, às 15:30, escrito como o paciente lê ("seg 21/12").</summary>
+    [Fact]
+    public void O_EXEMPLO_DA_PREVIA_E_FUTURO_E_LEGIVEL()
+    {
+        var sabado = new DateTime(2026, 12, 19, 21, 0, 0, DateTimeKind.Utc);
+        var dados = PreenchedorModelo.DadosDeExemplo("Clínica Sol", sabado);
+        Assert.Equal(new DateTime(2026, 12, 21, 15, 30, 0), dados.Horario);
+        Assert.Equal("Sua consulta é seg 21/12 às 15:30.",
+            PreenchedorModelo.Preencher("Sua consulta é {{data}} às {{hora}}.", dados));
+        Assert.True(PreenchedorModelo.DadosDeExemplo("x").Horario > DateTime.UtcNow);
+        // Texto sem {{hora}}: a data leva a hora junto, para "sua consulta das ..." não ficar sem hora.
+        Assert.Equal("Sua consulta das seg 21/12 às 15:30 vai atrasar.",
+            PreenchedorModelo.Preencher("Sua consulta das {{data}} vai atrasar.", dados));
+        Assert.Equal(["seg 21/12 às 15:30"], PreenchedorModelo.Valores(["data"], dados));
     }
 
     [Theory]

@@ -136,7 +136,7 @@ export class Conexao implements OnInit, OnDestroy {
     this.servico.listar().subscribe({
       next: r => {
         this.aplicar(r);
-        if (conferir) this.servico.conferir().subscribe({ next: c => this.aplicarEAlinhar(c), error: () => { } });
+        if (conferir) this.servico.conferir().subscribe({ next: c => this.aplicarEAlinhar(c, true), error: () => { } });
       },
       error: e => {
         this.erro.set(erroAo(e, 'carregar os números'));
@@ -145,14 +145,22 @@ export class Conexao implements OnInit, OnDestroy {
     });
   }
 
-  private aplicarEAlinhar(r: Conexoes) {
-    this.aplicar(r);
+  /** O último "não deu para conferir" de cada número. A lista do banco não traz a conferência; sem
+   *  isto, recarregar depois de uma ação voltaria a dizer "Funcionando" com o token ainda ilegível. */
+  private problemas = new Map<number, string>();
+
+  private aplicarEAlinhar(r: Conexoes, conferido = false) {
+    this.aplicar(r, conferido);
     const a = this.aberta();
     if (a && !this.qr()) this.conectado.set(a.status === 'conectado');
   }
 
-  private aplicar(r: Conexoes) {
-    this.lista.set(r.itens);
+  private aplicar(r: Conexoes, conferido = false) {
+    if (conferido) {
+      this.problemas.clear();
+      for (const i of r.itens) if (i.problema) this.problemas.set(i.id, i.problema);
+    }
+    this.lista.set(r.itens.map(i => i.problema || !this.problemas.has(i.id) ? i : { ...i, problema: this.problemas.get(i.id)! }));
     this.oficialLiberado.set(r.oficialLiberado);
     this.templatesVisiveis.set(r.templatesVisiveis);
     this.avisoOficial.set(r.avisoOficial);
@@ -459,6 +467,7 @@ export class Conexao implements OnInit, OnDestroy {
         this.cAppSecret.set('');
         this.toast.sucesso('Credenciais atualizadas.');
         this.testar(c.id);
+        this.carregar(true);
       },
       error: e => this.toast.erro(erroAo(e, 'salvar as credenciais'))
     });
@@ -506,7 +515,7 @@ export class Conexao implements OnInit, OnDestroy {
   // ---------------------------------------------------------------- saúde em uma frase + reconectar
   /** Uma frase por número, do que vem do servidor: sem conferência válida nada afirma "Funcionando". */
   saude(c: ConexaoModel): { tom: string; texto: string } {
-    if (c.problema) return { tom: 'tom_atencao', texto: 'Não deu para conferir agora' };
+    if (c.problema) return { tom: 'tom_atencao', texto: 'Situação não confirmada' };
     switch (c.status) {
       case 'conectado': {
         if (c.soRecebe) return { tom: 'tom_atencao', texto: 'Funcionando · só recebe' };
@@ -521,6 +530,15 @@ export class Conexao implements OnInit, OnDestroy {
       case 'desconectado': return { tom: 'tom_perigo', texto: 'Desconectado: mensagens não saem' };
       default: return { tom: 'tom_neutro', texto: this.rotuloDoStatus(c.status) };
     }
+  }
+  /** O próximo passo de "Situação não confirmada": abre os Detalhes e leva às Credenciais. */
+  irParaCredenciais(c: ConexaoModel) {
+    if (this.abertaId() !== c.id) this.abrir(c);
+    setTimeout(() => {
+      const alvo = document.getElementById(c.viaMeta ? 'detalhes-conexao' : 'ctoken');
+      alvo?.scrollIntoView({ block: 'center' });
+      (alvo as HTMLElement | null)?.focus();
+    });
   }
   /** Número por QR que caiu: reconecta com um toque (abre e já gera o QR). */
   reconectaComUmToque(c: ConexaoModel) {

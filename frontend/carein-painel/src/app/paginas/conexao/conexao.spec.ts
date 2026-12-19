@@ -127,13 +127,26 @@ describe('Conexao (tela de WhatsApp da clínica)', () => {
       ]
     }));
     const linhas = el.querySelectorAll('.conexoes li');
-    expect(linhas[0].textContent).toContain('Não deu para conferir');
     expect(linhas[0].textContent).toContain('token da Meta');
-    expect(linhas[1].textContent).not.toContain('Não deu para conferir');
-    expect(linhas[0].textContent).toContain('Não deu para conferir agora');
+    expect(linhas[1].textContent).not.toContain('Situação não confirmada');
+    // Selo da linha e aviso dizem o MESMO estado, com o próximo passo.
+    expect(linhas[0].querySelector('.saude')!.textContent).toContain('Situação não confirmada');
+    expect(linhas[0].querySelector('.alerta-meta')!.textContent).toContain('Situação não confirmada');
+    expect(linhas[0].textContent).toContain('Detalhes › Credenciais');
     expect(linhas[0].textContent).not.toContain('Funcionando');
     expect(linhas[0].textContent).not.toContain('Conectado');
     expect(linhas[0].textContent).not.toContain('Qualidade');
+  });
+
+  it('recarregar a lista depois de uma ação não apaga o "Situação não confirmada" da última conferência', async () => {
+    const ruim = numero({ id: 1, nome: 'Ruim', status: 'conectado', problema: 'O token da Meta deste número não pode ser lido.' });
+    const el = await abrirCom(lista({ itens: [ruim] }));
+    fixture.componentInstance.carregar();
+    http.expectOne(`${API}/conexoes`).flush(lista({ itens: [{ ...ruim, problema: null }] }));
+    await fixture.whenStable(); fixture.detectChanges();
+    const linha = el.querySelector('.conexoes li')!;
+    expect(linha.querySelector('.saude')!.textContent).toContain('Situação não confirmada');
+    expect(linha.textContent).not.toContain('Funcionando');
   });
 
   it('o canal não se anuncia como "Conectado" quando o número não está conectado', async () => {

@@ -62,7 +62,12 @@ export class Modelos implements OnInit {
   /** Troca {{nome}} pelo exemplo; variável desconhecida fica visível como está (o servidor recusa ao salvar). */
   preencher(texto: string): string {
     const ex = this.exemplos();
-    return texto.replace(/\{\{\s*([^{}]*?)\s*\}\}/g, (todo, v: string) => ex[v.toLowerCase()] ?? todo);
+    // Sem {{hora}} no texto, a {{data}} já sai com a hora ("seg 21/12 às 15:30"), como no envio.
+    const semHora = !/\{\{\s*hora\s*\}\}/i.test(texto);
+    return texto.replace(/\{\{\s*([^{}]*?)\s*\}\}/g, (todo, v: string) => {
+      const chave = v.toLowerCase();
+      return (chave === 'data' && semHora ? ex['data_e_hora'] : undefined) ?? ex[chave] ?? todo;
+    });
   }
 
   carregar() {
