@@ -124,10 +124,18 @@
                     <button type="button" class="btn" [disabled]="ocupado() === i.consultaId" (click)="chamar(i)" aria-keyshortcuts="H" title="Atalho: H" [attr.aria-label]="'Chamar ' + i.paciente">Chamar</button>
                   }
                   @if (c.chave === 'emAtendimento' && i.podeFinalizar) {
-                    <button type="button" class="btn btn-neutro" [disabled]="ocupado() === i.consultaId" (click)="finalizar(i)" [attr.aria-label]="'Encerrar ' + i.paciente">Encerrar</button>
+                    <button type="button" class="btn btn-neutro" [id]="'encerrar-' + i.consultaId" [disabled]="ocupado() === i.consultaId" (click)="pedirEncerrar(i)" [attr.aria-label]="'Encerrar ' + i.paciente">Encerrar</button>
                   }
                 </div>
-                @if (confirmandoFalta() === i.consultaId) {
+                @if (confirmandoEncerrar() === i.consultaId) {
+                  <div class="confirmar confirmar-falta" role="group" [attr.aria-label]="'Confirmar encerrar o atendimento de ' + i.paciente" (keydown.escape)="cancelarEncerrar(i)">
+                    <span>Encerrar o atendimento de <strong>{{ i.paciente }}</strong>? A consulta fica como atendida e não dá para desfazer.</span>
+                    <div class="linha-acoes">
+                      <button type="button" class="btn btn-pequeno" [disabled]="ocupado() === i.consultaId" (click)="finalizar(i)">Encerrar atendimento</button>
+                      <button type="button" class="btn-texto" [id]="'encerrar-voltar-' + i.consultaId" (click)="cancelarEncerrar(i)">Voltar</button>
+                    </div>
+                  </div>
+                } @else if (confirmandoFalta() === i.consultaId) {
                   <div class="confirmar perigo confirmar-falta" role="group" [attr.aria-label]="'Confirmar falta de ' + i.paciente" (keydown.escape)="cancelarFalta(i)">
                     <span>Marcar falta de <strong>{{ i.paciente }}</strong>? Não dá para desfazer.</span>
                     <div class="linha-acoes">

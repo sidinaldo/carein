@@ -158,8 +158,8 @@
     @if (p.tipo === 'marcar') { <div class="fundo-painel" aria-hidden="true"></div> }
     <aside class="painel-lateral" role="dialog" [class.modal-largo]="p.tipo === 'marcar'" [attr.aria-modal]="p.tipo === 'marcar' ? 'true' : null"
            [attr.aria-label]="p.tipo === 'marcar' ? 'Marcar consulta' : 'Detalhes'" [prenderFoco]="p.tipo === 'marcar'"
-           (keydown.enter)="enterNaMarcacao($event)" fecharComEscape (fechar)="fechar()">
-      <button type="button" class="painel-lateral-fechar" aria-label="Fechar" (click)="fechar()">×</button>
+           (keydown.enter)="enterNaMarcacao($event)" fecharComEscape (fechar)="fecharPeloUsuario()">
+      <button type="button" class="painel-lateral-fechar" aria-label="Fechar" (click)="fecharPeloUsuario()">×</button>
       @switch (p.tipo) {
         @case ('marcar') {
           <div class="painel-lateral-topo">
@@ -286,7 +286,7 @@
               @if (p.m.hora) { {{ rotuloDiaLivre(p.m.coluna.data) }} {{ p.m.hora }}@if (terminoDaMarcacao(p.m); as fim) {–{{ fim }}} } @else { <span class="falta">falta a hora</span> }</p>
             <button type="button" class="btn" [disabled]="enviando()" (click)="marcar()">{{ p.m.retornoDeId ? 'Marcar retorno' : 'Marcar consulta' }}</button>
             @if (ofereceEncaixe()) { <button type="button" class="btn btn-aviso" [disabled]="enviando()" (click)="marcar(true)">Forçar encaixe</button> }
-            <button type="button" class="btn btn-neutro" (click)="fechar()">Cancelar</button>
+            <button type="button" class="btn btn-neutro" (click)="fecharPeloUsuario()">Cancelar</button>
           </div>
         }
         @case ('consulta') {
@@ -358,7 +358,16 @@
                   <p><strong>Pedido feito pelo portal.</strong> O horário fica guardado até alguém aprovar ou recusar.</p>
                   <button type="button" class="btn largo" (click)="mudarEstado('agendada')">Aprovar pedido</button>
                   <div class="em-linha"><input #mrec aria-label="Motivo da recusa" placeholder="Motivo da recusa (opcional)" maxlength="200" />
-                    <button type="button" class="btn btn-perigo" (click)="mudarEstado('cancelada', mrec.value || null)">Recusar</button></div>
+                    <button type="button" class="btn btn-perigo" id="acao-recusar" [attr.aria-expanded]="confirmando() === 'recusar'" (click)="pedirConfirmacao('recusar')">Recusar</button></div>
+                  @if (confirmando() === 'recusar') {
+                    <div class="confirmar perigo" role="group" aria-label="Confirmar recusa do pedido" (keydown.escape)="voltarDaConfirmacao()">
+                      <span>Recusar o pedido de <strong>{{ c.pacienteNome }}</strong>? O horário volta a ficar livre e não dá para desfazer. O paciente não recebe aviso automático.</span>
+                      <div class="linha-acoes">
+                        <button type="button" class="btn btn-perigo btn-pequeno" (click)="mudarEstado('cancelada', mrec.value || null)">Recusar pedido</button>
+                        <button type="button" class="btn-texto" id="conf-recusar-voltar" (click)="voltarDaConfirmacao()">Voltar</button>
+                      </div>
+                    </div>
+                  }
                 </div>
               }
               @if (a.chegou || a.confirmar || a.chamar || a.encerrar || a.atendida || a.faltou || a.remarcar || a.marcarDeNovo || a.desfazerChegada || (a.cancelar && !a.aprovar)) {
@@ -367,7 +376,7 @@
                   <div class="acoes-estado">
                     @if (a.chegou) { <button type="button" class="btn" (click)="checkIn()" aria-keyshortcuts="C" title="Atalho: C">Chegou</button> }
                     @if (a.chamar) { <button type="button" class="btn" (click)="agirNaConsulta('chamar')" aria-keyshortcuts="H" title="Atalho: H">Chamar</button> }
-                    @if (a.encerrar) { <button type="button" class="btn" [class.btn-neutro]="a.chamar" (click)="agirNaConsulta('encerrar')">Encerrar atendimento</button> }
+                    @if (a.encerrar) { <button type="button" class="btn" [class.btn-neutro]="a.chamar" id="acao-encerrar" (click)="pedirConfirmacao('encerrar')">Encerrar atendimento</button> }
                     @if (a.confirmar) { <button type="button" class="btn" [class.btn-neutro]="a.chegou" (click)="mudarEstado('confirmada')">Confirmar</button> }
                     @if (a.remarcar) { <button type="button" class="btn btn-neutro" [attr.aria-expanded]="remarcandoLivres() !== undefined" (click)="abrirRemarcacao()">Remarcar</button> }
                     @if (a.atendida) { <button type="button" class="btn btn-neutro" (click)="mudarEstado('atendida')">Atendida</button> }
@@ -385,6 +394,15 @@
                       <div class="linha-acoes">
                         <button type="button" class="btn btn-perigo btn-pequeno" id="conf-faltou" (click)="mudarEstado('faltou')">Marcar falta</button>
                         <button type="button" class="btn-texto" (click)="voltarDaConfirmacao()">Voltar</button>
+                      </div>
+                    </div>
+                  }
+                  @if (confirmando() === 'encerrar') {
+                    <div class="confirmar" role="group" aria-label="Confirmar encerrar atendimento" (keydown.escape)="voltarDaConfirmacao()">
+                      <span>Encerrar o atendimento de <strong>{{ c.pacienteNome }}</strong>? A consulta fica como atendida e não dá para desfazer.</span>
+                      <div class="linha-acoes">
+                        <button type="button" class="btn btn-pequeno" (click)="confirmando.set(null); agirNaConsulta('encerrar')">Encerrar atendimento</button>
+                        <button type="button" class="btn-texto" id="conf-encerrar-voltar" (click)="voltarDaConfirmacao()">Voltar</button>
                       </div>
                     </div>
                   }

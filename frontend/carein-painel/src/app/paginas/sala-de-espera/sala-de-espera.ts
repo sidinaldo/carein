@@ -195,7 +195,14 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
       this.carregar();
     });
   }
-  finalizar(i: ItemSalaDeEspera) { this.agir(i, this.consultas.finalizar(i.consultaId), 'Atendimento encerrado.', 'encerrar o atendimento'); }
+  /** Encerrar quem está em atendimento pergunta antes na linha (atendida não volta); foco no Voltar. */
+  confirmandoEncerrar = signal<number | null>(null);
+  pedirEncerrar(i: ItemSalaDeEspera) { this.confirmandoEncerrar.set(i.consultaId); setTimeout(() => document.getElementById('encerrar-voltar-' + i.consultaId)?.focus()); }
+  cancelarEncerrar(i: ItemSalaDeEspera) { this.confirmandoEncerrar.set(null); setTimeout(() => document.getElementById('encerrar-' + i.consultaId)?.focus()); }
+  finalizar(i: ItemSalaDeEspera) {
+    this.confirmandoEncerrar.set(null);
+    this.agir(i, this.consultas.finalizar(i.consultaId), 'Atendimento encerrado.', 'encerrar o atendimento');
+  }
 
   private agir(i: ItemSalaDeEspera, pedido: Observable<Consulta>, ok: string, acao: string) {
     this.ocupado.set(i.consultaId);

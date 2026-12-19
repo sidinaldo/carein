@@ -6,6 +6,7 @@ import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { MembroEquipe, PapelExplicado, PermissoesDoMembro } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { DialogoServico } from '../../nucleo/ui/dialogo';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 
@@ -23,6 +24,7 @@ import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 export class Equipe implements OnInit {
   private servico = inject(EquipeServico);
   private toast = inject(ToastServico);
+  private dialogo = inject(DialogoServico);
   auth = inject(AuthServico);
 
   readonly gestos = NOMES_GESTOS;
@@ -113,7 +115,23 @@ export class Equipe implements OnInit {
       () => this.toast.erro('Não deu para copiar. Selecione o link e copie à mão.'));
   }
 
-  mudarPapel(m: MembroEquipe, papel: string) {
+  /** Tornar alguém Dono, ou tirar alguém de Dono, pergunta antes (o padrão de confirmação do produto,
+   *  foco no botão seguro). Os outros papéis trocam direto, como antes. Não confirmou: o seletor volta. */
+  async mudarPapel(m: MembroEquipe, papel: string, seletor?: HTMLSelectElement) {
+    const nome = (p: string) => this.papeis[p] || p;
+    if (papel === 'dono' || m.papel === 'dono') {
+      const vira = papel === 'dono';
+      const sim = await this.dialogo.confirmar({
+        titulo: vira ? `Tornar ${m.nome} dono?` : `Tirar ${m.nome} de dono?`,
+        texto: vira
+          ? `${m.nome} passa a poder tudo no CareIn, inclusive configurar a clínica e gerenciar a equipe.`
+          : `${m.nome} passa ao papel ${nome(papel)} e deixa de configurar a clínica e de gerenciar a equipe.`,
+        confirmar: vira ? 'Tornar dono' : `Mudar para ${nome(papel)}`,
+        cancelar: 'Voltar',
+        perigo: true
+      });
+      if (!sim) { if (seletor) seletor.value = m.papel; return; }
+    }
     this.ocupadoId.set(m.id);
     this.servico.mudarPapel(m.id, papel).subscribe({
       next: () => { this.ocupadoId.set(null); this.toast.sucesso('Papel alterado.'); this.carregar(); this.fecharPermissoes(); },

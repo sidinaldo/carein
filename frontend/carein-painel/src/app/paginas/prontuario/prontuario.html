@@ -239,10 +239,21 @@
                   <div class="campo"><label [for]="'ad-' + r.id">Adendo</label>
                     <textarea [id]="'ad-' + r.id" name="adendo" rows="3" [(ngModel)]="textoAdendo"></textarea>
                     <span class="fraco pequeno">O adendo nasce assinado e fica sob o original.</span></div>
-                  <div class="linha fim">
-                    <button type="button" class="btn btn-neutro" (click)="adendando.set(null)">Cancelar</button>
-                    <button type="button" class="btn" (click)="adendar(r)">Assinar adendo</button>
-                  </div>
+                  @if (confirmandoAdendo() === r.id) {
+                    <div class="confirmar" role="group" aria-label="Confirmar adendo" (keydown.escape)="confirmandoAdendo.set(null)">
+                      <span><strong>Assinar este adendo?</strong> Depois de assinado, não muda nem se apaga: fica sob o registro original.</span>
+                      <div class="linha">
+                        <button type="button" class="btn" (click)="adendar(r)">Confirmar assinatura</button>
+                        <button type="button" class="btn btn-neutro" [id]="'adendo-voltar-' + r.id" (click)="confirmandoAdendo.set(null)">Voltar</button>
+                      </div>
+                    </div>
+                  } @else {
+                    <div class="linha fim">
+                      <button type="button" class="btn btn-neutro" (click)="adendando.set(null)">Cancelar</button>
+                      <button type="button" class="btn" [disabled]="!textoAdendo.trim()" (click)="pedirAdendo(r)">Assinar adendo</button>
+                    </div>
+                    @if (!textoAdendo.trim()) { <p class="fraco pequeno motivo-desabilitado">Escreva o adendo para assinar.</p> }
+                  }
                 } @else if (r.podeAssinar || r.podeEditar || r.podeAdendar) {
                   <div class="linha acoes-registro">
                     @if (r.podeAssinar) { <button type="button" class="btn" (click)="assinando.set(r.id)">Assinar</button> }
@@ -304,7 +315,18 @@
                   <span class="nome-arquivo" [class.fraco]="!arquivo">{{ arquivo?.name ?? 'Nenhum arquivo escolhido' }}</span>
                 </div>
                 <span class="fraco pequeno">PDF, JPG ou PNG, até 16 MB. Fica cifrado e não se apaga.</span></div>
-              <button type="button" class="btn" [disabled]="!arquivo" (click)="anexar()">Anexar</button>
+              @if (confirmandoAnexo() && arquivo) {
+                <div class="confirmar" role="group" aria-label="Confirmar anexo" (keydown.escape)="confirmandoAnexo.set(false)">
+                  <span><strong>Anexar {{ arquivo.name }}?</strong> Documento anexado não se apaga.</span>
+                  <div class="linha">
+                    <button type="button" class="btn" (click)="anexar()">Anexar</button>
+                    <button type="button" class="btn btn-neutro" id="anexo-voltar" (click)="confirmandoAnexo.set(false)">Voltar</button>
+                  </div>
+                </div>
+              } @else {
+                <button type="button" class="btn" [disabled]="!arquivo" (click)="pedirAnexo()">Anexar</button>
+                @if (!arquivo) { <p class="fraco pequeno motivo-desabilitado">Escolha o arquivo para anexar.</p> }
+              }
             </div>
           }
         </section>

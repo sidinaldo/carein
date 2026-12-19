@@ -93,7 +93,7 @@
           </div>
           <div class="linha-acoes">
             <button type="submit" class="btn" [disabled]="salvando()">Incluir</button>
-            <button type="button" class="btn btn-neutro" (click)="form.set(null)">Cancelar</button>
+            <button type="button" class="btn btn-neutro" (click)="cancelarInclusao()">Cancelar</button>
           </div>
         </form>
       </div>
@@ -126,8 +126,17 @@
                   @if (e.estado === 'aguardando' && vagasLivres().length) {
                     <button type="button" class="btn btn-pequeno" [attr.aria-expanded]="oferecendo() === e.id" (click)="abrirOferta(e)">Oferecer vaga</button>
                   }
-                  <button type="button" class="btn-texto tirar" (click)="retirar(e)" [attr.aria-label]="'Tirar ' + e.paciente + ' da lista'">Tirar</button>
+                  <button type="button" class="btn-texto tirar" [id]="'tirar-' + e.id" [attr.aria-expanded]="confirmandoTirar() === e.id" (click)="pedirTirar(e)" [attr.aria-label]="'Tirar ' + e.paciente + ' da lista'">Tirar</button>
                 </div>
+                @if (confirmandoTirar() === e.id) {
+                  <div class="confirmar perigo" role="group" [attr.aria-label]="'Confirmar tirar ' + e.paciente + ' da lista'" (keydown.escape)="cancelarTirar(e)">
+                    <span>Tirar <strong>{{ e.paciente }}</strong> da lista de espera? Não dá para desfazer: para voltar, inclua de novo.@if (e.estado === 'ofertada') { A oferta de vaga aberta para este paciente é encerrada. }</span>
+                    <div class="linha-acoes">
+                      <button type="button" class="btn btn-perigo btn-pequeno" (click)="retirar(e)">Tirar da lista</button>
+                      <button type="button" class="btn-texto" [id]="'tirar-voltar-' + e.id" (click)="cancelarTirar(e)">Voltar</button>
+                    </div>
+                  </div>
+                }
                 @if (oferecendo() === e.id) {
                   <div class="oferecer-linha">
                     <select [attr.aria-label]="'Vaga para oferecer a ' + e.paciente" [ngModel]="vagaEscolhida()" (ngModelChange)="vagaEscolhida.set($event)">

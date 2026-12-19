@@ -181,16 +181,23 @@ export class ProntuarioPagina implements OnInit {
     });
   }
 
+  /** Assinar adendo e anexar documento perguntam antes (nenhum dos dois se desfaz); foco no Voltar. */
+  confirmandoAdendo = signal<number | null>(null);
+  confirmandoAnexo = signal(false);
+  pedirAdendo(r: RegistroClinico) { this.confirmandoAdendo.set(r.id); setTimeout(() => document.getElementById('adendo-voltar-' + r.id)?.focus()); }
+  pedirAnexo() { if (!this.arquivo) return; this.confirmandoAnexo.set(true); setTimeout(() => document.getElementById('anexo-voltar')?.focus()); }
   adendar(r: RegistroClinico) {
+    this.confirmandoAdendo.set(null);
     this.servico.adendar(this.pacienteId, r.id, this.textoAdendo).subscribe({
       next: () => { this.adendando.set(null); this.textoAdendo = ''; this.toast.sucesso('Adendo assinado.'); this.carregar(); },
       error: e => this.toast.erro(erroAo(e, 'registrar o adendo'))
     });
   }
 
-  escolherArquivo(ev: Event) { this.arquivo = (ev.target as HTMLInputElement).files?.[0] ?? null; }
+  escolherArquivo(ev: Event) { this.arquivo = (ev.target as HTMLInputElement).files?.[0] ?? null; this.confirmandoAnexo.set(false); }
 
   anexar() {
+    this.confirmandoAnexo.set(false);
     if (!this.arquivo) return;
     this.servico.anexar(this.pacienteId, this.arquivo, this.docTipo, this.docDescricao).subscribe({
       next: () => { this.arquivo = null; this.docDescricao = ''; this.toast.sucesso('Documento anexado.'); this.carregar(); },

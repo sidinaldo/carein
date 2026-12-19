@@ -130,6 +130,17 @@ export class GradePagina implements OnInit, OnDestroy, ComAlteracoes {
   }
   turnosTexto(h: Horario[]) { return h.map(x => `${x.inicio}–${x.fim}`).join(' · '); }
 
+  /** A frase junto do turno marcado como inválido (a mesma regra do servidor). */
+  motivoTurnoInvalido(dia: number, i: number): string {
+    const t = this.semana()[dia][i];
+    if (!t.inicio || !t.fim) return 'Preencha o início e o fim do turno.';
+    if (t.fim <= t.inicio) return 'O turno termina antes de começar.';
+    return 'Este turno se sobrepõe a outro do mesmo dia.';
+  }
+  /** Algum turno da exceção não fecha ou se sobrepõe a outro (o servidor recusaria ao salvar). */
+  excTurnoInvalido = computed(() => this.excTurnos().some((t, i, d) =>
+    !t.inicio || !t.fim || t.fim <= t.inicio || d.some((o, j) => j !== i && o.inicio < t.fim && t.inicio < o.fim)));
+
   /** Marca no campo o turno que não fecha (fim antes do início) ou que encosta em outro do mesmo dia. */
   turnoInvalido(dia: number, i: number): boolean {
     const d = this.semana()[dia], t = d[i];
@@ -302,7 +313,18 @@ export class GradePagina implements OnInit, OnDestroy, ComAlteracoes {
     this.excTurnos.set(this.excTurnos().map((t, j) => j === i ? { ...t, [campo]: valor } : t));
   }
   removerTurnoExcecao(i: number) { this.excTurnos.set(this.excTurnos().filter((_, j) => j !== i)); }
+  /** Exceção sem turno fecha o dia do profissional: pergunta antes, na linha, com foco no Voltar. */
+  confirmandoExcSemTurno = signal(false);
+  nomeDoProf = computed(() => this.profissionais().find(p => p.id === this.profissionalId())?.nome ?? 'O profissional');
+  pedirSalvarExcecao() {
+    if (!this.excData()) return;
+    if (this.excTurnos().length) { this.salvarExcecao(); return; }
+    this.confirmandoExcSemTurno.set(true);
+    setTimeout(() => document.getElementById('exc-sem-turno-voltar')?.focus());
+  }
+  voltarExcSemTurno() { this.confirmandoExcSemTurno.set(false); }
   salvarExcecao() {
+    this.confirmandoExcSemTurno.set(false);
     const prof = this.profissionalId();
     if (prof === null) return;
     this.servico.definirExcecao(prof, this.excData(), this.excMotivo() || null, this.excTurnos()).subscribe({

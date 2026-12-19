@@ -84,7 +84,7 @@
             <tr [class.inativo]="!m.ativo" [class.com-confirmar]="desativando() === m.id">
               <td data-rotulo="Pessoa"><strong>{{ m.nome }}</strong>@if (ehVoce(m)) { <span class="fraco"> (você)</span> }<br /><small class="fraco email">{{ m.email }}</small></td>
               <td data-rotulo="Papel">
-                <select class="papel" [attr.aria-label]="'Papel de ' + m.nome" [ngModel]="m.papel" (ngModelChange)="mudarPapel(m, $event)" [disabled]="ocupadoId() === m.id">
+                <select #selPapel class="papel" [attr.aria-label]="'Papel de ' + m.nome" [ngModel]="m.papel" (ngModelChange)="mudarPapel(m, $event, selPapel)" [disabled]="ocupadoId() === m.id">
                   <option value="recepcionista">Recepção</option>
                   <option value="medico">Médico</option>
                   <option value="dono">Dono</option>

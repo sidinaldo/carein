@@ -23,6 +23,8 @@ import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 import { linkTel, preferenciaLegivel, telefoneBr } from '../../nucleo/ui/texto';
 import { teclaDeAtalho } from '../../nucleo/ui/atalhos';
 import { PrenderFoco } from '../../nucleo/ui/prender-foco';
+import { DialogoServico } from '../../nucleo/ui/dialogo';
+import { PERGUNTA_DESCARTAR } from '../../nucleo/ui/formulario';
 import { FichaRapida } from '../../nucleo/ui/ficha-rapida';
 
 type Visao = 'dia' | 'semana';
@@ -94,6 +96,7 @@ export class Agenda implements OnInit, OnDestroy {
   private pacientes = inject(PacientesServico);
   private aoVivo = inject(AoVivoServico);
   private toast = inject(ToastServico);
+  private dialogo = inject(DialogoServico);
   private listaEspera = inject(ListaEsperaServico);
   auth = inject(AuthServico);
   private rota = inject(ActivatedRoute);
@@ -459,6 +462,7 @@ export class Agenda implements OnInit, OnDestroy {
       novo: false, novoNome: '', novoTelefone: '', retornoDeId: retorno?.id ?? null,
       especialidadeId: this.especialidadeId(), livres: null, duracao: null
     } });
+    this.pacienteAoAbrir = retorno?.pacienteId ?? paciente?.id ?? null;
     this.carregarLivresDaMarcacao();
     // A recepção começa pelo paciente: o foco vai para a busca (retorno já vem com ele).
     if (!retorno && !paciente) setTimeout(() => document.getElementById('mbusca')?.focus());
@@ -626,7 +630,7 @@ export class Agenda implements OnInit, OnDestroy {
 
   // ==================================================================== consulta
   /** Confirmação aberta no painel da consulta (falta e cancelamento não se desfazem). */
-  confirmando = signal<'faltou' | 'cancelar' | null>(null);
+  confirmando = signal<'faltou' | 'cancelar' | 'encerrar' | 'recusar' | null>(null);
   /** Remarcar pelo painel: próximos livres do profissional (null = carregando). */
   remarcandoLivres = signal<LivreDaMarcacao[] | null | undefined>(undefined);
   abrirConsulta(c: Consulta) {
@@ -712,14 +716,17 @@ export class Agenda implements OnInit, OnDestroy {
     const data = c.retornoAte ?? c.inicio.slice(0, 10);
     this.abrirMarcacao({ chave: `${c.profissionalId}|${data}`, titulo: c.profissionalNome, subtitulo: '', data, profissionalId: c.profissionalId, cor: prof?.cor ?? c.profissionalCor }, '08:00', c);
   }
-  pedirConfirmacao(qual: 'faltou' | 'cancelar') {
+  pedirConfirmacao(qual: 'faltou' | 'cancelar' | 'encerrar' | 'recusar') {
     this.confirmando.set(qual);
-    setTimeout(() => document.getElementById(qual === 'faltou' ? 'conf-faltou' : 'cmot')?.focus());
+    // Encerrar e recusar: o foco vai para o botão seguro (Voltar), como no padrão de confirmação.
+    const foco = { faltou: 'conf-faltou', cancelar: 'cmot', encerrar: 'conf-encerrar-voltar', recusar: 'conf-recusar-voltar' }[qual];
+    setTimeout(() => document.getElementById(foco)?.focus());
   }
   voltarDaConfirmacao() {
     const qual = this.confirmando();
     this.confirmando.set(null);
-    setTimeout(() => document.getElementById(qual === 'faltou' ? 'acao-faltou' : 'acao-cancelar')?.focus());
+    const origem = { faltou: 'acao-faltou', cancelar: 'acao-cancelar', encerrar: 'acao-encerrar', recusar: 'acao-recusar' }[qual ?? 'cancelar'];
+    setTimeout(() => document.getElementById(origem)?.focus());
   }
   /** Ações da sala de espera direto do painel: chamar, desfazer a chegada, encerrar. */
   agirNaConsulta(qual: 'chamar' | 'desfazer' | 'encerrar') {
@@ -839,6 +846,20 @@ export class Agenda implements OnInit, OnDestroy {
   }
   /** "Forçar encaixe" só faz sentido quando o motivo é agenda (não passado) e a pessoa tem o gesto. */
   ofereceEncaixe = computed(() => this.podeEncaixe() && this.conflitos().length > 0 && !this.conflitos().some(c => c.motivo === 'passado'));
+  /** Fechar pelo ×, Escape ou Cancelar: com a marcação já preenchida, pergunta antes de descartar
+   *  (o padrão de "Descartar as alterações?" do produto, foco no Continuar editando). */
+  /** Paciente que já veio na marcação (retorno, marcar de novo): não conta como "preenchido". */
+  private pacienteAoAbrir: number | null = null;
+  async fecharPeloUsuario() {
+    const p = this.painel();
+    if (p?.tipo === 'marcar') {
+      const m = p.m;
+      const preenchida = !!((m.paciente && m.paciente.id !== this.pacienteAoAbrir) || m.busca.trim() || m.novoNome.trim() || m.novoTelefone.trim() || m.observacao.trim());
+      if (preenchida && !await this.dialogo.confirmar({ ...PERGUNTA_DESCARTAR, titulo: 'Descartar esta marcação?',
+        texto: 'O que você preencheu nesta marcação ainda não foi salvo e será perdido.' })) return;
+    }
+    this.fechar();
+  }
   fechar() { this.vagaLivre.set(null); this.fichaDe.set(null); this.painel.set(null); this.conflitos.set([]); this.erroPainel.set(''); this.errosMarcacao.set({}); }
 }
 

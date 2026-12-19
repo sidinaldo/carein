@@ -6,6 +6,8 @@ import { ModelosServico } from '../../nucleo/servicos/modelos.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { ContaDosModelos, ModeloMensagem } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { DialogoServico } from '../../nucleo/ui/dialogo';
+import { PERGUNTA_DESCARTAR } from '../../nucleo/ui/formulario';
 import { RouterLink } from '@angular/router';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { avisoTelefone, mascaraTelefone } from '../../nucleo/ui/texto';
@@ -29,6 +31,7 @@ const CHAVE_NUMERO_TESTE = 'carein.numeroTeste';
 export class Modelos implements OnInit {
   private servico = inject(ModelosServico);
   private toast = inject(ToastServico);
+  private dialogo = inject(DialogoServico);
 
   contas = signal<ContaDosModelos[]>([]);
   escolherConta = signal(false);
@@ -92,6 +95,7 @@ export class Modelos implements OnInit {
     this.nome.set('');
     this.corpo.set('');
     this.wabaId.set(this.escolherConta() ? null : this.contasComNumero()[0]?.wabaId ?? null);
+    this.inicial = { nome: '', corpo: '' };
     this.formularioAberto.set(true);
   }
 
@@ -99,10 +103,18 @@ export class Modelos implements OnInit {
     this.editandoId.set(m.id);
     this.nome.set(m.nome);
     this.corpo.set(m.corpo);
+    this.inicial = { nome: m.nome, corpo: m.corpo };
     this.formularioAberto.set(true);
   }
 
-  cancelar() { this.formularioAberto.set(false); }
+  /** Nome e texto como o formulário abriu: Cancelar com algo diferente pergunta antes de descartar. */
+  private inicial = { nome: '', corpo: '' };
+  async cancelar() {
+    const preenchido = this.nome() !== this.inicial.nome || this.corpo() !== this.inicial.corpo;
+    if (preenchido && !await this.dialogo.confirmar({ ...PERGUNTA_DESCARTAR, titulo: 'Descartar este modelo?',
+      texto: 'O nome e o texto do modelo ainda não foram salvos e serão perdidos.' })) return;
+    this.formularioAberto.set(false);
+  }
 
   salvar() {
     if (this.salvando()) return;

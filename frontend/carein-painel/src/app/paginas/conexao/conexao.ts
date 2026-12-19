@@ -15,6 +15,7 @@ import { erroAo } from '../../nucleo/erros';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { telefoneBr } from '../../nucleo/ui/texto';
+import { DialogoServico } from '../../nucleo/ui/dialogo';
 
 /** OS NÚMEROS DE WHATSAPP DA CLÍNICA (Fase 1, bloco 4).
  *
@@ -39,6 +40,7 @@ import { telefoneBr } from '../../nucleo/ui/texto';
 export class Conexao implements OnInit, OnDestroy {
   private servico = inject(ConexaoServico);
   private toast = inject(ToastServico);
+  private dialogo = inject(DialogoServico);
   /** A janela da Meta do botão "Conectar com a Meta". */
   readonly meta = inject(CadastroMetaServico);
 
@@ -253,9 +255,13 @@ export class Conexao implements OnInit, OnDestroy {
     });
   }
 
-  desconectar(c: ConexaoModel) {
-    if (!confirm(`Desconectar "${c.nome}"?\n\n`
-      + 'As mensagens desse número param de entrar e sair. O histórico fica no CareIn.')) return;
+  /** Desconectar pergunta no modal do próprio CareIn (não no confirm do navegador), foco no Voltar. */
+  async desconectar(c: ConexaoModel) {
+    if (!await this.dialogo.confirmar({
+      titulo: `Desconectar "${c.nome}"?`,
+      texto: 'As mensagens desse número param de entrar e sair. O histórico fica no CareIn.',
+      confirmar: 'Desconectar', cancelar: 'Voltar', perigo: true
+    })) return;
     this.servico.desconectar(c.id).subscribe({
       next: () => {
         this.pararPolling();

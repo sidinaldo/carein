@@ -10,6 +10,8 @@ import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { EntradaLista, Especialidade, ListaEspera, PacienteResumo, Profissional, VagaLista } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { DialogoServico } from '../../nucleo/ui/dialogo';
+import { PERGUNTA_DESCARTAR, mudou } from '../../nucleo/ui/formulario';
 
 export { DIAS, preferenciaLegivel } from '../../nucleo/ui/texto';
 
@@ -40,6 +42,7 @@ export class ListaEsperaPagina implements OnInit {
   private pacientes = inject(PacientesServico);
   private cadastros = inject(CadastrosServico);
   private toast = inject(ToastServico);
+  private dialogo = inject(DialogoServico);
   auth = inject(AuthServico);
   private rota = inject(ActivatedRoute);
 
@@ -75,6 +78,7 @@ export class ListaEsperaPagina implements OnInit {
           const p = d.paciente;
           this.novo();
           this.campo('paciente', { id: p.id, nome: p.nome, telefone: p.telefone, dataNascimento: p.dataNascimento, ativo: p.ativo });
+          this.formInicial = this.form();
         },
         error: e => this.toast.erro(erroAo(e, 'abrir o paciente'))
       });
@@ -87,8 +91,17 @@ export class ListaEsperaPagina implements OnInit {
   }
 
   // ---------------------------------------------------------------- incluir
+  /** O formulário como abriu: Cancelar com algo diferente disso pergunta antes de descartar. */
+  private formInicial: FormEntrada | null = null;
+  async cancelarInclusao() {
+    const preenchido = mudou(this.form(), this.formInicial) || !!this.busca().trim();
+    if (preenchido && !await this.dialogo.confirmar({ ...PERGUNTA_DESCARTAR, titulo: 'Descartar esta inclusão?',
+      texto: 'O que você preencheu para incluir na lista de espera ainda não foi salvo e será perdido.' })) return;
+    this.form.set(null);
+  }
   novo() {
     this.form.set({ paciente: null, alvo: 'profissional', profissionalId: null, especialidadeId: null, dias: [], turno: 'qualquer', observacao: '' });
+    this.formInicial = this.form();
     this.busca.set('');
     this.achados.set([]);
   }
@@ -126,7 +139,12 @@ export class ListaEsperaPagina implements OnInit {
     });
   }
 
+  /** Tirar da lista pergunta antes na linha (não tem volta: só incluindo de novo); foco no Voltar. */
+  confirmandoTirar = signal<number | null>(null);
+  pedirTirar(e: EntradaLista) { this.confirmandoTirar.set(e.id); setTimeout(() => document.getElementById('tirar-voltar-' + e.id)?.focus()); }
+  cancelarTirar(e: EntradaLista) { this.confirmandoTirar.set(null); setTimeout(() => document.getElementById('tirar-' + e.id)?.focus()); }
   retirar(e: EntradaLista) {
+    this.confirmandoTirar.set(null);
     this.servico.retirar(e.id).subscribe({
       next: () => { this.toast.sucesso(`${e.paciente} saiu da lista.`); this.carregar(); },
       error: x => this.toast.erro(erroAo(x, 'tirar da lista'))
