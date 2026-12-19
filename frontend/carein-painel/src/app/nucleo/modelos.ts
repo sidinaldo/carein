@@ -297,6 +297,8 @@ export interface NovoModelo { nome: string; corpo: string; idioma?: string | nul
 
 // ===================== Cadastros do núcleo clínico (Fase 2, bloco 2) =====================
 export interface Especialidade { id: number; nome: string; ativa: boolean; }
+export interface OpcoesProfissional { cores: string[]; duracoes: number[]; salas: string[]; }
+export interface ProfissionalDesativado { profissional: Profissional; consultasMarcadas: number; }
 export interface Profissional {
   id: number; nome: string; registro: string | null; duracaoPadraoMinutos: number; cor: string; ativo: boolean;
   usuarioId: number | null; usuarioNome: string | null; especialidades: { id: number; nome: string }[];

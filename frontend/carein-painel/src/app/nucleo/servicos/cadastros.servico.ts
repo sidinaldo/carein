@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API } from '../api-base';
-import { Especialidade, Profissional, ProfissionalEdicao, TipoConsulta } from '../modelos';
+import { Especialidade, OpcoesProfissional, Profissional, ProfissionalDesativado, ProfissionalEdicao, TipoConsulta } from '../modelos';
 
 /** Profissionais, especialidades e tipos de consulta. Ler é de toda a equipe; alterar pede
  *  `gerenciar_cadastros` — quem decide é o servidor. */
@@ -22,6 +22,12 @@ export class CadastrosServico {
 
   profissionais(todos = true): Observable<Profissional[]> {
     return this.http.get<Profissional[]>(`${API}/profissionais`, { params: { incluirInativos: todos } });
+  }
+  opcoesProfissional(): Observable<OpcoesProfissional> {
+    return this.http.get<OpcoesProfissional>(`${API}/profissionais/opcoes`);
+  }
+  desativarProfissional(id: number, motivo: string): Observable<ProfissionalDesativado> {
+    return this.http.post<ProfissionalDesativado>(`${API}/profissionais/${id}/desativar`, { motivo });
   }
   criarProfissional(p: Omit<ProfissionalEdicao, 'ativo'>): Observable<Profissional> {
     return this.http.post<Profissional>(`${API}/profissionais`, p);

@@ -21,6 +21,17 @@ public sealed record NovoProfissional(string Nome, string? Registro, int? Duraca
 public sealed record AlteracaoProfissional(string Nome, string? Registro, int DuracaoPadraoMinutos, string Cor,
     IReadOnlyList<long>? EspecialidadeIds, long? UsuarioId, bool Ativo, string? Sala = null);
 
+/// <summary>O que o formulário de profissional oferece (Muse, 19/12): a paleta fechada de cores, as
+/// durações comuns e as salas já usadas na clínica (profissionais e grade), para o nome sair igual na TV.</summary>
+public sealed record OpcoesProfissionalDto(IReadOnlyList<string> Cores, IReadOnlyList<int> Duracoes, IReadOnlyList<string> Salas);
+
+/// <summary>Desativar pela linha da lista: o motivo ("saiu", "afastado" ou "outro") vai para a trilha.</summary>
+public sealed record DesativacaoProfissional(string? Motivo);
+
+/// <summary>O profissional desativado e quantas consultas dele continuam marcadas daqui para a frente
+/// (nada se cancela sozinho: a recepção remarca).</summary>
+public sealed record ProfissionalDesativadoDto(ProfissionalDto Profissional, int ConsultasMarcadas);
+
 public sealed record TipoConsultaDto(long Id, string Nome, int DuracaoMinutos, decimal? PrecoReferencia, bool Ativo);
 public sealed record NovoTipoConsulta(string Nome, int DuracaoMinutos, decimal? PrecoReferencia);
 public sealed record AlteracaoTipoConsulta(string Nome, int DuracaoMinutos, decimal? PrecoReferencia, bool Ativo);

@@ -22,6 +22,44 @@ public sealed class CadastrosClinicosHttpTests(ApiDeTeste api) : IClassFixture<A
 
     private static async Task<T> Ler<T>(HttpResponseMessage r) => (await r.Content.ReadFromJsonAsync<T>())!;
 
+    private sealed record Opcoes(List<string> Cores, List<int> Duracoes, List<string> Salas);
+    private sealed record Desativado(Prof Profissional, int ConsultasMarcadas);
+
+    [Fact]
+    public async Task OPCOES_DO_FORMULARIO_TRAZEM_PALETA_DURACOES_E_SALAS_SEM_REPETIR_GRAFIA()
+    {
+        var c = await Semente.ClinicaAsync("ProfOpc");
+        var dono = await api.ComoAsync(c.Dono.Email);
+        (await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Dra. Bia", sala = "Sala 2" })).EnsureSuccessStatusCode();
+        (await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Dr. Caio", sala = "sala 2" })).EnsureSuccessStatusCode();
+        (await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Dr. Davi", sala = "Consultório 1" })).EnsureSuccessStatusCode();
+
+        var o = (await dono.GetFromJsonAsync<Opcoes>("/api/profissionais/opcoes"))!;
+        Assert.Equal(8, o.Cores.Count);
+        Assert.Equal([15, 20, 30, 40, 60], o.Duracoes);
+        Assert.Equal(["Consultório 1", "Sala 2"], o.Salas);
+
+        var recepcao = await api.ComoAsync(c.Recepcionista.Email);
+        Assert.Equal(HttpStatusCode.Forbidden, (await recepcao.GetAsync("/api/profissionais/opcoes")).StatusCode);
+    }
+
+    [Fact]
+    public async Task DESATIVAR_PELA_LINHA_EXIGE_MOTIVO_E_OUTRA_CLINICA_E_404()
+    {
+        var c = await Semente.ClinicaAsync("ProfDes");
+        var outra = await Semente.ClinicaAsync("ProfDesB");
+        var dono = await api.ComoAsync(c.Dono.Email);
+        var p = await Ler<Prof>(await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Dr. Saindo" }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await dono.PostAsJsonAsync($"/api/profissionais/{p.Id}/desativar", new { motivo = "" })).StatusCode);
+        var r = await Ler<Desativado>(await dono.PostAsJsonAsync($"/api/profissionais/{p.Id}/desativar", new { motivo = "afastado" }));
+        Assert.False(r.Profissional.Ativo);
+        Assert.Equal(0, r.ConsultasMarcadas);
+
+        var donoB = await api.ComoAsync(outra.Dono.Email);
+        Assert.Equal(HttpStatusCode.NotFound, (await donoB.PostAsJsonAsync($"/api/profissionais/{p.Id}/desativar", new { motivo = "saiu" })).StatusCode);
+    }
+
     [Fact]
     public async Task PROFISSIONAL_COM_ESPECIALIDADES_SEM_LOGIN_E_COR_DA_PALETA()
     {

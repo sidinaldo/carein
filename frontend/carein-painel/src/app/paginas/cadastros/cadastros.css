@@ -14,3 +14,53 @@
 .inativo td { background: var(--cor-fundo); }
 input[type=color] { width: 64px; height: 44px; padding: 3px; cursor: pointer; }
 .linha-acoes { margin-top: 14px; }
+
+/* ---- profissionais: lista de cartões compactos, ações na linha (Muse, 19/12) ---- */
+.lista-prof { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.linha-prof { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 12px 16px; }
+.linha-prof.inativo { background: var(--cor-fundo); }
+.linha-prof.inativo .avatar-prof { opacity: .55; }
+.prof-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.prof-info strong { overflow-wrap: anywhere; }
+.prof-acoes { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; justify-content: flex-end; }
+.prof-acoes .btn-texto { min-height: 44px; display: inline-flex; align-items: center; }
+.btn-texto.perigo { color: color-mix(in srgb, var(--cor-erro) 80%, var(--cor-texto)); }
+.desativar-prof { grid-column: 1 / -1; }
+.desativar-prof p { margin: 0 0 8px; }
+.motivos { display: flex; flex-wrap: wrap; gap: 0 18px; margin-bottom: 8px; }
+.confirmar-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .linha-prof { grid-template-columns: 44px minmax(0, 1fr); }
+  .prof-acoes { grid-column: 1 / -1; justify-content: flex-start; }
+}
+
+.avatar-prof { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none;
+  color: #fff; font-size: 14px; font-weight: 700; letter-spacing: .02em; }
+.avatar-prof.grande { width: 48px; height: 48px; font-size: 17px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--cor-borda);
+  background: var(--cor-superficie); color: var(--cor-texto); font: inherit; font-size: 13.5px; cursor: pointer; }
+.chip:hover { border-color: var(--cor-primaria); }
+.chip[aria-pressed=true], .chip.escolhido { background: var(--cor-primaria-suave); border-color: var(--cor-primaria); color: var(--cor-primaria); font-weight: 600; cursor: default; }
+.chip.escolhido button { width: 28px; height: 28px; border: 0; background: none; border-radius: 50%; font-size: 18px; line-height: 1; cursor: pointer; color: inherit; margin-right: -8px; }
+.chip.escolhido button:hover { background: color-mix(in srgb, var(--cor-primaria) 12%, transparent); }
+@media (pointer: coarse) { .chip { min-height: 44px; } }
+
+/* ---- painel lateral do profissional ---- */
+.fundo-painel { position: fixed; inset: 0; background: rgb(15 23 42 / .28); z-index: 19; }
+.painel-prof { width: 460px; }
+.painel-form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.painel-form .painel-lateral-corpo { padding-top: 14px; }
+.painel-form .campo { margin-bottom: 14px; }
+.painel-form .campo input:not([type=radio]):not([type=checkbox]), .painel-form .campo select { width: 100%; min-height: 44px; }
+.painel-form app-acoes-formulario { position: static; margin: 0; }
+.prof-previa { display: flex; align-items: center; gap: 12px; }
+.grupo { border: 0; padding: 0; min-width: 0; }
+.grupo legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--cor-texto-suave); }
+.paleta { display: flex; flex-wrap: wrap; gap: 8px; }
+.paleta .cor { width: 44px; height: 44px; border-radius: 50%; border: 3px solid transparent; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  box-shadow: 0 0 0 1px var(--cor-borda); }
+.paleta .cor[aria-checked=true] { border-color: var(--cor-superficie); box-shadow: 0 0 0 3px var(--cor-primaria); }
+.busca-esp { margin-top: 8px; }
+.sugestoes { margin-top: 8px; }
+.salas { margin-top: 6px; }

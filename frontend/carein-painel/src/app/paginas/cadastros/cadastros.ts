@@ -1,10 +1,12 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CurrencyPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
 import { EquipeServico } from '../../nucleo/servicos/equipe.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
-import { Especialidade, MembroEquipe, Profissional, TipoConsulta } from '../../nucleo/modelos';
+import { Especialidade, MembroEquipe, OpcoesProfissional, Profissional, TipoConsulta } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, PERGUNTA_SAIR, mudou } from '../../nucleo/ui/formulario';
@@ -23,7 +25,7 @@ interface FormTipo { id: number | null; nome: string; duracao: number; preco: nu
  *  do servidor; a tela só mostra a frase que ele devolve. */
 @Component({
   selector: 'app-cadastros',
-  imports: [FormsModule, CurrencyPipe, Situacao, AcoesFormulario],
+  imports: [FormsModule, CurrencyPipe, RouterLink, Situacao, AcoesFormulario, FecharComEscape],
   templateUrl: './cadastros.html',
   styleUrl: './cadastros.css'
 })
@@ -60,7 +62,10 @@ export class Cadastros implements OnInit, ComAlteracoes {
     acao.call(this);
   }
   trocarAba(a: Aba) { if (a !== this.aba()) this.pedir(() => this.aba.set(a)); }
-  fecharProf() { this.pedir(() => this.focar('#novo-profissional'), true); }
+  fecharProf() {
+    const volta = this.origemPainel;
+    this.pedir(() => { if (volta?.isConnected) setTimeout(() => volta.focus()); else this.focar('#novo-profissional'); }, true);
+  }
   fecharTipo() { this.pedir(() => this.focar('#novo-tipo'), true); }
   /** Fechar o formulário devolve o foco à página, nunca ao menu. */
   private focar(seletor: string) {
@@ -68,8 +73,23 @@ export class Cadastros implements OnInit, ComAlteracoes {
   }
   novaEspecialidade = signal('');
 
+  /** Paleta fechada, durações comuns e salas já usadas: vêm do servidor. */
+  opcoes = signal<OpcoesProfissional>({ cores: [], duracoes: [15, 20, 30, 40, 60], salas: [] });
+  buscaEsp = signal('');
+  /** Linha com a desativação aberta (pede o motivo antes). */
+  desativando = signal<number | null>(null);
+  motivo = signal('');
+  readonly motivos = [
+    { id: 'saiu', rotulo: 'Saiu da clínica' },
+    { id: 'afastado', rotulo: 'Férias ou afastamento' },
+    { id: 'outro', rotulo: 'Outro motivo' }
+  ];
+  /** Quem abriu o painel: o foco volta para ele ao fechar. */
+  private origemPainel: HTMLElement | null = null;
+
   ngOnInit() {
     this.carregar();
+    this.servico.opcoesProfissional().subscribe({ next: o => this.opcoes.set(o), error: () => {} });
     this.equipe.listar().subscribe({ next: m => this.membros.set(m.filter(x => x.situacao !== 'inativo')), error: () => {} });
   }
 
@@ -85,7 +105,14 @@ export class Cadastros implements OnInit, ComAlteracoes {
   // ==================================================================== profissionais
   novoProfissional() {
     const f: FormProfissional = { id: null, nome: '', registro: '', duracao: 30, cor: '', especialidades: [], usuarioId: null, ativo: true, sala: '' };
+    this.abrirPainel(f);
+  }
+  private abrirPainel(f: FormProfissional) {
+    const ativo = document.activeElement;
+    this.origemPainel = ativo instanceof HTMLElement ? ativo : null;
+    this.buscaEsp.set('');
     this.origProf.set(f); this.formProf.set(f);
+    setTimeout(() => document.getElementById('pnome')?.focus());
   }
 
   editarProfissional(p: Profissional) {
@@ -93,7 +120,63 @@ export class Cadastros implements OnInit, ComAlteracoes {
       id: p.id, nome: p.nome, registro: p.registro ?? '', duracao: p.duracaoPadraoMinutos, cor: p.cor,
       especialidades: p.especialidades.map(e => e.id), usuarioId: p.usuarioId, ativo: p.ativo, sala: p.sala ?? ''
     };
-    this.origProf.set(f); this.formProf.set(f);
+    this.abrirPainel(f);
+  }
+
+  /** A duração gravada fora das opções comuns continua escolhível. */
+  duracoesDoForm(): number[] {
+    const d = Number(this.formProf()?.duracao ?? 30), base = this.opcoes().duracoes;
+    return base.includes(d) ? base : [...base, d].sort((a, b) => a - b);
+  }
+  /** A paleta fechada; uma cor antiga fora dela aparece como "atual" até trocar. */
+  coresDoForm(): string[] {
+    const c = this.formProf()?.cor?.toLowerCase(), base = this.opcoes().cores;
+    return !c || base.includes(c) ? base : [c, ...base];
+  }
+  nomeCor(cor: string) {
+    const nomes: Record<string, string> = { '#2563eb': 'azul', '#059669': 'verde', '#d97706': 'laranja', '#7c3aed': 'roxo',
+      '#db2777': 'rosa', '#0891b2': 'azul-piscina', '#65a30d': 'verde-oliva', '#dc2626': 'vermelho' };
+    return nomes[cor.toLowerCase()] ?? 'cor atual';
+  }
+  iniciais(nome: string) {
+    const partes = nome.replace(/^(dra?|dr\(a\))\.?\s+/i, '').split(/\s+/).filter(Boolean);
+    return ((partes[0]?.[0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase() || '?';
+  }
+  /** Especialidades: as escolhidas viram chips; a busca mostra as outras ativas. */
+  escolhidas(): Especialidade[] {
+    const f = this.formProf();
+    return f ? this.especialidades().filter(e => f.especialidades.includes(e.id)) : [];
+  }
+  sugeridas(): Especialidade[] {
+    const f = this.formProf(), q = this.normal(this.buscaEsp());
+    if (!f) return [];
+    return this.especialidades().filter(e => e.ativa && !f.especialidades.includes(e.id) && (!q || this.normal(e.nome).includes(q)));
+  }
+  private normal(t: string) { return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+
+  // ---- ações rápidas na linha
+  pedirDesativar(p: Profissional) { this.motivo.set(''); this.desativando.set(p.id); setTimeout(() => document.getElementById(`motivo-${p.id}-saiu`)?.focus()); }
+  cancelarDesativar() { const id = this.desativando(); this.desativando.set(null); if (id) this.focar(`#desativar-${id}`); }
+  desativar(p: Profissional) {
+    if (!this.motivo() || this.salvando()) return;
+    this.salvando.set(true);
+    this.servico.desativarProfissional(p.id, this.motivo()).subscribe({
+      next: r => {
+        this.salvando.set(false); this.desativando.set(null);
+        this.toast.sucesso(r.consultasMarcadas
+          ? `${p.nome} desativado. ${r.consultasMarcadas} ${r.consultasMarcadas === 1 ? 'consulta marcada continua' : 'consultas marcadas continuam'} na agenda: remarque com outro profissional.`
+          : `${p.nome} desativado. Sai das opções da agenda; o histórico continua.`);
+        this.carregar();
+      },
+      error: e => { this.toast.erro(erroAo(e, 'desativar o profissional')); this.salvando.set(false); }
+    });
+  }
+  reativar(p: Profissional) {
+    this.servico.alterarProfissional(p.id, { nome: p.nome, registro: p.registro, duracaoPadraoMinutos: p.duracaoPadraoMinutos, cor: p.cor,
+      especialidadeIds: p.especialidades.map(e => e.id), usuarioId: p.usuarioId, ativo: true, sala: p.sala ?? null }).subscribe({
+      next: () => { this.toast.sucesso(`${p.nome} reativado.`); this.carregar(); },
+      error: e => this.toast.erro(erroAo(e, 'reativar o profissional'))
+    });
   }
 
   campoProf<K extends keyof FormProfissional>(campo: K, valor: FormProfissional[K]) {
@@ -126,7 +209,11 @@ export class Cadastros implements OnInit, ComAlteracoes {
       ? this.servico.criarProfissional({ ...dados, cor: f.cor || (null as unknown as string) })
       : this.servico.alterarProfissional(f.id, { ...dados, cor: f.cor, ativo: f.ativo });
     pedido.subscribe({
-      next: () => { this.toast.sucesso('Profissional salvo.'); this.formProf.set(null); this.origProf.set(null); this.salvando.set(false); this.carregar(); },
+      next: () => {
+        this.toast.sucesso('Profissional salvo.'); this.formProf.set(null); this.origProf.set(null); this.salvando.set(false); this.carregar();
+        this.servico.opcoesProfissional().subscribe({ next: o => this.opcoes.set(o), error: () => {} });
+        const volta = this.origemPainel; if (volta?.isConnected) setTimeout(() => volta.focus()); else this.focar('#novo-profissional');
+      },
       error: e => { this.toast.erro(erroAo(e, 'salvar o profissional')); this.salvando.set(false); }
     });
   }
