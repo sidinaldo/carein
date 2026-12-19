@@ -20,7 +20,9 @@
 .fila .principal:empty { display: none; }
 .fila .principal .btn { min-width: 84px; }
 .tempo { font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
-.tempo > * { white-space: nowrap; }
+.tempo > .fraco, .tempo > strong { white-space: nowrap; }
+.tempo app-situacao { min-width: 0; }
+:host ::ng-deep .tempo .pilula-situacao { white-space: normal; align-items: flex-start; }
 .rapidas, .confirmar-falta { grid-column: 3 / -1; }
 .rapidas { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; margin-left: -8px; }
 .rapidas .btn-texto { min-height: 32px; font-size: 13px; display: inline-flex; align-items: center; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }

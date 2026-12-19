@@ -81,13 +81,14 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
             int? espera = c.Estado == EstadoConsulta.Aguardando && c.ChegouEm is { } ch ? (int)Math.Floor((agora - ch).TotalMinutes) : null;
             // Chegou cedo não é espera: conta o que falta para o horário. Passado o horário, a espera
             // conta dele (ou da chegada, se chegou depois).
-            int? faltam = null, alem = null;
+            int? faltam = null, alem = null, chegouAtrasado = null;
             if (c.Estado == EstadoConsulta.Aguardando)
             {
                 if (c.Inicio > agora) faltam = (int)Math.Ceiling((c.Inicio - agora).TotalMinutes);
                 else
                 {
                     var desde = c.ChegouEm is { } ch2 && ch2 > c.Inicio ? ch2 : c.Inicio;
+                    if (desde > c.Inicio) chegouAtrasado = (int)Math.Floor((desde - c.Inicio).TotalMinutes);
                     alem = (int)Math.Floor((agora - desde).TotalMinutes);
                 }
             }
@@ -104,7 +105,8 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
                 FaltamMinutos: faltam, AlemDoHorarioMinutos: alem, EmAtendimentoMinutos: atendendo,
                 PodeMarcarFalta: agenda && aChegar && c.Inicio <= agora,
                 PodeVerFicha: verFicha,
-                ConversaId: x.Telefone is { } t && conversas.TryGetValue(t, out var conv) ? conv : null);
+                ConversaId: x.Telefone is { } t && conversas.TryGetValue(t, out var conv) ? conv : null,
+                ChegouAtrasadoMinutos: chegouAtrasado);
         }
 
         var itens = linhas.Select(x => (c: x.C, Item: Item(x))).ToList();

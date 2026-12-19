@@ -9,7 +9,7 @@ namespace CareIn.Core.Servicos;
 /// servidor, como as permissões de cada botão.
 /// Na sala, a espera que importa é a que passa do horário marcado: `FaltamMinutos` (chegou cedo e o
 /// horário ainda não chegou) ou `AlemDoHorarioMinutos` (desde o horário, ou desde a chegada se chegou
-/// depois dele). `EmAtendimentoMinutos`: desde a chamada. `PodeMarcarFalta`: a chegar, depois do
+/// depois dele). `ChegouAtrasadoMinutos`: quanto o paciente chegou depois do horário. `EmAtendimentoMinutos`: desde a chamada. `PodeMarcarFalta`: a chegar, depois do
 /// horário, para quem agenda. `ConversaId`: a conversa de WhatsApp mais recente do paciente, só para
 /// quem atende conversas.</summary>
 public sealed record ItemSalaDeEspera(long ConsultaId, string Inicio, string Fim, long ProfissionalId, string Profissional,
@@ -17,7 +17,7 @@ public sealed record ItemSalaDeEspera(long ConsultaId, string Inicio, string Fim
     int? AtrasoMinutos, int? EsperaMinutos, bool PodeCheckIn, bool PodeDesfazerCheckIn, bool PodeChamar, bool PodeFinalizar,
     string? Sala = null, string? EncerraAntes = null,
     int? FaltamMinutos = null, int? AlemDoHorarioMinutos = null, int? EmAtendimentoMinutos = null,
-    bool PodeMarcarFalta = false, bool PodeVerFicha = false, long? ConversaId = null);
+    bool PodeMarcarFalta = false, bool PodeVerFicha = false, long? ConversaId = null, int? ChegouAtrasadoMinutos = null);
 
 /// <summary>A sala de hoje, em três filas: a chegar, na sala, em atendimento. Atendidas e faltas
 /// só como contagem.</summary>

@@ -17,7 +17,7 @@ namespace CareIn.Tests.Http;
 public sealed class SalaDeEsperaTemposHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
 {
     private sealed record Item(long ConsultaId, string Paciente, int? EsperaMinutos, int? FaltamMinutos, int? AlemDoHorarioMinutos,
-        int? EmAtendimentoMinutos, bool PodeMarcarFalta, bool PodeVerFicha, long? ConversaId);
+        int? EmAtendimentoMinutos, int? ChegouAtrasadoMinutos, bool PodeMarcarFalta, bool PodeVerFicha, long? ConversaId);
     private sealed record Sala(List<Item> AChegar, List<Item> NaSala, List<Item> EmAtendimento);
     private sealed record Prof(long Id);
 
@@ -80,6 +80,9 @@ public sealed class SalaDeEsperaTemposHttpTests(ApiDeTeste api) : IClassFixture<
 
         var t = sala.NaSala.Single(i => i.ConsultaId == tarde);
         Assert.InRange(t.AlemDoHorarioMinutos!.Value, 4, 5);
+        // e o atraso dele aparece: chegou 35 min depois do horário
+        Assert.InRange(t.ChegouAtrasadoMinutos!.Value, 34, 36);
+        Assert.Null(b.ChegouAtrasadoMinutos);
     }
 
     [Fact]

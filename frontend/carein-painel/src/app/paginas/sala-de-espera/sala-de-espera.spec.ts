@@ -126,7 +126,10 @@ describe('Sala de espera', () => {
         { ...sala.naSala[0], consultaId: 2, esperaMinutos: 40, faltamMinutos: 35, alemDoHorarioMinutos: null },
         { ...sala.naSala[0], consultaId: 4, paciente: 'Bia Antes', esperaMinutos: 50, faltamMinutos: null, alemDoHorarioMinutos: 31 },
         { ...sala.naSala[0], consultaId: 5, paciente: 'Caio Hora', esperaMinutos: 3, faltamMinutos: null, alemDoHorarioMinutos: 0 },
-        { ...sala.naSala[0], consultaId: 6, paciente: 'Duda Tarde', inicio: '08:30', chegouEm: '08:50', esperaMinutos: 22, faltamMinutos: null, alemDoHorarioMinutos: 22 }
+        { ...sala.naSala[0], consultaId: 6, paciente: 'Duda Tarde', inicio: '08:30', chegouEm: '08:50', esperaMinutos: 22, faltamMinutos: null,
+          alemDoHorarioMinutos: 22, chegouAtrasadoMinutos: 20 },
+        { ...sala.naSala[0], consultaId: 7, paciente: 'Eli Agora', inicio: '08:30', chegouEm: '09:40', esperaMinutos: 0, faltamMinutos: null,
+          alemDoHorarioMinutos: 0, chegouAtrasadoMinutos: 70 }
       ]
     });
     const el: HTMLElement = f.nativeElement;
@@ -137,7 +140,9 @@ describe('Sala de espera', () => {
     expect(esperas[1].classList).toContain('longa');
     expect(esperas[2].textContent).toContain('No horário');
     // chegou depois do horário: a espera é desde a chegada
-    expect(esperas[3].textContent).toContain('Esperando há 22 min');
+    expect(esperas[3].textContent).toContain('Atrasou 20 min · espera 22 min');
+    expect(esperas[4].textContent).toContain('Chegou 1 h 10 atrasado');
+    expect(esperas[4].textContent).not.toContain('No horário');
     expect(el.textContent).not.toContain('Esperando há 40 min');
     f.componentInstance.ngOnDestroy();
   });

@@ -436,6 +436,8 @@ export interface ItemSalaDeEspera {
   faltamMinutos?: number | null;
   /** Na sala: espera depois do horário (do horário, ou da chegada se chegou depois). */
   alemDoHorarioMinutos?: number | null;
+  /** Na sala: chegou X min depois do horário. */
+  chegouAtrasadoMinutos?: number | null;
   /** Em atendimento: desde a chamada. */
   emAtendimentoMinutos?: number | null;
   podeMarcarFalta?: boolean;

@@ -97,10 +97,12 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
   textoEspera(i: ItemSalaDeEspera) {
     if (i.faltamMinutos != null) return `Chegou cedo · horário em ${this.minutos(i.faltamMinutos)}`;
     if (i.alemDoHorarioMinutos != null) {
-      if (i.alemDoHorarioMinutos < 1) return 'No horário';
-      // Chegou depois do horário: a espera é desde a chegada, e é o que se diz.
-      return i.chegouEm && i.chegouEm > i.inicio ? `Esperando há ${this.minutos(i.alemDoHorarioMinutos)}`
-        : `${this.minutos(i.alemDoHorarioMinutos)} após o horário`;
+      // Chegou depois do horário: diz o atraso dele e a espera desde a chegada.
+      if (i.chegouAtrasadoMinutos) {
+        const atraso = `Chegou ${this.minutos(i.chegouAtrasadoMinutos)} atrasado`;
+        return i.alemDoHorarioMinutos < 1 ? atraso : `Atrasou ${this.minutos(i.chegouAtrasadoMinutos)} · espera ${this.minutos(i.alemDoHorarioMinutos)}`;
+      }
+      return i.alemDoHorarioMinutos < 1 ? 'No horário' : `${this.minutos(i.alemDoHorarioMinutos)} após o horário`;
     }
     return `Esperando há ${this.minutos(i.esperaMinutos ?? 0)}`;
   }
