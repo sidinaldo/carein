@@ -2,7 +2,7 @@ import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, sig
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
-import { Subscription, forkJoin, merge, of } from 'rxjs';
+import { Observable, Subscription, forkJoin, merge, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { ConsultasServico } from '../../nucleo/servicos/consultas.servico';
 import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
@@ -33,7 +33,18 @@ interface Marcacao {
   coluna: Coluna; hora: string; tipoId: number | null; observacao: string;
   busca: string; resultados: PacienteResumo[]; paciente: PacienteResumo | null;
   novo: boolean; novoNome: string; novoTelefone: string; retornoDeId: number | null;
+  /** Especialidade da marcação ("Todas" = null); o profissional é escolhido entre os que a atendem. */
+  especialidadeId: number | null;
+  /** Próximos horários livres do profissional (servidor); null = carregando. */
+  livres: LivreDaMarcacao[] | null;
+  /** Duração em minutos que o servidor usa para o tipo escolhido (ou a padrão do profissional). */
+  duracao: number | null;
 }
+/** Um horário livre oferecido no painel de marcar. */
+export interface LivreDaMarcacao { data: string; inicio: string; fim: string; }
+/** Quantos horários livres o painel de marcar oferece, e em quantos dias procura. */
+const LIVRES_NA_MARCACAO = 8;
+const DIAS_DE_PROCURA = 14;
 
 interface Remarcando { consulta: Consulta; coluna: Coluna; hora: string; motivo: string; }
 
@@ -347,14 +358,82 @@ export class Agenda implements OnInit, OnDestroy {
   deMin(m: number) { return deMin(m); }
 
   // ==================================================================== marcar
-  abrirMarcacao(col: Coluna, hora: string, retorno?: Consulta) {
+  abrirMarcacao(col: Coluna, hora: string, retorno?: Consulta, paciente?: PacienteResumo) {
     if (!this.podeAgendar()) return;
     this.conflitos.set([]); this.erroPainel.set('');
     this.painel.set({ tipo: 'marcar', m: {
       coluna: col, hora, tipoId: retorno?.tipoConsultaId ?? this.tipoId(), observacao: '', busca: '', resultados: [],
-      paciente: retorno ? { id: retorno.pacienteId, nome: retorno.pacienteNome, telefone: retorno.pacienteTelefone, dataNascimento: null, ativo: true } : null,
-      novo: false, novoNome: '', novoTelefone: '', retornoDeId: retorno?.id ?? null
+      paciente: retorno ? { id: retorno.pacienteId, nome: retorno.pacienteNome, telefone: retorno.pacienteTelefone, dataNascimento: null, ativo: true } : (paciente ?? null),
+      novo: false, novoNome: '', novoTelefone: '', retornoDeId: retorno?.id ?? null,
+      especialidadeId: this.especialidadeId(), livres: null, duracao: null
     } });
+    this.carregarLivresDaMarcacao();
+    // A recepção começa pelo paciente: o foco vai para a busca (retorno já vem com ele).
+    if (!retorno && !paciente) setTimeout(() => document.getElementById('mbusca')?.focus());
+  }
+  /** Os próximos livres do profissional a partir do dia escolhido (hoje, só daqui para a frente). */
+  carregarLivresDaMarcacao() {
+    const p = this.painel();
+    if (p?.tipo !== 'marcar') return;
+    const m = p.m, hoje = this.hojeIso(), de = m.coluna.data < hoje ? hoje : m.coluna.data;
+    const chave = `${m.coluna.profissionalId}|${de}|${m.tipoId}|${m.especialidadeId}`;
+    this.chaveLivres = chave;
+    this.campoMarcacaoSemBusca('livres', null);
+    this.grade.horarios(m.coluna.profissionalId, de, m.tipoId, somarDias(de, DIAS_DE_PROCURA - 1), m.especialidadeId).subscribe({
+      next: o => {
+        if (this.chaveLivres !== chave) return;
+        const agora = deMin(this.agora()), lista: LivreDaMarcacao[] = [];
+        for (const d of o.dias) for (const h of d.horarios) {
+          if (d.data < hoje || (d.data === hoje && h.inicio < agora)) continue;
+          if (lista.length < LIVRES_NA_MARCACAO) lista.push({ data: d.data, inicio: h.inicio, fim: h.fim });
+        }
+        const atual = this.painel();
+        if (atual?.tipo === 'marcar') this.painel.set({ tipo: 'marcar', m: { ...atual.m, livres: lista, duracao: o.duracaoMinutos } });
+      },
+      error: () => { if (this.chaveLivres === chave) this.campoMarcacaoSemBusca('livres', []); }
+    });
+  }
+  private chaveLivres = '';
+  /** Horário escolhido num livre vale para aquele profissional, especialidade e tipo: trocou, limpa. */
+  private semHoraDeLivre(m: Marcacao): Marcacao { return m.livres?.some(l => this.livreEscolhido(m, l)) ? { ...m, hora: '' } : m; }
+  escolherLivre(l: LivreDaMarcacao) {
+    const p = this.painel();
+    if (p?.tipo !== 'marcar') return;
+    const c = p.m.coluna;
+    this.painel.set({ tipo: 'marcar', m: { ...p.m, hora: l.inicio, coluna: { ...c, data: l.data, chave: `${c.profissionalId}|${l.data}` } } });
+  }
+  livreEscolhido(m: Marcacao, l: LivreDaMarcacao) { return m.coluna.data === l.data && m.hora === l.inicio; }
+  /** "Hoje", "Amanhã" ou "Seg 22/12". */
+  rotuloDiaLivre(data: string) {
+    const hoje = this.hojeIso();
+    if (data === hoje) return 'Hoje';
+    if (data === somarDias(hoje, 1)) return 'Amanhã';
+    return `${DIAS[diaDaSemana(data)]} ${data.slice(8, 10)}/${data.slice(5, 7)}`;
+  }
+  /** A hora de término: a do horário livre escolhido, ou a hora + a duração que o servidor usa. */
+  terminoDaMarcacao(m: Marcacao): string | null {
+    if (!m.hora || !/^\d{2}:\d{2}$/.test(m.hora)) return null;
+    const livre = m.livres?.find(l => this.livreEscolhido(m, l));
+    if (livre) return livre.fim;
+    if (!m.duracao) return null;
+    const fim = paraMin(m.hora) + m.duracao;
+    return fim >= 24 * 60 ? null : deMin(fim);
+  }
+  /** Profissionais que atendem a especialidade da marcação (todos, sem especialidade). */
+  profissionaisDaMarcacao(m: Marcacao) {
+    return this.profissionais().filter(p => m.especialidadeId === null || p.especialidades.some(e => e.id === m.especialidadeId));
+  }
+  mudarEspecialidadeDaMarcacao(id: number | null) {
+    const p = this.painel();
+    if (p?.tipo !== 'marcar') return;
+    this.painel.set({ tipo: 'marcar', m: { ...this.semHoraDeLivre(p.m), especialidadeId: id } });
+    // Profissional que não atende a especialidade dá lugar ao primeiro que atende.
+    const atual = this.profissionais().find(x => x.id === p.m.coluna.profissionalId);
+    if (id !== null && atual && !atual.especialidades.some(e => e.id === id)) {
+      const outro = this.profissionaisDaMarcacao({ ...p.m, especialidadeId: id })[0];
+      if (outro) { this.mudarProfissionalDaMarcacao(outro.id); return; }
+    }
+    this.carregarLivresDaMarcacao();
   }
   /** O "+ Marcar consulta" da barra: o próximo horário livre na tela (do profissional filtrado, se
    *  houver; hoje, só daqui para a frente). Sem livre à vista, abre o painel para escolher dia e hora. */
@@ -374,14 +453,16 @@ export class Agenda implements OnInit, OnDestroy {
     const p = this.painel(), prof = this.profissionais().find(x => x.id === id);
     if (p?.tipo !== 'marcar' || !prof) return;
     const c = p.m.coluna;
-    this.painel.set({ tipo: 'marcar', m: { ...p.m, coluna: { ...c, profissionalId: prof.id, titulo: prof.nome, subtitulo: prof.nome, cor: prof.cor, chave: `${prof.id}|${c.data}` } } });
+    this.painel.set({ tipo: 'marcar', m: { ...this.semHoraDeLivre(p.m), coluna: { ...c, profissionalId: prof.id, titulo: prof.nome, subtitulo: prof.nome, cor: prof.cor, chave: `${prof.id}|${c.data}` } } });
+    this.carregarLivresDaMarcacao();
   }
   clicarCelula(col: Coluna, minutos: number) { this.abrirMarcacao(col, deMin(minutos)); }
 
   campoMarcacao<K extends keyof Marcacao>(campo: K, valor: Marcacao[K]) {
     const p = this.painel();
     if (p?.tipo !== 'marcar') return;
-    this.painel.set({ tipo: 'marcar', m: { ...p.m, [campo]: valor } });
+    this.painel.set({ tipo: 'marcar', m: { ...(campo === 'tipoId' ? this.semHoraDeLivre(p.m) : p.m), [campo]: valor } });
+    if (campo === 'tipoId') this.carregarLivresDaMarcacao();
     if (campo === 'busca') {
       if (this.espera) clearTimeout(this.espera);
       this.espera = setTimeout(() => this.buscarPaciente(String(valor)), 250);
@@ -392,6 +473,7 @@ export class Agenda implements OnInit, OnDestroy {
     if (p?.tipo !== 'marcar' || !data) return;
     const c = p.m.coluna;
     this.painel.set({ tipo: 'marcar', m: { ...p.m, coluna: { ...c, data, chave: `${c.profissionalId}|${data}` } } });
+    this.carregarLivresDaMarcacao();
   }
   private buscarPaciente(termo: string) {
     if (termo.trim().length < 2) { this.campoMarcacaoSemBusca('resultados', []); return; }
@@ -416,14 +498,18 @@ export class Agenda implements OnInit, OnDestroy {
       pacienteId: m.novo ? null : (m.paciente?.id ?? null),
       paciente: m.novo ? { nome: m.novoNome, telefone: m.novoTelefone.trim() || null } : null,
       tipoConsultaId: m.tipoId, inicio: `${m.coluna.data}T${m.hora}`, observacao: m.observacao.trim() || null,
-      forcarEncaixe: forcar, retornoDeId: m.retornoDeId, especialidadeId: this.especialidadeId()
+      forcarEncaixe: forcar, retornoDeId: m.retornoDeId, especialidadeId: m.especialidadeId
     };
     this.enviar(this.consultas_.marcar(pedido), c => `Consulta de ${c.pacienteNome} marcada${c.encaixe ? ' como encaixe' : ''}.`, 'marcar a consulta');
   }
 
   // ==================================================================== consulta
+  /** Confirmação aberta no painel da consulta (falta e cancelamento não se desfazem). */
+  confirmando = signal<'faltou' | 'cancelar' | null>(null);
+  /** Remarcar pelo painel: próximos livres do profissional (null = carregando). */
+  remarcandoLivres = signal<LivreDaMarcacao[] | null | undefined>(undefined);
   abrirConsulta(c: Consulta) {
-    this.conflitos.set([]); this.erroPainel.set('');
+    this.conflitos.set([]); this.erroPainel.set(''); this.confirmando.set(null); this.remarcandoLivres.set(undefined);
     this.consultas_.obter(c.id).subscribe({
       next: d => this.painel.set({ tipo: 'consulta', d }),
       error: e => this.toast.erro(erroAo(e, 'abrir a consulta'))
@@ -466,6 +552,59 @@ export class Agenda implements OnInit, OnDestroy {
     const prof = this.profissionais().find(x => x.id === c.profissionalId);
     const data = c.retornoAte ?? c.inicio.slice(0, 10);
     this.abrirMarcacao({ chave: `${c.profissionalId}|${data}`, titulo: c.profissionalNome, subtitulo: '', data, profissionalId: c.profissionalId, cor: prof?.cor ?? c.profissionalCor }, '08:00', c);
+  }
+  pedirConfirmacao(qual: 'faltou' | 'cancelar') {
+    this.confirmando.set(qual);
+    setTimeout(() => document.getElementById(qual === 'faltou' ? 'conf-faltou' : 'cmot')?.focus());
+  }
+  voltarDaConfirmacao() {
+    const qual = this.confirmando();
+    this.confirmando.set(null);
+    setTimeout(() => document.getElementById(qual === 'faltou' ? 'acao-faltou' : 'acao-cancelar')?.focus());
+  }
+  /** Ações da sala de espera direto do painel: chamar, desfazer a chegada, encerrar. */
+  agirNaConsulta(qual: 'chamar' | 'desfazer' | 'encerrar') {
+    const p = this.painel();
+    if (p?.tipo !== 'consulta') return;
+    const id = p.d.consulta.id, nome = p.d.consulta.pacienteNome;
+    const opcoes: Record<typeof qual, [Observable<Consulta>, string, string]> = {
+      chamar: [this.consultas_.chamar(id), `Chamando ${nome}.`, 'chamar o paciente'],
+      desfazer: [this.consultas_.desfazerCheckIn(id), 'Chegada desfeita.', 'desfazer a chegada'],
+      encerrar: [this.consultas_.finalizar(id), 'Atendimento encerrado.', 'encerrar o atendimento']
+    };
+    const [pedido, ok, acao] = opcoes[qual];
+    pedido.subscribe({
+      next: c => { this.toast.sucesso(ok); this.abrirConsulta(c); this.carregar(true); },
+      error: e => this.erroPainel.set(erroAo(e, acao))
+    });
+  }
+  /** Faltou ou cancelou: abre a marcação já com o paciente. */
+  marcarDeNovo() {
+    const p = this.painel();
+    if (p?.tipo !== 'consulta') return;
+    const c = p.d.consulta, hoje = this.hojeIso();
+    const prof = this.profissionais().find(x => x.id === c.profissionalId);
+    this.abrirMarcacao({ chave: `${c.profissionalId}|${hoje}`, titulo: c.profissionalNome, subtitulo: '', data: hoje, profissionalId: c.profissionalId,
+      cor: prof?.cor ?? c.profissionalCor }, '', undefined,
+      { id: c.pacienteId, nome: c.pacienteNome, telefone: c.pacienteTelefone, dataNascimento: null, ativo: true });
+  }
+  /** "Remarcar": os próximos livres do mesmo profissional, clicáveis, a partir de hoje. */
+  abrirRemarcacao() {
+    const p = this.painel();
+    if (p?.tipo !== 'consulta') return;
+    const c = p.d.consulta, hoje = this.hojeIso(), agora = deMin(this.agora());
+    this.remarcandoLivres.set(null);
+    this.grade.horarios(c.profissionalId, hoje, c.tipoConsultaId, somarDias(hoje, DIAS_DE_PROCURA - 1)).subscribe({
+      next: o => {
+        const lista: LivreDaMarcacao[] = [];
+        for (const d of o.dias) for (const h of d.horarios) {
+          if (d.data === hoje && h.inicio < agora) continue;
+          if (lista.length < LIVRES_NA_MARCACAO) lista.push({ data: d.data, inicio: h.inicio, fim: h.fim });
+        }
+        this.remarcandoLivres.set(lista);
+      },
+      error: () => this.remarcandoLivres.set([])
+    });
   }
   /** Remarcar pelo painel (sem arrastar): escolhe dia e hora. */
   remarcarPeloPainel(data: string, hora: string) {
