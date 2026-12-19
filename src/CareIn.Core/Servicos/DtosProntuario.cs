@@ -29,7 +29,8 @@ public sealed record ConsultaDoProntuario(long Id, string Inicio, string Profiss
 
 public sealed record ProntuarioDto(long PacienteId, string Paciente, string? Nascimento,
     IReadOnlyList<RegistroClinicoDto> Registros, IReadOnlyList<DocumentoClinicoDto> Documentos,
-    IReadOnlyList<ConsultaDoProntuario> Consultas, IReadOnlyList<ModeloAnamneseDto> Modelos);
+    IReadOnlyList<ConsultaDoProntuario> Consultas, IReadOnlyList<ModeloAnamneseDto> Modelos,
+    ResumoProntuarioDto? Resumo = null);
 
 public sealed record ArquivoDoProntuario(string Nome, string TipoConteudo, byte[] Conteudo);
 

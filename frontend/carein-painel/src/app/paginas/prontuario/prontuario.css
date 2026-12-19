@@ -49,3 +49,26 @@ select.estreito { width: auto; }
   .rodape-cartao .btn { width: 100%; }
 }
 .arquivo input.so-leitor { width: 1px; min-height: 0; padding: 0; }
+
+/* Resumo clínico no topo: alergias primeiro, sempre com texto (nunca só cor). */
+.resumo-clinico { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0; overflow: hidden; }
+.resumo-clinico > div { display: flex; flex-direction: column; gap: 3px; padding: 14px 18px; border-left: 1px solid var(--cor-borda); min-width: 0; overflow-wrap: anywhere; }
+.resumo-clinico > div:first-child { border-left: 0; }
+.rotulo-resumo { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--cor-texto-suave); }
+.valor-resumo { font-size: 15px; }
+.alergias .rotulo-resumo svg { display: none; }
+.alergias.tem { background: var(--cor-erro-area); box-shadow: inset 4px 0 0 var(--cor-erro); }
+.alergias.tem .rotulo-resumo { color: var(--cor-erro); }
+.alergias.tem .rotulo-resumo svg { display: inline; }
+.alergias.nao-informada .valor-resumo { font-weight: 600; }
+/* Registros recolhidos: cabeçalho clicável com a primeira linha. */
+.titulo-registros { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.topo-botao { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; font: inherit; color: inherit;
+  background: none; border: 0; cursor: pointer; border-radius: var(--raio) var(--raio) 0 0; }
+.registro .topo-botao:hover { background: var(--cor-fundo); }
+.registro:not(:has(.cartao-corpo)) .topo-botao { border-bottom: 0; border-radius: var(--raio); }
+.seta { transition: transform .15s; flex: none; }
+.seta.aberta { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .seta { transition: none; } }
+.previa-registro { font-size: 13.5px; color: var(--cor-texto-suave); overflow-wrap: anywhere; }
+@media (max-width: 700px) { .resumo-clinico > div { border-left: 0; border-top: 1px solid var(--cor-borda); } .resumo-clinico > div:first-child { border-top: 0; } }

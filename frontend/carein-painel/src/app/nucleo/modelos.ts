@@ -554,6 +554,12 @@ export interface DocumentoClinico { id: number; tipo: string; descricao: string;
 export interface Prontuario {
   pacienteId: number; paciente: string; nascimento: string | null; registros: RegistroClinico[]; documentos: DocumentoClinico[];
   consultas: { id: number; inicio: string; profissional: string; estado: string }[]; modelos: ModeloAnamnese[];
+  /** O topo: alergias e destaques da anamnese assinada mais recente (nulo = não informadas). */
+  resumo?: ResumoProntuario | null;
+}
+export interface DestaqueProntuario { tipo: string; rotulo: string; valor: string; origem: string; }
+export interface ResumoProntuario {
+  alergias: DestaqueProntuario | null; destaques: DestaqueProntuario[]; ultimoRegistro: string | null; evolucoes: number; anamneses: number;
 }
 
 // ===================== PLANOS E COBRANÇA (FASE 4, BLOCO 5) =====================

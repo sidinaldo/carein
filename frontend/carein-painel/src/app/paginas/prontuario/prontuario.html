@@ -7,7 +7,12 @@
         <p class="sub fraco">@if (d.nascimento) { Nascimento {{ br(d.nascimento) }} · } Toda abertura fica registrada na trilha da clínica.</p>
       }
     </div>
-    @if (dados()) { <div class="acoes"><button type="button" class="btn btn-neutro" (click)="exportar()">Exportar (ZIP)</button></div> }
+    @if (dados()) {
+      <div class="acoes">
+        <button type="button" class="btn btn-neutro" (click)="exportar()">Exportar (ZIP)</button>
+        @if (podeEscrever() && !novoAberto()) { <button type="button" class="btn" (click)="abrirNovo()">Novo registro</button> }
+      </div>
+    }
   </header>
 
   @if (recusa()) {
@@ -22,12 +27,41 @@
   }
 
   @if (dados(); as d) {
+    @if (d.resumo; as rs) {
+      <section class="cartao resumo-clinico" aria-label="Resumo clínico">
+        <div class="alergias" [class.tem]="rs.alergias && rs.alergias.valor !== 'Nega alergias'" [class.nao-informada]="!rs.alergias">
+          <span class="rotulo-resumo">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Alergias
+          </span>
+          @if (rs.alergias; as a) {
+            <strong class="valor-resumo">{{ a.valor }}</strong>
+            <small class="fraco">{{ a.origem }}</small>
+          } @else {
+            <strong class="valor-resumo">Não informadas</strong>
+            <small class="fraco">Nenhuma anamnese assinada responde sobre alergias.</small>
+          }
+        </div>
+        @for (x of rs.destaques; track x.tipo) {
+          <div class="destaque">
+            <span class="rotulo-resumo">{{ x.rotulo }}</span>
+            <span class="valor-resumo">{{ x.valor }}</span>
+            <small class="fraco">{{ x.origem }}</small>
+          </div>
+        }
+        <div class="destaque">
+          <span class="rotulo-resumo">Último registro</span>
+          <span class="valor-resumo">{{ rs.ultimoRegistro ?? 'Nenhum assinado ainda' }}</span>
+          <small class="fraco">{{ plural(rs.evolucoes, 'evolução', 'evoluções') }} · {{ plural(rs.anamneses, 'anamnese', 'anamneses') }}</small>
+        </div>
+      </section>
+    }
     <div class="colunas">
       <div class="principal">
-        @if (podeEscrever()) {
+        @if (podeEscrever() && novoAberto()) {
           <section class="cartao novo" aria-labelledby="tit-novo">
             <div class="cartao-topo">
-              <h2 id="tit-novo">Novo registro</h2>
+              <h2 id="tit-novo" tabindex="-1">Novo registro</h2>
               <div class="segmentado" role="tablist" aria-label="Tipo do registro">
                 <button type="button" role="tab" [attr.aria-selected]="novoTipo() === 'evolucao'" (click)="novoTipo.set('evolucao')">Evolução</button>
                 <button type="button" role="tab" [attr.aria-selected]="novoTipo() === 'anamnese'" (click)="novoTipo.set('anamnese')">Anamnese</button>
@@ -95,23 +129,34 @@
             </div>
             <div class="rodape-cartao">
               <span class="fraco pequeno">Fica como rascunho, visível só para você, até assinar.</span>
-              <button type="button" class="btn" [disabled]="enviando()" (click)="criar()">{{ enviando() ? 'Salvando…' : 'Salvar rascunho' }}</button>
+              <span class="linha">
+                <button type="button" class="btn btn-neutro" (click)="novoAberto.set(false)">Cancelar</button>
+                <button type="button" class="btn" [disabled]="enviando()" (click)="criar()">{{ enviando() ? 'Salvando…' : 'Salvar rascunho' }}</button>
+              </span>
             </div>
           </section>
         }
 
-        <h2 class="titulo-secao">Registros <span class="fraco">({{ d.registros.length }})</span></h2>
+        <div class="titulo-registros">
+          <h2 class="titulo-secao">Registros <span class="fraco">({{ d.registros.length }})</span></h2>
+          @if (d.registros.length > 1) {
+            <button type="button" class="btn-texto" (click)="abrirTodos(!todosAbertos())">{{ todosAbertos() ? 'Recolher todos' : 'Abrir todos' }}</button>
+          }
+        </div>
         @for (r of d.registros; track r.id) {
           <article class="cartao registro" [class.rascunho]="r.estado === 'rascunho'" [attr.aria-label]="tipo(r.tipo) + ' de ' + r.profissional">
-            <div class="cartao-topo">
-              <div class="topo-registro">
+            <button type="button" class="cartao-topo topo-botao" [attr.aria-expanded]="aberto(r)" [attr.aria-controls]="'reg-' + r.id" (click)="alternar(r)">
+              <span class="topo-registro">
+                <svg class="seta" [class.aberta]="aberto(r)" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                 <strong>{{ tipo(r.tipo) }}</strong>
                 <app-situacao [estado]="r.estado === 'rascunho' ? 'rascunho' : 'assinado'" />
                 @if (r.modelo) { <span class="fraco pequeno">{{ r.modelo }}</span> }
-              </div>
-              <span class="fraco pequeno">{{ r.profissional }} · @if (r.assinadoEm) { assinado em {{ br(r.assinadoEm) }} } @else { criado em {{ br(r.criadoEm) }} }@if (r.consulta) { · consulta de {{ br(r.consulta) }} }</span>
-            </div>
-            <div class="cartao-corpo">
+              </span>
+              <span class="fraco pequeno">{{ r.profissional }} · @if (r.assinadoEm) { assinado em {{ br(r.assinadoEm) }} } @else { criado em {{ br(r.criadoEm) }} }@if (r.consulta) { · consulta de {{ br(r.consulta) }} }@if (r.adendos.length) { · {{ plural(r.adendos.length, 'adendo', 'adendos') }} }</span>
+              @if (!aberto(r) && previa(r)) { <span class="previa-registro">{{ previa(r) }}</span> }
+            </button>
+            @if (aberto(r)) {
+            <div class="cartao-corpo" [id]="'reg-' + r.id">
               @if (!r.integridadeOk) {
                 <p class="erro" role="alert">Este registro não confere com a assinatura: o conteúdo foi alterado fora do CareIn. Avise o responsável pela clínica.</p>
               }
@@ -187,11 +232,13 @@
                 }
               }
             </div>
+            }
           </article>
         } @empty {
           <div class="cartao"><div class="estado-vazio">
             <strong>Nenhum registro ainda.</strong>
-            @if (podeEscrever()) { <span>Escreva a primeira evolução ou anamnese em “Novo registro”.</span> }
+            @if (podeEscrever()) { <span>Escreva a primeira evolução ou anamnese.</span>
+              <button type="button" class="btn" (click)="abrirNovo()">Novo registro</button> }
           </div></div>
         }
       </div>

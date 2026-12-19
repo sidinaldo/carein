@@ -40,12 +40,37 @@ describe('Prontuário', () => {
     http.expectOne(`${API}/pacientes/7/prontuario`).flush(pront);
     await f.whenStable(); f.detectChanges();
     const el: HTMLElement = f.nativeElement;
-    expect(el.textContent).toContain('Cefaleia há 3 dias.');
+    // Recolhido: a primeira linha aparece; o adendo e os botões só ao abrir.
+    expect(el.querySelector('.previa-registro')?.textContent).toContain('Cefaleia há 3 dias.');
+    expect(el.textContent).not.toContain('Exame normal.');
+    (el.querySelector('.topo-botao') as HTMLButtonElement).click(); f.detectChanges();
+    expect(el.querySelector('.topo-botao')?.getAttribute('aria-expanded')).toBe('true');
     expect(el.textContent).toContain('Exame normal.');
     const botoes = Array.from(el.querySelectorAll('button')).map(b => b.textContent?.trim());
     expect(botoes).toContain('Adendo');
     expect(botoes).not.toContain('Editar');
     expect(botoes).not.toContain('Assinar');
+  });
+
+  it('abre com o resumo no topo: alergias em destaque e, sem anamnese, "Não informadas"; Novo registro só sob demanda', async () => {
+    const f = abrir(['ler_prontuario', 'escrever_prontuario']);
+    http.expectOne(`${API}/pacientes/7/prontuario`).flush({ ...pront, resumo: {
+      alergias: { tipo: 'alergias', rotulo: 'Alergias', valor: 'Dipirona', origem: 'Anamnese de 10/12/2026 · Dra. Ana' },
+      destaques: [{ tipo: 'medicamentos', rotulo: 'Medicamentos em uso', valor: 'Losartana', origem: 'Anamnese de 10/12/2026 · Dra. Ana' }],
+      ultimoRegistro: 'Evolução de 17/12/2026 · Dra. Ana', evolucoes: 1, anamneses: 1 } });
+    await f.whenStable(); f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    const resumo = el.querySelector('.resumo-clinico')!;
+    expect(resumo.querySelector('.alergias.tem')?.textContent).toContain('Dipirona');
+    expect(resumo.textContent).toContain('Losartana');
+    expect(resumo.textContent).toContain('1 evolução · 1 anamnese');
+    expect(el.querySelector('#tit-novo')).toBeNull();
+    [...el.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Novo registro')!.click(); f.detectChanges();
+    expect(el.querySelector('#tit-novo')).not.toBeNull();
+
+    f.componentInstance.dados.set({ ...pront, resumo: { alergias: null, destaques: [], ultimoRegistro: null, evolucoes: 0, anamneses: 0 } });
+    f.detectChanges();
+    expect(el.querySelector('.alergias.nao-informada')?.textContent).toContain('Não informadas');
   });
 
   it('avisa quando o texto não confere com a assinatura', async () => {

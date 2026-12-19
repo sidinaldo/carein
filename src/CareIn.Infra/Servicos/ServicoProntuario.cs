@@ -116,7 +116,8 @@ public sealed class ServicoProntuario(
             paciente.DataNascimento?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             registros, documentos,
             consultas.Select(c => new ConsultaDoProntuario(c.Id, Hora(c.Inicio, fuso), c.Profissional, TextosConsulta.Estado.Texto(c.Estado))).ToList(),
-            (await ModelosAsync(ct)).Where(m => m.Ativo).ToList());
+            (await ModelosAsync(ct)).Where(m => m.Ativo).ToList(),
+            ResumoDoProntuario.Montar(registros));
     }
 
     private async Task<List<RegistroClinicoDto>> RegistrosDtoAsync(long pacienteId, string fuso, CancellationToken ct)

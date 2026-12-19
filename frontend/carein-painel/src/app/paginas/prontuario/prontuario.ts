@@ -40,6 +40,10 @@ export class ProntuarioPagina implements OnInit {
   recusa = signal('');
   podeEscrever = computed(() => this.auth.pode('escrever_prontuario'));
 
+  // novo registro: só aparece quando pedem ("Novo registro")
+  novoAberto = signal(false);
+  /** Registros abertos por clique. Rascunho e registro com alerta de integridade já vêm abertos. */
+  abertos = signal<Set<number>>(new Set());
   // novo registro
   novoTipo = signal<'evolucao' | 'anamnese'>('evolucao');
   novoTexto = '';
@@ -83,6 +87,27 @@ export class ProntuarioPagina implements OnInit {
     });
   }
 
+  aberto(r: RegistroClinico) { return r.estado === 'rascunho' || !r.integridadeOk || this.abertos().has(r.id); }
+  alternar(r: RegistroClinico) {
+    const s = new Set(this.abertos());
+    if (s.has(r.id)) s.delete(r.id); else s.add(r.id);
+    this.abertos.set(s);
+  }
+  todosAbertos = computed(() => (this.dados()?.registros ?? []).every(r => this.aberto(r)));
+  abrirTodos(abrir: boolean) { this.abertos.set(new Set(abrir ? (this.dados()?.registros ?? []).map(r => r.id) : [])); }
+
+  /** A primeira linha do registro, para ler recolhido. */
+  previa(r: RegistroClinico): string {
+    const t = r.texto ?? (r.respostas ?? []).filter(c => c.valor).map(c => `${c.rotulo}: ${c.tipo === 'sim_nao' ? this.simNao(c.valor) : c.valor}`).join(' · ');
+    const linha = (t ?? '').replace(/\s+/g, ' ').trim();
+    return linha.length > 140 ? linha.slice(0, 139) + '…' : linha;
+  }
+
+  abrirNovo() {
+    this.novoAberto.set(true);
+    setTimeout(() => document.getElementById('tit-novo')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  }
+
   modelo(): ModeloAnamnese | undefined { return this.dados()?.modelos.find(m => m.id === this.modeloId); }
 
   criar() {
@@ -95,6 +120,7 @@ export class ProntuarioPagina implements OnInit {
       next: () => {
         this.enviando.set(false);
         this.novoTexto = ''; this.respostas = {}; this.novaConsulta = null;
+        this.novoAberto.set(false);
         this.toast.sucesso('Rascunho salvo. Só você vê até assinar.');
         this.carregar();
       },
