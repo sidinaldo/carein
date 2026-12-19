@@ -8,6 +8,9 @@ import { FilaDoDia, ItemFilaDoDia, MetricasPainel } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao, contagemSituacao, rotuloSituacao } from '../../nucleo/ui/situacao';
 import { CampoData } from '../../nucleo/ui/campos-data-hora';
+import { ConsultasServico } from '../../nucleo/servicos/consultas.servico';
+import { ToastServico } from '../../nucleo/toast/toast.servico';
+import { Observable } from 'rxjs';
 
 const DIAS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -40,6 +43,33 @@ export function diaPorExtenso(iso: string): string {
 export class Painel implements OnInit {
   auth = inject(AuthServico);
   private servico = inject(PainelServico);
+  private consultas = inject(ConsultasServico);
+  private toast = inject(ToastServico);
+  /** A consulta cuja ação de um toque está indo ao servidor (o botão fica ocupado só nela). */
+  ocupado = signal<number | null>(null);
+  readonly rotulosAcao: Record<string, string> = { chegou: 'Chegou', chamar: 'Chamar', encerrar: 'Encerrar', aprovar: 'Aprovar', confirmar: 'Confirmar' };
+
+  /** Um toque: faz a ação na própria linha e relê a fila (o servidor confere a regra de novo). */
+  agir1(i: ItemFilaDoDia) {
+    const a = i.acao;
+    if (!a || this.ocupado() !== null) return;
+    const pedidos: Record<string, () => Observable<unknown>> = {
+      chegou: () => this.consultas.checkIn(i.consultaId),
+      chamar: () => this.consultas.chamar(i.consultaId),
+      encerrar: () => this.consultas.finalizar(i.consultaId),
+      aprovar: () => this.consultas.mudarEstado(i.consultaId, 'agendada', null),
+      confirmar: () => this.consultas.mudarEstado(i.consultaId, 'confirmada', null)
+    };
+    const feito: Record<string, string> = {
+      chegou: `${i.paciente} chegou.`, chamar: `Chamando ${i.paciente}.`, encerrar: `Atendimento de ${i.paciente} encerrado.`,
+      aprovar: `Pedido de ${i.paciente} aprovado.`, confirmar: `Consulta de ${i.paciente} confirmada.`
+    };
+    this.ocupado.set(i.consultaId);
+    pedidos[a]().subscribe({
+      next: () => { this.ocupado.set(null); this.toast.sucesso(feito[a]); this.carregarFila(); },
+      error: e => { this.ocupado.set(null); this.toast.erro(erroAo(e, 'fazer isso agora')); this.carregarFila(); }
+    });
+  }
 
   dia = signal(hojeLocal());
   hoje = signal(hojeLocal());

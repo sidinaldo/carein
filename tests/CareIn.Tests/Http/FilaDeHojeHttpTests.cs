@@ -14,7 +14,7 @@ namespace CareIn.Tests.Http;
 [Collection("banco")]
 public sealed class FilaDeHojeHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
 {
-    private sealed record Item(long ConsultaId, string Situacao, string? Detalhe, bool PrecisaAgir, bool Passou);
+    private sealed record Item(long ConsultaId, string Situacao, string? Detalhe, bool PrecisaAgir, bool Passou, string? Acao);
     private sealed record Fila(string Data, List<Item> Itens, List<Item>? Esquecidos);
     private sealed record Prof(long Id);
 
@@ -83,5 +83,28 @@ public sealed class FilaDeHojeHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTes
         // Fila de outro dia: sem esquecidos (eles são de hoje para trás).
         var amanha = DateOnly.Parse(fila.Data).AddDays(1).ToString("yyyy-MM-dd");
         Assert.Null((await dono.GetFromJsonAsync<Fila>($"/api/painel/fila-do-dia?data={amanha}"))!.Esquecidos);
+    }
+
+    [Fact]
+    public async Task CADA_ITEM_TRAZ_A_ACAO_DE_UM_TOQUE_PERMITIDA_PELAS_REGRAS()
+    {
+        var (c, dono, prof) = await PreparaAsync("FilaAcao");
+        var aChegar = await ConsultaAsync(c.Id, prof, 10, EstadoConsulta.Confirmada);
+        var maisTarde = await ConsultaAsync(c.Id, prof, 120, EstadoConsulta.Agendada);
+        var confirmadaTarde = await ConsultaAsync(c.Id, prof, 150, EstadoConsulta.Confirmada);
+        var naSala = await ConsultaAsync(c.Id, prof, -15, EstadoConsulta.Aguardando);
+        var atendendo = await ConsultaAsync(c.Id, prof, -40, EstadoConsulta.EmAtendimento);
+        var atendida = await ConsultaAsync(c.Id, prof, -90, EstadoConsulta.Atendida);
+        var ontem = await ConsultaAsync(c.Id, prof, -26 * 60, EstadoConsulta.Aguardando);
+
+        var fila = (await dono.GetFromJsonAsync<Fila>("/api/painel/fila-do-dia"))!;
+        string? Acao(long id) => fila.Itens.Single(i => i.ConsultaId == id).Acao;
+        Assert.Equal("chegou", Acao(aChegar));
+        Assert.Equal("confirmar", Acao(maisTarde));
+        Assert.Null(Acao(confirmadaTarde));
+        Assert.Equal("chamar", Acao(naSala));
+        Assert.Equal("encerrar", Acao(atendendo));
+        Assert.Null(Acao(atendida));
+        Assert.Equal("chamar", fila.Esquecidos!.Single(i => i.ConsultaId == ontem).Acao);
     }
 }

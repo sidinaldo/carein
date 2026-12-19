@@ -6,9 +6,11 @@ namespace CareIn.Core.Servicos;
 /// quem a recepção deve procurar (não respondeu, lembrete não saiu, pedido do portal esperando, quem
 /// está na sala ou em atendimento). `Passou`: a consulta já terminou (o fim é antes de agora) ou já
 /// se resolveu antes da hora (atendida, faltou, cancelada, remarcada).</summary>
+/// `Acao`: a ação de um toque que a recepção pode fazer ali mesmo (chegou, chamar, encerrar, aprovar,
+/// confirmar), já conferida pelas regras das rotas de ação; nula quando não há ou quem pediu não agenda.
 public sealed record ItemFilaDoDia(long ConsultaId, string Inicio, string Fim, long ProfissionalId, string Profissional,
     long PacienteId, string Paciente, string? Telefone, string Estado, string Situacao, string? Detalhe, bool PrecisaAgir,
-    bool Passou = false);
+    bool Passou = false, string? Acao = null);
 
 public sealed record ContagemSituacao(string Situacao, int Quantidade);
 

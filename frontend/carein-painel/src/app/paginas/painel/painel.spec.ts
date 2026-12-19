@@ -105,4 +105,28 @@ describe('Painel da recepção', () => {
     expect(passadas.textContent).toContain('Já passaram');
     expect(passadas.textContent).toContain('Passou Cedo');
   });
+
+  it('cada item de "Precisam de você" tem a ação de um toque que o servidor libera, no mesmo canto', async () => {
+    const f = await abrir(['ver_agenda', 'agendar']);
+    const base = fila.itens[0];
+    const hoje = f.componentInstance.hoje();
+    http.expectOne(r => r.url === `${API}/painel/fila-do-dia`).flush({
+      data: hoje, resumo: [],
+      itens: [
+        { ...base, consultaId: 2, paciente: 'Na Sala', situacao: 'chegou', precisaAgir: true, passou: false, acao: 'chamar' },
+        { ...base, consultaId: 4, paciente: 'Sem Resposta', situacao: 'nao_respondeu', precisaAgir: true, passou: false, acao: 'confirmar' },
+        { ...base, consultaId: 5, paciente: 'Sem Nada', situacao: 'sem_lembrete', precisaAgir: true, passou: false, acao: null }
+      ]
+    });
+    http.expectOne(r => r.url === `${API}/painel/metricas`).flush(metricas);
+    await f.whenStable(); f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    const linhas = [...el.querySelectorAll('li.agir')];
+    expect(linhas.map(l => l.querySelector('.acao-um-toque')!.textContent!.trim())).toEqual(['Chamar', 'Confirmar', '']);
+    (linhas[0].querySelector('.acao-um-toque button') as HTMLButtonElement).click();
+    http.expectOne(`${API}/consultas/2/chamar`).flush({ id: 2 });
+    http.expectOne(r => r.url === `${API}/painel/fila-do-dia`).flush({ data: hoje, resumo: [], itens: [] });
+    await f.whenStable(); f.detectChanges();
+    expect(el.querySelector('li.agir')).toBeNull();
+  });
 });

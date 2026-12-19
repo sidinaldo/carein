@@ -2,6 +2,7 @@ using System.Globalization;
 using CareIn.Core;
 using CareIn.Core.Agenda;
 using CareIn.Core.Entidades;
+using CareIn.Core.Seguranca;
 using CareIn.Core.Servicos;
 using CareIn.Core.Tempo;
 using CareIn.Core.Whatsapp;
@@ -24,7 +25,7 @@ namespace CareIn.Infra.Servicos;
 ///
 /// As MÉTRICAS contam as consultas com início no período: são a matéria-prima da prova do piloto.
 /// ======================================================================</summary>
-public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, TimeProvider relogio) : IServicoPainel
+public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, TimeProvider relogio, IContextoClinica contexto) : IServicoPainel
 {
     public const int MaxDiasMetricas = 366;
     public const int DiasPadraoMetricas = 30;
@@ -36,6 +37,23 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
     ];
 
     /// <summary>Quem está na sala ou em atendimento também precisa da recepção (chamar, encerrar).</summary>
+    /// <summary>A ação de um toque da fila, com as mesmas regras das rotas (check-in só no dia; chamar
+    /// quem está na sala; encerrar quem foi chamado ou ficou esquecido; aprovar pedido do portal;
+    /// confirmar quem ainda não confirmou). Chegou vale a partir de 30 min antes do horário.</summary>
+    private string? Acao(Consulta c, bool eHoje, DateTime agora)
+    {
+        if (!contexto.Pode(Permissao.Agendar)) return null;
+        return c.Estado switch
+        {
+            EstadoConsulta.Solicitada => "aprovar",
+            EstadoConsulta.Aguardando => "chamar",
+            EstadoConsulta.EmAtendimento => "encerrar",
+            EstadoConsulta.Agendada or EstadoConsulta.Confirmada when eHoje && c.Inicio <= agora.AddMinutes(30) => "chegou",
+            EstadoConsulta.Agendada when c.Inicio > agora => "confirmar",
+            _ => null
+        };
+    }
+
     private static readonly HashSet<string> PrecisamAgir = ["nao_respondeu", "sem_lembrete", "aguardando_aprovacao", "chegou", "em_atendimento"];
 
     public const int MaxEsquecidos = ServicoSalaDeEspera.MaxEsquecidos;
@@ -77,7 +95,7 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
             return new ItemFilaDoDia(x.c.Id, HoraLocal(x.c.Inicio, fuso), HoraLocal(x.c.Fim, fuso), x.c.ProfissionalId, x.Profissional,
                 x.c.PacienteId, x.Paciente, x.Telefone is { } t ? CanonicalizadorTelefone.Formatar(t) : null,
                 EstadosDaConsulta.Nome(x.c.Estado), situacao, detalhe, PrecisamAgir.Contains(situacao),
-                x.c.Fim <= agora || EstadosDaConsulta.Final(x.c.Estado));
+                x.c.Fim <= agora || EstadosDaConsulta.Final(x.c.Estado), Acao(x.c, dia == hoje, agora));
         }).ToList();
 
         // Esquecidos de outros dias (só na fila de hoje): nada se encerra sozinho, a recepção vê e encerra.
@@ -94,7 +112,7 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
                 .Select(x => new ItemFilaDoDia(x.c.Id, HoraLocal(x.c.Inicio, fuso), HoraLocal(x.c.Fim, fuso), x.c.ProfissionalId, x.Profissional,
                     x.c.PacienteId, x.Paciente, x.Telefone is { } t ? CanonicalizadorTelefone.Formatar(t) : null,
                     EstadosDaConsulta.Nome(x.c.Estado), x.c.Estado == EstadoConsulta.EmAtendimento ? "em_atendimento" : "chegou",
-                    $"De {Curta(x.c.Inicio, fuso)} e ninguém encerrou.", true, true))
+                    $"De {Curta(x.c.Inicio, fuso)} e ninguém encerrou.", true, true, Acao(x.c, false, agora)))
                 .ToList();
 
         var resumo = OrdemSituacoes.Select(s => new ContagemSituacao(s, itens.Count(i => i.Situacao == s)))

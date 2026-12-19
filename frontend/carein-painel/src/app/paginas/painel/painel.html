@@ -63,7 +63,7 @@
             @if (agir().length) {
               <ul class="lista-linhas">
                 @for (i of agir(); track i.consultaId) {
-                  <li class="agir" [attr.data-estado]="i.situacao">
+                  <li class="agir" [attr.data-estado]="i.situacao" [class.tem-acao]="!!i.acao">
                     <span class="faixa-prof faixa-situacao" aria-hidden="true"></span>
                     <span class="hora">{{ hora(i) }}</span>
                     <div class="quem">
@@ -76,12 +76,20 @@
                     <div class="acoes-linha">
                       <app-situacao [estado]="i.situacao" [texto]="ehEsquecido(i) ? 'De outro dia' : null" />
                       @if (vaiParaSala(i)) {
-                        <a class="btn btn-neutro btn-pequeno" routerLink="/sala-de-espera"
-                           [attr.aria-label]="'Ver ' + i.paciente + ' na sala de espera'">Sala de espera</a>
+                        <a class="btn-texto" routerLink="/sala-de-espera"
+                           [attr.aria-label]="'Ver ' + i.paciente + ' na sala de espera'">Sala</a>
                       } @else {
-                        <a class="btn btn-neutro btn-pequeno" routerLink="/agenda" [queryParams]="{ data: dia(), consulta: i.consultaId }"
+                        <a class="btn-texto" routerLink="/agenda" [queryParams]="{ data: dia(), consulta: i.consultaId }"
                            [attr.aria-label]="'Abrir a consulta de ' + i.paciente">Abrir</a>
                       }
+                      <!-- a ação de um toque fica sempre no mesmo canto (direita) -->
+                      <span class="acao-um-toque">
+                        @if (i.acao; as a) {
+                          <button type="button" class="btn btn-pequeno" [class.btn-neutro]="a === 'encerrar' || a === 'confirmar'"
+                                  [disabled]="ocupado() === i.consultaId" (click)="agir1(i)"
+                                  [attr.aria-label]="rotulosAcao[a] + ': ' + i.paciente">{{ rotulosAcao[a] }}</button>
+                        }
+                      </span>
                     </div>
                   </li>
                 }

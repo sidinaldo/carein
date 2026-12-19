@@ -454,6 +454,8 @@ export interface ItemFilaDoDia {
   paciente: string; telefone: string | null; estado: string; situacao: string; detalhe: string | null; precisaAgir: boolean;
   /** A consulta já terminou (o fim é antes de agora). */
   passou?: boolean;
+  /** A ação de um toque que o servidor libera ali mesmo; null = só abrir. */
+  acao?: 'chegou' | 'chamar' | 'encerrar' | 'aprovar' | 'confirmar' | null;
 }
 export interface FilaDoDia {
   data: string; resumo: { situacao: string; quantidade: number }[]; itens: ItemFilaDoDia[];

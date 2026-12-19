@@ -64,3 +64,15 @@
 .sem-proximas { margin: 6px 20px; font-size: 13.5px; }
 @media (max-width: 860px) { .passadas > summary, .sem-proximas { margin-inline: 12px; } }
 @media (prefers-reduced-motion: reduce) { .passadas > summary::before { transition: none; } }
+
+/* Ação de um toque: coluna de largura fixa à direita, para o botão cair sempre no mesmo lugar. */
+.acao-um-toque { display: inline-flex; justify-content: flex-end; min-width: 104px; }
+.acao-um-toque .btn { min-width: 104px; min-height: 44px; }
+.acoes-linha .btn-texto { min-height: 44px; display: inline-flex; align-items: center; padding: 0 6px; }
+/* Celular: situação e o botão numa linha só (o link Abrir/Sala sai quando já há a ação de um toque). */
+@media (max-width: 700px) {
+  .acao-um-toque, .acao-um-toque .btn { min-width: 0; }
+  .acao-um-toque { margin-left: auto; }
+  li.tem-acao .acoes-linha { flex-wrap: nowrap; justify-content: space-between; }
+  li.tem-acao .acoes-linha > .btn-texto { display: none; }
+}
