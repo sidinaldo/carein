@@ -88,7 +88,7 @@
                     } @else {
                       <app-situacao [estado]="tomDoStatus(c.status)" [texto]="rotuloDoStatus(c.status)" />
                     }
-                    @if (c.meta; as s) { <app-situacao [estado]="'tom_' + s.qualidadeTom" [texto]="'Qualidade: ' + s.qualidade" modo="texto" /> }
+                    @if (c.meta; as s) { @if (!c.problema) { <app-situacao [estado]="'tom_' + s.qualidadeTom" [texto]="'Qualidade: ' + s.qualidade" modo="texto" /> } }
                     @if (c.soRecebe) { <app-situacao estado="tom_atencao" texto="Só recebe" modo="texto" /> }
                     @if (c.coexistencia) { <span class="selo">Também no app do celular</span> }
                   </span>
