@@ -24,7 +24,12 @@ public sealed record EnvioFeito(long MensagemId, ResultadoEnvio Resultado, strin
 /// <summary>A linha de saída a gravar ANTES de chamar o WhatsApp.</summary>
 public sealed record NovaSaida(
     long ClinicaId, long ConversaId, long ConexaoId, string InstanceName,
-    OrigemMensagem Origem, long? EnviadaPor, string Texto, long? ModeloId = null);
+    OrigemMensagem Origem, long? EnviadaPor, string Texto, long? ModeloId = null, AnexoDaSaida? Anexo = null);
+
+/// <summary>O anexo que a recepção manda, JÁ GUARDADO no armazenamento privado da clínica (`Chave`):
+/// a linha da mensagem e a do arquivo nascem juntas, com a mesma retenção do que chega.</summary>
+public sealed record AnexoDaSaida(
+    TipoMidia Tipo, string Mime, string NomeArquivo, long TamanhoBytes, string Sha256, string Chave, DateTime ExpiraEm);
 
 /// <summary>O banco do envio: interface no Core, EF/SQL na Infra (`DadosEnvio`).</summary>
 public interface IDadosEnvio
@@ -72,6 +77,18 @@ public class EnviadorMensagem(
     {
         var id = await dados.GravarAsync(saida, ct);
         return await DispararAsync(id, saida, c => whatsapp.EnviarModeloAsync(saida.InstanceName, telefone, modelo, c), ct);
+    }
+
+    /// <summary>Anexo (foto, PDF, áudio) da recepção. `saida.Anexo` já está no armazenamento privado;
+    /// `saida.Texto` é a legenda (pode ser vazia). Quem chama já conferiu a janela e o tipo.</summary>
+    public async Task<EnvioFeito> EnviarAnexoAsync(
+        NovaSaida saida, string telefone, byte[] conteudo, string mediatype, CancellationToken ct)
+    {
+        var a = saida.Anexo ?? throw new ArgumentException("Envio de anexo sem o anexo.", nameof(saida));
+        var id = await dados.GravarAsync(saida, ct);
+        var legenda = string.IsNullOrWhiteSpace(saida.Texto) ? null : saida.Texto;
+        return await DispararAsync(id, saida, c => whatsapp.EnviarMidiaAsync(saida.InstanceName, telefone,
+            Convert.ToBase64String(conteudo), mediatype, a.Mime, a.NomeArquivo, legenda, c), ct);
     }
 
     /// <summary>===================== A AUTOMÁTICA =====================

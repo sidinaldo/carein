@@ -37,7 +37,18 @@ public sealed record AcoesNaConversaDto(bool Confirmar, bool Remarcar, bool Marc
 /// `TextoLivre` falso vem com `Motivo` (janela fechada, oficial fora do plano). `Modelos` são os
 /// templates aprovados da conta (WABA) deste número que dá para mandar à mão.</summary>
 public sealed record EnvioDaConversaDto(
-    bool TextoLivre, string? Motivo, JanelaWhatsapp? Janela, IReadOnlyList<ModeloParaConversaDto> Modelos);
+    bool TextoLivre, string? Motivo, JanelaWhatsapp? Janela, IReadOnlyList<ModeloParaConversaDto> Modelos,
+    AnexoDaConversaDto? Anexo = null);
+
+/// <summary>O anexo que dá para mandar AGORA, decidido aqui: `Pode` falso vem com `Motivo` (a tela
+/// avisa antes de tentar). `LimiteFotoBytes` só no oficial (a Meta aceita foto até 5 MB).
+/// `Aceitos` = os tipos (mime) para o seletor de arquivo.</summary>
+public sealed record AnexoDaConversaDto(
+    bool Pode, string? Motivo, long LimiteBytes, long? LimiteFotoBytes, int TetoLegenda, IReadOnlyList<string> Aceitos);
+
+/// <summary>O arquivo que a recepção escolheu, como chegou na requisição. O tipo que vale é o do
+/// conteúdo (`ValidadorMidia.DetectarTipo`), não o anunciado.</summary>
+public sealed record AnexoParaEnviar(byte[] Conteudo, string? NomeArquivo, string? MimeAnunciado, string? Legenda);
 
 /// <summary>`Previa` = o template preenchido para ESTE paciente: o que ele vai ler.</summary>
 public sealed record ModeloParaConversaDto(long Id, string Nome, string Previa);
@@ -68,6 +79,7 @@ public interface IServicoConversas
     Task MarcarLidaAsync(long id, CancellationToken ct);
     Task<EnvioDto> EnviarTextoAsync(long id, NovaMensagemTexto nova, CancellationToken ct);
     Task<EnvioDto> EnviarModeloAsync(long id, NovaMensagemModelo nova, CancellationToken ct);
+    Task<EnvioDto> EnviarAnexoAsync(long id, AnexoParaEnviar anexo, CancellationToken ct);
     Task AlterarOptOutAsync(long id, AlteracaoOptOut alteracao, CancellationToken ct);
 }
 
