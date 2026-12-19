@@ -14,3 +14,10 @@ export function telefoneBr(numero: string | null | undefined): string {
 
 /** Data da API ("aaaa-mm-dd" ou "aaaa-mm-dd hh:mm") em pt-BR ("dd/mm/aaaa", com a hora quando vier). */
 export function dataBr(s: string): string { const [d, h] = s.split(' '); const [a, m, dd] = d.split('-'); return `${dd}/${m}/${a}${h ? ' ' + h : ''}`; }
+
+/** Link tel: com DDI (ligar pelo celular ou pelo softphone); sem número, null. */
+export function linkTel(fone: string | null | undefined): string | null {
+  const d = (fone ?? '').replace(/\D/g, '');
+  if (!d) return null;
+  return 'tel:+' + (d.startsWith('55') && d.length >= 12 ? '' : '55') + d;
+}

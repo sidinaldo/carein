@@ -188,8 +188,29 @@ describe('Sala de espera', () => {
     const f = await com({ ...sala, aChegar: [{ ...base, podeVerFicha: true, conversaId: 77 }, { ...base, consultaId: 8, pacienteId: 8 }] });
     const cartoes = [...(f.nativeElement as HTMLElement).querySelectorAll('#col-aChegar .fila > li')];
     const links = [...cartoes[0].querySelectorAll('a')].map(a => a.getAttribute('href'));
-    expect(links).toEqual(['/pacientes?id=1', '/conversas?id=77']);
+    expect(links).toEqual(['/conversas?id=77']);
     expect(cartoes[1].querySelector('.rapidas')).toBeNull();
+    f.componentInstance.ngOnDestroy();
+  });
+
+  it('Ficha abre a ficha rápida sobre a sala, sem sair da tela; Escape fecha', async () => {
+    const f = await com({ ...sala, aChegar: [{ ...base, podeVerFicha: true }] });
+    const el = f.nativeElement as HTMLElement;
+    const botao = [...el.querySelectorAll('#col-aChegar .rapidas button')].find(b => b.textContent?.trim() === 'Ficha') as HTMLButtonElement;
+    botao.click(); f.detectChanges(); await f.whenStable();
+    http.expectOne(`${API}/pacientes/1`).flush({
+      paciente: { id: 1, nome: 'Ana Lima', telefone: '84999990000', observacao: 'Prefere manhã', ativo: true },
+      consultas: [{ id: 5, inicio: '2020-01-10T09:00', profissionalNome: 'Dra. Carla', estado: 'faltou', encaixe: false },
+                  { id: 6, inicio: '2020-02-10T09:00', profissionalNome: 'Dra. Carla', estado: 'atendida', encaixe: false }],
+      conversas: null });
+    f.detectChanges();
+    const ficha = el.querySelector('app-ficha-rapida .ficha-rapida') as HTMLElement;
+    expect(ficha.textContent).toContain('Ana Lima');
+    expect(ficha.textContent).toContain('1 falta nas últimas 2 consultas.');
+    expect(ficha.textContent).toContain('Prefere manhã');
+    expect(ficha.querySelector('a.telefone')?.getAttribute('href')).toBe('tel:+5584999990000');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); f.detectChanges();
+    expect(el.querySelector('app-ficha-rapida')).toBeNull();
     f.componentInstance.ngOnDestroy();
   });
 

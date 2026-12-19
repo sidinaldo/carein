@@ -18,6 +18,7 @@ import { erroAo } from '../../nucleo/erros';
 import { Situacao, rotuloSituacao } from '../../nucleo/ui/situacao';
 import { CampoData, CampoHora } from '../../nucleo/ui/campos-data-hora';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
+import { linkTel, telefoneBr } from '../../nucleo/ui/texto';
 
 type Visao = 'dia' | 'semana';
 
@@ -372,6 +373,8 @@ export class Agenda implements OnInit, OnDestroy {
   hora(texto: string) { return texto.slice(11, 16); }
   br(d: string) { return br(d); }
   brHora(t: string) { return `${br(t.slice(0, 10))} ${t.slice(11, 16)}`; }
+  fone(t: string) { return telefoneBr(t); }
+  tel(t: string | null | undefined) { return linkTel(t); }
   deMin(m: number) { return deMin(m); }
 
   // ==================================================================== marcar

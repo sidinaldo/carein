@@ -1,3 +1,4 @@
+import { linkTel } from '../../nucleo/ui/texto';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -193,7 +194,7 @@ export class ListaEsperaPagina implements OnInit {
   }
 
   /** Só os dígitos, para o tel: (ligar pelo celular ou pelo softphone). */
-  tel(fone: string | null) { return fone ? 'tel:+' + (fone.replace(/\D/g, '').startsWith('55') ? '' : '55') + fone.replace(/\D/g, '') : null; }
+  tel(fone: string | null) { return linkTel(fone); }
 
   estadoOferta(s: string) { return ESTADOS_OFERTA[s] ?? s; }
   estadoVaga(s: string) { return ESTADOS_VAGA[s] ?? s; }

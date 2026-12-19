@@ -12,6 +12,7 @@ import { Consulta, ItemSalaDeEspera, ItemSalaDeEsperaEsquecido, Profissional, Sa
 import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { plural } from '../../nucleo/ui/texto';
+import { FichaRapida } from '../../nucleo/ui/ficha-rapida';
 
 export type ColunaSala = 'aChegar' | 'naSala' | 'emAtendimento';
 /** Espera DEPOIS do horário a partir da qual a sala avisa (vermelho + ícone). */
@@ -30,11 +31,13 @@ const CHAVE_ESQUECIDOS_VISTOS = 'carein.sala.esquecidosVistos';
  *  ============================================================================== */
 @Component({
   selector: 'app-sala-de-espera',
-  imports: [FormsModule, RouterLink, Situacao],
+  imports: [FormsModule, RouterLink, Situacao, FichaRapida],
   templateUrl: './sala-de-espera.html',
   styleUrl: './sala-de-espera.css'
 })
 export class SalaDeEsperaPagina implements OnInit, OnDestroy {
+  /** Ficha rápida aberta sobre a sala (sem sair da tela). */
+  fichaDe = signal<number | null>(null);
   private servico = inject(SalaDeEsperaServico);
   private consultas = inject(ConsultasServico);
   private cadastros = inject(CadastrosServico);

@@ -145,7 +145,7 @@
                               [attr.aria-label]="'Marcar falta de ' + i.paciente">Faltou</button>
                     }
                     @if (i.podeVerFicha) {
-                      <a class="btn-texto" [routerLink]="['/pacientes']" [queryParams]="{ id: i.pacienteId }" [attr.aria-label]="'Ficha de ' + i.paciente">Ficha</a>
+                      <button type="button" class="btn-texto" [attr.aria-label]="'Ficha de ' + i.paciente" [attr.aria-expanded]="fichaDe() === i.pacienteId" (click)="fichaDe.set(i.pacienteId)">Ficha</button>
                     }
                     @if (i.conversaId) {
                       <a class="btn-texto" [routerLink]="['/conversas']" [queryParams]="{ id: i.conversaId }" [attr.aria-label]="'WhatsApp de ' + i.paciente">WhatsApp</a>
@@ -175,3 +175,5 @@
     <p class="carregando-linha" role="status">Carregando a sala de espera…</p>
   }
 </div>
+
+@if (fichaDe(); as pid) { <app-ficha-rapida [pacienteId]="pid" (fechar)="fichaDe.set(null)" /> }

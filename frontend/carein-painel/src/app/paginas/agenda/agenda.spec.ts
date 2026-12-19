@@ -203,7 +203,7 @@ describe('Agenda', () => {
     atendida: false, faltou: false, remarcar: false, cancelar: false, marcarDeNovo: false };
   function abrirPainelDaConsulta(f: ReturnType<typeof abrir>, acoes: Partial<typeof semAcoes>, extra: object = {}) {
     f.componentInstance.abrirConsulta(consulta({}));
-    http.expectOne(`${API}/consultas/10`).flush({ consulta: consulta({}), historico: [], acoes: { ...semAcoes, ...acoes }, ...extra });
+    http.expectOne(`${API}/consultas/10`).flush({ consulta: consulta({ pacienteTelefone: '84999990000' }), historico: [], acoes: { ...semAcoes, ...acoes }, ...extra });
     f.detectChanges();
     return f.nativeElement as HTMLElement;
   }
@@ -212,8 +212,20 @@ describe('Agenda', () => {
   it('painel da consulta mostra só as ações que o servidor libera, com WhatsApp quando há conversa', () => {
     const f = abrir(['ver_agenda', 'agendar']);
     const el = abrirPainelDaConsulta(f, { confirmar: true, remarcar: true, cancelar: true, faltou: true }, { conversaId: 7 });
-    expect(botoes(el)).toEqual(['Confirmar', 'Remarcar', 'Faltou', 'WhatsApp', 'Cancelar consulta']);
-    expect(el.querySelector('.acoes-consulta a')!.getAttribute('href')).toBe('/conversas?id=7');
+    expect(botoes(el)).toEqual(['Confirmar', 'Remarcar', 'Faltou', 'Cancelar consulta']);
+    expect(el.querySelector('#acao-whatsapp')!.getAttribute('href')).toBe('/conversas?id=7');
+  });
+
+  it('o painel da consulta oferece WhatsApp e Ligar; sem conversa, diz que ainda não há', () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    let el = abrirPainelDaConsulta(f, {}, { conversaId: 7 });
+    const contato = el.querySelector('.contato-paciente')!;
+    expect(contato.querySelector('#acao-whatsapp')?.textContent?.trim()).toBe('WhatsApp');
+    expect(contato.querySelector('#acao-ligar')?.getAttribute('href')).toBe('tel:+5584999990000');
+    f.componentInstance.fechar(); f.detectChanges();
+    el = abrirPainelDaConsulta(f, {});
+    expect(el.querySelector('#acao-whatsapp')).toBeNull();
+    expect(el.querySelector('.contato-paciente')?.textContent).toContain('Ainda não há conversa no WhatsApp');
   });
 
   it('sem ação liberada e sem conversa, não há seção de ações', () => {
