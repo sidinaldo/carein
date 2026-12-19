@@ -217,3 +217,11 @@
 .livre-opcao.marcado { background: var(--cor-primaria); border-color: var(--cor-primaria); color: var(--cor-sobre-primaria); }
 .livre-opcao.marcado span { color: var(--cor-sobre-primaria); }
 .termino { margin: 8px 0 0; font-size: 13.5px; }
+
+/* painel da consulta: ações da situação, as discretas embaixo */
+.acoes-consulta .acoes-discretas { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin: 6px 0 0 -8px; }
+.acoes-consulta .acoes-discretas > * { display: inline-flex; align-items: center; min-height: 44px; }
+.acoes-consulta .btn-texto.perigo { color: color-mix(in srgb, var(--cor-erro) 80%, var(--cor-texto)); }
+.acoes-consulta .confirmar { margin-top: 10px; }
+.remarcar-aqui { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--cor-borda); }
+.remarcar-aqui h4 { margin: 0 0 6px; font-size: 13.5px; }

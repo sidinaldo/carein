@@ -344,7 +344,17 @@ export interface Consulta {
   canal?: 'recepcao' | 'portal' | string;
 }
 export interface EventoConsulta { de: string | null; para: string; motivo: string | null; usuarioNome: string | null; quando: string; canal?: 'recepcao' | 'portal' | 'whatsapp'; }
-export interface ConsultaDetalhe { consulta: Consulta; historico: EventoConsulta[]; lembretes?: LembreteConsulta[] | null; }
+/** O que quem vê pode fazer com a consulta agora (o servidor decide; o painel só desenha). */
+export interface AcoesDaConsulta {
+  aprovar: boolean; confirmar: boolean; chegou: boolean; chamar: boolean; desfazerChegada: boolean; encerrar: boolean;
+  atendida: boolean; faltou: boolean; remarcar: boolean; cancelar: boolean; marcarDeNovo: boolean;
+}
+export interface ConsultaDetalhe {
+  consulta: Consulta; historico: EventoConsulta[]; lembretes?: LembreteConsulta[] | null;
+  acoes?: AcoesDaConsulta | null;
+  /** A conversa de WhatsApp mais recente do paciente (só para quem atende conversas). */
+  conversaId?: number | null;
+}
 
 // ===================== Lembretes D-1 e H-2 (Fase 3, bloco 2) =====================
 export type TipoLembrete = 'd1' | 'h2';
