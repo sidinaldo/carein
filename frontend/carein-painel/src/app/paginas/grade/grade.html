@@ -29,7 +29,12 @@
   </div>
 
   @if (aba() === 'semana' || aba() === 'excecoes') {
-    @if (profissionais().length === 0) {
+    @if (erroProfissionais()) {
+      <div class="erro-carga" role="alert"><span>{{ erroProfissionais() }}</span>
+        <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregarProfissionais()">Tentar de novo</button></div>
+    } @else if (!carregouProfissionais()) {
+      <p class="carregando-linha" role="status">Carregando os profissionais…</p>
+    } @else if (profissionais().length === 0) {
       <div class="cartao estado-vazio"><strong>Nenhum profissional ativo</strong>
         <span>Cadastre quem atende para montar a grade.</span>
         <a class="btn" routerLink="/cadastros">Ir para Cadastros</a></div>

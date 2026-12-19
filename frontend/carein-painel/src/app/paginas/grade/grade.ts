@@ -34,6 +34,9 @@ export class GradePagina implements OnInit {
   aba = signal<Aba>('semana');
   profissionais = signal<Profissional[]>([]);
   profissionalId = signal<number | null>(null);
+  /** Falha ao carregar os profissionais (ex.: limite de requisições): erro com "Tentar de novo", nunca o vazio. */
+  erroProfissionais = signal('');
+  carregouProfissionais = signal(false);
   salvando = signal(false);
   /** Consultas que a última mudança deixou fora do horário. Só aviso: nada foi cancelado. */
   afetadas = signal<ConsultaAfetada[]>([]);
@@ -65,13 +68,18 @@ export class GradePagina implements OnInit {
   ferNome = signal('');
 
   ngOnInit() {
-    this.cadastros.profissionais(false).subscribe({
-      next: p => { this.profissionais.set(p); if (p.length) this.escolher(p[0].id); },
-      error: e => this.toast.erro(erroAo(e, 'carregar os profissionais'))
-    });
+    this.carregarProfissionais();
     this.cadastros.tipos(false).subscribe({ next: t => this.tipos_.set(t), error: () => {} });
     this.carregarBloqueios();
     this.carregarFeriados();
+  }
+
+  carregarProfissionais() {
+    this.erroProfissionais.set('');
+    this.cadastros.profissionais(false).subscribe({
+      next: p => { this.profissionais.set(p); this.carregouProfissionais.set(true); if (p.length) this.escolher(p[0].id); },
+      error: e => this.erroProfissionais.set(erroAo(e, 'carregar os profissionais'))
+    });
   }
 
   escolher(id: number) {

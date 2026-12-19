@@ -63,6 +63,19 @@ describe('Grade', () => {
       { diaSemana: 1, inicio: '14:00', fim: '18:00', especialidadeId: 8, sala: 'Sala 5' }] });
   });
 
+  it('falha ao carregar os profissionais mostra erro com "Tentar de novo", não "Nenhum profissional"', () => {
+    const f = TestBed.createComponent(GradePagina);
+    f.detectChanges();
+    http.expectOne(r => r.url === `${API}/profissionais`).flush({ erro: 'Muitas tentativas.' }, { status: 429, statusText: 'Too Many Requests' });
+    http.expectOne(r => r.url === `${API}/tipos-consulta`).flush([]);
+    http.expectOne(`${API}/bloqueios`).flush([]);
+    http.expectOne(r => r.url === `${API}/feriados`).flush([]);
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    expect(el.textContent).not.toContain('Nenhum profissional ativo');
+    expect(el.querySelector('.erro-carga button')?.textContent).toContain('Tentar de novo');
+  });
+
   it('bloqueio sem repetição não manda data final', () => {
     const c = abrir();
     c.campoBloq('inicio', '2030-03-04T10:00');
