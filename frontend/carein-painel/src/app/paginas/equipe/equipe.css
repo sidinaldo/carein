@@ -26,3 +26,11 @@ select.papel { width: auto; min-height: 44px; }
 .tabela th:first-child, .tabela td:first-child { padding-left: 20px; }
 .tabela td.acoes { min-width: 212px; }
 @media (max-width: 700px) { .tabela td.acoes { min-width: 0; } .tabela td, .tabela td:first-child { padding-left: 0; padding-right: 0; } }
+
+/* O que cada papel faz: vem da mesma tabela das rotas. */
+.papeis-explicados summary { cursor: pointer; padding: 12px 20px; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.papeis-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 20px; padding: 0 20px; }
+.papeis-grade h3 { margin: 0 0 4px; font-size: 14.5px; }
+.papeis-grade p { margin: 0 0 6px; line-height: 1.45; }
+.papeis-explicados .nota-papeis { padding: 4px 20px 14px; margin: 0; }
+.ultimo-acesso { white-space: nowrap; font-size: 13.5px; }

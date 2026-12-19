@@ -7,6 +7,26 @@
     @if (!convidando()) { <div class="acoes"><button type="button" class="btn" (click)="convidando.set(true)">Convidar pessoa</button></div> }
   </header>
 
+  @if (papeisExplicados().length) {
+    <details class="cartao bloco papeis-explicados">
+      <summary>O que cada papel faz</summary>
+      <div class="papeis-grade">
+        @for (p of papeisExplicados(); track p.papel) {
+          <section [attr.aria-label]="papeis[p.papel] || p.papel">
+            <h3>{{ papeis[p.papel] || p.papel }}</h3>
+            @if (naoPode(p).length) {
+              <p class="pequeno"><strong>Pode:</strong> {{ nomesGestos(p.pode).join(', ') }}.</p>
+            } @else {
+              <p class="pequeno"><strong>Pode tudo</strong>, inclusive configurar a clínica, cuidar da equipe e dos números de WhatsApp.</p>
+            }
+            @if (naoPode(p).length) { <p class="pequeno fraco"><strong>Não pode:</strong> {{ nomesGestos(naoPode(p)).join(', ') }}.</p> }
+          </section>
+        }
+      </div>
+      <p class="pequeno fraco nota-papeis">Para uma pessoa só, ajuste em Permissões (configurar a clínica e gerenciar a equipe são sempre do dono).</p>
+    </details>
+  }
+
   @if (link(); as l) {
     <div class="cartao bloco aviso-link">
       <div class="cartao-corpo">
@@ -40,6 +60,7 @@
             <option value="medico">Médico</option>
             <option value="dono">Dono</option>
           </select>
+          @if (explicacao(papel()); as ex) { <div class="dica">Pode: {{ nomesGestos(ex.pode).join(', ') }}.</div> }
         </div>
         <div class="linha-acoes">
           <button type="submit" class="btn" [disabled]="enviando()">Gerar convite</button>
@@ -57,7 +78,7 @@
   } @else {
     <div class="cartao tabela-rolagem">
       <table class="tabela tabela-cartoes">
-        <thead><tr><th>Pessoa</th><th>Papel</th><th>Situação</th><th><span class="so-leitor">Ações</span></th></tr></thead>
+        <thead><tr><th>Pessoa</th><th>Papel</th><th>Situação</th><th>Último acesso</th><th><span class="so-leitor">Ações</span></th></tr></thead>
         <tbody>
           @for (m of membros(); track m.id) {
             <tr [class.inativo]="!m.ativo" [class.com-confirmar]="desativando() === m.id">
@@ -70,6 +91,7 @@
                 </select>
               </td>
               <td data-rotulo="Situação"><app-situacao [estado]="estadoDe(m)" modo="texto" /></td>
+              <td data-rotulo="Último acesso" class="ultimo-acesso" [class.fraco]="!m.ultimoAcessoEm">{{ ultimoAcesso(m) }}</td>
               <td class="acoes">
                 @if (m.situacao === 'convite_pendente' || m.situacao === 'convite_expirado') {
                   <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="renovar(m)">Novo link</button>
@@ -88,7 +110,7 @@
             </tr>
             @if (desativando() === m.id) {
               <tr class="linha-confirmar">
-                <td colspan="4">
+                <td colspan="5">
                   <div class="confirmar perigo" role="alert">
                     <span>Desativar {{ m.nome }}? A pessoa perde o acesso na hora. Dá para reativar depois.</span>
                     <div class="linha-acoes">

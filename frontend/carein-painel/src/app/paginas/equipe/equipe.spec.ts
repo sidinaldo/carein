@@ -22,6 +22,8 @@ describe('Equipe e permissões', () => {
   });
   afterEach(() => { http.verify(); localStorage.clear(); });
 
+  const PAPEIS = [{ papel: 'recepcionista', pode: ['ver_agenda', 'agendar'] }, { papel: 'medico', pode: ['ver_agenda', 'ler_prontuario'] }, { papel: 'dono', pode: ['ver_agenda', 'agendar', 'ler_prontuario', 'configurar_clinica'] }];
+
   function membro(p: Partial<MembroEquipe> = {}): MembroEquipe {
     return { id: 2, nome: 'Rita', email: 'rita@x.com', papel: 'recepcionista', ativo: true, ultimoAcessoEm: null,
       situacao: 'ativo', conviteExpiraEm: null, ...p };
@@ -45,6 +47,7 @@ describe('Equipe e permissões', () => {
   it('convite pendente oferece novo link e o link aparece uma vez para copiar', async () => {
     const f = TestBed.createComponent(Equipe);
     f.detectChanges();
+    http.expectOne(`${API}/equipe/papeis`).flush(PAPEIS);
     http.expectOne(`${API}/equipe`).flush([membro({ situacao: 'convite_pendente' })]);
     await f.whenStable(); f.detectChanges();
     const el = f.nativeElement as HTMLElement;
@@ -62,6 +65,7 @@ describe('Equipe e permissões', () => {
   it('"Padrão" tira a exceção (manda nulo ao servidor)', async () => {
     const f = TestBed.createComponent(Equipe);
     f.detectChanges();
+    http.expectOne(`${API}/equipe/papeis`).flush(PAPEIS);
     http.expectOne(`${API}/equipe`).flush([membro()]);
     f.componentInstance.abrirPermissoes(membro());
     http.expectOne(`${API}/equipe/2/permissoes`).flush({ usuarioId: 2, papel: 'recepcionista', editavel: true,
@@ -75,6 +79,7 @@ describe('Equipe e permissões', () => {
   it('desativar pede confirmação na linha antes de chamar o servidor', async () => {
     const f = TestBed.createComponent(Equipe);
     f.detectChanges();
+    http.expectOne(`${API}/equipe/papeis`).flush(PAPEIS);
     http.expectOne(`${API}/equipe`).flush([membro()]);
     await f.whenStable(); f.detectChanges();
     const el = f.nativeElement as HTMLElement;
@@ -86,5 +91,25 @@ describe('Equipe e permissões', () => {
     botao('Desativar', caixa).click();
     http.expectOne(r => r.url.includes('/equipe/2/')).flush({});
     http.expectOne(`${API}/equipe`).flush([membro({ ativo: false, situacao: 'inativo' })]);
+  });
+
+  it('explica o que cada papel pode e não pode (do servidor) e mostra o último acesso', async () => {
+    const f = TestBed.createComponent(Equipe);
+    f.detectChanges();
+    http.expectOne(`${API}/equipe/papeis`).flush(PAPEIS);
+    const hoje = new Date(); hoje.setHours(9, 5, 0, 0);
+    http.expectOne(`${API}/equipe`).flush([membro({ ultimoAcessoEm: hoje.toISOString() }), membro({ id: 3, nome: 'Bia' }),
+      membro({ id: 4, nome: 'Caio', situacao: 'convite_pendente' })]);
+    await f.whenStable(); f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    const recepcao = el.querySelector('.papeis-grade section')!.textContent!;
+    expect(recepcao).toContain('Marcar, remarcar e cancelar');
+    expect(recepcao).toContain('Não pode: Ler o prontuário, Configurar a clínica');
+    const acessos = [...el.querySelectorAll('td.ultimo-acesso')].map(t => t.textContent!.trim());
+    expect(acessos).toEqual(['Hoje, 09:05', 'Nunca entrou', 'Ainda não aceitou o convite']);
+    const c = f.componentInstance;
+    const agora = new Date(2030, 2, 10, 12);
+    expect(c.ultimoAcesso(membro({ ultimoAcessoEm: new Date(2030, 2, 9, 8, 0).toISOString() }), agora)).toBe('Ontem, 08:00');
+    expect(c.ultimoAcesso(membro({ ultimoAcessoEm: new Date(2030, 2, 5, 8, 0).toISOString() }), agora)).toBe('Há 5 dias');
   });
 });

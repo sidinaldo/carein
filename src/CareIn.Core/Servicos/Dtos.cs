@@ -25,6 +25,9 @@ public sealed record RespostaLogin(ResultadoLogin Resultado, UsuarioAutenticado?
 public sealed record MembroEquipe(long Id, string Nome, string Email, string Papel, bool Ativo, DateTime? UltimoAcessoEm,
     string Situacao = "ativo", DateTime? ConviteExpiraEm = null);
 
+/// <summary>Um papel e os gestos que ele tem por padrão (nomes da API).</summary>
+public sealed record PapelExplicado(string Papel, IReadOnlyList<string> Pode);
+
 public sealed record NovoConvite(string Nome, string Email, string Papel);
 
 /// <summary>O token em claro sai SÓ AQUI, uma vez: o dono entrega o link à pessoa (o CareIn ainda

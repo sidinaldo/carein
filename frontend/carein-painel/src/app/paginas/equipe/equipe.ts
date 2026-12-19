@@ -1,10 +1,10 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { EquipeServico, NOMES_GESTOS, NOMES_PAPEIS } from '../../nucleo/servicos/equipe.servico';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
-import { MembroEquipe, PermissoesDoMembro } from '../../nucleo/modelos';
+import { MembroEquipe, PapelExplicado, PermissoesDoMembro } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
@@ -46,7 +46,32 @@ export class Equipe implements OnInit {
   permissoes = signal<PermissoesDoMembro | null>(null);
   nomeDasPermissoes = signal('');
 
-  ngOnInit() { this.carregar(); }
+  /** O que cada papel pode por padrão: vem do servidor (a mesma tabela que decide as rotas). */
+  papeisExplicados = signal<PapelExplicado[]>([]);
+  /** Todos os gestos que existem (o dono tem todos): o que falta a um papel é o "não pode". */
+  private todos = computed(() => this.papeisExplicados().find(p => p.papel === 'dono')?.pode ?? []);
+  explicacao(papel: string) { return this.papeisExplicados().find(p => p.papel === papel) ?? null; }
+  naoPode(p: PapelExplicado) { return this.todos().filter(g => !p.pode.includes(g)); }
+  nomesGestos(gs: string[]) { return gs.map(g => this.gestos[g] ?? g); }
+
+  /** "Hoje, 14:32" / "Ontem, 09:10" / "há 5 dias" / "12/10/2026" / "Nunca entrou". */
+  ultimoAcesso(m: MembroEquipe, agora = new Date()): string {
+    if (m.situacao === 'convite_pendente' || m.situacao === 'convite_expirado') return 'Ainda não aceitou o convite';
+    if (!m.ultimoAcessoEm) return 'Nunca entrou';
+    const d = new Date(m.ultimoAcessoEm);
+    const meiaNoite = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const dias = Math.round((meiaNoite(agora) - meiaNoite(d)) / 86400000);
+    const hh = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    if (dias <= 0) return `Hoje, ${hh}`;
+    if (dias === 1) return `Ontem, ${hh}`;
+    if (dias < 30) return `Há ${dias} dias`;
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  }
+
+  ngOnInit() {
+    this.carregar();
+    this.servico.papeis().subscribe({ next: p => this.papeisExplicados.set(p), error: () => {} });
+  }
 
   carregar() {
     this.servico.listar().subscribe({

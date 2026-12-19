@@ -107,6 +107,22 @@ public sealed class EquipeHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         }
     }
 
+    private sealed record PapelExplicado(string Papel, List<string> Pode);
+
+    [Fact]
+    public async Task PAPEIS_EXPLICADOS_SAEM_DA_MESMA_TABELA_DAS_ROTAS()
+    {
+        var c = await Semente.ClinicaAsync("PapeisExplicados");
+        var dono = await api.ComoAsync(c.Dono.Email);
+        var papeis = (await dono.GetFromJsonAsync<List<PapelExplicado>>("/api/equipe/papeis"))!;
+        Assert.Equal(["recepcionista", "medico", "dono"], papeis.Select(p => p.Papel));
+        var recepcao = papeis[0].Pode;
+        Assert.Contains("agendar", recepcao);
+        Assert.DoesNotContain("ler_prontuario", recepcao);
+        Assert.Contains("ler_prontuario", papeis[1].Pode);
+        Assert.Contains("configurar_clinica", papeis[2].Pode);
+    }
+
     // ==================================================================== desativar
     [Fact]
     public async Task DESATIVAR_DERRUBA_A_SESSAO_E_O_DONO_NAO_SE_TRANCA_PARA_FORA()

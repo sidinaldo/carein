@@ -1,3 +1,4 @@
+using CareIn.Core.Entidades;
 using CareIn.Core.Seguranca;
 using CareIn.Core.Servicos;
 using Microsoft.AspNetCore.Authorization;
@@ -13,6 +14,13 @@ public sealed class EquipeController(IServicoEquipe equipe) : ControllerBase
 {
     [HttpGet]
     public Task<IReadOnlyList<MembroEquipe>> Listar(CancellationToken ct) => equipe.ListarAsync(ct);
+
+    /// <summary>O que cada papel pode por padrão, da MESMA tabela que decide as rotas: a tela explica
+    /// o papel sem repetir a regra.</summary>
+    [HttpGet("papeis")]
+    public IReadOnlyList<PapelExplicado> Papeis() =>
+        new[] { PapelUsuario.Recepcionista, PapelUsuario.Medico, PapelUsuario.Dono }
+            .Select(p => new PapelExplicado(CareIn.Core.Entidades.Papeis.Texto(p), CareIn.Core.Seguranca.Permissoes.NaApiPara(p))).ToList();
 
     [HttpGet("{id:long}")]
     public Task<MembroEquipe> Obter(long id, CancellationToken ct) => equipe.ObterAsync(id, ct);

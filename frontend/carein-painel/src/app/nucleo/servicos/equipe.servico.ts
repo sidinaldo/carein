@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API } from '../api-base';
-import { ConviteGerado, ConviteParaAceitar, DadosClinica, MembroEquipe, Onboarding, PermissoesDoMembro } from '../modelos';
+import { ConviteGerado, ConviteParaAceitar, DadosClinica, MembroEquipe, Onboarding, PapelExplicado, PermissoesDoMembro } from '../modelos';
 
 /** A equipe (`api/equipe`, só o dono) e o aceite do convite (`api/convite`, anônimo). */
 @Injectable({ providedIn: 'root' })
@@ -11,6 +11,7 @@ export class EquipeServico {
   private readonly base = `${API}/equipe`;
 
   listar(): Observable<MembroEquipe[]> { return this.http.get<MembroEquipe[]>(this.base); }
+  papeis(): Observable<PapelExplicado[]> { return this.http.get<PapelExplicado[]>(`${this.base}/papeis`); }
   convidar(nome: string, email: string, papel: string): Observable<ConviteGerado> {
     return this.http.post<ConviteGerado>(`${this.base}/convites`, { nome, email, papel });
   }
@@ -47,6 +48,7 @@ export const NOMES_GESTOS: Record<string, string> = {
   gerenciar_conexoes: 'Gerenciar os números de WhatsApp', gerenciar_modelos: 'Gerenciar templates',
   atender_conversas: 'Atender conversas', gerenciar_cadastros: 'Cadastrar profissionais e tipos de consulta',
   gerenciar_grade: 'Montar grade e bloqueios', ver_agenda: 'Ver a agenda', agendar: 'Marcar, remarcar e cancelar',
-  forcar_encaixe: 'Forçar encaixe', ver_pacientes: 'Ver pacientes', gerenciar_pacientes: 'Cadastrar e editar pacientes'
+  forcar_encaixe: 'Forçar encaixe', ver_pacientes: 'Ver pacientes', gerenciar_pacientes: 'Cadastrar e editar pacientes',
+  ler_prontuario: 'Ler o prontuário', escrever_prontuario: 'Escrever no prontuário'
 };
 export const NOMES_PAPEIS: Record<string, string> = { dono: 'Dono', recepcionista: 'Recepção', medico: 'Médico' };

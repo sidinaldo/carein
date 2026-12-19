@@ -38,6 +38,9 @@ export interface MembroEquipe {
   conviteExpiraEm: string | null;
 }
 
+/** Um papel e os gestos que ele tem por padrão (nomes da API), da mesma tabela das rotas. */
+export interface PapelExplicado { papel: string; pode: string[]; }
+
 export interface ConviteGerado { usuarioId: number; token: string; expiraEm: string; }
 export interface ConviteParaAceitar { nome: string; email: string; clinica: string; papel: string; }
 
