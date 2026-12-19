@@ -10,7 +10,8 @@ using Microsoft.EntityFrameworkCore;
 namespace CareIn.Infra.Servicos;
 
 /// <summary>Cria, lista e revoga os painéis de TV. O token sai UMA vez; no banco, só o hash.</summary>
-public sealed class ServicoPaineisTv(CareInDbContext db, IContextoClinica contexto, LeitorDeAgenda leitor, TimeProvider relogio)
+public sealed class ServicoPaineisTv(CareInDbContext db, IContextoClinica contexto, LeitorDeAgenda leitor, TimeProvider relogio,
+    IAvisosAoVivo avisos)
     : IServicoPaineisTv
 {
     public async Task<IReadOnlyList<PainelTvDto>> ListarAsync(CancellationToken ct)
@@ -48,6 +49,8 @@ public sealed class ServicoPaineisTv(CareInDbContext db, IContextoClinica contex
         painel.RevogadoEm = relogio.GetUtcNow().UtcDateTime;
         ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.PainelTvRevogado, $"painel_tv:{painel.Id}");
         await db.SaveChangesAsync(ct);
+        // A TV ligada a ele para de receber avisos na hora (sai do grupo).
+        await avisos.PainelTvRevogadoAsync(contexto.ClinicaId, painel.Id);
     }
 
     private static PainelTvDto Dto(PainelTv p, string fuso) => new(p.Id, p.Nome, Curta(p.CriadoEm, fuso),
@@ -68,9 +71,24 @@ public sealed class ServicoTv(CareInDbContext db, ContextoDeFundo fundo, IContex
 {
     public const int MaxAnteriores = 5;
 
+    public async Task<PainelTvLigado?> PainelDoTokenAsync(string? token, CancellationToken ct)
+    {
+        var hash = Hash(token);
+        if (hash.Length == 0) return null;
+        return await (
+                from p in db.PaineisTv.IgnoreQueryFilters()
+                join c in db.Clinicas.IgnoreQueryFilters() on p.ClinicaId equals c.Id
+                where p.TokenHash == hash && p.RevogadoEm == null && c.Ativa
+                select new PainelTvLigado(p.ClinicaId, p.Id))
+            .AsNoTracking().FirstOrDefaultAsync(ct);
+    }
+
+    private static string Hash(string? token) =>
+        string.IsNullOrWhiteSpace(token) || token.Length > 100 ? "" : ServicoRespostas.Hash(token.Trim());
+
     public async Task<TelaTvDto> ChamadasAsync(string? token, CancellationToken ct)
     {
-        var hash = string.IsNullOrWhiteSpace(token) || token.Length > 100 ? "" : ServicoRespostas.Hash(token.Trim());
+        var hash = Hash(token);
         var achado = await (
                 from p in db.PaineisTv.IgnoreQueryFilters()
                 join c in db.Clinicas.IgnoreQueryFilters() on p.ClinicaId equals c.Id

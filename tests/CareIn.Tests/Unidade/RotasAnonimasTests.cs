@@ -30,4 +30,16 @@ public sealed class RotasAnonimasTests
 
         Assert.True(semLimite.Count == 0, "Rotas anônimas sem rate limit: " + string.Join(", ", semLimite));
     }
+
+    [Fact]
+    public void TODO_HUB_ANONIMO_TEM_RATE_LIMIT()
+    {
+        var hubs = typeof(AuthController).Assembly.GetTypes()
+            .Where(t => typeof(Microsoft.AspNetCore.SignalR.Hub).IsAssignableFrom(t) && !t.IsAbstract).ToList();
+        Assert.Contains(hubs, h => h.Name == "HubTv");
+        var semLimite = hubs
+            .Where(h => h.GetCustomAttribute<AllowAnonymousAttribute>() is not null && h.GetCustomAttribute<EnableRateLimitingAttribute>() is null)
+            .Select(h => h.Name).ToList();
+        Assert.True(semLimite.Count == 0, "Hubs anônimos sem rate limit: " + string.Join(", ", semLimite));
+    }
 }

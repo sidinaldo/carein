@@ -50,7 +50,8 @@ public sealed class HubClinica : Hub
 }
 
 /// <summary>Os avisos saem pelo hub. Falha de envio só vai ao log: a operação que avisou já valeu.</summary>
-public sealed class AvisosSignalR(IHubContext<HubClinica> hub, ILogger<AvisosSignalR> log) : IAvisosAoVivo
+public sealed class AvisosSignalR(IHubContext<HubClinica> hub, IHubContext<HubTv> hubTv, RegistroTv registroTv,
+    ILogger<AvisosSignalR> log) : IAvisosAoVivo
 {
     public async Task AgendaMudouAsync(long clinicaId, long? profissionalId)
     {
@@ -77,5 +78,32 @@ public sealed class AvisosSignalR(IHubContext<HubClinica> hub, ILogger<AvisosSig
             log.LogWarning(ex, "Aviso de conversas não saiu (clínica {Clinica}).", clinicaId);
         }
     }
-}
 
+    public async Task TvMudouAsync(long clinicaId)
+    {
+        if (clinicaId == 0) return;
+        try
+        {
+            await hubTv.Clients.Group(HubTv.Grupo(clinicaId)).SendAsync(HubTv.EventoMudou);
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Aviso da TV não saiu (clínica {Clinica}).", clinicaId);
+        }
+    }
+
+    public async Task PainelTvRevogadoAsync(long clinicaId, long painelId)
+    {
+        if (clinicaId == 0) return;
+        try
+        {
+            var conexoes = registroTv.Revogar(clinicaId, painelId);
+            foreach (var c in conexoes) await hubTv.Groups.RemoveFromGroupAsync(c, HubTv.Grupo(clinicaId));
+            if (conexoes.Count > 0) await hubTv.Clients.Clients(conexoes).SendAsync(HubTv.EventoDesligado);
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Desligar a TV revogada falhou (painel {Painel}).", painelId);
+        }
+    }
+}

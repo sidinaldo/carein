@@ -229,6 +229,8 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         if (para is EstadoConsulta.Cancelada or EstadoConsulta.Faltou or EstadoConsulta.Atendida)
             await ServicoLembretes.DescartarPendentesAsync(db, c.Id, $"A consulta está {EstadosDaConsulta.Nome(para)}.", agora, ct);
         await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
+        // Quem já foi chamado aparece na TV: mudar o estado dele muda a TV.
+        if (c.ChamadoEm is not null || de is EstadoConsulta.Aguardando) await avisos.TvMudouAsync(contexto.ClinicaId);
         return (await DtosAsync([c], await leitor.FusoAsync(ct), ct))[0];
     }
 
@@ -277,6 +279,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         await SalvarConcorrenteAsync(ct);
         await ServicoLembretes.DescartarPendentesAsync(db, c.Id, "O paciente já chegou.", agora, ct);
         await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
+        await avisos.TvMudouAsync(contexto.ClinicaId);
         return (await DtosAsync([c], fuso, ct))[0];
     }
 
@@ -301,6 +304,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         Trilha(AcoesTrilha.CheckInDesfeito, $"consulta:{c.Id}");
         await SalvarConcorrenteAsync(ct);
         await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
+        await avisos.TvMudouAsync(contexto.ClinicaId);
         return (await DtosAsync([c], await leitor.FusoAsync(ct), ct))[0];
     }
 
@@ -321,6 +325,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         Trilha(AcoesTrilha.PacienteChamado, $"consulta:{c.Id}");
         await SalvarConcorrenteAsync(ct);
         await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
+        await avisos.TvMudouAsync(contexto.ClinicaId);
         return (await DtosAsync([c], await leitor.FusoAsync(ct), ct))[0];
     }
 
@@ -340,6 +345,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         Trilha(AcoesTrilha.AtendimentoFinalizado, $"consulta:{c.Id}");
         await SalvarConcorrenteAsync(ct);
         await avisos.AgendaMudouAsync(contexto.ClinicaId, c.ProfissionalId);
+        await avisos.TvMudouAsync(contexto.ClinicaId);
         return (await DtosAsync([c], await leitor.FusoAsync(ct), ct))[0];
     }
 

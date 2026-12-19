@@ -18,6 +18,14 @@ public interface IAvisosAoVivo
 
     /// <summary>As conversas da clínica mudaram (mensagem nova, status, mídia, lida).</summary>
     Task ConversasMudaramAsync(long clinicaId);
+
+    /// <summary>A sala de espera mudou (check-in, chamada, fim do atendimento): as TVs da clínica releem
+    /// na hora. Sem dado nenhum: a TV relê pela rota dela, que confere o token de novo.</summary>
+    Task TvMudouAsync(long clinicaId);
+
+    /// <summary>Um painel de TV foi revogado: as conexões dele saem do grupo e são avisadas de que o
+    /// painel foi desligado.</summary>
+    Task PainelTvRevogadoAsync(long clinicaId, long painelId);
 }
 
 /// <summary>Sem SignalR (testes de unidade, jobs fora da API): ninguém escuta.</summary>
@@ -25,4 +33,6 @@ public sealed class AvisosNulos : IAvisosAoVivo
 {
     public Task AgendaMudouAsync(long clinicaId, long? profissionalId) => Task.CompletedTask;
     public Task ConversasMudaramAsync(long clinicaId) => Task.CompletedTask;
+    public Task TvMudouAsync(long clinicaId) => Task.CompletedTask;
+    public Task PainelTvRevogadoAsync(long clinicaId, long painelId) => Task.CompletedTask;
 }
