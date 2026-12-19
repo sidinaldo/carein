@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { SalaDeEsperaPagina } from './sala-de-espera';
 import { ItemSalaDeEspera, SalaDeEspera } from '../../nucleo/modelos';
@@ -11,7 +12,8 @@ describe('Sala de espera', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    localStorage.removeItem('carein.sala.esquecidosVistos');
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => { http?.verify(); http = undefined as never; });
@@ -44,7 +46,7 @@ describe('Sala de espera', () => {
     const el: HTMLElement = f.nativeElement;
     expect(el.textContent).toContain('Atrasado 12 min');
     expect(el.textContent).toContain('Esperando há 32 min');
-    expect(el.textContent).toContain('chamado às 09:05');
+    expect(el.textContent).toContain('chamado 09:05');
     expect(el.textContent).toContain('3 atendidas · 1 falta');
     expect(el.querySelector('.espera.longa')).not.toBeNull();
     f.componentInstance.ngOnDestroy();
@@ -82,7 +84,7 @@ describe('Sala de espera', () => {
     const botoes = [...el.querySelectorAll('button')].map(b => b.textContent?.trim());
     expect(botoes).toContain('Chamar');
     const botao = [...el.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Encerrar e chamar')!;
-    expect(el.querySelector('#' + botao.getAttribute('aria-describedby'))?.textContent).toContain('Encerra Caio L.');
+    expect(el.querySelector('#' + botao.getAttribute('aria-describedby'))?.textContent).toContain('encerra Caio L.');
     botao.click();
     const req = http.expectOne(`${API}/consultas/2/encerrar-e-chamar`);
     expect(req.request.method).toBe('POST');
@@ -103,11 +105,112 @@ describe('Sala de espera', () => {
     expect(faixa.textContent).toContain('1 atendimento de outro dia sem encerrar');
     expect(faixa.textContent).toContain('Lia Souza');
     expect(faixa.textContent).toContain('17/12/2026 às 16:00');
-    (faixa.querySelector('button') as HTMLButtonElement).click();
+    (faixa.querySelector('li button') as HTMLButtonElement).click();
     http.expectOne(`${API}/consultas/9/finalizar`).flush({ id: 9, estado: 'atendida' });
     http.expectOne(r => r.url === `${API}/sala-de-espera`).flush(sala);
     await f.whenStable(); f.detectChanges();
     expect(el.querySelector('.faixa-atencao')).toBeNull();
+    f.componentInstance.ngOnDestroy();
+  });
+
+  async function com(dados: SalaDeEspera) {
+    const f = abrir();
+    http.expectOne(r => r.url === `${API}/sala-de-espera`).flush(dados);
+    await f.whenStable(); f.detectChanges();
+    return f;
+  }
+
+  it('chegou cedo não é espera; depois do horário conta do horário e avisa quando passa de 30 min', async () => {
+    const f = await com({
+      ...sala, naSala: [
+        { ...sala.naSala[0], consultaId: 2, esperaMinutos: 40, faltamMinutos: 35, alemDoHorarioMinutos: null },
+        { ...sala.naSala[0], consultaId: 4, paciente: 'Bia Antes', esperaMinutos: 50, faltamMinutos: null, alemDoHorarioMinutos: 31 },
+        { ...sala.naSala[0], consultaId: 5, paciente: 'Caio Hora', esperaMinutos: 3, faltamMinutos: null, alemDoHorarioMinutos: 0 },
+        { ...sala.naSala[0], consultaId: 6, paciente: 'Duda Tarde', inicio: '08:30', chegouEm: '08:50', esperaMinutos: 22, faltamMinutos: null, alemDoHorarioMinutos: 22 }
+      ]
+    });
+    const el: HTMLElement = f.nativeElement;
+    const esperas = [...el.querySelectorAll('#col-naSala .espera')];
+    expect(esperas[0].textContent).toContain('Chegou cedo · horário em 35 min');
+    expect(esperas[0].classList).not.toContain('longa');
+    expect(esperas[1].textContent).toContain('31 min após o horário');
+    expect(esperas[1].classList).toContain('longa');
+    expect(esperas[2].textContent).toContain('No horário');
+    // chegou depois do horário: a espera é desde a chegada
+    expect(esperas[3].textContent).toContain('Esperando há 22 min');
+    expect(el.textContent).not.toContain('Esperando há 40 min');
+    f.componentInstance.ngOnDestroy();
+  });
+
+  it('em atendimento mostra há quanto tempo', async () => {
+    const f = await com({ ...sala, emAtendimento: [{ ...sala.emAtendimento[0], emAtendimentoMinutos: 75 }] });
+    expect((f.nativeElement as HTMLElement).querySelector('#col-emAtendimento .tempo')!.textContent).toMatch(/Há 1 h 15\s*chamado 09:05/);
+    f.componentInstance.ngOnDestroy();
+  });
+
+  it('Chamar fica no canto do cartão com ou sem "Encerrar e chamar"; Desfazer chegada é discreto', async () => {
+    const f = await com({
+      ...sala, naSala: [sala.naSala[0], { ...sala.naSala[0], consultaId: 4, paciente: 'Bia', encerraAntes: 'Caio L.' }]
+    });
+    const cartoes = [...(f.nativeElement as HTMLElement).querySelectorAll('#col-naSala .fila > li')];
+    for (const li of cartoes) expect(li.querySelector('.principal button')!.textContent!.trim()).toBe('Chamar');
+    expect(cartoes[1].querySelector('.rapidas')!.textContent).toContain('Encerrar e chamar');
+    const desfazer = cartoes[0].querySelector('.rapidas button')!;
+    expect(desfazer.textContent!.trim()).toBe('Desfazer chegada');
+    expect(desfazer.classList).toContain('btn-texto');
+    f.componentInstance.ngOnDestroy();
+  });
+
+  it('Faltou pede confirmação, Escape volta, e confirmado marca a falta', async () => {
+    const f = await com({ ...sala, aChegar: [{ ...base, podeMarcarFalta: true }] });
+    const el: HTMLElement = f.nativeElement;
+    const faltou = () => [...el.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Faltou')!;
+    faltou().click(); f.detectChanges();
+    el.querySelector('.confirmar-falta')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    f.detectChanges();
+    expect(el.querySelector('.confirmar-falta')).toBeNull();
+    faltou().click(); f.detectChanges();
+    expect(el.querySelector('.confirmar-falta')!.textContent).toContain('Não dá para desfazer');
+    (el.querySelector('#falta-sim-1') as HTMLButtonElement).click();
+    const req = http.expectOne(`${API}/consultas/1/estado`);
+    expect(req.request.body).toEqual(jasmine.objectContaining({ estado: 'faltou' }));
+    req.flush({ id: 1, estado: 'faltou' });
+    http.expectOne(r => r.url === `${API}/sala-de-espera`).flush(sala);
+    f.componentInstance.ngOnDestroy();
+  });
+
+  it('ficha e WhatsApp só quando o servidor manda', async () => {
+    const f = await com({ ...sala, aChegar: [{ ...base, podeVerFicha: true, conversaId: 77 }, { ...base, consultaId: 8, pacienteId: 8 }] });
+    const cartoes = [...(f.nativeElement as HTMLElement).querySelectorAll('#col-aChegar .fila > li')];
+    const links = [...cartoes[0].querySelectorAll('a')].map(a => a.getAttribute('href'));
+    expect(links).toEqual(['/pacientes?id=1', '/conversas?id=77']);
+    expect(cartoes[1].querySelector('.rapidas')).toBeNull();
+    f.componentInstance.ngOnDestroy();
+  });
+
+  it('coluna vazia encolhe para dar espaço às outras', async () => {
+    const f = await com({ ...sala, aChegar: [] });
+    const grade = ((f.nativeElement as HTMLElement).querySelector('.colunas') as HTMLElement).style.getPropertyValue('--grade-colunas');
+    expect(grade).toBe('minmax(190px, .55fr) minmax(0, 1fr) minmax(0, 1fr)');
+    f.componentInstance.ngOnDestroy();
+  });
+
+  it('aviso de esquecidos já visto fica em uma linha, e "Entendi" compacta na hora', async () => {
+    const esquecidos = [{ consultaId: 9, data: '2026-12-17', inicio: '16:00', profissional: 'Dra. Ana', paciente: 'Lia Souza',
+      estado: 'em_atendimento', podeFinalizar: true }];
+    let f = await com({ ...sala, esquecidos });
+    let faixa = (f.nativeElement as HTMLElement).querySelector('.faixa-atencao')!;
+    expect(faixa.classList).not.toContain('compacta');
+    ([...faixa.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Entendi') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(faixa.classList).toContain('compacta');
+    expect(faixa.querySelector('p')).toBeNull();
+    f.componentInstance.ngOnDestroy();
+
+    // Na próxima vez que a tela abre, os mesmos esquecidos já vêm compactos.
+    f = await com({ ...sala, esquecidos });
+    faixa = (f.nativeElement as HTMLElement).querySelectorAll('.faixa-atencao')[0];
+    expect(faixa.classList).toContain('compacta');
     f.componentInstance.ngOnDestroy();
   });
 });

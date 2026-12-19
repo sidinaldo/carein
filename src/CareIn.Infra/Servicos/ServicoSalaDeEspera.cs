@@ -47,8 +47,21 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
                 where c.Inicio >= iniUtc && c.Inicio < fimUtc && DoDia.Contains(c.Estado)
                       && (profissionalId == null || c.ProfissionalId == profissionalId)
                 orderby c.Inicio, prof.Nome, c.Id
-                select new Linha(c, p.Nome, prof.Nome, prof.Cor, prof.UsuarioId))
+                select new Linha(c, p.Nome, prof.Nome, prof.Cor, prof.UsuarioId, p.Telefone))
             .AsNoTracking().ToListAsync(ct);
+
+        // A conversa é da recepção (decisão da Fase 1): quem não atende conversas não recebe nem o id.
+        var conversas = new Dictionary<string, long>();
+        if (contexto.Pode(Permissao.AtenderConversas))
+        {
+            var telefones = linhas.Where(x => x.Telefone != null).Select(x => x.Telefone!).Distinct().ToList();
+            if (telefones.Count > 0)
+                conversas = (await db.Conversas.AsNoTracking().Where(c => telefones.Contains(c.TelefoneChave))
+                        .Select(c => new { c.TelefoneChave, c.Id, c.UltimaMensagemEm }).ToListAsync(ct))
+                    .GroupBy(c => c.TelefoneChave)
+                    .ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.UltimaMensagemEm).First().Id);
+        }
+        var verFicha = contexto.Pode(Permissao.VerPacientes);
 
         // Quem cada profissional tem em atendimento HOJE. Com alguém lá, a sala oferece também "Encerrar e
         // chamar", com o nome curto de quem sai. Os de outros dias ficam na faixa de esquecidos.
@@ -66,6 +79,19 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
             var aChegar = c.Estado is EstadoConsulta.Agendada or EstadoConsulta.Confirmada;
             int? atraso = aChegar && c.Inicio < agora ? (int)Math.Floor((agora - c.Inicio).TotalMinutes) : null;
             int? espera = c.Estado == EstadoConsulta.Aguardando && c.ChegouEm is { } ch ? (int)Math.Floor((agora - ch).TotalMinutes) : null;
+            // Chegou cedo não é espera: conta o que falta para o horário. Passado o horário, a espera
+            // conta dele (ou da chegada, se chegou depois).
+            int? faltam = null, alem = null;
+            if (c.Estado == EstadoConsulta.Aguardando)
+            {
+                if (c.Inicio > agora) faltam = (int)Math.Ceiling((c.Inicio - agora).TotalMinutes);
+                else
+                {
+                    var desde = c.ChegouEm is { } ch2 && ch2 > c.Inicio ? ch2 : c.Inicio;
+                    alem = (int)Math.Floor((agora - desde).TotalMinutes);
+                }
+            }
+            int? atendendo = c.Estado == EstadoConsulta.EmAtendimento && c.ChamadoEm is { } cm ? Math.Max(0, (int)Math.Floor((agora - cm).TotalMinutes)) : null;
             return new ItemSalaDeEspera(c.Id, Hora(c.Inicio, fuso), Hora(c.Fim, fuso), c.ProfissionalId, x.Profissional,
                 x.Cor, c.PacienteId, x.Paciente, EstadosDaConsulta.Nome(c.Estado),
                 c.ChegouEm is { } a ? Hora(a, fuso) : null, c.ChamadoEm is { } b ? Hora(b, fuso) : null, atraso, espera,
@@ -74,7 +100,11 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
                 PodeChamar: proprio && c.Estado == EstadoConsulta.Aguardando,
                 PodeFinalizar: proprio && c.Estado is EstadoConsulta.Aguardando or EstadoConsulta.EmAtendimento,
                 Sala: salas.GetValueOrDefault(c.Id),
-                EncerraAntes: proprio && c.Estado == EstadoConsulta.Aguardando ? emAtendimento.GetValueOrDefault(c.ProfissionalId) : null);
+                EncerraAntes: proprio && c.Estado == EstadoConsulta.Aguardando ? emAtendimento.GetValueOrDefault(c.ProfissionalId) : null,
+                FaltamMinutos: faltam, AlemDoHorarioMinutos: alem, EmAtendimentoMinutos: atendendo,
+                PodeMarcarFalta: agenda && aChegar && c.Inicio <= agora,
+                PodeVerFicha: verFicha,
+                ConversaId: x.Telefone is { } t && conversas.TryGetValue(t, out var conv) ? conv : null);
         }
 
         var itens = linhas.Select(x => (c: x.C, Item: Item(x))).ToList();
@@ -87,7 +117,7 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
                 where c.Inicio < iniUtc && (c.Estado == EstadoConsulta.EmAtendimento || c.Estado == EstadoConsulta.Aguardando)
                       && (profissionalId == null || c.ProfissionalId == profissionalId)
                 orderby c.Inicio descending
-                select new Linha(c, p.Nome, prof.Nome, prof.Cor, prof.UsuarioId))
+                select new Linha(c, p.Nome, prof.Nome, prof.Cor, prof.UsuarioId, null))
             .AsNoTracking().Take(MaxEsquecidos).ToListAsync(ct))
             .Select(x => new ItemSalaDeEsperaEsquecido(x.C.Id,
                 HorarioDaClinica.ParaLocal(x.C.Inicio, fuso).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Hora(x.C.Inicio, fuso),
@@ -105,7 +135,7 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
     public static string Juntar(IReadOnlyList<string> nomes) =>
         nomes.Count <= 1 ? string.Concat(nomes) : $"{string.Join(", ", nomes.Take(nomes.Count - 1))} e {nomes[^1]}";
 
-    private sealed record Linha(Consulta C, string Paciente, string Profissional, string Cor, long? UsuarioId);
+    private sealed record Linha(Consulta C, string Paciente, string Profissional, string Cor, long? UsuarioId, string? Telefone);
 
     private static string Hora(DateTime utc, string fuso) =>
         HorarioDaClinica.ParaLocal(utc, fuso).ToString("HH:mm", CultureInfo.InvariantCulture);
