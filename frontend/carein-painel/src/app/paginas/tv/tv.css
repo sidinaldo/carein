@@ -1,11 +1,11 @@
-.tv { min-height: 100vh; background: #0f172a; color: #f8fafc; display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: auto 1fr; gap: 3vw; padding: 3vw; box-sizing: border-box; font-size: 2vw; }
+.tv { min-height: 100vh; background: #121a35; color: #f8fafc; display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: auto 1fr; gap: 3vw; padding: 3vw; box-sizing: border-box; font-size: 2vw; }
 header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; font-size: 2.2vw; color: #cbd5e1; }
 .relogio { font-variant-numeric: tabular-nums; font-size: 3vw; color: #f8fafc; }
-.atual { background: #1e293b; border-radius: 2vw; padding: 4vw; display: flex; flex-direction: column; justify-content: center; transition: background .4s; }
-.atual.nova { background: #1d4ed8; animation: pisca 1s ease-in-out 3; }
-@keyframes pisca { 50% { background: #2563eb; } }
+.atual { background: #1d2850; border-radius: 2vw; padding: 4vw; display: flex; flex-direction: column; justify-content: center; transition: background .4s; }
+.atual.nova { background: #2b3a6e; box-shadow: inset 0 0 0 .5vw var(--cor-destaque); animation: pisca 1s ease-in-out 3; }
+@keyframes pisca { 50% { background: #3a4c8a; } }
 .rotulo { text-transform: uppercase; letter-spacing: .12em; color: #94a3b8; font-size: 1.5vw; margin: 0 0 1.5vw; }
-.atual .rotulo { color: #bfdbfe; }
+.atual .rotulo { color: #f3c96b; }
 .paciente { font-size: 7vw; font-weight: 700; margin: 0; line-height: 1.1; }
 .profissional { font-size: 3vw; margin: 1.5vw 0 0; color: #e2e8f0; }
 aside ul { list-style: none; margin: 0; padding: 0; }
@@ -14,3 +14,9 @@ aside .hora { color: #94a3b8; font-variant-numeric: tabular-nums; }
 aside .prof { grid-column: 2; color: #94a3b8; font-size: 1.5vw; }
 .desligado { grid-column: 1 / -1; grid-row: 1 / -1; align-self: center; text-align: center; color: #cbd5e1; }
 .desligado h1 { font-size: 4vw; color: #f8fafc; }
+.desligado p { max-width: 60ch; margin-inline: auto; line-height: 1.5; }
+.marca-tv { display: inline-flex; align-items: center; gap: .6vw; font-weight: 700; font-size: 2.4vw; color: #f8fafc; margin: 0 0 2vw; }
+.marca-tv .ponto { width: 1vw; height: 1vw; min-width: 10px; min-height: 10px; border-radius: 50%; background: var(--cor-destaque); }
+.codigo { font-family: ui-monospace, monospace; color: #fde68a; }
+@media (prefers-reduced-motion: reduce) { .atual.nova { animation: none; } .atual { transition: none; } }
+@media (max-width: 700px) { .tv { font-size: 16px; grid-template-columns: 1fr; } .desligado h1 { font-size: 26px; } .marca-tv { font-size: 20px; } }

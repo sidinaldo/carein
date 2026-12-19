@@ -11,8 +11,7 @@ import { erroAo } from '../../nucleo/erros';
 @Component({
   selector: 'app-aceitar-convite',
   imports: [FormsModule, RouterLink],
-  templateUrl: './convite.html',
-  styleUrl: '../login/login.css'
+  templateUrl: './convite.html'
 })
 export class AceitarConvite implements OnInit {
   private servico = inject(EquipeServico);

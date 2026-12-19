@@ -1,22 +1,32 @@
-<main class="aceite">
-  <h1>Antes de continuar</h1>
-  <p class="fraco">Olá, {{ auth.usuario()?.nome }}. Há documentos novos ou atualizados do CareIn. Leia e marque cada um para seguir.</p>
-  @if (erro()) { <p class="erro">{{ erro() }}</p> }
-  @for (d of pendentes(); track d.id) {
-    <section class="cartao">
-      <div class="cartao-topo"><strong>{{ nome(d.tipo) }}</strong> <span class="fraco pequeno">versão {{ d.versao }} · {{ d.publicadoEm }}</span></div>
-      <div class="texto">
-        <h2>{{ d.titulo }}</h2>
-        @for (p of paragrafos(d.conteudo); track $index) { <p>{{ p }}</p> }
+<div class="pagina-publica">
+  <header class="pagina-publica-topo">
+    <span class="logotipo"><span class="logotipo-ponto" aria-hidden="true"></span>CareIn</span>
+    <button type="button" class="btn btn-neutro" (click)="auth.sair()">Sair</button>
+  </header>
+  <main class="pagina-publica-corpo">
+    <h1>Antes de continuar</h1>
+    <p class="fraco">Olá, {{ auth.usuario()?.nome }}. Há documentos novos ou atualizados do CareIn. Leia e marque cada um para seguir.</p>
+    @if (erro()) {
+      <div class="erro-carga" role="alert"><span>{{ erro() }}</span>
+        @if (!carregado()) { <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar()">Tentar de novo</button> }</div>
+    }
+    @if (!carregado() && !erro()) { <p class="carregando-linha" role="status">Carregando os documentos…</p> }
+    @for (d of pendentes(); track d.id) {
+      <section class="cartao documento" [attr.aria-labelledby]="'doc-' + d.id">
+        <div class="cartao-topo"><strong [id]="'doc-' + d.id">{{ nome(d.tipo) }}</strong> <span class="fraco pequeno">versão {{ d.versao }} · publicada em {{ br(d.publicadoEm) }}</span></div>
+        <div class="texto" tabindex="0" [attr.aria-label]="'Texto: ' + nome(d.tipo)">
+          <h2>{{ d.titulo }}</h2>
+          @for (p of paragrafos(d.conteudo); track $index) { <p>{{ p }}</p> }
+        </div>
+        <label class="opcao-marcavel aceitar"><input type="checkbox" [checked]="marcados().has(d.id)" (change)="marcar(d.id, $any($event.target).checked)" />
+          <span>Li e aceito {{ nome(d.tipo).toLowerCase() }} (versão {{ d.versao }})</span></label>
+      </section>
+    }
+    @if (carregado()) {
+      <div class="acoes">
+        <button type="button" class="btn" [disabled]="!todos() || enviando()" (click)="aceitar()">{{ enviando() ? 'Registrando…' : 'Aceitar e continuar' }}</button>
+        @if (!todos()) { <span class="fraco pequeno">Marque {{ pendentes().length === 1 ? 'o documento' : 'todos os documentos' }} para continuar.</span> }
       </div>
-      <label class="marca"><input type="checkbox" [checked]="marcados().has(d.id)" (change)="marcar(d.id, $any($event.target).checked)" />
-        <span>Li e aceito {{ nome(d.tipo).toLowerCase() }} (versão {{ d.versao }})</span></label>
-    </section>
-  }
-  @if (carregado()) {
-    <div class="acoes">
-      <button type="button" class="btn" [disabled]="!todos() || enviando()" (click)="aceitar()">Aceitar e continuar</button>
-      <button type="button" class="btn btn-neutro" (click)="auth.sair()">Sair</button>
-    </div>
-  }
-</main>
+    }
+  </main>
+</div>

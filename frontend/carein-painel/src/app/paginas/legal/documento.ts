@@ -1,7 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LgpdServico } from '../../nucleo/servicos/lgpd.servico';
 import { DocumentoLegal } from '../../nucleo/modelos';
+import { dataBr } from '../../nucleo/ui/texto';
 
 /** Quebra o texto do operador em parágrafos (linha em branco separa). Texto puro: nada vira HTML. */
 export function paragrafos(texto: string): string[] {
@@ -11,18 +12,31 @@ export function paragrafos(texto: string): string[] {
 /** Termos de uso e política de privacidade: PÚBLICOS, a versão vigente publicada pela SoftIO. */
 @Component({
   selector: 'app-documento-publico',
+  imports: [RouterLink],
   template: `
-    <main class="documento">
-      @if (doc(); as d) {
-        <h1>{{ d.titulo }}</h1>
-        <p class="fraco">Versão {{ d.versao }} · publicada em {{ d.publicadoEm }}</p>
-        @for (p of paragrafos(d.conteudo); track $index) { <p>{{ p }}</p> }
-      } @else if (erro()) {
-        <h1>Documento indisponível</h1><p class="fraco">{{ erro() }}</p>
-      }
-    </main>`,
-  styles: [`:host { display: block; height: 100vh; overflow-y: auto; }
-    .documento { max-width: 760px; margin: 0 auto; padding: 40px 24px; line-height: 1.6; white-space: pre-line; }`]
+    <div class="pagina-publica">
+      <header class="pagina-publica-topo">
+        <a class="logotipo" routerLink="/entrar" aria-label="CareIn, ir para o login"><span class="logotipo-ponto" aria-hidden="true"></span>CareIn</a>
+        <a class="btn btn-neutro" routerLink="/entrar">Voltar ao login</a>
+      </header>
+      <main class="pagina-publica-corpo">
+        @if (doc(); as d) {
+          <h1>{{ d.titulo }}</h1>
+          <p class="fraco">Versão {{ d.versao }} · publicada em {{ br(d.publicadoEm) }}</p>
+          <div class="texto-legal">
+            @for (p of paragrafos(d.conteudo); track $index) { <p>{{ p }}</p> }
+          </div>
+        } @else if (erro()) {
+          <div class="estado-vazio">
+            <h1>{{ titulo() }}</h1>
+            <p>{{ erro() }}</p>
+            <a class="btn" routerLink="/entrar">Voltar ao login</a>
+          </div>
+        } @else {
+          <p class="carregando-linha" role="status">Abrindo {{ titulo().toLowerCase() }}…</p>
+        }
+      </main>
+    </div>`
 })
 export class DocumentoPublico implements OnInit {
   private servico = inject(LgpdServico);
@@ -30,11 +44,17 @@ export class DocumentoPublico implements OnInit {
   doc = signal<DocumentoLegal | null>(null);
   erro = signal('');
   paragrafos = paragrafos;
+  br = dataBr;
+  titulo = signal('Documento');
 
   ngOnInit() {
-    this.servico.documento(this.rota.snapshot.data['tipo']).subscribe({
+    const tipo = this.rota.snapshot.data['tipo'];
+    this.titulo.set(tipo === 'politica_privacidade' ? 'Política de privacidade' : 'Termos de uso');
+    this.servico.documento(tipo).subscribe({
       next: d => this.doc.set(d),
-      error: () => this.erro.set('Este documento ainda não foi publicado.')
+      error: e => this.erro.set(e?.status === 404
+        ? 'A versão oficial deste documento ainda não foi publicada pelo CareIn. Volte mais tarde ou fale com a sua clínica.'
+        : 'Não deu para abrir o documento agora. Confira a internet e recarregue a página.')
     });
   }
 }

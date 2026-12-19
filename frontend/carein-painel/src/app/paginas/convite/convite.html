@@ -1,15 +1,15 @@
 <div class="tela-centro">
-  <div class="cartao caixa">
+  <div class="cartao caixa-publica">
     <div class="cartao-corpo">
-      <h1 class="logo">CareIn</h1>
+      <h1 class="logotipo"><span class="logotipo-ponto" aria-hidden="true"></span>CareIn</h1>
       @if (carregando()) {
-        <p class="fraco">Abrindo o convite…</p>
+        <p class="carregando-linha" role="status">Abrindo o convite…</p>
       } @else if (pronto()) {
-        <p>Senha criada. Agora é só entrar com o seu e-mail.</p>
+        <p class="sub" role="status">Senha criada. Agora é só entrar com o seu e-mail e a senha nova.</p>
         <a class="btn largo" routerLink="/entrar">Entrar</a>
       } @else if (convite(); as c) {
-        <p class="fraco sub">{{ c.nome }}, você foi convidada(o) para a equipe da <strong>{{ c.clinica }}</strong> como {{ papeis[c.papel] || c.papel }}.</p>
-        @if (erro()) { <div class="erro">{{ erro() }}</div> }
+        <p class="fraco sub">Olá, {{ c.nome }}. A <strong>{{ c.clinica }}</strong> chamou você para a equipe, com acesso de {{ papeis[c.papel] || c.papel }}. Crie sua senha para entrar.</p>
+        @if (erro()) { <div class="erro" role="alert">{{ erro() }}</div> }
         <form (ngSubmit)="aceitar()">
           <div class="campo">
             <label for="email">E-mail (seu login)</label>
@@ -31,7 +31,9 @@
           </button>
         </form>
       } @else {
-        <div class="erro">{{ erro() }}</div>
+        <h2>Não deu para abrir o convite</h2>
+        <div class="erro" role="alert">{{ erro() }}</div>
+        <p class="fraco">Peça um convite novo a quem cuida da equipe na clínica. Se você já criou a senha antes, é só entrar.</p>
         <a class="btn btn-neutro largo" routerLink="/entrar">Ir para o login</a>
       }
     </div>

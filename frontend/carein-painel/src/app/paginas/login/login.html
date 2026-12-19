@@ -1,10 +1,10 @@
 <div class="tela-centro">
-  <form class="cartao caixa" (ngSubmit)="entrar()">
+  <form class="cartao caixa-publica" (ngSubmit)="entrar()">
     <div class="cartao-corpo">
-      <h1 class="logo">CareIn</h1>
+      <h1 class="logotipo"><span class="logotipo-ponto" aria-hidden="true"></span>CareIn</h1>
       <p class="fraco sub">Entre para cuidar da agenda da clínica.</p>
 
-      @if (erro()) { <div class="erro">{{ erro() }}</div> }
+      @if (erro()) { <div class="erro" role="alert">{{ erro() }}</div> }
 
       <div class="campo">
         <label for="email">E-mail</label>
@@ -21,6 +21,14 @@
       <button type="submit" class="btn largo" [disabled]="ocupado() || !email() || !senha()">
         {{ ocupado() ? 'Entrando…' : 'Entrar' }}
       </button>
+
+      <div class="rodape-publico">
+        <p>Esqueceu a senha ou ainda não tem acesso? Fale com quem cuida da equipe na sua clínica.</p>
+        <nav class="links-legais" aria-label="Documentos">
+          <a routerLink="/termos">Termos de uso</a>
+          <a routerLink="/privacidade">Política de privacidade</a>
+        </nav>
+      </div>
     </div>
   </form>
 </div>

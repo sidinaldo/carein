@@ -1,14 +1,13 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { erroAo } from '../../nucleo/erros';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule],
-  templateUrl: './login.html',
-  styleUrl: './login.css'
+  imports: [FormsModule, RouterLink],
+  templateUrl: './login.html'
 })
 export class Login {
   private auth = inject(AuthServico);

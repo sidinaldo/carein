@@ -1,20 +1,16 @@
-.cartao { margin-bottom: 16px; }
+/* Desvios desta tela; campos, filtro, situação e tabela vêm do padrão global (styles.css). */
 .linha { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.linha h2, .cartao-topo h2 { font-size: 15px; }
 .em-linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-input, select, textarea { font: inherit; padding: 6px 10px; border: 1px solid var(--cor-borda); border-radius: 8px; background: var(--cor-superficie); color: var(--cor-texto); }
-.novo { padding: 12px; border: 1px solid var(--cor-borda); border-radius: 10px; margin-bottom: 12px; }
-.grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
-.grade label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; margin-top: 12px; }
 .grade .largo { grid-column: 1 / -1; }
 .pedido { padding: 12px 0; border-top: 1px solid var(--cor-borda); }
-.pedido.vencido { background: #fef2f2; padding-left: 8px; padding-right: 8px; border-radius: 6px; }
-.cab { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.chip { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--cor-borda); }
-.chip[data-estado=aberta] { border-color: #f59e0b; color: #b45309; }
-.chip[data-estado=atendida] { border-color: #16a34a; color: #15803d; }
-.chip.vencida { border-color: #dc2626; color: #b91c1c; }
-.resposta { flex: 1; min-width: 280px; }
+.pedido:first-child { border-top: 0; }
+.pedido.vencido { background: var(--cor-erro-area); padding-inline: 10px; border-radius: 8px; }
+.cab { display: flex; gap: 8px 10px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+.concluir { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.resposta { flex: 1; min-width: 240px; }
+.encarregado { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 0 12px; align-items: end; }
+.encarregado .btn { margin-bottom: 14px; }
 .pequeno { font-size: 12.5px; }
-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-td { padding: 6px 4px; border-top: 1px solid var(--cor-borda); }
-@media (max-width: 800px) { .grade { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .grade, .encarregado { grid-template-columns: 1fr; } .encarregado .btn { justify-self: start; } }
