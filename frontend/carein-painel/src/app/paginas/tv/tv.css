@@ -20,3 +20,4 @@ aside .prof { grid-column: 2; color: #94a3b8; font-size: 1.5vw; }
 .codigo { font-family: ui-monospace, monospace; color: #fde68a; }
 @media (prefers-reduced-motion: reduce) { .atual.nova { animation: none; } .atual { transition: none; } }
 @media (max-width: 700px) { .tv { font-size: 16px; grid-template-columns: 1fr; } .desligado h1 { font-size: 26px; } .marca-tv { font-size: 20px; } }
+.profissional .sala { color: #f3c96b; font-weight: 600; }

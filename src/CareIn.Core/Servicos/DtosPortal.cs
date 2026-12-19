@@ -15,7 +15,8 @@ public sealed record DiaPortal(string Data, IReadOnlyList<HorarioPortal> Horario
 public sealed record HorariosPortal(IReadOnlyList<DiaPortal> Dias);
 
 /// <summary>`Inicio` em "AAAA-MM-DDTHH:mm", um dos horários que o portal ofereceu.</summary>
-public sealed record PedidoPortal(long ProfissionalId, string Inicio, string Nome, string Whatsapp);
+/// <summary>`EspecialidadeId`: a escolhida no portal; o horário precisa estar num turno dela (ou de "Todas").</summary>
+public sealed record PedidoPortal(long ProfissionalId, string Inicio, string Nome, string Whatsapp, long? EspecialidadeId = null);
 
 /// <summary>A resposta é a MESMA para paciente novo ou já cadastrado: não revela cadastro.</summary>
 public sealed record MarcacaoPortal(string Clinica, string Profissional, string Data, string Hora, bool AguardaAprovacao,

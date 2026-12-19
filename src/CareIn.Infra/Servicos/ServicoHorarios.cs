@@ -17,7 +17,8 @@ public sealed class ServicoHorarios(CareInDbContext db, LeitorDeAgenda leitor, T
 {
     public const int MaxDias = 31;
 
-    public async Task<OfertaDeHorarios> HorariosAsync(long profissionalId, long? tipoConsultaId, string de, string? ate, CancellationToken ct)
+    public async Task<OfertaDeHorarios> HorariosAsync(long profissionalId, long? tipoConsultaId, string de, string? ate, CancellationToken ct,
+        long? especialidadeId = null)
     {
         var (duracao, antecedencia, fuso) = await ParametrosAsync(profissionalId, tipoConsultaId, ct);
         var inicio = Data(de);
@@ -26,7 +27,7 @@ public sealed class ServicoHorarios(CareInDbContext db, LeitorDeAgenda leitor, T
         if (fim.DayNumber - inicio.DayNumber >= MaxDias) throw new RegraDeNegocioException($"No máximo {MaxDias} dias por consulta.");
 
         var agora = HorarioDaClinica.ParaLocal(relogio.GetUtcNow().UtcDateTime, fuso);
-        var dias = await leitor.DiasAsync(profissionalId, inicio, fim, fuso, ct);
+        var dias = await leitor.DiasAsync(profissionalId, inicio, fim, fuso, ct, especialidadeId);
         var ocupados = await leitor.OcupadosAsync(profissionalId, inicio, fim, fuso, null, ct);
         return new OfertaDeHorarios(profissionalId, duracao, antecedencia, dias.Select(d => new HorariosDoDia(
                 Texto(d.Data),
@@ -34,14 +35,15 @@ public sealed class ServicoHorarios(CareInDbContext db, LeitorDeAgenda leitor, T
             .ToList());
     }
 
-    public async Task<ConferenciaDeHorario> ConferirAsync(long profissionalId, long? tipoConsultaId, string inicio, CancellationToken ct)
+    public async Task<ConferenciaDeHorario> ConferirAsync(long profissionalId, long? tipoConsultaId, string inicio, CancellationToken ct,
+        long? especialidadeId = null)
     {
         var (duracao, antecedencia, fuso) = await ParametrosAsync(profissionalId, tipoConsultaId, ct);
         if (!DateTime.TryParseExact(inicio?.Trim(), "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var comeco))
             throw new RegraDeNegocioException("Início inválido. Use AAAA-MM-DDTHH:mm.");
         var pedido = new IntervaloLocal(comeco, comeco.AddMinutes(duracao));
         var dia = DateOnly.FromDateTime(comeco);
-        var d = (await leitor.DiasAsync(profissionalId, dia, dia, fuso, ct))[0];
+        var d = (await leitor.DiasAsync(profissionalId, dia, dia, fuso, ct, especialidadeId))[0];
         var agora = HorarioDaClinica.ParaLocal(relogio.GetUtcNow().UtcDateTime, fuso);
         var conflitos = MotorDeSlots.Conflitos(pedido, d.Turnos, d.Feriado is not null, d.Bloqueios,
             await leitor.OcupadosAsync(profissionalId, dia, dia, fuso, null, ct), agora, antecedencia);

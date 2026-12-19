@@ -679,6 +679,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.Registro).HasColumnName("registro").HasMaxLength(40);
             e.Property(x => x.DuracaoPadraoMinutos).HasColumnName("duracao_padrao_minutos");
             e.Property(x => x.Cor).HasColumnName("cor").IsRequired().HasMaxLength(7);
+            e.Property(x => x.Sala).HasColumnName("sala").HasMaxLength(Profissional.SalaMaxima);
             e.Property(x => x.Ativo).HasColumnName("ativo").HasDefaultValue(true);
             e.Property(x => x.UsuarioId).HasColumnName("usuario_id");
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
@@ -774,7 +775,16 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.DiaSemana).HasColumnName("dia_semana").HasColumnType("smallint");
             e.Property(x => x.Inicio).HasColumnName("inicio");
             e.Property(x => x.Fim).HasColumnName("fim");
+            e.Property(x => x.EspecialidadeId).HasColumnName("especialidade_id");
+            e.Property(x => x.Sala).HasColumnName("sala").HasMaxLength(Profissional.SalaMaxima);
             e.HasIndex(x => new { x.ProfissionalId, x.DiaSemana }).HasDatabaseName("ix_grade_turnos_profissional_dia");
+            // A especialidade do turno precisa ser UMA DO PROFISSIONAL: a chave aponta para o vínculo
+            // (profissional, especialidade), não para a especialidade solta. Tirar a especialidade do
+            // profissional com turno usando-a é recusado (o serviço explica antes).
+            e.HasOne<ProfissionalEspecialidade>().WithMany()
+                .HasForeignKey(x => new { x.ProfissionalId, x.EspecialidadeId })
+                .HasPrincipalKey(v => new { v.ProfissionalId, v.EspecialidadeId })
+                .HasConstraintName("fk_grade_turnos_especialidade_do_profissional").OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Profissional>().WithMany()
                 .HasForeignKey(x => new { x.ProfissionalId, x.ClinicaId })
                 .HasPrincipalKey(p => new { p.Id, p.ClinicaId })

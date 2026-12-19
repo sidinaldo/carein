@@ -84,7 +84,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         }
 
         var paciente = await PacienteAsync(pacienteId, n.Paciente, ct);
-        var nova = await ReservarAsync(n.ProfissionalId, paciente.Id, n.TipoConsultaId, n.Inicio, n.ForcarEncaixe, null, ct, c =>
+        var nova = await ReservarAsync(n.ProfissionalId, paciente.Id, n.TipoConsultaId, n.Inicio, n.ForcarEncaixe, null, ct, especialidadeId: n.EspecialidadeId, preencher: c =>
         {
             c.Observacao = observacao;
             c.RetornoDeId = n.RetornoDeId;
@@ -355,7 +355,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
     /// <summary>Confere, e INSERE. Conflito sem encaixe = 409 com os motivos; passado = 400 sempre; e
     /// o banco tem a última palavra (23P01 = alguém ocupou entre a conferência e o INSERT).</summary>
     private async Task<Consulta> ReservarAsync(long profissionalId, long pacienteId, long? tipoConsultaId, string inicioTexto, bool forcar,
-        long? excetoId, CancellationToken ct, Action<Consulta> preencher, bool doPortal = false)
+        long? excetoId, CancellationToken ct, Action<Consulta> preencher, bool doPortal = false, long? especialidadeId = null)
     {
         var (duracao, antecedenciaDaClinica, fuso) = await ServicoHorarios.ParametrosAsync(db, profissionalId, tipoConsultaId, ct);
         // A recepção marca sem antecedência mínima; o paciente, pelo portal, respeita a da clínica.
@@ -369,7 +369,8 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
             $"SELECT pg_advisory_xact_lock(hashtextextended({"carein:agenda:" + profissionalId}, 0))", ct);
         var pedido = new IntervaloLocal(comeco, comeco.AddMinutes(duracao));
         var dia = DateOnly.FromDateTime(comeco);
-        var d = (await leitor.DiasAsync(profissionalId, dia, dia, fuso, ct))[0];
+        // Com especialidade escolhida, só os turnos dela (e os de "Todas") valem como grade.
+        var d = (await leitor.DiasAsync(profissionalId, dia, dia, fuso, ct, especialidadeId))[0];
         var ocupados = await leitor.OcupadosAsync(profissionalId, dia, dia, fuso, excetoId, ct);
         var agoraLocal = HorarioDaClinica.ParaLocal(Agora(), fuso);
         var conflitos = MotorDeSlots.Conflitos(pedido, d.Turnos, d.Feriado is not null, d.Bloqueios, ocupados, agoraLocal, antecedencia);

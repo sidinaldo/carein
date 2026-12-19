@@ -26,6 +26,11 @@ public class Profissional : IPertenceAClinica
     /// <summary>Cor na agenda, `#rrggbb` minúsculo.</summary>
     public string Cor { get; set; } = null!;
 
+    /// <summary>Onde atende ("Sala 2"), livre e opcional. Aparece na TV e na sala de espera; o turno da
+    /// grade pode trocar.</summary>
+    public string? Sala { get; set; }
+    public const int SalaMaxima = 40;
+
     public bool Ativo { get; set; } = true;
     public long? UsuarioId { get; set; }
     public DateTime CriadoEm { get; set; }

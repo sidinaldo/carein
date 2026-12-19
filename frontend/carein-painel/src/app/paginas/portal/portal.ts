@@ -172,7 +172,7 @@ export class Portal implements OnInit {
     this.carregando.set(true);
     if (!manterErro) this.erro.set('');
     const ate = somarDiasPortal(this.semana(), 6);
-    this.servico.horarios(this.slug, this.semana(), ate, this.profissionalId(), this.profissionalId() ? null : this.especialidadeId())
+    this.servico.horarios(this.slug, this.semana(), ate, this.profissionalId(), this.especialidadeId())
       .subscribe({
         next: h => { this.dias.set(h.dias.filter(d => d.horarios.length > 0).map(d => ({ ...d, horarios: this.primeiroPorHora(d.horarios) }))); this.carregando.set(false); },
         error: e => { this.erro.set(erroAo(e, 'buscar os horários')); this.carregando.set(false); }
@@ -198,7 +198,8 @@ export class Portal implements OnInit {
     this.enviando.set(true);
     this.erro.set('');
     this.servico.marcar(this.slug, {
-      profissionalId: e.horario.profissionalId, inicio: `${e.data}T${e.horario.inicio}`, nome: this.nome(), whatsapp: this.whatsapp()
+      profissionalId: e.horario.profissionalId, inicio: `${e.data}T${e.horario.inicio}`, nome: this.nome(), whatsapp: this.whatsapp(),
+      especialidadeId: this.especialidadeId()
     }).subscribe({
       next: m => { this.feito.set(m); this.passo.set('pronto'); this.enviando.set(false); },
       error: err => {

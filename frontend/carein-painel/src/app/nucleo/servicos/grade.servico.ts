@@ -26,8 +26,9 @@ export class GradeServico {
   }
 
   /** O motor de slots: horários livres na duração do tipo (ou a padrão do profissional). */
-  horarios(prof: number, de: string, tipoConsultaId?: number | null, ate?: string): Observable<OfertaDeHorarios> {
+  horarios(prof: number, de: string, tipoConsultaId?: number | null, ate?: string, especialidadeId?: number | null): Observable<OfertaDeHorarios> {
     const params: Record<string, string | number> = { de };
+    if (especialidadeId) params['especialidadeId'] = especialidadeId;
     if (ate) params['ate'] = ate;
     if (tipoConsultaId) params['tipoConsultaId'] = tipoConsultaId;
     return this.http.get<OfertaDeHorarios>(`${API}/profissionais/${prof}/horarios`, { params });

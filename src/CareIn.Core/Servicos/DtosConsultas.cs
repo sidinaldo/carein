@@ -19,7 +19,7 @@ public sealed record NovoPacienteMinimo(string Nome, string? Telefone);
 /// <summary>`PacienteId` OU `Paciente` (novo). Com `RetornoDeId`, o paciente vem da consulta original.
 /// `ForcarEncaixe` só vale com conflito e pede o gesto `forcar_encaixe`; quem forçou vai para a trilha.</summary>
 public sealed record NovaConsulta(long ProfissionalId, long? PacienteId, NovoPacienteMinimo? Paciente, long? TipoConsultaId,
-    string Inicio, string? Observacao, bool ForcarEncaixe, long? RetornoDeId);
+    string Inicio, string? Observacao, bool ForcarEncaixe, long? RetornoDeId, long? EspecialidadeId = null);
 
 /// <summary>Remarcar cria a consulta nova ligada a esta. Sem profissional/tipo, mantém os da original.</summary>
 public sealed record Remarcacao(string Inicio, long? ProfissionalId, long? TipoConsultaId, string? Motivo, bool ForcarEncaixe);

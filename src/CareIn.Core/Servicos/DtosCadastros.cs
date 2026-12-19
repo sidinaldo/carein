@@ -12,14 +12,14 @@ public sealed record EspecialidadeDoProfissional(long Id, string Nome);
 /// <summary>Linha da lista e da ficha. `UsuarioNome` só para mostrar a quem o login pertence.</summary>
 public sealed record ProfissionalDto(long Id, string Nome, string? Registro, int DuracaoPadraoMinutos,
     string Cor, bool Ativo, long? UsuarioId, string? UsuarioNome,
-    IReadOnlyList<EspecialidadeDoProfissional> Especialidades);
+    IReadOnlyList<EspecialidadeDoProfissional> Especialidades, string? Sala = null);
 
 /// <summary>`Cor` nula = a próxima da paleta. `UsuarioId` nulo = profissional sem login.</summary>
 public sealed record NovoProfissional(string Nome, string? Registro, int? DuracaoPadraoMinutos, string? Cor,
-    IReadOnlyList<long>? EspecialidadeIds, long? UsuarioId);
+    IReadOnlyList<long>? EspecialidadeIds, long? UsuarioId, string? Sala = null);
 
 public sealed record AlteracaoProfissional(string Nome, string? Registro, int DuracaoPadraoMinutos, string Cor,
-    IReadOnlyList<long>? EspecialidadeIds, long? UsuarioId, bool Ativo);
+    IReadOnlyList<long>? EspecialidadeIds, long? UsuarioId, bool Ativo, string? Sala = null);
 
 public sealed record TipoConsultaDto(long Id, string Nome, int DuracaoMinutos, decimal? PrecoReferencia, bool Ativo);
 public sealed record NovoTipoConsulta(string Nome, int DuracaoMinutos, decimal? PrecoReferencia);

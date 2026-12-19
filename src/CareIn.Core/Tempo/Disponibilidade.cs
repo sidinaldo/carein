@@ -8,6 +8,35 @@ public readonly record struct IntervaloLocal(DateTime Inicio, DateTime Fim)
     public bool Cruza(IntervaloLocal outro) => Inicio < outro.Fim && outro.Inicio < Fim;
 }
 
+/// <summary>Um turno da grade semanal com o que ele carrega além do horário: a especialidade (nula =
+/// todas) e a sala (nula = a do profissional).</summary>
+public sealed record TurnoDaGrade(int DiaSemana, TimeOnly Inicio, TimeOnly Fim, long? EspecialidadeId = null, string? Sala = null);
+
+/// <summary>===================== GRADE POR ESPECIALIDADE E SALA =====================
+///
+/// Quem atende Cardiologia de manhã e Clínica Geral à tarde liga cada turno a uma especialidade. Turno
+/// sem especialidade vale para todas (era assim antes; grade antiga não muda). Sem especialidade pedida
+/// (recepção em "Todas"), vale a grade inteira. A trava anti-duplo é por profissional e não passa
+/// por aqui. A sala de uma consulta é a do turno onde ela começa, ou a do profissional.
+/// ======================================================================</summary>
+public static class GradeDaEspecialidade
+{
+    public static IEnumerable<TurnoDaGrade> Filtrar(IEnumerable<TurnoDaGrade> grade, long? especialidadeId) =>
+        especialidadeId is { } id ? grade.Where(t => t.EspecialidadeId is null || t.EspecialidadeId == id) : grade;
+
+    /// <summary>A sala de quem começa em `inicioLocal`. Dia de exceção não tem turno da semana: vale a
+    /// sala do profissional. Fora de qualquer turno (encaixe): também a do profissional.</summary>
+    public static string? Sala(DateTime inicioLocal, IEnumerable<TurnoDaGrade> grade, bool diaDeExcecao, string? salaDoProfissional)
+    {
+        if (diaDeExcecao) return Limpa(salaDoProfissional);
+        var hora = TimeOnly.FromDateTime(inicioLocal);
+        var turno = grade.FirstOrDefault(t => t.DiaSemana == (int)inicioLocal.DayOfWeek && t.Inicio <= hora && hora < t.Fim);
+        return Limpa(turno?.Sala) ?? Limpa(salaDoProfissional);
+    }
+
+    private static string? Limpa(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+}
+
 /// <summary>===================== QUANDO O PROFISSIONAL ATENDE NUM DIA =====================
 ///
 /// Funções PURAS (sem EF, sem relógio): o motor de slots do bloco 4 parte daqui.

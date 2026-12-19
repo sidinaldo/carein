@@ -13,10 +13,11 @@ public sealed class HorariosController(IServicoHorarios horarios) : ControllerBa
 {
     [HttpGet("horarios")]
     public Task<OfertaDeHorarios> Horarios(long id, [FromQuery] string de, [FromQuery] string? ate,
-        [FromQuery] long? tipoConsultaId, CancellationToken ct) =>
-        horarios.HorariosAsync(id, tipoConsultaId, de, ate, ct);
+        [FromQuery] long? tipoConsultaId, [FromQuery] long? especialidadeId, CancellationToken ct) =>
+        horarios.HorariosAsync(id, tipoConsultaId, de, ate, ct, especialidadeId);
 
     [HttpGet("conferir")]
-    public Task<ConferenciaDeHorario> Conferir(long id, [FromQuery] string inicio, [FromQuery] long? tipoConsultaId, CancellationToken ct) =>
-        horarios.ConferirAsync(id, tipoConsultaId, inicio, ct);
+    public Task<ConferenciaDeHorario> Conferir(long id, [FromQuery] string inicio, [FromQuery] long? tipoConsultaId,
+        [FromQuery] long? especialidadeId, CancellationToken ct) =>
+        horarios.ConferirAsync(id, tipoConsultaId, inicio, ct, especialidadeId);
 }
