@@ -75,4 +75,34 @@ describe('Painel da recepção', () => {
     await f.whenStable();
     expect((f.nativeElement as HTMLElement).querySelector('.metricas')).toBeNull();
   });
+
+  it('sala, atendimento e esquecidos precisam de você; o passado fica recolhido e a lista começa da próxima', async () => {
+    const f = await abrir(['ver_agenda']);
+    const base = fila.itens[0];
+    const hoje = f.componentInstance.hoje();
+    http.expectOne(r => r.url === `${API}/painel/fila-do-dia`).flush({
+      data: hoje, resumo: [],
+      itens: [
+        { ...base, consultaId: 1, paciente: 'Passou Cedo', situacao: 'atendida', precisaAgir: false, passou: true },
+        { ...base, consultaId: 2, paciente: 'Na Sala', situacao: 'chegou', precisaAgir: true, passou: false },
+        { ...base, consultaId: 3, paciente: 'Mais Tarde', situacao: 'confirmou', precisaAgir: false, passou: false }
+      ],
+      esquecidos: [{ ...base, consultaId: 9, paciente: 'De Ontem', situacao: 'em_atendimento', detalhe: 'De 18/12 às 14:30 e ninguém encerrou.', precisaAgir: true, passou: true }]
+    });
+    http.expectOne(r => r.url === `${API}/painel/metricas`).flush(metricas);
+    await f.whenStable(); f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    const agir = [...el.querySelectorAll('li.agir')];
+    expect(agir.map(l => l.querySelector('strong')!.textContent)).toEqual(['Na Sala', 'De Ontem']);
+    expect(agir[1].textContent).toContain('De outro dia');
+    expect(agir[0].querySelector('.acoes-linha a')!.getAttribute('href')).toBe('/sala-de-espera');
+    expect(el.textContent).not.toContain('Ninguém precisa de você');
+    const secoes = [...el.querySelectorAll('.secao-fila')];
+    expect(secoes[1].textContent).toContain('Próximas consultas');
+    expect(secoes[1].textContent).toContain('Mais Tarde');
+    const passadas = el.querySelector('details.passadas') as HTMLDetailsElement;
+    expect(passadas.open).toBeFalse();
+    expect(passadas.textContent).toContain('Já passaram');
+    expect(passadas.textContent).toContain('Passou Cedo');
+  });
 });

@@ -425,8 +425,14 @@ export interface ConfiguracaoListaEspera extends AlteracaoListaEspera {
 export interface ItemFilaDoDia {
   consultaId: number; inicio: string; fim: string; profissionalId: number; profissional: string; pacienteId: number;
   paciente: string; telefone: string | null; estado: string; situacao: string; detalhe: string | null; precisaAgir: boolean;
+  /** A consulta já terminou (o fim é antes de agora). */
+  passou?: boolean;
 }
-export interface FilaDoDia { data: string; resumo: { situacao: string; quantidade: number }[]; itens: ItemFilaDoDia[]; }
+export interface FilaDoDia {
+  data: string; resumo: { situacao: string; quantidade: number }[]; itens: ItemFilaDoDia[];
+  /** Só na fila de hoje: quem chegou ou foi chamado em outro dia e ninguém encerrou. */
+  esquecidos?: ItemFilaDoDia[] | null;
+}
 export interface MetricasPainel {
   de: string; ate: string; consultas: number; confirmacoes: number; confirmacoesPeloPaciente: number; taxaDeConfirmacao: number | null;
   cancelamentos: number; cancelamentosPeloPaciente: number; remarcacoes: number; atendidas: number; faltas: number;
