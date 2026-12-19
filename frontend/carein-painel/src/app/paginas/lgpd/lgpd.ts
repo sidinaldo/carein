@@ -6,17 +6,23 @@ import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { AceiteLegal, Encarregado, SolicitacaoTitular } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { dataBr } from '../../nucleo/ui/texto';
+import { Situacao } from '../../nucleo/ui/situacao';
 
 export const TIPOS_PEDIDO: Record<string, string> = {
   acesso: 'Acesso aos dados', correcao: 'Correção', exclusao: 'Exclusão', oposicao: 'Não receber mensagens', informacao: 'Informação'
 };
 export const ESTADOS_PEDIDO: Record<string, string> = { aberta: 'Aberto', atendida: 'Atendido', recusada: 'Recusado' };
+/** O tom de cada situação do pedido (ícone + texto, nunca só cor). Prazo vencido é tom_perigo, à parte. */
+export const TONS_PEDIDO: Record<string, string> = { aberta: 'tom_info', atendida: 'tom_ok', recusada: 'tom_neutro' };
+const FILTROS: [string, string][] = [['aberta', 'Abertos'], ['atendida', 'Atendidos'], ['recusada', 'Recusados'], ['', 'Todos']];
+const VAZIOS: Record<string, string> = { aberta: 'Nenhum pedido aberto.', atendida: 'Nenhum pedido atendido ainda.', recusada: 'Nenhum pedido recusado.', '': 'Nenhum pedido registrado ainda.' };
 
 /** PRIVACIDADE (LGPD, Fase 4, bloco 4): os pedidos do titular com prazo de 15 dias, o encarregado da
  *  clínica e, para o dono, quem aceitou quais termos. A recepção registra; o dono conclui. */
 @Component({
   selector: 'app-lgpd',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, Situacao],
   templateUrl: './lgpd.html',
   styleUrl: './lgpd.css'
 })
@@ -33,6 +39,9 @@ export class LgpdPagina implements OnInit {
   novo = signal<{ pacienteId: number | null; nome: string; contato: string; tipo: string; detalhe: string } | null>(null);
   respostas = signal<Partial<Record<number, string>>>({});
   tipos = Object.entries(TIPOS_PEDIDO);
+  readonly filtros = FILTROS;
+  carregando = signal(true);
+  erroCarga = signal('');
 
   ngOnInit() {
     const q = this.rota.snapshot.queryParamMap;
@@ -43,8 +52,11 @@ export class LgpdPagina implements OnInit {
   }
 
   carregar() {
+    this.carregando.set(true);
+    this.erroCarga.set('');
     this.servico.solicitacoes(this.filtro() || undefined).subscribe({
-      next: p => this.pedidos.set(p), error: e => this.toast.erro(erroAo(e, 'carregar os pedidos'))
+      next: p => { this.pedidos.set(p); this.carregando.set(false); },
+      error: e => { this.erroCarga.set(erroAo(e, 'carregar os pedidos')); this.carregando.set(false); }
     });
   }
   filtrar(v: string) { this.filtro.set(v); this.carregar(); }
@@ -78,8 +90,10 @@ export class LgpdPagina implements OnInit {
 
   tipo(t: string) { return TIPOS_PEDIDO[t] ?? t; }
   estado(e: string) { return ESTADOS_PEDIDO[e] ?? e; }
+  tomPedido(e: string) { return TONS_PEDIDO[e] ?? 'tom_neutro'; }
+  textoVazio() { return VAZIOS[this.filtro()] ?? VAZIOS['']; }
   br(s: string) { return dataBr(s); }
 }
 
 /** "aaaa-mm-dd hh:mm" (já no fuso da clínica, vindo do servidor) → "dd/mm/aaaa hh:mm". */
-export function dataBr(s: string) { const [d, h] = s.split(' '); const [a, m, dd] = d.split('-'); return `${dd}/${m}/${a}${h ? ' ' + h : ''}`; }
+export { dataBr } from '../../nucleo/ui/texto';

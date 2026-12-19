@@ -1085,3 +1085,27 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 @media (max-width: 860px) { .so-desktop { display: none; } }
 @media (min-width: 861px) { .so-celular { display: none; } }
 a.btn, a.btn:hover { text-decoration: none; }
+
+/* ===================== PADRÕES DE TELA (bloco 8 — telas públicas: login, convite, legal, TV) =====================
+   Antes, cada tela pública escrevia "CareIn" num h1 solto e os documentos legais nem isso tinham
+   (sem marca, sem volta). Agora: um só logotipo (marinho + ponto âmbar) e uma só moldura de página
+   pública, com o caminho de volta sempre visível. */
+.logotipo { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.02em; color: var(--cor-primaria); text-decoration: none; }
+.logotipo-ponto { width: 12px; height: 12px; border-radius: 50%; background: var(--cor-destaque); flex: none; }
+a.logotipo { min-height: 44px; }
+
+/* Caixa central de login/convite. */
+.caixa-publica { width: 100%; max-width: 400px; }
+.caixa-publica .logotipo { margin-bottom: 2px; }
+.caixa-publica .largo { width: 100%; justify-content: center; }
+.caixa-publica .erro { margin-bottom: 14px; }
+.caixa-publica .rodape-publico { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--cor-borda); font-size: 13px; color: var(--cor-texto-suave); }
+.caixa-publica .rodape-publico p { margin: 0 0 6px; }
+.links-legais { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.links-legais a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Documento público (termos, privacidade). */
+.pagina-publica { height: 100dvh; overflow-y: auto; background: var(--cor-fundo); }
+.pagina-publica-topo { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 6px 20px; background: var(--cor-superficie); border-bottom: 1px solid var(--cor-borda); }
+.pagina-publica-corpo { max-width: 760px; margin: 0 auto; padding: 28px 20px 48px; line-height: 1.6; }
+.pagina-publica-corpo .texto-legal p { margin: 0 0 14px; white-space: pre-line; }

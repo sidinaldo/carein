@@ -5,8 +5,9 @@ import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { ClinicaDoOperador, DadosPlano, DetalheClinicaOperador, PlanoCatalogo, UsuarioDoOperador } from '../../nucleo/modelos';
 import { ESTADOS_PLANO, diaBr, reais } from '../../nucleo/servicos/plano.servico';
 import { erroAo } from '../../nucleo/erros';
-import { dataBr } from '../lgpd/lgpd';
-import { plural } from '../../nucleo/ui/texto';
+import { dataBr, plural } from '../../nucleo/ui/texto';
+import { Situacao } from '../../nucleo/ui/situacao';
+import { CampoData } from '../../nucleo/ui/campos-data-hora';
 
 const PAPEIS: Record<string, string> = { dono: 'Dono', recepcionista: 'Recepção', medico: 'Profissional' };
 const ACOES: Record<string, string> = {
@@ -24,7 +25,7 @@ const STATUS: Record<string, string> = {
  *  bloquear com motivo) são do servidor; a tela só mostra e pede. */
 @Component({
   selector: 'app-operador',
-  imports: [FormsModule],
+  imports: [FormsModule, Situacao, CampoData],
   templateUrl: './operador.html',
   styleUrl: './operador.css'
 })
@@ -185,6 +186,12 @@ export class OperadorPagina {
   dia(s: string | null) { return diaBr(s); }
   valor(c: number | null) { return reais(c); }
   ruimPlano(e: string) { return e === 'piloto_vencido' || e === 'vencido' || e === 'cancelado'; }
+  /** Tom da situação do plano (ícone + texto): encerrado/vencido = perigo, perto de vencer = atenção. */
+  tomPlano(e: string, avisar: boolean) {
+    if (this.ruimPlano(e)) return 'tom_perigo';
+    if (avisar || e === 'em_atraso') return 'tom_atencao';
+    return e === 'piloto' ? 'tom_info' : 'tom_ok';
+  }
 
   private atualizar(id: number) { this.carregar(); this.abrir(id); }
 

@@ -11,3 +11,6 @@ export function telefoneBr(numero: string | null | undefined): string {
   const meio = d.length === 11 ? 7 : 6;
   return `${ddi}(${d.slice(0, 2)}) ${d.slice(2, meio)}-${d.slice(meio)}`;
 }
+
+/** Data da API ("aaaa-mm-dd" ou "aaaa-mm-dd hh:mm") em pt-BR ("dd/mm/aaaa", com a hora quando vier). */
+export function dataBr(s: string): string { const [d, h] = s.split(' '); const [a, m, dd] = d.split('-'); return `${dd}/${m}/${a}${h ? ' ' + h : ''}`; }

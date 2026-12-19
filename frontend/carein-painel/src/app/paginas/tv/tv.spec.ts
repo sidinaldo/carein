@@ -52,10 +52,13 @@ describe('Tela da TV', () => {
     f.componentInstance.ngOnDestroy();
   });
 
-  it('sem token no endereço, nem pergunta ao servidor', () => {
+  it('sem token no endereço, nem pergunta ao servidor e explica que falta o link (não "desligado")', () => {
     history.replaceState(null, '', location.pathname + location.search);
     const f = TestBed.createComponent(TelaTvPagina);
     f.detectChanges();
-    expect((f.nativeElement as HTMLElement).textContent).toContain('Painel desligado');
+    const texto = (f.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('Falta o link do painel');
+    expect(texto).toContain('Clínica › TV da sala');
+    expect(texto).not.toContain('Painel desligado');
   });
 });

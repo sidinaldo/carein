@@ -1,24 +1,24 @@
-:host { display: block; height: 100vh; overflow-y: auto; } /* body não rola (styles.css): tela sem shell rola sozinha */
-.operador { max-width: 1180px; margin: 0 auto; padding: 32px 24px; }
-.topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
-.topo h1 { margin: 0 0 4px; }
+/* Moldura (topo com a marca), cabeçalho, situação, tabela e confirmação vêm do padrão global (styles.css). */
+.operador { max-width: 1180px; margin: 0 auto; padding: 24px 20px 40px; }
+.papel-topo { font-size: 14px; font-weight: 500; margin-left: 4px; }
 .cartao { margin-bottom: 18px; }
+.cartao-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cartao-topo h2 { margin: 0; font-size: 16px; }
 .chave { max-width: 460px; }
-.chave .campo { display: flex; flex-direction: column; gap: 6px; }
+.chave .largo { width: 100%; justify-content: center; }
 .pequeno { font-size: 12.5px; }
 .tabela tbody tr { cursor: pointer; }
 .tabela tbody tr.escolhida { background: var(--cor-primaria-suave); }
-.chip-ok { background: var(--cor-sucesso-fundo); color: var(--cor-sucesso); border-color: var(--cor-sucesso-borda); }
-.chip-erro { background: var(--cor-erro-fundo); color: var(--cor-erro); border-color: var(--cor-erro-borda); }
-.chip-aviso { background: var(--cor-aviso-fundo); color: var(--cor-aviso); border-color: var(--cor-aviso-borda); }
+.nome-clinica { all: unset; cursor: pointer; font-weight: 600; color: var(--cor-primaria); min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--cor-borda); }
+.nome-clinica:hover { text-decoration-color: currentColor; }
+.nome-clinica:focus-visible { outline: 2px solid var(--cor-primaria); outline-offset: 2px; border-radius: 4px; }
+.plano-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 h3 { font-size: 14.5px; margin: 22px 0 10px; }
+.titulo-form { margin-top: 4px; }
 .aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 8px;
-  background: var(--cor-erro-fundo); border: 1px solid var(--cor-erro-borda); }
+  background: var(--cor-erro-area); border: 1px solid var(--cor-erro-borda); }
 .aviso .btn { margin-left: auto; }
-.bloqueio { padding: 14px; border: 1px solid var(--cor-borda); border-radius: 8px; }
-.bloqueio .campo { display: flex; flex-direction: column; gap: 6px; }
-.linha { display: flex; gap: 8px; }
+.linha { display: flex; gap: 8px; flex-wrap: wrap; }
 .numeros { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .numeros div { border: 1px solid var(--cor-borda); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
 .numeros strong { font-size: 20px; }
@@ -26,11 +26,9 @@ h3 { font-size: 14.5px; margin: 22px 0 10px; }
 .link { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .link input { font-family: monospace; font-size: 12.5px; }
 .lista { margin: 0; padding-left: 18px; line-height: 1.8; }
-.num { text-align: right; }
 @media (max-width: 900px) { .numeros { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .whats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .plano-clinica { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
-.plano-clinica .campo { margin: 0; }
-.form-plano { display: grid; gap: 10px; max-width: 560px; border-top: 1px solid var(--borda, #e5e7eb); }
-.em-linha { display: flex; gap: 8px; align-items: center; }
-.em-linha input { width: auto; flex: none; }
+.plano-clinica .campo { margin: 0; min-width: 220px; }
+.form-plano { display: grid; gap: 4px; max-width: 560px; border-top: 1px solid var(--cor-borda); }

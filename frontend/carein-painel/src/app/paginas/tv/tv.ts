@@ -21,6 +21,8 @@ export class TelaTvPagina implements OnInit, OnDestroy {
 
   tela = signal<TelaTv | null>(null);
   desligado = signal(false);
+  /** Abriram /tv sem o código: não é painel desligado, é link incompleto. */
+  semLink = signal(false);
   nova = signal(false);
 
   private token = '';
@@ -29,7 +31,7 @@ export class TelaTvPagina implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.token = new URLSearchParams(location.hash.replace(/^#/, '')).get('t') ?? '';
-    if (!this.token) { this.desligado.set(true); return; }
+    if (!this.token) { this.semLink.set(true); return; }
     this.ler();
     this.relogio = setInterval(() => this.ler(), RELER_TV_MS);
   }

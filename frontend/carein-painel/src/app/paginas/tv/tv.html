@@ -1,9 +1,18 @@
 <main class="tv">
-  @if (desligado()) {
+  @if (semLink()) {
     <div class="desligado">
-      <h1>Painel desligado</h1>
-      <p>Este endereço não está mais ligado a nenhuma clínica. Peça um novo link a quem configura a clínica.</p>
+      <p class="marca-tv"><span class="ponto" aria-hidden="true"></span>CareIn</p>
+      <h1>Falta o link do painel</h1>
+      <p>Abra nesta TV o link completo gerado em <strong>Clínica › TV da sala</strong>. Ele termina com <span class="codigo">#t=</span> e um código.</p>
     </div>
+  } @else if (desligado()) {
+    <div class="desligado">
+      <p class="marca-tv"><span class="ponto" aria-hidden="true"></span>CareIn</p>
+      <h1>Painel desligado</h1>
+      <p>Este link não está mais ligado a nenhuma clínica. Gere um novo em <strong>Clínica › TV da sala</strong> e abra nesta TV.</p>
+    </div>
+  } @else if (!tela()) {
+    <div class="desligado" role="status"><p class="marca-tv"><span class="ponto" aria-hidden="true"></span>CareIn</p><p>Abrindo o painel…</p></div>
   } @else if (tela(); as t) {
     <header><strong>{{ t.clinica }}</strong><span class="relogio">{{ t.agora }}</span></header>
     <section class="atual" [class.nova]="nova()">
