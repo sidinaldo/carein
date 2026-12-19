@@ -19,7 +19,7 @@
       @if (t.atual; as a) {
         <p class="rotulo">Chamando agora</p>
         <p class="paciente">{{ a.paciente }}</p>
-        <p class="profissional">{{ a.profissional }}@if (a.sala) { <span class="sala">· {{ a.sala }}</span> }</p>
+        <p class="profissional">{{ a.profissional }}@if (a.sala) { <span class="sala">&nbsp;· {{ a.sala }}</span> }</p>
       } @else {
         <p class="rotulo">Aguarde ser chamado</p>
         <p class="profissional">Ninguém chamado ainda hoje.</p>

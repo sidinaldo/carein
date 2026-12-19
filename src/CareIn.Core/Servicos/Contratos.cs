@@ -197,6 +197,10 @@ public interface IServicoPaineisTv
 public interface IServicoTv
 {
     Task<TelaTvDto> ChamadasAsync(string? token, CancellationToken ct);
+
+    /// <summary>O painel ligado deste token, ou null (desconhecido, revogado ou clínica inativa).
+    /// Usado pelo canal ao vivo da TV para decidir o grupo.</summary>
+    Task<PainelTvLigado?> PainelDoTokenAsync(string? token, CancellationToken ct);
 }
 
 /// <summary>Documentos legais (Fase 4, bloco 4): o operador publica; cada pessoa aceita o que lhe cabe.</summary>

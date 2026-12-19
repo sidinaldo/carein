@@ -12,6 +12,9 @@ public sealed record PainelTvCriado(PainelTvDto Painel, string Token);
 
 public sealed record TokenTv(string? Token);
 
+/// <summary>Painel ligado: só para o servidor (não sai pela API).</summary>
+public sealed record PainelTvLigado(long ClinicaId, long PainelId);
+
 /// <summary>Uma chamada: só primeiro nome + inicial ("Maria S.") e o profissional.</summary>
 /// <summary>`Sala` nula = sem sala cadastrada: a TV mostra só o profissional.</summary>
 public sealed record ChamadaTv(string Chave, string Paciente, string Profissional, string Hora, string? Sala = null);

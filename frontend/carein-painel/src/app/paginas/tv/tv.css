@@ -1,23 +1,41 @@
-.tv { min-height: 100vh; background: #121a35; color: #f8fafc; display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: auto 1fr; gap: 3vw; padding: 3vw; box-sizing: border-box; font-size: 2vw; }
-header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; font-size: 2.2vw; color: #cbd5e1; }
-.relogio { font-variant-numeric: tabular-nums; font-size: 3vw; color: #f8fafc; }
-.atual { background: #1d2850; border-radius: 2vw; padding: 4vw; display: flex; flex-direction: column; justify-content: center; transition: background .4s; }
-.atual.nova { background: #2b3a6e; box-shadow: inset 0 0 0 .5vw var(--cor-destaque); animation: pisca 1s ease-in-out 3; }
+/* A TV cabe SEMPRE na tela, sem rolagem e sem corte: altura travada na janela visível (100dvh) e
+   tamanhos em vmin/clamp, que escalam pela MENOR dimensão (TV cheia, notebook ou janela com barras). */
+:host { display: block; height: 100dvh; overflow: hidden; }
+.tv { height: 100dvh; overflow: hidden; background: #121a35; color: #f8fafc; display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(12px, 3vmin, 48px); padding: clamp(12px, 3.5vmin, 56px); box-sizing: border-box; font-size: clamp(14px, 3vmin, 40px); }
+header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 2vmin; min-width: 0;
+  font-size: clamp(14px, 3.4vmin, 44px); color: #cbd5e1; }
+header strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.relogio { font-variant-numeric: tabular-nums; font-size: clamp(18px, 4.6vmin, 60px); color: #f8fafc; }
+.atual { min-height: 0; min-width: 0; overflow: hidden; background: #1d2850; border-radius: clamp(10px, 2.5vmin, 32px); padding: clamp(14px, 5vmin, 72px);
+  display: flex; flex-direction: column; justify-content: center; transition: background .4s; }
+.atual.nova { background: #2b3a6e; box-shadow: inset 0 0 0 clamp(3px, .7vmin, 10px) var(--cor-destaque); animation: pisca 1s ease-in-out 3; }
 @keyframes pisca { 50% { background: #3a4c8a; } }
-.rotulo { text-transform: uppercase; letter-spacing: .12em; color: #94a3b8; font-size: 1.5vw; margin: 0 0 1.5vw; }
+.rotulo { text-transform: uppercase; letter-spacing: .12em; color: #94a3b8; font-size: clamp(12px, 2.3vmin, 30px); margin: 0 0 clamp(8px, 2vmin, 28px); }
 .atual .rotulo { color: #f3c96b; }
-.paciente { font-size: 7vw; font-weight: 700; margin: 0; line-height: 1.1; }
-.profissional { font-size: 3vw; margin: 1.5vw 0 0; color: #e2e8f0; }
-aside ul { list-style: none; margin: 0; padding: 0; }
-aside li { padding: 1.4vw 0; border-top: 1px solid #334155; display: grid; grid-template-columns: auto 1fr; column-gap: 1.2vw; }
+/* Nome grande, mas nunca maior que a caixa: no máximo duas linhas. */
+.paciente { font-size: clamp(28px, 12vmin, 170px); font-weight: 700; margin: 0; line-height: 1.08; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.profissional { font-size: clamp(16px, 4.6vmin, 64px); margin: clamp(8px, 2.2vmin, 30px) 0 0; color: #e2e8f0; overflow-wrap: anywhere; }
+.profissional .sala { color: #f3c96b; font-weight: 600; }
+/* Anteriores: até 5, cada um numa faixa de altura fixa em vmin; o que não couber some (nunca rola). */
+aside { min-height: 0; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
+aside ul { list-style: none; margin: 0; padding: 0; min-height: 0; overflow: hidden; }
+aside li { padding: clamp(6px, 1.6vmin, 22px) 0; border-top: 1px solid #334155; display: grid; grid-template-columns: auto minmax(0, 1fr);
+  column-gap: clamp(8px, 1.6vmin, 22px); font-size: clamp(14px, 3vmin, 40px); }
+aside li strong, aside .prof { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 aside .hora { color: #94a3b8; font-variant-numeric: tabular-nums; }
-aside .prof { grid-column: 2; color: #94a3b8; font-size: 1.5vw; }
-.desligado { grid-column: 1 / -1; grid-row: 1 / -1; align-self: center; text-align: center; color: #cbd5e1; }
-.desligado h1 { font-size: 4vw; color: #f8fafc; }
+aside .prof { grid-column: 2; color: #94a3b8; font-size: clamp(12px, 2.3vmin, 30px); }
+.desligado { grid-column: 1 / -1; grid-row: 1 / -1; align-self: center; text-align: center; color: #cbd5e1; min-height: 0; overflow: hidden; }
+.desligado h1 { font-size: clamp(24px, 6vmin, 80px); color: #f8fafc; margin: 0 0 2vmin; }
 .desligado p { max-width: 60ch; margin-inline: auto; line-height: 1.5; }
-.marca-tv { display: inline-flex; align-items: center; gap: .6vw; font-weight: 700; font-size: 2.4vw; color: #f8fafc; margin: 0 0 2vw; }
-.marca-tv .ponto { width: 1vw; height: 1vw; min-width: 10px; min-height: 10px; border-radius: 50%; background: var(--cor-destaque); }
+.marca-tv { display: inline-flex; align-items: center; gap: 1vmin; font-weight: 700; font-size: clamp(18px, 3.6vmin, 48px); color: #f8fafc; margin: 0 0 3vmin; }
+.marca-tv .ponto { width: 1.6vmin; height: 1.6vmin; min-width: 10px; min-height: 10px; border-radius: 50%; background: var(--cor-destaque); }
 .codigo { font-family: ui-monospace, monospace; color: #fde68a; }
 @media (prefers-reduced-motion: reduce) { .atual.nova { animation: none; } .atual { transition: none; } }
-@media (max-width: 700px) { .tv { font-size: 16px; grid-template-columns: 1fr; } .desligado h1 { font-size: 26px; } .marca-tv { font-size: 20px; } }
-.profissional .sala { color: #f3c96b; font-weight: 600; }
+/* Em pé (celular, TV na vertical): uma coluna; a chamada atual fica com o espaço que sobra. */
+@media (orientation: portrait) {
+  .tv { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+  aside { max-height: 45dvh; }
+}

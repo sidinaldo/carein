@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TelaTvPagina } from './tv';
+import { RELER_TV_AO_VIVO_MS, RELER_TV_MS, TelaTvPagina } from './tv';
+import { CanalTvServico, EventosCanalTv } from '../../nucleo/servicos/canal-tv.servico';
 import { TelaTv } from '../../nucleo/modelos';
 import { API } from '../../nucleo/api-base';
 
@@ -10,10 +11,17 @@ import { API } from '../../nucleo/api-base';
 describe('Tela da TV', () => {
   let http: HttpTestingController;
   let hashAntes = '';
+  /** O canal ao vivo de mentira: guarda o token e os eventos para o teste disparar. */
+  let canal: { token: string | null; ev: EventosCanalTv | null; fechou: number; abertos: number };
 
   beforeEach(() => {
     hashAntes = location.hash;
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting()] });
+    canal = { token: null, ev: null, fechou: 0, abertos: 0 };
+    const falso: Partial<CanalTvServico> = {
+      abrir: (token: string, ev: EventosCanalTv) => { canal.token = token; canal.ev = ev; canal.abertos++; return () => { canal.fechou++; }; }
+    };
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(),
+      { provide: CanalTvServico, useValue: falso }] });
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => { http?.verify(); http = undefined as never; history.replaceState(null, '', location.pathname + location.search + hashAntes); });
@@ -83,5 +91,59 @@ describe('Tela da TV', () => {
     history.replaceState(null, '', location.pathname + location.search + '#t=outro');
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     http.expectNone(`${API}/tv/chamadas`);
+  });
+  it('abre o canal ao vivo com o token e relê na hora quando a sala de espera muda', async () => {
+    history.replaceState(null, '', location.pathname + location.search + '#t=vivo1');
+    const f = TestBed.createComponent(TelaTvPagina);
+    f.detectChanges();
+    http.expectOne(`${API}/tv/chamadas`).flush({ ...tela, atual: null, anteriores: [] });
+    expect(canal.token).toBe('vivo1');
+
+    canal.ev!.conectado(true);
+    canal.ev!.mudou();
+    const req = http.expectOne(`${API}/tv/chamadas`);
+    expect(req.request.body).toEqual({ token: 'vivo1' });
+    req.flush(tela);
+    await f.whenStable(); f.detectChanges();
+    expect((f.nativeElement as HTMLElement).querySelector('.paciente')?.textContent).toContain('Maria S.');
+
+    f.componentInstance.ngOnDestroy();
+    expect(canal.fechou).toBe(1);
+  });
+
+  it('painel desligado pelo canal: relê, esvazia e fecha o canal', async () => {
+    history.replaceState(null, '', location.pathname + location.search + '#t=vivo2');
+    const f = TestBed.createComponent(TelaTvPagina);
+    f.detectChanges();
+    http.expectOne(`${API}/tv/chamadas`).flush(tela);
+    canal.ev!.desligado();
+    http.expectOne(`${API}/tv/chamadas`).flush({ erro: 'Este painel não está ligado.' }, { status: 404, statusText: 'Not Found' });
+    await f.whenStable(); f.detectChanges();
+    expect((f.nativeElement as HTMLElement).textContent).toContain('Painel desligado');
+    expect(canal.fechou).toBe(1);
+    f.componentInstance.ngOnDestroy();
+  });
+
+  it('com o canal ligado relê só a cada 60 s; sem ele, a cada 10 s', () => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(2030, 0, 1, 9, 0, 0));
+    try {
+      history.replaceState(null, '', location.pathname + location.search + '#t=vivo3');
+      const f = TestBed.createComponent(TelaTvPagina);
+      f.detectChanges();
+      http.expectOne(`${API}/tv/chamadas`).flush(tela);
+      canal.ev!.conectado(true);
+      jasmine.clock().tick(RELER_TV_MS);
+      http.expectNone(`${API}/tv/chamadas`);
+      jasmine.clock().tick(RELER_TV_AO_VIVO_MS - RELER_TV_MS);
+      http.expectOne(`${API}/tv/chamadas`).flush(tela);
+      // Caiu: volta a reler a cada 10 s.
+      canal.ev!.conectado(false);
+      jasmine.clock().tick(RELER_TV_MS);
+      http.expectOne(`${API}/tv/chamadas`).flush(tela);
+      f.componentInstance.ngOnDestroy();
+    } finally {
+      jasmine.clock().uninstall();
+    }
   });
 });

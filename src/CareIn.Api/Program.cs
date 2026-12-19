@@ -137,6 +137,7 @@ builder.Services.AddScoped<IContextoClinica, ContextoClinicaHttp>();
 // Ao vivo (Fase 2, bloco 7): o SignalR troca o polling de 15 s. Registrado ANTES da infra, que só
 // põe o aviso nulo quando ninguém registrou outro.
 builder.Services.AddSignalR();
+builder.Services.AddSingleton<CareIn.Api.AoVivo.RegistroTv>();
 builder.Services.AddSingleton<CareIn.Core.IAvisosAoVivo, CareIn.Api.AoVivo.AvisosSignalR>();
 builder.Services.AdicionarInfra(conexao);
 
@@ -220,6 +221,8 @@ app.UseRateLimiter();
 
 app.MapControllers();
 app.MapHub<CareIn.Api.AoVivo.HubClinica>(CareIn.Api.AoVivo.HubClinica.Caminho);
+// A TV: anônima, com o limite por IP dela (atributos do HubTv); o token vai no corpo de `Entrar`.
+app.MapHub<CareIn.Api.AoVivo.HubTv>(CareIn.Api.AoVivo.HubTv.Caminho);
 app.MapHealthChecks("/health").AllowAnonymous();
 
 app.Run();
