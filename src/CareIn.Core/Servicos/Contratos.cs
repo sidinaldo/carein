@@ -106,10 +106,12 @@ public interface IServicoGrade
 public interface IServicoHorarios
 {
     /// <summary>`tipoConsultaId` dá a duração; sem ele, vale a padrão do profissional. No máximo 31 dias.</summary>
-    Task<OfertaDeHorarios> HorariosAsync(long profissionalId, long? tipoConsultaId, string de, string? ate, CancellationToken ct);
+    Task<OfertaDeHorarios> HorariosAsync(long profissionalId, long? tipoConsultaId, string de, string? ate, CancellationToken ct,
+        long? especialidadeId = null);
 
     /// <summary>`inicio` em hora local (AAAA-MM-DDTHH:mm).</summary>
-    Task<ConferenciaDeHorario> ConferirAsync(long profissionalId, long? tipoConsultaId, string inicio, CancellationToken ct);
+    Task<ConferenciaDeHorario> ConferirAsync(long profissionalId, long? tipoConsultaId, string inicio, CancellationToken ct,
+        long? especialidadeId = null);
 }
 
 /// <summary>Reserva e ciclo de vida da consulta (Fase 2, bloco 5). Ler é `VerAgenda`; marcar, remarcar

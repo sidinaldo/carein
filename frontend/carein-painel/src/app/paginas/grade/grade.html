@@ -48,19 +48,36 @@
       @if (profissionalId() !== null) {
         <div class="cartao bloco">
           <div class="cartao-corpo">
+            <p class="fraco pequeno explica-turno">
+              @if (especialidadesDoProf().length > 1) { Escolha a especialidade de cada turno: o portal e a recepção só oferecem aquele horário para ela. "Todas" vale para qualquer uma. }
+              Sala em branco usa a do profissional, cadastrada em Cadastros@if (salaDoProf()) { ({{ salaDoProf() }})}.
+            </p>
             <ul class="dias">
               @for (nome of dias; track $index; let dia = $index) {
                 <li>
                   <span class="nome-dia">{{ nome }}</span>
                   <div class="turnos">
                     @for (t of semana()[dia]; track $index; let i = $index) {
-                      <span class="turno">
-                        <app-campo-hora [rotulo]="nome + ', início do turno ' + (i + 1)" [ngModel]="t.inicio" (ngModelChange)="mudarTurno(dia, i, 'inicio', $event)" />
-                        <span aria-hidden="true">às</span>
-                        <app-campo-hora [rotulo]="nome + ', fim do turno ' + (i + 1)" [ngModel]="t.fim" (ngModelChange)="mudarTurno(dia, i, 'fim', $event)" />
-                        <button type="button" class="x" (click)="removerTurno(dia, i)" [attr.aria-label]="'Remover turno ' + (i + 1) + ' de ' + nome">
-                          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
-                      </span>
+                      <div class="turno" role="group" [attr.aria-label]="nome + ', turno ' + (i + 1)">
+                        <div class="turno-horas">
+                          <app-campo-hora [rotulo]="nome + ', início do turno ' + (i + 1)" [ngModel]="t.inicio" (ngModelChange)="mudarTurno(dia, i, 'inicio', $event)" />
+                          <span aria-hidden="true">às</span>
+                          <app-campo-hora [rotulo]="nome + ', fim do turno ' + (i + 1)" [ngModel]="t.fim" (ngModelChange)="mudarTurno(dia, i, 'fim', $event)" />
+                          <button type="button" class="x" (click)="removerTurno(dia, i)" [attr.aria-label]="'Remover turno ' + (i + 1) + ' de ' + nome">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+                        </div>
+                        <div class="turno-extra">
+                          @if (especialidadesDoProf().length) {
+                            <select [attr.aria-label]="nome + ', especialidade do turno ' + (i + 1)" [ngModel]="t.especialidadeId" (ngModelChange)="mudarTurno(dia, i, 'especialidadeId', $event)">
+                              <option [ngValue]="null">Todas as especialidades</option>
+                              @for (e of especialidadesDoProf(); track e.id) { <option [ngValue]="e.id">{{ e.nome }}</option> }
+                            </select>
+                          }
+                          <input class="sala" maxlength="40" [attr.aria-label]="nome + ', sala do turno ' + (i + 1)"
+                            [placeholder]="salaDoProf() ?? 'Sala (opcional)'"
+                            [ngModel]="t.sala" (ngModelChange)="mudarTurno(dia, i, 'sala', $event)" />
+                        </div>
+                      </div>
                     } @empty { <span class="fraco-dia">Não atende</span> }
                     <button type="button" class="btn btn-neutro btn-pequeno" (click)="adicionarTurno(dia)" [attr.aria-label]="'Adicionar turno em ' + nome">+ Turno</button>
                   </div>

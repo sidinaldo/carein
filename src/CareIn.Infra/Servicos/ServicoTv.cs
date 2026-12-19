@@ -63,7 +63,8 @@ public sealed class ServicoPaineisTv(CareInDbContext db, IContextoClinica contex
 /// o MESMO 404, e a TV não mostra nada. Mostra as chamadas de HOJE (em atendimento ou já atendidas),
 /// a mais recente em destaque, com primeiro nome + inicial do sobrenome e o profissional. Nada mais.
 /// ======================================================================</summary>
-public sealed class ServicoTv(CareInDbContext db, ContextoDeFundo fundo, IContextoClinica contexto, TimeProvider relogio) : IServicoTv
+public sealed class ServicoTv(CareInDbContext db, ContextoDeFundo fundo, IContextoClinica contexto, TimeProvider relogio,
+    LeitorDeAgenda leitor) : IServicoTv
 {
     public const int MaxAnteriores = 5;
 
@@ -96,11 +97,13 @@ public sealed class ServicoTv(CareInDbContext db, ContextoDeFundo fundo, IContex
                 where c.ChamadoEm != null && c.ChamadoEm >= iniUtc
                       && (c.Estado == EstadoConsulta.EmAtendimento || c.Estado == EstadoConsulta.Atendida)
                 orderby c.ChamadoEm descending
-                select new { ChamadoEm = c.ChamadoEm!.Value, Paciente = pac.Nome, Profissional = prof.Nome })
+                select new { c.Id, c.ProfissionalId, c.Inicio, ChamadoEm = c.ChamadoEm!.Value, Paciente = pac.Nome, Profissional = prof.Nome })
             .AsNoTracking().Take(MaxAnteriores + 1).ToListAsync(ct);
 
+        var salas = await leitor.SalasAsync(chamadas.Select(x => (x.Id, x.ProfissionalId, HorarioDaClinica.ParaLocal(x.Inicio, fuso))).ToList(), ct);
         var lista = chamadas.Select(x => new ChamadaTv(x.ChamadoEm.Ticks.ToString(CultureInfo.InvariantCulture), NomeCurto(x.Paciente),
-            x.Profissional, HorarioDaClinica.ParaLocal(x.ChamadoEm, fuso).ToString("HH:mm", CultureInfo.InvariantCulture))).ToList();
+            x.Profissional, HorarioDaClinica.ParaLocal(x.ChamadoEm, fuso).ToString("HH:mm", CultureInfo.InvariantCulture),
+            salas.GetValueOrDefault(x.Id))).ToList();
         return new TelaTvDto(achado.Nome, HorarioDaClinica.ParaLocal(agora, fuso).ToString("HH:mm", CultureInfo.InvariantCulture),
             lista.FirstOrDefault(), lista.Skip(1).ToList());
     }

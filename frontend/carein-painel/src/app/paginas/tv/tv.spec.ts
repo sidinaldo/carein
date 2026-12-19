@@ -20,7 +20,7 @@ describe('Tela da TV', () => {
 
   const tela: TelaTv = {
     clinica: 'Clínica Demo', agora: '09:12',
-    atual: { chave: '2', paciente: 'Maria S.', profissional: 'Dra. Ana Souza', hora: '09:10' },
+    atual: { chave: '2', paciente: 'Maria S.', profissional: 'Dra. Ana Souza', hora: '09:10', sala: 'Sala 2' },
     anteriores: [{ chave: '1', paciente: 'José P.', profissional: 'Dr. Bruno Lima', hora: '09:00' }]
   };
 
@@ -37,6 +37,9 @@ describe('Tela da TV', () => {
     const el: HTMLElement = f.nativeElement;
     expect(el.querySelector('.paciente')?.textContent).toContain('Maria S.');
     expect(el.textContent).toContain('José P.');
+    // Com sala: aparece junto do profissional; sem sala (o anterior), só o profissional.
+    expect(el.querySelector('.atual .profissional')?.textContent).toContain('Sala 2');
+    expect(el.querySelector('aside .prof')?.textContent?.trim()).toBe('Dr. Bruno Lima');
     f.componentInstance.ngOnDestroy();
   });
 

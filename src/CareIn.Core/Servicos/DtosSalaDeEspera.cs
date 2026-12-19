@@ -7,7 +7,8 @@ namespace CareIn.Core.Servicos;
 /// servidor, como as permissões de cada botão.</summary>
 public sealed record ItemSalaDeEspera(long ConsultaId, string Inicio, string Fim, long ProfissionalId, string Profissional,
     string Cor, long PacienteId, string Paciente, string Estado, string? ChegouEm, string? ChamadoEm,
-    int? AtrasoMinutos, int? EsperaMinutos, bool PodeCheckIn, bool PodeDesfazerCheckIn, bool PodeChamar, bool PodeFinalizar);
+    int? AtrasoMinutos, int? EsperaMinutos, bool PodeCheckIn, bool PodeDesfazerCheckIn, bool PodeChamar, bool PodeFinalizar,
+    string? Sala = null);
 
 /// <summary>A sala de hoje, em três filas: a chegar, na sala, em atendimento. Atendidas e faltas
 /// só como contagem.</summary>

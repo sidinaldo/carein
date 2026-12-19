@@ -26,20 +26,36 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
         await ProfissionalAsync(profissionalId, ct);
         var turnos = await db.GradeTurnos.AsNoTracking().Where(g => g.ProfissionalId == profissionalId)
             .OrderBy(g => g.DiaSemana).ThenBy(g => g.Inicio).ToListAsync(ct);
-        return new GradeDto(profissionalId, turnos.Select(t => new TurnoSemanal(t.DiaSemana, Hora(t.Inicio), Hora(t.Fim))).ToList());
+        return new GradeDto(profissionalId, turnos.Select(t => new TurnoSemanal(t.DiaSemana, Hora(t.Inicio), Hora(t.Fim), t.EspecialidadeId, t.Sala)).ToList());
     }
 
     /// <summary>Troca a semana INTEIRA (é assim que a tela edita): o que não veio, sai.</summary>
     public async Task<GradeDto> AlterarGradeAsync(long profissionalId, AlteracaoGrade a, CancellationToken ct)
     {
         await ProfissionalAsync(profissionalId, ct);
+        var dele = (await db.ProfissionaisEspecialidades.AsNoTracking().Where(v => v.ProfissionalId == profissionalId)
+            .Select(v => v.EspecialidadeId).ToListAsync(ct)).ToHashSet();
         var novos = new List<GradeTurno>();
         foreach (var dia in (a.Turnos ?? []).GroupBy(t => t.DiaSemana))
         {
             if (dia.Key is < 0 or > 6) throw new RegraDeNegocioException("Dia da semana vai de 0 (domingo) a 6 (sábado).");
-            var horarios = Turnos(dia.Select(t => new Horario(t.Inicio, t.Fim)), NomeDoDia(dia.Key));
-            novos.AddRange(horarios.Select(h => new GradeTurno
-                { ProfissionalId = profissionalId, DiaSemana = dia.Key, Inicio = h.Inicio, Fim = h.Fim }));
+            var pedidos = dia.ToList();
+            var horarios = Turnos(pedidos.Select(t => new Horario(t.Inicio, t.Fim)), NomeDoDia(dia.Key));
+            foreach (var h in horarios)
+            {
+                // Turnos() ordena; o extra (especialidade, sala) vem do pedido com o mesmo horário.
+                var p = pedidos.First(t => HoraDe(t.Inicio) == h.Inicio && HoraDe(t.Fim) == h.Fim);
+                if (p.EspecialidadeId is { } esp && !dele.Contains(esp))
+                    throw new RegraDeNegocioException($"Turno de {NomeDoDia(dia.Key)} ({Hora(h.Inicio)}–{Hora(h.Fim)}): a especialidade não é deste profissional. Ligue a especialidade em Cadastros ou escolha \"Todas\".");
+                var sala = string.IsNullOrWhiteSpace(p.Sala) ? null : p.Sala.Trim();
+                if (sala?.Length > Profissional.SalaMaxima)
+                    throw new RegraDeNegocioException($"Sala com no máximo {Profissional.SalaMaxima} caracteres.");
+                novos.Add(new GradeTurno
+                {
+                    ProfissionalId = profissionalId, DiaSemana = dia.Key, Inicio = h.Inicio, Fim = h.Fim,
+                    EspecialidadeId = p.EspecialidadeId, Sala = sala
+                });
+            }
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);

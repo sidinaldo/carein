@@ -7,12 +7,18 @@
 .dias > li:first-child { border-top: 0; }
 .nome-dia { font-weight: 600; padding-top: 11px; }
 .turnos { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.turno { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--cor-borda); border-radius: 10px; padding: 4px 4px 4px 6px; background: var(--cor-fundo); font-size: 13px; color: var(--cor-texto-suave); }
+.turno { display: inline-flex; flex-direction: column; gap: 6px; border: 1px solid var(--cor-borda); border-radius: 10px; padding: 6px; background: var(--cor-fundo); font-size: 13px; color: var(--cor-texto-suave); }
+.turno-horas { display: flex; gap: 6px; align-items: center; }
+.turno-extra { display: flex; gap: 6px; flex-wrap: wrap; }
+.turno-extra select, .turno-extra .sala { min-height: 36px; padding: 6px 8px; font-size: 13px; width: auto; }
+.turno-extra select { max-width: 200px; }
+.turno-extra .sala { width: 150px; }
+.explica-turno { margin: 0 0 6px; }
 .turno app-campo-hora { width: 76px; }
 .turno app-campo-hora ::ng-deep input { min-height: 36px; padding: 6px 8px; text-align: center; }
 .x { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; cursor: pointer; color: var(--cor-erro); }
 .x:hover { background: var(--cor-erro-area); }
-@media (pointer: coarse) { .x { width: 44px; height: 44px; } .turno app-campo-hora ::ng-deep input { min-height: 44px; } }
+@media (pointer: coarse) { .x { width: 44px; height: 44px; } .turno app-campo-hora ::ng-deep input, .turno-extra select, .turno-extra .sala { min-height: 44px; } }
 .fraco-dia { color: var(--cor-texto-suave); padding: 0 4px; }
 .grade-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; }
 .grade-form input, .grade-form select { width: 100%; }

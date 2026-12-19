@@ -17,6 +17,13 @@ public class GradeTurno : IPertenceAClinica
     public int DiaSemana { get; set; }
     public TimeOnly Inicio { get; set; }
     public TimeOnly Fim { get; set; }
+
+    /// <summary>A especialidade que o profissional atende NESTE turno (uma das dele). Nula = todas, como
+    /// era antes: grade antiga continua valendo igual. A trava anti-duplo não olha isto: é por profissional.</summary>
+    public long? EspecialidadeId { get; set; }
+
+    /// <summary>Sala deste turno, quando difere da sala do profissional. Nula = a do profissional.</summary>
+    public string? Sala { get; set; }
 }
 
 /// <summary>Exceção de UM dia, sem tocar na grade: "na sexta 12/06 só de manhã". Os turnos dela

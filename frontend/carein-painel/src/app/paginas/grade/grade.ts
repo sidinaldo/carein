@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CampoData, CampoHora } from '../../nucleo/ui/campos-data-hora';
@@ -10,6 +10,8 @@ import { Bloqueio, ConsultaAfetada, DisponibilidadeDoDia, ExcecaoGrade, Feriado,
 import { erroAo } from '../../nucleo/erros';
 
 type Aba = 'semana' | 'excecoes' | 'bloqueios' | 'feriados';
+/** Um turno na edição: especialidade nula = todas; sala vazia = a do profissional. */
+interface TurnoEditavel { inicio: string; fim: string; especialidadeId: number | null; sala: string; }
 
 /** GRADE E BLOQUEIOS (Fase 2, bloco 3). A semana se edita inteira e se salva de uma vez; a exceção
  *  vale para um dia só, sem tocar na semana. Toda validação (sobreposição, 5 em 5 minutos, fuso) é do
@@ -37,7 +39,10 @@ export class GradePagina implements OnInit {
   afetadas = signal<ConsultaAfetada[]>([]);
 
   /** Turnos por dia da semana (0 = domingo). */
-  semana = signal<Horario[][]>([[], [], [], [], [], [], []]);
+  semana = signal<TurnoEditavel[][]>([[], [], [], [], [], [], []]);
+  /** Especialidades e sala do profissional escolhido (o turno só aceita as dele). */
+  especialidadesDoProf = computed(() => this.profissionais().find(p => p.id === this.profissionalId())?.especialidades ?? []);
+  salaDoProf = computed(() => this.profissionais().find(p => p.id === this.profissionalId())?.sala ?? null);
   diaTeste = signal('');
   teste = signal<DisponibilidadeDoDia | null>(null);
   oferta = signal<OfertaDeHorarios | null>(null);
@@ -75,8 +80,8 @@ export class GradePagina implements OnInit {
     this.oferta.set(null);
     this.servico.grade(Number(id)).subscribe({
       next: g => {
-        const s: Horario[][] = [[], [], [], [], [], [], []];
-        for (const t of g.turnos) s[t.diaSemana].push({ inicio: t.inicio, fim: t.fim });
+        const s: TurnoEditavel[][] = [[], [], [], [], [], [], []];
+        for (const t of g.turnos) s[t.diaSemana].push({ inicio: t.inicio, fim: t.fim, especialidadeId: t.especialidadeId ?? null, sala: t.sala ?? '' });
         this.semana.set(s);
       },
       error: e => this.toast.erro(erroAo(e, 'carregar a grade'))
@@ -88,7 +93,7 @@ export class GradePagina implements OnInit {
   adicionarTurno(dia: number) {
     const s = this.semana().map(d => [...d]);
     const ultimo = s[dia][s[dia].length - 1];
-    s[dia].push(ultimo ? { inicio: ultimo.fim, fim: ultimo.fim } : { inicio: '08:00', fim: '12:00' });
+    s[dia].push(ultimo ? { inicio: ultimo.fim, fim: ultimo.fim, especialidadeId: null, sala: '' } : { inicio: '08:00', fim: '12:00', especialidadeId: null, sala: '' });
     this.semana.set(s);
   }
   removerTurno(dia: number, i: number) {
@@ -96,7 +101,7 @@ export class GradePagina implements OnInit {
     s[dia].splice(i, 1);
     this.semana.set(s);
   }
-  mudarTurno(dia: number, i: number, campo: 'inicio' | 'fim', valor: string) {
+  mudarTurno<K extends keyof TurnoEditavel>(dia: number, i: number, campo: K, valor: TurnoEditavel[K]) {
     const s = this.semana().map(d => d.map(t => ({ ...t })));
     s[dia][i][campo] = valor;
     this.semana.set(s);
@@ -104,7 +109,9 @@ export class GradePagina implements OnInit {
   salvarSemana() {
     const prof = this.profissionalId();
     if (prof === null) return;
-    const turnos = this.semana().flatMap((d, dia) => d.map(t => ({ diaSemana: dia, inicio: t.inicio, fim: t.fim })));
+    const turnos = this.semana().flatMap((d, dia) => d.map(t => ({
+      diaSemana: dia, inicio: t.inicio, fim: t.fim, especialidadeId: t.especialidadeId, sala: t.sala.trim() || null
+    })));
     this.salvando.set(true);
     this.servico.salvarGrade(prof, turnos).subscribe({
       next: g => { this.toast.sucesso('Grade salva.'); this.avisar(g.consultasAfetadas); this.salvando.set(false); this.escolher(prof); },

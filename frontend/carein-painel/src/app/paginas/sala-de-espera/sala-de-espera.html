@@ -49,13 +49,13 @@
                   <strong>{{ i.paciente }}</strong>
                   @switch (c.chave) {
                     @case ('aChegar') {
-                      <span class="apoio">{{ i.profissional }}@if (i.estado === 'confirmada') { · confirmou }</span>
+                      <span class="apoio">{{ i.profissional }}@if (i.sala) { · {{ i.sala }} }@if (i.estado === 'confirmada') { · confirmou }</span>
                       @if (i.atrasoMinutos !== null) {
                         <span class="atraso"><app-situacao estado="atrasado" modo="texto" [texto]="'Atrasado ' + minutos(i.atrasoMinutos)" /></span>
                       }
                     }
                     @case ('naSala') {
-                      <span class="apoio">{{ i.profissional }} · chegou às {{ i.chegouEm }}</span>
+                      <span class="apoio">{{ i.profissional }}@if (i.sala) { · {{ i.sala }} } · chegou às {{ i.chegouEm }}</span>
                       <span class="espera" [class.longa]="esperaLonga(i)">
                         <app-situacao [estado]="esperaLonga(i) ? 'espera_longa' : 'aguardando'" modo="texto" [texto]="'Esperando há ' + minutos(i.esperaMinutos ?? 0)" /></span>
                       @if (i.podeDesfazerCheckIn) {
@@ -63,7 +63,7 @@
                       }
                     }
                     @case ('emAtendimento') {
-                      <span class="apoio">{{ i.profissional }} · chamado às {{ i.chamadoEm }}</span>
+                      <span class="apoio">{{ i.profissional }}@if (i.sala) { · {{ i.sala }} } · chamado às {{ i.chamadoEm }}</span>
                     }
                   }
                 </div>

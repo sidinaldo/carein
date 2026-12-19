@@ -71,7 +71,7 @@ public sealed class ServicoPortal(CareInDbContext db, ContextoDeFundo fundo, ICo
         var porDia = new SortedDictionary<DateOnly, List<HorarioPortal>>();
         if (inicio <= fim)
             foreach (var p in profs)
-                foreach (var (dia, slots) in await OfertaAsync(p.Id, inicio, fim, clinica.FusoHorario, ct))
+                foreach (var (dia, slots) in await OfertaAsync(p.Id, inicio, fim, clinica.FusoHorario, ct, especialidadeId))
                 {
                     if (!porDia.TryGetValue(dia, out var lista)) porDia[dia] = lista = [];
                     lista.AddRange(slots.Select(s => new HorarioPortal(p.Id, s.Inicio.ToString("HH:mm", CultureInfo.InvariantCulture))));
@@ -91,12 +91,12 @@ public sealed class ServicoPortal(CareInDbContext db, ContextoDeFundo fundo, ICo
                 out var comeco))
             throw new RegraDeNegocioException("Horário inválido.");
 
-        var prof = (await ProfissionaisAsync(pedido.ProfissionalId, null, ct)).FirstOrDefault()
+        var prof = (await ProfissionaisAsync(pedido.ProfissionalId, pedido.EspecialidadeId, ct)).FirstOrDefault()
                    ?? throw new NaoEncontradoException("Profissional não encontrado.");
         var dia = DateOnly.FromDateTime(comeco);
         var hoje = Hoje(clinica.FusoHorario);
         var oferecido = dia >= hoje && dia <= hoje.AddDays(clinica.PortalDiasAFrente)
-                        && (await OfertaAsync(prof.Id, dia, dia, clinica.FusoHorario, ct))
+                        && (await OfertaAsync(prof.Id, dia, dia, clinica.FusoHorario, ct, pedido.EspecialidadeId))
                             .Any(d => d.Dia == dia && d.Slots.Any(s => s.Inicio == comeco));
         if (!oferecido) throw new RegraDeNegocioException("Esse horário não está mais disponível. Escolha outro.", conflito: true);
 
@@ -188,11 +188,11 @@ public sealed class ServicoPortal(CareInDbContext db, ContextoDeFundo fundo, ICo
     /// <summary>Os mesmos horários da recepção (duração padrão do profissional), com a antecedência
     /// mínima da clínica.</summary>
     private async Task<IReadOnlyList<(DateOnly Dia, IReadOnlyList<IntervaloLocal> Slots)>> OfertaAsync(long profissionalId,
-        DateOnly de, DateOnly ate, string fuso, CancellationToken ct)
+        DateOnly de, DateOnly ate, string fuso, CancellationToken ct, long? especialidadeId = null)
     {
         var (duracao, antecedencia, _) = await ServicoHorarios.ParametrosAsync(db, profissionalId, null, ct);
         var agora = HorarioDaClinica.ParaLocal(relogio.GetUtcNow().UtcDateTime, fuso);
-        var dias = await leitor.DiasAsync(profissionalId, de, ate, fuso, ct);
+        var dias = await leitor.DiasAsync(profissionalId, de, ate, fuso, ct, especialidadeId);
         var ocupados = await leitor.OcupadosAsync(profissionalId, de, ate, fuso, null, ct);
         return dias.Select(d => (d.Data, MotorDeSlots.Horarios(d.Livre, ocupados, duracao, agora, antecedencia))).ToList();
     }

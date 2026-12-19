@@ -38,10 +38,18 @@ public sealed class LeitorDeAgenda(CareInDbContext db)
             .ToList();
     }
 
-    public async Task<IReadOnlyList<DiaCarregado>> DiasAsync(long profissionalId, DateOnly de, DateOnly ate, string fuso, CancellationToken ct)
+    /// <summary>A grade semanal do profissional, com especialidade e sala de cada turno.</summary>
+    public async Task<IReadOnlyList<TurnoDaGrade>> GradeAsync(long profissionalId, CancellationToken ct) =>
+        (await db.GradeTurnos.AsNoTracking().Where(g => g.ProfissionalId == profissionalId)
+            .Select(g => new { g.DiaSemana, g.Inicio, g.Fim, g.EspecialidadeId, g.Sala }).ToListAsync(ct))
+            .Select(g => new TurnoDaGrade(g.DiaSemana, g.Inicio, g.Fim, g.EspecialidadeId, g.Sala)).ToList();
+
+    /// <summary>`especialidadeId`: só os turnos dessa especialidade e os sem especialidade. Nulo = todos.
+    /// Dia de exceção não olha especialidade (os turnos dela valem para todas).</summary>
+    public async Task<IReadOnlyList<DiaCarregado>> DiasAsync(long profissionalId, DateOnly de, DateOnly ate, string fuso, CancellationToken ct,
+        long? especialidadeId = null)
     {
-        var grade = (await db.GradeTurnos.AsNoTracking().Where(g => g.ProfissionalId == profissionalId)
-            .Select(g => new { g.DiaSemana, g.Inicio, g.Fim }).ToListAsync(ct))
+        var grade = GradeDaEspecialidade.Filtrar(await GradeAsync(profissionalId, ct), especialidadeId)
             .Select(g => (g.DiaSemana, g.Inicio, g.Fim)).ToList();
         var excecoes = await db.ExcecoesGrade.AsNoTracking().Include(e => e.Turnos)
             .Where(e => e.ProfissionalId == profissionalId && e.Data >= de && e.Data <= ate)
@@ -71,5 +79,26 @@ public sealed class LeitorDeAgenda(CareInDbContext db)
                 bloqueios.Where(b => b.Cruza(doDia)).ToList()));
         }
         return dias;
+    }
+
+    /// <summary>A sala de cada consulta (por id), para a TV e a sala de espera: a do turno da grade onde
+    /// ela começa, ou a do profissional. Nula = sem sala, a tela mostra só o profissional.</summary>
+    public async Task<IReadOnlyDictionary<long, string?>> SalasAsync(
+        IReadOnlyCollection<(long ConsultaId, long ProfissionalId, DateTime InicioLocal)> consultas, CancellationToken ct)
+    {
+        if (consultas.Count == 0) return new Dictionary<long, string?>();
+        var profs = consultas.Select(c => c.ProfissionalId).Distinct().ToList();
+        var salas = await db.Profissionais.AsNoTracking().Where(p => profs.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => p.Sala, ct);
+        var grade = (await db.GradeTurnos.AsNoTracking().Where(g => profs.Contains(g.ProfissionalId))
+                .Select(g => new { g.ProfissionalId, g.DiaSemana, g.Inicio, g.Fim, g.Sala }).ToListAsync(ct))
+            .GroupBy(g => g.ProfissionalId)
+            .ToDictionary(g => g.Key, g => g.Select(t => new TurnoDaGrade(t.DiaSemana, t.Inicio, t.Fim, null, t.Sala)).ToList());
+        var dias = consultas.Select(c => DateOnly.FromDateTime(c.InicioLocal)).Distinct().ToList();
+        var excecoes = (await db.ExcecoesGrade.AsNoTracking().Where(e => profs.Contains(e.ProfissionalId) && dias.Contains(e.Data))
+            .Select(e => new { e.ProfissionalId, e.Data }).ToListAsync(ct)).Select(e => (e.ProfissionalId, e.Data)).ToHashSet();
+        return consultas.ToDictionary(c => c.ConsultaId, c => GradeDaEspecialidade.Sala(c.InicioLocal,
+            grade.GetValueOrDefault(c.ProfissionalId) ?? [], excecoes.Contains((c.ProfissionalId, DateOnly.FromDateTime(c.InicioLocal))),
+            salas.GetValueOrDefault(c.ProfissionalId)));
     }
 }

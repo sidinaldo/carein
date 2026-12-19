@@ -1868,6 +1868,10 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("dia_semana");
 
+                    b.Property<long?>("EspecialidadeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("especialidade_id");
+
                     b.Property<TimeOnly>("Fim")
                         .HasColumnType("time without time zone")
                         .HasColumnName("fim");
@@ -1879,6 +1883,11 @@ namespace CareIn.Infra.Persistencia.Migrations
                     b.Property<long>("ProfissionalId")
                         .HasColumnType("bigint")
                         .HasColumnName("profissional_id");
+
+                    b.Property<string>("Sala")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("sala");
 
                     b.HasKey("Id");
 
@@ -2809,6 +2818,11 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("registro");
+
+                    b.Property<string>("Sala")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("sala");
 
                     b.Property<long?>("UsuarioId")
                         .HasColumnType("bigint")
@@ -3837,6 +3851,12 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_grade_turnos_profissional");
+
+                    b.HasOne("CareIn.Core.Entidades.ProfissionalEspecialidade", null)
+                        .WithMany()
+                        .HasForeignKey("ProfissionalId", "EspecialidadeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_grade_turnos_especialidade_do_profissional");
                 });
 
             modelBuilder.Entity("CareIn.Core.Entidades.Lembrete", b =>

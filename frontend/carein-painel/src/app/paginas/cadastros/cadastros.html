@@ -38,6 +38,11 @@
                   <input id="preg" name="registro" [ngModel]="f.registro" (ngModelChange)="campoProf('registro', $event)" maxlength="40" />
                 </div>
                 <div class="campo">
+                  <label for="psala">Sala (opcional)</label>
+                  <input id="psala" name="sala" placeholder="Ex.: Sala 2" [ngModel]="f.sala" (ngModelChange)="campoProf('sala', $event)" maxlength="40" aria-describedby="psala-dica" />
+                  <p id="psala-dica" class="dica">Aparece na TV e na sala de espera. Um turno da grade pode usar outra.</p>
+                </div>
+                <div class="campo">
                   <label for="pdur">Duração padrão (min)</label>
                   <input id="pdur" name="duracao" type="number" min="5" max="480" step="5" [ngModel]="f.duracao" (ngModelChange)="campoProf('duracao', $event)" />
                 </div>
@@ -97,7 +102,7 @@
                 @for (p of profissionais(); track p.id) {
                   <tr [class.inativo]="!p.ativo">
                     <td data-rotulo="Profissional"><span class="cor-prof" [style.background]="p.cor" aria-hidden="true"></span><strong>{{ p.nome }}</strong>
-                      @if (p.registro) { <div class="fraco pequeno">{{ p.registro }}</div> }
+                      @if (p.registro || p.sala) { <div class="fraco pequeno">{{ p.registro }}@if (p.registro && p.sala) { · }{{ p.sala }}</div> }
                       @if (!p.ativo) { <div class="pequeno"><app-situacao estado="desativado" modo="texto" /></div> }</td>
                     <td data-rotulo="Especialidades">@for (e of p.especialidades; track e.id) { <span class="etiqueta">{{ e.nome }}</span> } @empty { <span class="fraco">Nenhuma</span> }</td>
                     <td data-rotulo="Duração" class="nowrap">{{ p.duracaoPadraoMinutos }} min</td>

@@ -18,7 +18,7 @@
         <button type="button" [class.ativa]="visao() === 'semana'" (click)="mudarVisao('semana')">Semana</button>
       </div>
       <button type="button" class="btn btn-neutro btn-filtros" [attr.aria-expanded]="filtrosAbertos()" aria-controls="filtros-agenda" (click)="filtrosAbertos.set(!filtrosAbertos())">
-        Filtros@if (profissionalId() !== null || tipoId() !== null) { <span class="ponto-filtro" aria-label="(com filtro)"></span> }</button>
+        Filtros@if (profissionalId() !== null || tipoId() !== null || especialidadeId() !== null) { <span class="ponto-filtro" aria-label="(com filtro)"></span> }</button>
       <div class="filtros-extra" id="filtros-agenda" [class.aberto]="filtrosAbertos()">
         <label class="filtro">
           <span>Profissional</span>
@@ -27,6 +27,15 @@
             @for (p of profissionais(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
           </select>
         </label>
+        @if (especialidadesDaClinica().length) {
+          <label class="filtro" title="Mostra só os horários dos turnos desta especialidade">
+            <span>Especialidade</span>
+            <select aria-label="Especialidade" [ngModel]="especialidadeId()" (ngModelChange)="mudarEspecialidade($event)">
+              <option [ngValue]="null">Todas</option>
+              @for (e of especialidadesDaClinica(); track e.id) { <option [ngValue]="e.id">{{ e.nome }}</option> }
+            </select>
+          </label>
+        }
         <label class="filtro" title="A duração usada para mostrar os horários livres">
           <span>Livres para</span>
           <select aria-label="Tipo de consulta" [ngModel]="tipoId()" (ngModelChange)="mudarTipo($event)">

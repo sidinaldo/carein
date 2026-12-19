@@ -4,7 +4,9 @@ namespace CareIn.Core.Servicos;
 // Toda hora que entra e sai daqui é HORA LOCAL DA CLÍNICA, em texto: "08:30", "2027-03-01",
 // "2027-03-01T14:00". O banco guarda instante; a conversão é do servidor, nunca da tela.
 
-public sealed record TurnoSemanal(int DiaSemana, string Inicio, string Fim);
+/// <summary>`EspecialidadeId` nulo = o turno vale para todas as especialidades do profissional.
+/// `Sala` nula = a sala do profissional.</summary>
+public sealed record TurnoSemanal(int DiaSemana, string Inicio, string Fim, long? EspecialidadeId = null, string? Sala = null);
 /// <summary>`ConsultasAfetadas` só vem na resposta de uma alteração: o que ficou fora do horário.</summary>
 public sealed record GradeDto(long ProfissionalId, IReadOnlyList<TurnoSemanal> Turnos,
     IReadOnlyList<ConsultaAfetada>? ConsultasAfetadas = null);

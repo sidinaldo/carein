@@ -77,7 +77,8 @@ describe('Portal', () => {
     f.componentInstance.whatsapp.set('(84) 99777-1111');
     f.componentInstance.marcar();
     const m = http.expectOne(`${API}/portal/sol/marcar`);
-    expect(m.request.body).toEqual({ profissionalId: 2, inicio: '2030-03-12T08:30', nome: 'Joana Silva', whatsapp: '(84) 99777-1111' });
+    // A especialidade escolhida vai junto: o servidor confere que o horário é de um turno dela.
+    expect(m.request.body).toEqual({ profissionalId: 2, inicio: '2030-03-12T08:30', nome: 'Joana Silva', whatsapp: '(84) 99777-1111', especialidadeId: 7 });
     expect(m.request.headers.has('Authorization')).toBeFalse();
     m.flush({ clinica: 'Clínica Sol', profissional: 'Dr. Bruno', data: '2030-03-12', hora: '08:30', aguardaAprovacao: false, telefoneClinica: null, endereco: null });
     f.detectChanges();

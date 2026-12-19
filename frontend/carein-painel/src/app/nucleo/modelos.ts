@@ -284,15 +284,18 @@ export interface Especialidade { id: number; nome: string; ativa: boolean; }
 export interface Profissional {
   id: number; nome: string; registro: string | null; duracaoPadraoMinutos: number; cor: string; ativo: boolean;
   usuarioId: number | null; usuarioNome: string | null; especialidades: { id: number; nome: string }[];
+  /** Onde atende ("Sala 2"); nula = sem sala. */
+  sala?: string | null;
 }
 export interface ProfissionalEdicao {
   nome: string; registro: string | null; duracaoPadraoMinutos: number; cor: string;
-  especialidadeIds: number[]; usuarioId: number | null; ativo: boolean;
+  especialidadeIds: number[]; usuarioId: number | null; ativo: boolean; sala?: string | null;
 }
 export interface TipoConsulta { id: number; nome: string; duracaoMinutos: number; precoReferencia: number | null; ativo: boolean; }
 
 // ===================== Grade e bloqueios (Fase 2, bloco 3) — horas locais da clínica =====================
-export interface TurnoSemanal { diaSemana: number; inicio: string; fim: string; }
+/** `especialidadeId` nulo = o turno vale para todas; `sala` nula = a do profissional. */
+export interface TurnoSemanal { diaSemana: number; inicio: string; fim: string; especialidadeId?: number | null; sala?: string | null; }
 /** Consulta marcada que uma mudança de grade, exceção, bloqueio ou feriado deixou fora do horário.
  *  NADA é cancelado sozinho: a lista é para a recepção remarcar. */
 export interface ConsultaAfetada { id: number; profissionalNome: string; pacienteNome: string; inicio: string; motivo: string; }
@@ -359,6 +362,8 @@ export interface ConfiguracaoLembretes extends AlteracaoLembretes {
 export interface NovaConsulta {
   profissionalId: number; pacienteId: number | null; paciente: { nome: string; telefone: string | null } | null;
   tipoConsultaId: number | null; inicio: string; observacao: string | null; forcarEncaixe: boolean; retornoDeId: number | null;
+  /** Especialidade escolhida na marcação: só os turnos dela (e os de "Todas") valem. */
+  especialidadeId?: number | null;
 }
 export interface Remarcacao { inicio: string; profissionalId: number | null; tipoConsultaId: number | null; motivo: string | null; forcarEncaixe: boolean; }
 /** O 409 de conflito de agenda: a frase e os motivos, para a tela oferecer "forçar encaixe" a quem pode. */
@@ -374,7 +379,7 @@ export interface PortalDaClinica {
 export interface HorarioPortal { profissionalId: number; inicio: string; }
 export interface DiaPortal { data: string; horarios: HorarioPortal[]; }
 export interface HorariosPortal { dias: DiaPortal[]; }
-export interface PedidoPortal { profissionalId: number; inicio: string; nome: string; whatsapp: string; }
+export interface PedidoPortal { profissionalId: number; inicio: string; nome: string; whatsapp: string; especialidadeId?: number | null; }
 export interface MarcacaoPortal {
   clinica: string; profissional: string; data: string; hora: string; aguardaAprovacao: boolean;
   telefoneClinica: string | null; endereco: string | null;
@@ -424,6 +429,7 @@ export interface ItemSalaDeEspera {
   consultaId: number; inicio: string; fim: string; profissionalId: number; profissional: string; cor: string;
   pacienteId: number; paciente: string; estado: string; chegouEm: string | null; chamadoEm: string | null;
   atrasoMinutos: number | null; esperaMinutos: number | null; podeCheckIn: boolean; podeDesfazerCheckIn: boolean; podeChamar: boolean; podeFinalizar: boolean;
+  sala?: string | null;
 }
 export interface SalaDeEspera {
   data: string; agora: string; aChegar: ItemSalaDeEspera[]; naSala: ItemSalaDeEspera[]; emAtendimento: ItemSalaDeEspera[];
@@ -434,7 +440,7 @@ export interface SalaDeEspera {
 export interface PainelTv { id: number; nome: string; criadoEm: string; ultimoAcessoEm: string | null; ativo: boolean; revogadoEm: string | null; }
 /** O token só vem aqui, uma vez. */
 export interface PainelTvCriado { painel: PainelTv; token: string; }
-export interface ChamadaTv { chave: string; paciente: string; profissional: string; hora: string; }
+export interface ChamadaTv { chave: string; paciente: string; profissional: string; hora: string; sala?: string | null; }
 export interface TelaTv { clinica: string; agora: string; atual: ChamadaTv | null; anteriores: ChamadaTv[]; }
 
 // ===================== LGPD MÍNIMA (FASE 4, BLOCO 4) =====================

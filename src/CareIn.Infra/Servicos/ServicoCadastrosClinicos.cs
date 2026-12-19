@@ -86,6 +86,7 @@ public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContex
             Registro = Opcional(n.Registro, 40, "registro"),
             DuracaoPadraoMinutos = Duracao(n.DuracaoPadraoMinutos ?? 30),
             Cor = cor,
+            Sala = Opcional(n.Sala, Profissional.SalaMaxima, "nome da sala"),
             UsuarioId = await UsuarioLivreAsync(n.UsuarioId, null, ct),
             CriadoEm = Agora(),
             AtualizadoEm = Agora()
@@ -111,6 +112,7 @@ public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContex
         p.Registro = Opcional(a.Registro, 40, "registro");
         p.DuracaoPadraoMinutos = Duracao(a.DuracaoPadraoMinutos);
         p.Cor = Cor(a.Cor);
+        p.Sala = Opcional(a.Sala, Profissional.SalaMaxima, "nome da sala");
         p.UsuarioId = await UsuarioLivreAsync(a.UsuarioId, id, ct);
         var reativando = a.Ativo && !p.Ativo;
         var mudouAtivo = a.Ativo != p.Ativo;
@@ -120,6 +122,17 @@ public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContex
         // Especialidade já ligada continua valendo mesmo se o catálogo a desativou depois.
         var atuais = p.Especialidades.Select(x => x.EspecialidadeId).ToHashSet();
         var novas = (await EspecialidadesValidasAsync(a.EspecialidadeIds, atuais.ToList(), ct)).ToHashSet();
+        var saindo = atuais.Where(e => !novas.Contains(e)).ToList();
+        if (saindo.Count > 0)
+        {
+            // A grade pode ter turno ligado a esta especialidade: explica antes de o banco recusar.
+            var usadas = await db.GradeTurnos.AsNoTracking()
+                .Where(g => g.ProfissionalId == id && g.EspecialidadeId != null && saindo.Contains(g.EspecialidadeId.Value))
+                .Join(db.Especialidades, g => g.EspecialidadeId, e => e.Id, (g, e) => e.Nome).Distinct().ToListAsync(ct);
+            if (usadas.Count > 0)
+                throw new RegraDeNegocioException($"{string.Join(", ", usadas)} {(usadas.Count == 1 ? "está" : "estão")} em turnos da grade deste profissional. " +
+                    "Na tela Grade, troque esses turnos para \"Todas\" ou outra especialidade e tire a especialidade depois.");
+        }
         p.Especialidades.RemoveAll(x => !novas.Contains(x.EspecialidadeId));
         foreach (var eid in novas.Where(e => !atuais.Contains(e)))
             p.Especialidades.Add(new ProfissionalEspecialidade { EspecialidadeId = eid });
@@ -209,7 +222,7 @@ public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContex
         return lista.Select(p => new ProfissionalDto(p.Id, p.Nome, p.Registro, p.DuracaoPadraoMinutos, p.Cor, p.Ativo,
                 p.UsuarioId, p.UsuarioId is { } u && usuarios.TryGetValue(u, out var nome) ? nome : null,
                 especialidades.Where(e => e.ProfissionalId == p.Id).OrderBy(e => e.Nome)
-                    .Select(e => new EspecialidadeDoProfissional(e.Id, e.Nome)).ToList()))
+                    .Select(e => new EspecialidadeDoProfissional(e.Id, e.Nome)).ToList(), p.Sala))
             .ToList();
     }
 

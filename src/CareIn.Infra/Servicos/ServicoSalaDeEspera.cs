@@ -48,6 +48,7 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
                 select new Linha(c, p.Nome, prof.Nome, prof.Cor, prof.UsuarioId))
             .AsNoTracking().ToListAsync(ct);
 
+        var salas = await leitor.SalasAsync(linhas.Select(x => (x.C.Id, x.C.ProfissionalId, HorarioDaClinica.ParaLocal(x.C.Inicio, fuso))).ToList(), ct);
         var agenda = contexto.Pode(Permissao.Agendar);
         ItemSalaDeEspera Item(Linha x)
         {
@@ -62,7 +63,8 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
                 PodeCheckIn: agenda && aChegar,
                 PodeDesfazerCheckIn: agenda && c.Estado == EstadoConsulta.Aguardando,
                 PodeChamar: proprio && c.Estado == EstadoConsulta.Aguardando,
-                PodeFinalizar: proprio && c.Estado is EstadoConsulta.Aguardando or EstadoConsulta.EmAtendimento);
+                PodeFinalizar: proprio && c.Estado is EstadoConsulta.Aguardando or EstadoConsulta.EmAtendimento,
+                Sala: salas.GetValueOrDefault(c.Id));
         }
 
         var itens = linhas.Select(x => (c: x.C, Item: Item(x))).ToList();

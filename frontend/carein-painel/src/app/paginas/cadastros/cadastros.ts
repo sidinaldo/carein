@@ -12,7 +12,7 @@ type Aba = 'profissionais' | 'tipos' | 'especialidades';
 
 interface FormProfissional {
   id: number | null; nome: string; registro: string; duracao: number; cor: string;
-  especialidades: number[]; usuarioId: number | null; ativo: boolean;
+  especialidades: number[]; usuarioId: number | null; ativo: boolean; sala: string;
 }
 interface FormTipo { id: number | null; nome: string; duracao: number; preco: number | null; ativo: boolean; }
 
@@ -60,13 +60,13 @@ export class Cadastros implements OnInit {
 
   // ==================================================================== profissionais
   novoProfissional() {
-    this.formProf.set({ id: null, nome: '', registro: '', duracao: 30, cor: '', especialidades: [], usuarioId: null, ativo: true });
+    this.formProf.set({ id: null, nome: '', registro: '', duracao: 30, cor: '', especialidades: [], usuarioId: null, ativo: true, sala: '' });
   }
 
   editarProfissional(p: Profissional) {
     this.formProf.set({
       id: p.id, nome: p.nome, registro: p.registro ?? '', duracao: p.duracaoPadraoMinutos, cor: p.cor,
-      especialidades: p.especialidades.map(e => e.id), usuarioId: p.usuarioId, ativo: p.ativo
+      especialidades: p.especialidades.map(e => e.id), usuarioId: p.usuarioId, ativo: p.ativo, sala: p.sala ?? ''
     });
   }
 
@@ -94,7 +94,7 @@ export class Cadastros implements OnInit {
     this.salvando.set(true);
     const dados = {
       nome: f.nome, registro: f.registro || null, duracaoPadraoMinutos: Number(f.duracao),
-      especialidadeIds: f.especialidades, usuarioId: f.usuarioId
+      especialidadeIds: f.especialidades, usuarioId: f.usuarioId, sala: f.sala.trim() || null
     };
     const pedido = f.id === null
       ? this.servico.criarProfissional({ ...dados, cor: f.cor || (null as unknown as string) })

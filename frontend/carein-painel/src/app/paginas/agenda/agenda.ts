@@ -86,6 +86,13 @@ export class Agenda implements OnInit, OnDestroy {
   /** Semana: o profissional. Dia: filtro (null = todos). */
   profissionalId = signal<number | null>(null);
   tipoId = signal<number | null>(null);
+  /** Especialidade escolhida: só os turnos dela (e os de "Todas") oferecem horário, e a marcação leva ela. */
+  especialidadeId = signal<number | null>(null);
+  especialidadesDaClinica = computed(() => {
+    const vistas = new Map<number, string>();
+    for (const p of this.profissionais()) for (const e of p.especialidades) vistas.set(e.id, e.nome);
+    return [...vistas].map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  });
 
   consultas = signal<Consulta[]>([]);
   livres = signal<Record<string, { inicio: string; fim: string }[]>>({});
@@ -116,7 +123,8 @@ export class Agenda implements OnInit, OnDestroy {
       });
     }
     const filtro = this.profissionalId();
-    return profs.filter(p => filtro === null || p.id === filtro)
+    const esp = this.especialidadeId();
+    return profs.filter(p => (filtro === null || p.id === filtro) && (esp === null || p.especialidades.some(e => e.id === esp)))
       .map(p => ({ chave: `${p.id}|${this.data()}`, titulo: p.nome, subtitulo: '', data: this.data(), profissionalId: p.id, cor: p.cor }));
   });
 
@@ -245,6 +253,13 @@ export class Agenda implements OnInit, OnDestroy {
   }
   mudarProfissional(id: number | null) { this.profissionalId.set(id); this.carregar(); }
   mudarTipo(id: number | null) { this.tipoId.set(id); this.carregar(); }
+  mudarEspecialidade(id: number | null) {
+    this.especialidadeId.set(id);
+    // Profissional escolhido que não atende a especialidade sai do filtro (a coluna ficaria vazia).
+    const p = this.profissionais().find(x => x.id === this.profissionalId());
+    if (id !== null && p && !p.especialidades.some(e => e.id === id) && this.visao() === 'dia') this.profissionalId.set(null);
+    this.carregar();
+  }
   mudarData(d: string) { if (d) { this.data.set(d); this.carregar(); } }
   andar(sentido: number) { this.data.set(somarDias(this.data(), sentido * (this.visao() === 'semana' ? 7 : 1))); this.carregar(); }
   hoje() { this.data.set(hojeLocal()); this.carregar(); }
@@ -264,7 +279,7 @@ export class Agenda implements OnInit, OnDestroy {
     const semana = this.visao() === 'semana';
     forkJoin({
       consultas: this.consultas_.listar(de, ate, semana ? profIds[0] : null),
-      ofertas: forkJoin(profIds.map(id => this.grade.horarios(id, de, this.tipoId(), ate)
+      ofertas: forkJoin(profIds.map(id => this.grade.horarios(id, de, this.tipoId(), ate, this.especialidadeId())
         .pipe(catchError(() => of<OfertaDeHorarios | null>(null)))))
     }).subscribe({
       next: ({ consultas, ofertas }) => {
@@ -401,7 +416,7 @@ export class Agenda implements OnInit, OnDestroy {
       pacienteId: m.novo ? null : (m.paciente?.id ?? null),
       paciente: m.novo ? { nome: m.novoNome, telefone: m.novoTelefone.trim() || null } : null,
       tipoConsultaId: m.tipoId, inicio: `${m.coluna.data}T${m.hora}`, observacao: m.observacao.trim() || null,
-      forcarEncaixe: forcar, retornoDeId: m.retornoDeId
+      forcarEncaixe: forcar, retornoDeId: m.retornoDeId, especialidadeId: this.especialidadeId()
     };
     this.enviar(this.consultas_.marcar(pedido), c => `Consulta de ${c.pacienteNome} marcada${c.encaixe ? ' como encaixe' : ''}.`, 'marcar a consulta');
   }
