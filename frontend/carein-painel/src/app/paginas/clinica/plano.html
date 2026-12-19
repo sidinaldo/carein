@@ -12,6 +12,25 @@
       @if (!p.resumo.gratuito && p.valorMensalCentavos !== null && p.valorMensalCentavos !== p.precoMensalCentavos) {
         <p>Mensalidade com os profissionais de hoje: <strong>{{ valor(p.valorMensalCentavos) }}</strong></p>
       }
+      <section class="vence-destaque" [class.ruim]="ruim(p.resumo.estado)" [class.perto]="!ruim(p.resumo.estado) && (p.resumo.avisar || (faltam(p.resumo.venceEm) ?? 99) <= 7)"
+               aria-labelledby="vence-titulo">
+        <div class="vence-data">
+          <span class="rotulo-uso" id="vence-titulo">{{ p.resumo.estado === 'piloto' || p.resumo.estado === 'piloto_vencido' ? (p.resumo.venceEm ? 'Piloto até' : 'Piloto') : (p.resumo.gratuito ? 'Vale até' : 'Pago até') }}</span>
+          <strong>{{ p.resumo.venceEm ? dia(p.resumo.venceEm) : 'Sem data de fim' }}</strong>
+          @if (ruim(p.resumo.estado)) {
+            <span class="faltam">{{ p.resumo.estado === 'cancelado' ? 'cancelado' : 'venceu' }}</span>
+          } @else if (faltam(p.resumo.venceEm); as n) {
+            <span class="faltam">{{ n === 1 ? 'falta 1 dia' : 'faltam ' + n + ' dias' }}</span>
+          } @else if (p.resumo.venceEm && faltam(p.resumo.venceEm) === 0) {
+            <span class="faltam">vence hoje</span>
+          }
+        </div>
+        <div class="vence-efeito">
+          @if (p.aviso) { <p><strong>{{ p.aviso }}</strong></p> }
+          @if (p.uso?.aoAcabar; as t) { <p><span class="fraco">Quando acabar:</span> {{ t }}</p> }
+          @if (!p.aviso && !p.uso?.aoAcabar) { <p class="fraco">Nada muda até lá.</p> }
+        </div>
+      </section>
       <ul class="cards-uso">
         <li class="card-uso">
           <span class="rotulo-uso">Profissionais ativos</span>
@@ -49,13 +68,7 @@
               @if (u.lembretes === 'desligados') { <a routerLink="/clinica" [queryParams]="{ aba: 'lembretes' }">Ligar os lembretes</a> }</span>
           </li>
         }
-        <li class="card-uso">
-          <span class="rotulo-uso">{{ p.resumo.estado === 'piloto' || p.resumo.estado === 'piloto_vencido' ? 'Piloto' : (p.resumo.gratuito ? 'Vale até' : 'Pago até') }}</span>
-          <strong class="numero-uso data-uso">{{ p.resumo.venceEm ? dia(p.resumo.venceEm) : 'Sem prazo definido' }}</strong>
-          @if (p.uso?.aoAcabar; as t) { <span class="nota-uso">{{ t }}</span> }
-        </li>
       </ul>
-      @if (p.aviso) { <p class="aviso-plano" [class.ruim]="ruim(p.resumo.estado)">{{ p.aviso }}</p> }
       @if (p.podePagar) {
         <div class="assinar">
           <div class="campo">

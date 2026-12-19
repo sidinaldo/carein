@@ -233,4 +233,19 @@ describe('Plano da clínica', () => {
     await fixture.whenStable(); fixture.detectChanges();
     expect(el.textContent).toContain('Mudar para um plano menor');
   });
+
+  it('vencimento e o efeito ficam em destaque no topo, com quantos dias faltam', async () => {
+    const d = new Date(); d.setDate(d.getDate() + 5);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const el = await abrir({ ...base, resumo: { ...base.resumo, estado: 'piloto', venceEm: iso, avisar: false }, aviso: null,
+      uso: { ...base.uso!, aoAcabar: 'Os lembretes param; nada é apagado.' } });
+    const destaque = el.querySelector('.vence-destaque')!;
+    expect(destaque.classList).toContain('perto');
+    expect(destaque.textContent).toContain('Piloto até');
+    expect(destaque.textContent).toContain('faltam 5 dias');
+    expect(destaque.textContent).toContain('Quando acabar: Os lembretes param; nada é apagado.');
+    const vencido = await (async () => { TestBed.resetTestingModule(); return abrir(base); })();
+    expect(vencido.querySelector('.vence-destaque')!.classList).toContain('ruim');
+    expect(vencido.querySelector('.vence-destaque')!.textContent).toContain('O piloto terminou.');
+  });
 });

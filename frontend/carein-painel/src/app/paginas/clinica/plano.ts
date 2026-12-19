@@ -161,6 +161,13 @@ export class PlanoClinica implements OnInit {
   estado(e: string) { return ESTADOS_PLANO[e] ?? e; }
   readonly plural = plural;
   dia(s: string | null) { return diaBr(s); }
+  /** Dias até o vencimento (data local "aaaa-mm-dd…"); null sem data ou já vencido. */
+  faltam(s: string | null, hoje = new Date()): number | null {
+    if (!s) return null;
+    const [a, m, d] = s.slice(0, 10).split('-').map(Number);
+    const n = Math.round((new Date(a, m - 1, d).getTime() - new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime()) / 86400000);
+    return n < 0 ? null : n;
+  }
   quando(s: string | null) { return s ? dataBr(s) : '—'; }
   valor(c: number | null) { return reais(c); }
   /** O teto que a barra mede: só o LIMITE do plano (incluídos no preço não são teto: passa e paga o adicional). */

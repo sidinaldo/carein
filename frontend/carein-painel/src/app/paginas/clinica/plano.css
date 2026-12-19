@@ -29,3 +29,14 @@
 .barra-uso.cheia > span { background: var(--cor-destaque); }
 .nota-uso { font-size: 13px; color: var(--cor-texto-suave); overflow-wrap: anywhere; }
 .nota-uso a { white-space: nowrap; }
+
+/* ---- vencimento e o que acontece ao acabar, em destaque no topo (Muse, 19/12) ---- */
+.vence-destaque { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; margin: 14px 0 4px; padding: 14px 16px; border-radius: 12px;
+  border: 1px solid var(--cor-borda); border-left: 5px solid var(--cor-primaria); background: var(--cor-superficie); }
+.vence-destaque.perto { border-left-color: var(--cor-destaque); background: color-mix(in srgb, var(--cor-destaque) 8%, var(--cor-superficie)); }
+.vence-destaque.ruim { border-left-color: var(--cor-erro); background: color-mix(in srgb, var(--cor-erro) 7%, var(--cor-superficie)); }
+.vence-data { display: flex; flex-direction: column; gap: 2px; min-width: 150px; }
+.vence-data strong { font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.vence-data .faltam { font-weight: 600; font-size: 14px; }
+.vence-efeito { flex: 1 1 280px; min-width: 0; }
+.vence-efeito p { margin: 0 0 4px; }
