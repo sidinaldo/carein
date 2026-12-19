@@ -1,20 +1,23 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
 import { Subscription, merge } from 'rxjs';
 import { ConversaServico } from '../../nucleo/servicos/conversa.servico';
 import { ConsultasServico } from '../../nucleo/servicos/consultas.servico';
+import { PacientesServico } from '../../nucleo/servicos/pacientes.servico';
+import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
-import { AgendaNaConversa, ConversaAberta, ConversaResumo, MensagemDaConversa, ProximaConsulta } from '../../nucleo/modelos';
+import { AgendaNaConversa, ConsultaDoPaciente, ConversaAberta, ConversaResumo, MensagemDaConversa, PacienteDetalhe, ProximaConsulta } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { plural } from '../../nucleo/ui/texto';
 
 export type FiltroConversas = 'todas' | 'nao_lidas' | 'aguardando';
 const dia = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const agoraLocal = () => { const d = new Date(); return `${dia(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /** O rótulo de cada situação de mensagem (a palavra vem do servidor; aqui só o texto da tela). */
 export const ROTULO_SITUACAO: Record<string, string> = {
@@ -39,13 +42,14 @@ export const ROTULO_SITUACAO: Record<string, string> = {
  *  aberta são relidas. Sem polling. */
 @Component({
   selector: 'app-conversas',
-  imports: [FormsModule, DatePipe, RouterLink, Situacao],
+  imports: [FormsModule, DatePipe, NgTemplateOutlet, RouterLink, Situacao, FecharComEscape],
   templateUrl: './conversas.html',
   styleUrl: './conversas.css'
 })
 export class Conversas implements OnInit, OnDestroy {
   private servico = inject(ConversaServico);
   private consultas = inject(ConsultasServico);
+  private pacientes = inject(PacientesServico);
   private toast = inject(ToastServico);
   private rota = inject(ActivatedRoute);
   auth = inject(AuthServico);
@@ -68,6 +72,31 @@ export class Conversas implements OnInit, OnDestroy {
   /** A próxima consulta de cada paciente do número (nulo = quem não vê a agenda). */
   agenda = computed(() => this.aberta()?.agenda ?? null);
   confirmando = signal<number | null>(null);
+
+  /** A ficha rápida do paciente, num painel SOBRE a conversa: fechar volta ao mesmo ponto, com o
+   *  rascunho da resposta intacto. Só cadastro e agenda; nada clínico. */
+  ficha = signal<PacienteDetalhe | null>(null);
+  fichaId = signal<number | null>(null);
+  fichaErro = signal('');
+  private abriuFicha: HTMLElement | null = null;
+  /** A agenda (próxima consulta e ações) do paciente da ficha, a mesma da faixa. */
+  agendaDaFicha = computed(() => this.agenda()?.find(a => a.pacienteId === this.fichaId()) ?? null);
+  /** As últimas consultas que já passaram (as 5 mais recentes) e quantas faltas há entre as que vieram. */
+  passadasDaFicha = computed(() => {
+    const agora = agoraLocal(), proxima = this.agendaDaFicha()?.proxima?.id;
+    // A consulta de agora (na sala, em atendimento) é a "próxima", não uma das últimas. A remarcada
+    // não aconteceu: virou outra consulta, que já está na lista.
+    return (this.ficha()?.consultas ?? []).filter(c => c.inicio < agora && c.id !== proxima && c.estado !== 'remarcada').sort((a, b) => b.inicio.localeCompare(a.inicio));
+  });
+  ultimasDaFicha = computed(() => this.passadasDaFicha().slice(0, 5));
+  faltasDaFicha = computed(() => this.passadasDaFicha().filter(c => c.estado === 'faltou').length);
+  /** "3 faltas nas últimas 10 consultas. As 5 mais recentes:" */
+  resumoFaltas = computed(() => {
+    const n = this.passadasDaFicha().length, f = this.faltasDaFicha(), mostradas = this.ultimasDaFicha().length;
+    const faltas = f > 0 ? plural(f, 'falta', 'faltas') : 'Nenhuma falta';
+    const base = `${faltas} ${n === 1 ? 'na última consulta' : `nas últimas ${n} consultas`}`;
+    return n > mostradas ? `${base}. As ${mostradas} mais recentes:` : `${base}.`;
+  });
 
   readonly rotulo = ROTULO_SITUACAO;
   readonly plural = plural;
@@ -158,6 +187,7 @@ export class Conversas implements OnInit, OnDestroy {
 
   abrir(c: ConversaResumo) {
     if (this.abertaId() === c.id) return;
+    this.fecharFicha();
     this.carregandoConversa.set(true);
     this.texto.set('');
     this.modeloId.set(null);
@@ -313,6 +343,38 @@ export class Conversas implements OnInit, OnDestroy {
       },
       error: e => { this.confirmando.set(null); this.toast.erro(erroAo(e, 'confirmar a consulta')); }
     });
+  }
+
+  // ---------------------------------------------------------------- ficha rápida
+  abrirFicha(pacienteId: number, ev?: Event) {
+    this.abriuFicha = (ev?.currentTarget as HTMLElement | null) ?? (document.activeElement as HTMLElement | null);
+    this.fichaId.set(pacienteId);
+    this.ficha.set(null);
+    this.fichaErro.set('');
+    this.pacientes.obter(pacienteId).subscribe({
+      next: d => {
+        if (this.fichaId() !== pacienteId) return;
+        this.ficha.set(d);
+        // O foco entra no painel (no título), para quem usa teclado ou leitor de tela.
+        setTimeout(() => document.getElementById('ficha-titulo')?.focus());
+      },
+      error: e => { if (this.fichaId() === pacienteId) this.fichaErro.set(erroAo(e, 'abrir a ficha')); }
+    });
+  }
+
+  fecharFicha() {
+    this.fichaId.set(null);
+    this.ficha.set(null);
+    const voltar = this.abriuFicha;
+    this.abriuFicha = null;
+    if (voltar?.isConnected) setTimeout(() => voltar.focus());
+  }
+
+  /** "Seg 15/12/2026 às 09:30" para a lista da ficha. */
+  quandoPassada(c: ConsultaDoPaciente) {
+    const [d, h] = c.inicio.split('T');
+    const [a, m, dd] = d.split('-').map(Number);
+    return `${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][new Date(a, m - 1, dd).getDay()]} ${String(dd).padStart(2, '0')}/${String(m).padStart(2, '0')}/${a} às ${h}`;
   }
 
   /** Volta à lista (no celular a conversa ocupa a tela). */

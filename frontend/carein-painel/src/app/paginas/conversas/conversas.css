@@ -144,3 +144,16 @@
   .agenda-acoes { width: 100%; }
   .agenda-acoes .btn { flex: 1 1 auto; min-height: 44px; }
 }
+
+/* ---- a ficha rápida, sobre a conversa ---- */
+button.paciente-link { font: inherit; cursor: pointer; }
+.ficha-rapida .telefone { font-variant-numeric: tabular-nums; }
+.ficha-proxima { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 10px; }
+.ficha-ultimas { list-style: none; margin: 0; padding: 0; }
+.ficha-ultimas li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 10px; padding: 7px 0; font-size: 14px; }
+.ficha-ultimas li + li { border-top: 1px dashed var(--cor-borda); }
+.ficha-obs { white-space: pre-line; overflow-wrap: anywhere; margin: 0; }
+.ficha-rodape { justify-content: flex-end; }
+.ficha-rodape .btn-texto { flex: none; }
+.ficha-rapida h2:focus { outline: none; }
+.ficha-rapida h2:focus-visible { outline: 2px solid var(--cor-primaria); outline-offset: 2px; }

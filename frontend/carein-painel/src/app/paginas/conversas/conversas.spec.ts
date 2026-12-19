@@ -6,6 +6,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Conversas } from './conversas';
 import { AgendaNaConversa, ConversaAberta, ConversaResumo, EnvioDaConversa, MensagemDaConversa } from '../../nucleo/modelos';
 import { API } from '../../nucleo/api-base';
+import { AuthServico } from '../../nucleo/servicos/auth.servico';
 
 /** A caixa só desenha a regra que o servidor manda: texto livre quando pode, o motivo e os templates
  *  quando não pode, e a mensagem que não saiu marcada com o motivo. */
@@ -176,6 +177,71 @@ describe('Conversas (caixa da recepção)', () => {
     it('quem não vê a agenda não vê a faixa', async () => {
       const f = await abrirFixture(livre, undefined, null);
       expect((f.nativeElement as HTMLElement).querySelector('.agenda-conversa')).toBeNull();
+      f.componentInstance.ngOnDestroy();
+    });
+  });
+
+  describe('a ficha rápida sobre a conversa', () => {
+    const livre: EnvioDaConversa = { textoLivre: true, motivo: null, janela: null, modelos: [] };
+    const agenda: AgendaNaConversa = {
+      pacienteId: 31, nome: 'Maria Souza', naListaDeEspera: false,
+      proxima: { id: 501, inicio: '2099-01-05T10:00', fim: '2099-01-05T10:30', profissionalNome: 'Dra. Carla Mendes', estado: 'agendada', encaixe: false },
+      acoes: { confirmar: true, remarcar: true, marcar: false, listaDeEspera: true }
+    };
+    const detalhe = {
+      paciente: { id: 31, nome: 'Maria Souza', telefone: '(84) 98888-7777', email: null, dataNascimento: null, cpf: null,
+        observacao: 'Prefere ligação à tarde.', ativo: true, criadoEm: '2026-01-01T10:00' },
+      consultas: [
+        { id: 501, inicio: '2099-01-05T10:00', profissionalNome: 'Dra. Carla Mendes', estado: 'agendada', encaixe: false },
+        { id: 400, inicio: '2026-11-03T09:00', profissionalNome: 'Dra. Carla Mendes', estado: 'faltou', encaixe: false },
+        { id: 300, inicio: '2026-10-01T09:00', profissionalNome: 'Dr. Bruno Lima', estado: 'atendida', encaixe: false }
+      ],
+      conversas: []
+    };
+
+    async function abrirComFicha() {
+      TestBed.inject(AuthServico).usuario.set({ id: 1, nome: 'Rita', email: 'r@x', papel: 'recepcionista',
+        permissoes: ['ver_pacientes', 'atender_conversas', 'agendar', 'ver_agenda'] } as never);
+      const f = await abrirFixture(livre, undefined, [agenda]);
+      f.componentInstance.aberta.update(a => a && ({ ...a, conversa: { ...a.conversa, pacientes: [{ id: 31, nome: 'Maria Souza' }] } }));
+      f.detectChanges();
+      f.componentInstance.texto.set('Pode ser às 15h?');
+      const botao = (f.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.paciente-link')!;
+      botao.focus();
+      botao.click();
+      http.expectOne(`${API}/pacientes/31`).flush(detalhe);
+      await f.whenStable(); f.detectChanges();
+      return { f, botao };
+    }
+
+    it('mostra telefone, próxima consulta, últimas consultas com as faltas e a observação, sem sair da conversa', async () => {
+      const { f } = await abrirComFicha();
+      const el = f.nativeElement as HTMLElement;
+      const painel = el.querySelector('.ficha-rapida')!;
+      expect(painel.querySelector('h2')!.textContent).toContain('Maria Souza');
+      expect(painel.textContent).toContain('(84) 98888-7777');
+      expect(painel.textContent).toContain('Dra. Carla Mendes');
+      expect(painel.textContent).toContain('1 falta nas últimas 2 consultas');
+      expect(painel.querySelectorAll('.ficha-ultimas li').length).toBe(2);
+      expect(painel.textContent).toContain('Prefere ligação à tarde.');
+      expect([...painel.querySelectorAll('.agenda-acoes .btn')].map(b => b.textContent!.trim())).toEqual(['Confirmar', 'Remarcar', 'Lista de espera']);
+      expect(painel.querySelector('.ficha-rodape a')!.getAttribute('href')).toBe('/pacientes?id=31');
+      // A conversa continua lá atrás, com o rascunho.
+      expect(el.querySelector('.mensagens')).not.toBeNull();
+      expect(f.componentInstance.texto()).toBe('Pode ser às 15h?');
+      f.componentInstance.ngOnDestroy();
+    });
+
+    it('Escape fecha, devolve o foco ao botão da ficha e mantém o rascunho', async () => {
+      const { f, botao } = await abrirComFicha();
+      await new Promise(r => setTimeout(r));
+      expect(document.activeElement?.id).toBe('ficha-titulo');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      f.detectChanges();
+      await new Promise(r => setTimeout(r));
+      expect((f.nativeElement as HTMLElement).querySelector('.ficha-rapida')).toBeNull();
+      expect(document.activeElement).toBe(botao);
+      expect(f.componentInstance.texto()).toBe('Pode ser às 15h?');
       f.componentInstance.ngOnDestroy();
     });
   });
