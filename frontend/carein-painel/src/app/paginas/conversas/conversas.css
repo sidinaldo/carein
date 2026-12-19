@@ -162,17 +162,32 @@ button.paciente-link { font: inherit; cursor: pointer; }
 .escrever .btn.anexar { min-width: 44px; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .escrever .btn.anexar:focus-within { outline: 2px solid var(--cor-primaria); outline-offset: 2px; }
 .previa-anexo {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 14px; align-items: center;
-  padding: 10px; margin-bottom: 10px; border: 1px solid var(--cor-borda); border-radius: 12px; background: var(--cor-fundo);
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center;
+  padding: 8px 10px; margin-bottom: 8px; border: 1px solid var(--cor-borda); border-radius: 12px; background: var(--cor-fundo);
 }
-.previa-midia img { display: block; width: 72px; height: 72px; object-fit: cover; border-radius: 8px; }
-.previa-midia audio { width: 220px; max-width: 100%; }
-.icone-pdf { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 72px; border-radius: 8px;
-  background: #fff; border: 1px solid var(--cor-borda); font-weight: 700; font-size: 13px; color: var(--cor-erro); }
+.previa-midia img { display: block; width: 48px; height: 48px; object-fit: cover; border-radius: 8px; }
+.icone-pdf { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 48px; border-radius: 8px;
+  background: var(--cor-superficie); border: 1px solid var(--cor-borda); font-weight: 700; font-size: 12px; color: var(--cor-erro); }
+.icone-pdf.audio { color: var(--cor-primaria); font-size: 20px; }
 .previa-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.previa-nome { overflow-wrap: anywhere; }
-.previa-info .legenda { width: 100%; min-height: 40px; }
-.previa-acoes { display: flex; flex-direction: column; gap: 6px; }
+.previa-linha { display: flex; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.previa-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
+.previa-linha .pequeno { flex: none; white-space: nowrap; }
+.previa-info .legenda { width: 100%; min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
+.previa-info audio { height: 36px; width: 100%; max-width: 320px; }
+.previa-acoes { display: flex; gap: 6px; }
+/* A conversa é estreita no notebook (1024): a prévia vira duas linhas baixas, sem espremer nada. */
+.conversa { container-type: inline-size; }
+@container (max-width: 560px) {
+  .previa-anexo { grid-template-columns: auto minmax(0, 1fr); padding: 6px 8px; }
+  .previa-linha { flex-direction: column; gap: 0; }
+  .previa-acoes { grid-column: 1 / -1; }
+  .previa-acoes .btn { flex: 1; min-height: 38px; }
+  .previa-info .legenda { grid-column: 1 / -1; }
+}
+@media (max-width: 1200px) and (min-width: 861px) {
+  .caixa { grid-template-columns: minmax(250px, 300px) minmax(0, 1fr); }
+}
 .erro-anexo, .aviso-anexo { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; }
 .erro-anexo { padding: 8px 10px; border-radius: 10px; background: var(--cor-erro-fundo); border: 1px solid var(--cor-erro-borda); color: var(--cor-texto); font-size: 14px; }
 .erro-anexo svg { color: var(--cor-erro); }
@@ -182,6 +197,14 @@ button.paciente-link { font: inherit; cursor: pointer; }
 .anexo-nome { font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 860px) {
   .previa-anexo { grid-template-columns: auto minmax(0, 1fr); }
-  .previa-acoes { grid-column: 1 / -1; flex-direction: row; }
+  .previa-acoes { grid-column: 1 / -1; }
   .previa-acoes .btn { flex: 1; }
+}
+/* Conversa estreita (notebook 1024): cabeçalho e faixa da consulta mais baixos, mais mensagem à vista. */
+@container (max-width: 560px) {
+  .cabeca { padding-top: 10px; padding-bottom: 8px; }
+  .pacientes-da-conversa { margin-top: 4px; }
+  .pacientes-da-conversa .opt-out { margin-left: 0; min-height: 32px; padding: 0 10px; font-size: 13px; }
+  .agenda-item { padding: 6px 12px; }
+  .dica .so-desktop { display: none; }
 }

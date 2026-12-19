@@ -267,7 +267,7 @@ describe('Conversas (caixa da recepção)', () => {
       f.detectChanges();
       const previa = el.querySelector('.previa-anexo')!;
       expect(previa.textContent).toContain('pedido.pdf');
-      expect(previa.textContent).toContain('Não entra no prontuário');
+      expect(previa.textContent).toContain('não entra no prontuário');
       f.componentInstance.legenda.set('Pedido de exame');
       (previa.querySelector('.previa-acoes .btn') as HTMLButtonElement).click();
       const req = http.expectOne(`${API}/conversas/7/anexos`);

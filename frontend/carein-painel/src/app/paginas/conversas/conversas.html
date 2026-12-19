@@ -194,20 +194,21 @@
               <div class="previa-anexo" role="group" aria-label="Anexo a enviar">
                 <div class="previa-midia">
                   @if (ax.tipo === 'foto') { <img [src]="ax.url" alt="Prévia da foto" /> }
-                  @else if (ax.tipo === 'audio') { <audio [src]="ax.url" controls aria-label="Ouvir o áudio antes de enviar"></audio> }
-                  @else {
-                    <span class="icone-pdf" aria-hidden="true">PDF</span>
-                  }
+                  @else if (ax.tipo === 'pdf') { <span class="icone-pdf" aria-hidden="true">PDF</span> }
+                  @else { <span class="icone-pdf audio" aria-hidden="true">♪</span> }
                 </div>
                 <div class="previa-info">
-                  <strong class="previa-nome">{{ ax.arquivo.name }}</strong>
-                  <span class="fraco pequeno">{{ ax.tipo === 'foto' ? 'Foto' : ax.tipo === 'pdf' ? 'PDF' : 'Áudio' }} · {{ tamanho(ax.arquivo.size) }}</span>
-                  @if (ax.tipo !== 'audio') {
+                  <span class="previa-linha">
+                    <strong class="previa-nome" [title]="ax.arquivo.name">{{ ax.arquivo.name }}</strong>
+                    <span class="fraco pequeno">{{ ax.tipo === 'foto' ? 'Foto' : ax.tipo === 'pdf' ? 'PDF' : 'Áudio' }} · {{ tamanho(ax.arquivo.size) }} · não entra no prontuário</span>
+                  </span>
+                  @if (ax.tipo === 'audio') {
+                    <audio [src]="ax.url" controls aria-label="Ouvir o áudio antes de enviar"></audio>
+                  } @else {
                     <input type="text" class="legenda" aria-label="Legenda (opcional)" placeholder="Legenda (opcional)"
                            [maxlength]="regraAnexo()?.tetoLegenda ?? 1024" [ngModel]="legenda()" (ngModelChange)="legenda.set($event)"
                            (keydown.enter)="$event.preventDefault(); enviarAnexo()" />
-                  } @else { <span class="fraco pequeno">Áudio vai sem legenda.</span> }
-                  <span class="fraco pequeno">Fica guardado só na conversa, pelo prazo de retenção. Não entra no prontuário.</span>
+                  }
                 </div>
                 <div class="previa-acoes">
                   <button type="button" class="btn" [disabled]="enviando()" (click)="enviarAnexo()">{{ enviando() ? 'Enviando…' : 'Enviar anexo' }}</button>
