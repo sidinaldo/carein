@@ -1,6 +1,8 @@
 using CareIn.Core;
 using CareIn.Core.Entidades;
+using CareIn.Core.Seguranca;
 using CareIn.Core.Servicos;
+using CareIn.Core.Tempo;
 using CareIn.Core.Whatsapp;
 using CareIn.Infra.Persistencia;
 using Microsoft.EntityFrameworkCore;
@@ -28,7 +30,8 @@ public class ServicoConversas(
     TimeProvider relogio,
     IDireitoWhatsappOficial direitos,
     EnviadorMensagem enviador,
-    IAvisosAoVivo avisos) : IServicoConversas
+    IAvisosAoVivo avisos,
+    LeitorDeAgenda leitor) : IServicoConversas
 {
     public const int TamanhoPagina = 30;
     public const int MensagensPorVez = 50;
@@ -167,8 +170,58 @@ public class ServicoConversas(
                 m.Historico, m.EditadaEm))
             .ToList();
 
-        var pacientes = await PacientesAsync([c.TelefoneChave], ct);
-        return new ConversaDto(Dto(c) with { Pacientes = Deles(pacientes, c) }, envio, mensagens, temAnteriores);
+        var pacientes = Deles(await PacientesAsync([c.TelefoneChave], ct), c);
+        return new ConversaDto(Dto(c) with { Pacientes = pacientes }, envio, mensagens, temAnteriores,
+            await AgendaAsync(pacientes, ct));
+    }
+
+    /// <summary>Os estados de uma consulta que ainda vai acontecer (ou está acontecendo).</summary>
+    private static readonly EstadoConsulta[] EmAberto =
+    [
+        EstadoConsulta.Solicitada, EstadoConsulta.Agendada, EstadoConsulta.Confirmada,
+        EstadoConsulta.Aguardando, EstadoConsulta.EmAtendimento
+    ];
+
+    /// <summary>A próxima consulta de cada paciente do número, com as ações já decididas. Quem não vê a
+    /// agenda não recebe nada (nulo); sem paciente cadastrado, lista vazia.</summary>
+    private async Task<IReadOnlyList<AgendaNaConversaDto>?> AgendaAsync(List<PacienteDaConversa> pacientes, CancellationToken ct)
+    {
+        if (!contexto.Pode(Permissao.VerAgenda)) return null;
+        if (pacientes.Count == 0) return [];
+        var agenda = contexto.Pode(Permissao.Agendar);
+        var agora = relogio.GetUtcNow().UtcDateTime;
+        var fuso = await leitor.FusoAsync(ct);
+        var ids = pacientes.Select(p => p.Id).ToList();
+
+        var consultas = await db.Consultas.AsNoTracking()
+            .Where(x => ids.Contains(x.PacienteId) && x.Fim > agora && EmAberto.Contains(x.Estado))
+            .Join(db.Profissionais, x => x.ProfissionalId, p => p.Id,
+                (x, p) => new { x.Id, x.PacienteId, x.Inicio, x.Fim, x.Estado, x.Encaixe, Prof = p.Nome })
+            .OrderBy(x => x.Inicio).ThenBy(x => x.Id)
+            .ToListAsync(ct);
+        var naLista = agenda
+            ? await db.ListaEspera.AsNoTracking()
+                .Where(e => ids.Contains(e.PacienteId)
+                    && (e.Estado == EstadoEntradaLista.Aguardando || e.Estado == EstadoEntradaLista.Ofertada))
+                .Select(e => e.PacienteId).Distinct().ToListAsync(ct)
+            : [];
+
+        string Local(DateTime utc) =>
+            HorarioDaClinica.ParaLocal(utc, fuso).ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+        return pacientes.Select(p =>
+        {
+            var x = consultas.FirstOrDefault(k => k.PacienteId == p.Id);
+            var proxima = x is null ? null
+                : new ProximaConsultaDto(x.Id, Local(x.Inicio), Local(x.Fim), x.Prof, TextosConsulta.Estado.Texto(x.Estado), x.Encaixe);
+            var estaNaLista = naLista.Contains(p.Id);
+            var acoes = new AcoesNaConversaDto(
+                Confirmar: agenda && x is { Estado: EstadoConsulta.Agendada } && x.Inicio > agora,
+                Remarcar: agenda && x is { Estado: EstadoConsulta.Agendada or EstadoConsulta.Confirmada },
+                Marcar: agenda && x is null,
+                ListaDeEspera: agenda && !estaNaLista);
+            return new AgendaNaConversaDto(p.Id, p.Nome, proxima, estaNaLista, acoes);
+        }).ToList();
     }
 
     /// <summary>O que dá para mandar agora, já decidido.</summary>
