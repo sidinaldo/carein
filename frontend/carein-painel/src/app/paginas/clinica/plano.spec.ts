@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { PlanoClinica } from './plano';
 import { PlanoDaClinica } from '../../nucleo/modelos';
 import { API } from '../../nucleo/api-base';
+import { provideRouter } from '@angular/router';
 
 /** O cartão do plano mostra o que o servidor decide: estado, aviso e se há o que pagar. */
 describe('Plano da clínica', () => {
@@ -13,7 +14,7 @@ describe('Plano da clínica', () => {
   afterEach(() => http.verify());
 
   async function abrir(p: PlanoDaClinica) {
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     const f = TestBed.createComponent(PlanoClinica);
     f.detectChanges();
@@ -28,7 +29,9 @@ describe('Plano da clínica', () => {
     descricao: null, precoMensalCentavos: null, whatsappOficial: false, limiteConexoes: 5, podePagar: false,
     aviso: 'O piloto terminou. Lembretes pararam.', cobrancas: [], documentoCobranca: null, assinado: false, limiteProfissionais: null, profissionaisAtivos: 1,
     profissionaisIncluidos: null, precoProfissionalAdicionalCentavos: null, precoAnualParcelaCentavos: null, valorMensalCentavos: null, valorContratadoCentavos: null,
-    precoAnualProfissionalAdicionalCentavos: null, valorParcelaAnualCentavos: null, valorAnualAVistaCentavos: null, periodicidade: 'mensal'
+    precoAnualProfissionalAdicionalCentavos: null, valorParcelaAnualCentavos: null, valorAnualAVistaCentavos: null, periodicidade: 'mensal',
+    uso: { numeros: 3, limiteNumeros: 5, numerosOficiais: 0, oficialLiberado: false, oficialTexto: 'Desligado: o WhatsApp oficial não faz parte do seu plano.',
+      lembretes: 'parados', lembretesTexto: 'Parados pelo plano: lembretes não saem até regularizar.', aoAcabar: null }
   };
 
   it('piloto encerrado: mostra o aviso do servidor, automático parado e nada a pagar', async () => {
@@ -36,7 +39,9 @@ describe('Plano da clínica', () => {
     expect(el.textContent).toContain('Piloto encerrado');
     expect(el.textContent).toContain('O piloto terminou.');
     expect(el.textContent).toContain('31/03/2027');
-    expect(el.textContent).toContain('parados');
+    expect(el.textContent).toContain('Parados pelo plano');
+    expect(el.textContent).toContain('3 de 5');
+    expect(el.textContent).toContain('Cabem mais 2 números.');
     expect(el.textContent).not.toContain('Assinar plano');
   });
 
@@ -52,7 +57,7 @@ describe('Plano da clínica', () => {
     const el = await abrir({ ...base, resumo: { ...base.resumo, plano: 'Clínica', codigo: 'clinica', gratuito: false, estado: 'em_dia', enviaAutomatico: true, avisar: false },
       precoMensalCentavos: 24900, profissionaisIncluidos: 5, precoProfissionalAdicionalCentavos: 2900, precoAnualParcelaCentavos: 21200,
       profissionaisAtivos: 7, valorMensalCentavos: 30700, aviso: null });
-    expect(el.textContent).toContain('7 (5 incluídos no preço)');
+    expect(el.textContent).toContain('5 incluídos no preço, 2 adicionais');
     expect(el.textContent).toMatch(/\+R\$\s?29,00 por profissional adicional/);
     expect(el.textContent).toMatch(/R\$\s?307,00/);
     expect(el.textContent).toMatch(/Anual: 12x de R\$\s?212,00/);
@@ -90,10 +95,20 @@ describe('Plano da clínica', () => {
     http.expectOne(`${API}/plano`).flush({ ...base });
   });
 
+  it('lembretes desligados na clínica: não diz "saindo" e leva à aba Lembretes', async () => {
+    const el = await abrir({ ...base, resumo: { ...base.resumo, estado: 'piloto', enviaAutomatico: true, avisar: false }, aviso: null,
+      uso: { ...base.uso!, lembretes: 'desligados', lembretesTexto: 'O plano permite, mas os lembretes estão desligados na clínica.',
+        aoAcabar: 'Quando o piloto terminar, em 31/03/2027, lembretes param.' } });
+    expect(el.textContent).toContain('Desligados na clínica');
+    expect(el.textContent).not.toContain('Saindo');
+    expect(el.querySelector('a[href="/clinica?aba=lembretes"]')?.textContent).toContain('Ligar os lembretes');
+    expect(el.textContent).toContain('Quando o piloto terminar, em 31/03/2027');
+  });
+
   it('mostra os profissionais ativos contra o limite do plano', async () => {
     const el = await abrir({ ...base, limiteProfissionais: 2, profissionaisAtivos: 3 });
     expect(el.textContent).toContain('3 de 2');
-    expect(el.textContent).toContain('acima do plano');
+    expect(el.textContent).toContain('Acima do plano');
   });
 
   it('assinar: grava o CPF/CNPJ, assina no servidor e mostra o vencimento da mensalidade', async () => {

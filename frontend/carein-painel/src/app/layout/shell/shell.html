@@ -29,7 +29,7 @@
   </nav>
   <main class="conteudo">
     @if (avisoPlano(); as a) {
-      <div class="faixa-plano" [class.ruim]="a.ruim">{{ a.texto }} <a routerLink="/clinica" fragment="plano">Ver o plano</a></div>
+      <div class="faixa-plano" [class.ruim]="a.ruim">{{ a.texto }} <a routerLink="/plano">Ver o plano</a></div>
     }
     <router-outlet />
   </main>

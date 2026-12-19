@@ -35,7 +35,11 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/equipe/equipe').then(m => m.Equipe)
       },
       {
-        path: 'clinica', canActivate: [guardaGesto('configurar_clinica')],
+        path: 'plano', canActivate: [guardaGesto('configurar_clinica')],
+        loadComponent: () => import('./paginas/plano/plano-pagina').then(m => m.PlanoPagina)
+      },
+      {
+        path: 'clinica', canActivate: [guardaGesto('configurar_clinica')], canDeactivate: [guardaAlteracoes],
         loadComponent: () => import('./paginas/clinica/clinica').then(m => m.ClinicaPagina)
       },
       {

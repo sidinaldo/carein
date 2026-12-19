@@ -9,18 +9,51 @@
         @if (p.resumo.gratuito) { <span class="fraco"> · gratuito</span> } @else { <span class="fraco"> · {{ valor(p.precoMensalCentavos) }} por mês</span> }</p>
       @if (!p.resumo.gratuito && p.precoAnualParcelaCentavos !== null) { <p class="fraco">Anual: 12x de {{ valor(p.precoAnualParcelaCentavos) }}</p> }
       @if (p.descricao) { <p class="fraco">{{ p.descricao }}</p> }
-      <ul class="itens">
-        <li>{{ p.resumo.gratuito ? 'Vale até' : 'Pago até' }}: <strong>{{ p.resumo.venceEm ? dia(p.resumo.venceEm) : 'sem prazo definido' }}</strong></li>
-        <li>Números de WhatsApp: até {{ p.limiteConexoes }}</li>
-        <li>Profissionais ativos: {{ p.limiteProfissionais !== null ? p.profissionaisAtivos + ' de ' + p.limiteProfissionais
-            : p.profissionaisIncluidos !== null ? p.profissionaisAtivos + ' (' + p.profissionaisIncluidos + ' incluídos no preço)' : p.profissionaisAtivos + ' (sem limite)' }}
-          @if (p.precoProfissionalAdicionalCentavos !== null) { <span class="fraco"> · +{{ valor(p.precoProfissionalAdicionalCentavos) }} por profissional adicional</span> }
-          @if (p.limiteProfissionais !== null && p.profissionaisAtivos > p.limiteProfissionais) { <span class="fraco"> · acima do plano: os atuais continuam, novos só depois de desativar</span> }</li>
-        <li>WhatsApp oficial no plano: {{ p.whatsappOficial ? 'sim' : 'não (pode ser liberado pelo CareIn)' }}</li>
-        @if (!p.resumo.gratuito && p.valorMensalCentavos !== null && p.valorMensalCentavos !== p.precoMensalCentavos) {
-          <li>Mensalidade com os profissionais de hoje: <strong>{{ valor(p.valorMensalCentavos) }}</strong></li>
+      @if (!p.resumo.gratuito && p.valorMensalCentavos !== null && p.valorMensalCentavos !== p.precoMensalCentavos) {
+        <p>Mensalidade com os profissionais de hoje: <strong>{{ valor(p.valorMensalCentavos) }}</strong></p>
+      }
+      <ul class="cards-uso">
+        <li class="card-uso">
+          <span class="rotulo-uso">Profissionais ativos</span>
+          @if (tetoProfissionais(p); as t) {
+            <strong class="numero-uso">{{ p.profissionaisAtivos }} <span>de {{ t.teto }}</span></strong>
+            <span class="barra-uso" [class.cheia]="p.profissionaisAtivos >= t.teto" role="img" [attr.aria-label]="p.profissionaisAtivos + ' de ' + t.teto">
+              <span [style.width.%]="pct(p.profissionaisAtivos, t.teto)"></span></span>
+            <span class="nota-uso">{{ t.nota }}</span>
+          } @else {
+            <strong class="numero-uso">{{ p.profissionaisAtivos }}</strong>
+            <span class="nota-uso">{{ notaProfissionais(p) }}</span>
+          }
+        </li>
+        @if (p.uso; as u) {
+          <li class="card-uso">
+            <span class="rotulo-uso">Números de WhatsApp</span>
+            <strong class="numero-uso">{{ u.numeros }} <span>de {{ u.limiteNumeros }}</span></strong>
+            <span class="barra-uso" [class.cheia]="u.numeros >= u.limiteNumeros" role="img" [attr.aria-label]="u.numeros + ' de ' + u.limiteNumeros">
+              <span [style.width.%]="pct(u.numeros, u.limiteNumeros)"></span></span>
+            <span class="nota-uso">{{ u.numeros >= u.limiteNumeros ? 'Limite atingido: para outro número, fale com o CareIn.' : 'Cabem mais ' + (u.limiteNumeros - u.numeros) + (u.limiteNumeros - u.numeros === 1 ? ' número.' : ' números.') }}
+              <a routerLink="/conexoes">Ver números</a></span>
+          </li>
+          <li class="card-uso">
+            <span class="rotulo-uso">WhatsApp oficial</span>
+            <app-situacao [estado]="u.oficialLiberado ? (u.numerosOficiais ? 'tom_ok' : 'tom_info') : 'tom_neutro'" modo="texto"
+              [texto]="u.oficialLiberado ? (u.numerosOficiais ? 'Ligado' : 'Liberado') : 'Desligado'" />
+            <span class="nota-uso">{{ u.oficialTexto }}
+              @if (u.oficialLiberado && !u.numerosOficiais) { <a routerLink="/conexoes">Ir para Conexão</a> }</span>
+          </li>
+          <li class="card-uso">
+            <span class="rotulo-uso">Lembretes e mensagens automáticas</span>
+            <app-situacao [estado]="u.lembretes === 'saindo' ? 'tom_ok' : u.lembretes === 'parados' ? 'tom_perigo' : 'tom_atencao'" modo="texto"
+              [texto]="u.lembretes === 'saindo' ? 'Saindo' : u.lembretes === 'parados' ? 'Parados pelo plano' : 'Desligados na clínica'" />
+            <span class="nota-uso">{{ u.lembretesTexto }}
+              @if (u.lembretes === 'desligados') { <a routerLink="/clinica" [queryParams]="{ aba: 'lembretes' }">Ligar os lembretes</a> }</span>
+          </li>
         }
-        <li>Lembretes e mensagens automáticas: <strong>{{ p.resumo.enviaAutomatico ? 'saindo' : 'parados' }}</strong></li>
+        <li class="card-uso">
+          <span class="rotulo-uso">{{ p.resumo.estado === 'piloto' || p.resumo.estado === 'piloto_vencido' ? 'Piloto' : (p.resumo.gratuito ? 'Vale até' : 'Pago até') }}</span>
+          <strong class="numero-uso data-uso">{{ p.resumo.venceEm ? dia(p.resumo.venceEm) : 'Sem prazo definido' }}</strong>
+          @if (p.uso?.aoAcabar; as t) { <span class="nota-uso">{{ t }}</span> }
+        </li>
       </ul>
       @if (p.aviso) { <p class="aviso-plano" [class.ruim]="ruim(p.resumo.estado)">{{ p.aviso }}</p> }
       @if (p.podePagar) {

@@ -4,23 +4,41 @@ import { LembretesServico } from '../../nucleo/servicos/lembretes.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { AlteracaoLembretes, ConfiguracaoLembretes } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { AcoesFormulario, PERGUNTA_DESCARTAR, horaAgora, mudou } from '../../nucleo/ui/formulario';
+import { DialogoServico } from '../../nucleo/ui/dialogo';
+import { Situacao } from '../../nucleo/ui/situacao';
 import { CampoHora } from '../../nucleo/ui/campos-data-hora';
 
 /** OS LEMBRETES D-1 E H-2 (Fase 3, bloco 2), na tela da clínica. Desligados até a clínica ligar.
  *  Os avisos (sem número, template faltando ou não aprovado) vêm prontos do servidor. */
 @Component({
   selector: 'app-lembretes-clinica',
-  imports: [FormsModule, CampoHora],
+  imports: [FormsModule, CampoHora, AcoesFormulario, Situacao],
   templateUrl: './lembretes.html',
   styleUrl: './clinica.css'
 })
 export class LembretesClinica implements OnInit {
   private servico = inject(LembretesServico);
   private toast = inject(ToastServico);
+  private dialogo = inject(DialogoServico);
 
   cfg = signal<ConfiguracaoLembretes | null>(null);
   erro = signal('');
   salvando = signal(false);
+  salvoEm = signal<string | null>(null);
+  private original = signal<ConfiguracaoLembretes | null>(null);
+  /** Só os campos que se editam aqui (avisos e listas vêm do servidor). */
+  private editavel(c: ConfiguracaoLembretes | null) {
+    if (!c) return null;
+    const { ativo, vesperaAtivo, duasHorasAtivo, conexaoId, modeloVesperaId, modeloDuasHorasId, janelaInicio, janelaFim } = c;
+    return { ativo, vesperaAtivo, duasHorasAtivo, conexaoId, modeloVesperaId, modeloDuasHorasId, janelaInicio, janelaFim };
+  }
+  /** Ligado no que está SALVO (não no que se marcou agora). */
+  ligadoSalvo = computed(() => !!this.original()?.ativo);
+  sujo = computed(() => mudou(this.editavel(this.cfg()), this.editavel(this.original())));
+  async descartar() {
+    if (await this.dialogo.confirmar(PERGUNTA_DESCARTAR)) this.cfg.set(this.original());
+  }
 
   /** O número escolhido (ou o único conectado) é oficial? Só então os templates aparecem. */
   oficial = computed(() => {
@@ -39,7 +57,7 @@ export class LembretesClinica implements OnInit {
   });
 
   ngOnInit() {
-    this.servico.obter().subscribe({ next: c => this.cfg.set(c), error: e => this.erro.set(erroAo(e, 'carregar os lembretes')) });
+    this.servico.obter().subscribe({ next: c => { this.cfg.set(c); this.original.set(c); }, error: e => this.erro.set(erroAo(e, 'carregar os lembretes')) });
   }
 
   campo<K extends keyof AlteracaoLembretes>(k: K, v: AlteracaoLembretes[K]) {
@@ -54,14 +72,14 @@ export class LembretesClinica implements OnInit {
 
   salvar() {
     const c = this.cfg();
-    if (!c) return;
+    if (!c || this.salvando()) return;
     this.salvando.set(true);
     this.servico.alterar({
       ativo: c.ativo, vesperaAtivo: c.vesperaAtivo, duasHorasAtivo: c.duasHorasAtivo, conexaoId: c.conexaoId,
       modeloVesperaId: this.oficial() ? c.modeloVesperaId : null, modeloDuasHorasId: this.oficial() ? c.modeloDuasHorasId : null,
       janelaInicio: c.janelaInicio, janelaFim: c.janelaFim
     }).subscribe({
-      next: novo => { this.cfg.set(novo); this.salvando.set(false); this.toast.sucesso('Lembretes salvos.'); },
+      next: novo => { this.cfg.set(novo); this.original.set(novo); this.salvoEm.set(horaAgora()); this.salvando.set(false); this.toast.sucesso('Lembretes salvos.'); },
       error: e => { this.toast.erro(erroAo(e, 'salvar os lembretes')); this.salvando.set(false); }
     });
   }

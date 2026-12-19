@@ -1,8 +1,11 @@
-<div class="cartao bloco lembretes">
-  <div class="cartao-topo"><strong>Lista de espera</strong></div>
-  @if (erro()) { <p class="erro cartao-corpo">{{ erro() }}</p> }
-  @if (cfg(); as c) {
-    <form class="cartao-corpo formulario" (ngSubmit)="salvar()">
+@if (erro()) { <div class="erro-carga" role="alert"><span>{{ erro() }}</span></div> }
+@if (cfg(); as c) {
+  <form class="cartao form-secao lembretes" (ngSubmit)="salvar()">
+    <div class="cartao-topo">
+      <strong>Lista de espera</strong>
+      <app-situacao [estado]="ligadoSalvo() ? 'tom_ok' : 'tom_neutro'" modo="texto" [texto]="ligadoSalvo() ? 'Oferecendo vagas' : 'Desligada'" />
+    </div>
+    <div class="cartao-corpo formulario">
       <label class="opcao-marcavel"><input type="checkbox" name="ativo" [ngModel]="c.ativo" (ngModelChange)="campo('ativo', $event)" />
         Oferecer pelo WhatsApp as vagas que abrirem</label>
       <div class="dica">Vale para consultas canceladas ou remarcadas a mais de 1 hora do horário. O paciente que pediu para não receber mensagens não recebe: a recepção vê quem ligar.</div>
@@ -39,7 +42,7 @@
           <div class="dica">Fora das 24 horas depois da última mensagem do paciente, só sai o template aprovado. Ele deve dizer "Responda 1 para ficar com o horário, 2 para recusar ou 3 para sair da lista".</div>
         }
       </fieldset>
-      <button type="submit" class="btn" [disabled]="salvando()">Salvar lista de espera</button>
-    </form>
-  }
-</div>
+    </div>
+    <app-acoes-formulario [sujo]="sujo()" [salvando]="salvando()" [salvoEm]="salvoEm()" textoSalvar="Salvar lista de espera" (descartar)="descartar()" />
+  </form>
+}
