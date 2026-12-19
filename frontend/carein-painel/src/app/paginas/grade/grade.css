@@ -44,3 +44,20 @@ td strong + .pequeno { margin-left: 8px; }
   .filtro-nomeado { flex-wrap: wrap; width: 100%; }
   .filtro-nomeado select { min-width: 0; max-width: none; flex: 1; }
 }
+
+/* Copiar semana/dia e o estado "não salvo" por dia e por turno. */
+.copiar-semana { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-bottom: 12px; margin-bottom: 8px; border-bottom: 1px solid var(--cor-borda); }
+.copiar-semana label { font-weight: 600; font-size: 14px; }
+.copiar-semana select { width: auto; min-width: 220px; }
+.nome-dia { display: flex; flex-direction: column; gap: 2px; }
+.nao-salvo { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--cor-texto); }
+.nao-salvo .ponto-sujo { width: 8px; height: 8px; box-shadow: none; }
+.turno.turno-mudou { border-color: var(--cor-destaque); box-shadow: inset 3px 0 0 var(--cor-destaque); }
+.copiar-dia { font-size: 13px; }
+.painel-copia { grid-column: 2; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--cor-borda); border-radius: 10px; background: var(--cor-fundo); }
+.dias-destino { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.opcao-dia { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-size: 14px; }
+.painel-copia .linha-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.painel-copia .espaco { flex: 1; }
+@media (pointer: coarse) { .opcao-dia { min-height: 44px; } }
+@media (max-width: 600px) { .painel-copia { grid-column: 1 / -1; } }

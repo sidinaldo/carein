@@ -41,7 +41,7 @@
     } @else {
       <div class="barra-ferramentas bloco">
         <label class="filtro-nomeado" for="prof">Profissional
-        <select id="prof" [ngModel]="profissionalId()" (ngModelChange)="escolher($event)">
+        <select id="prof" [ngModel]="profissionalId()" (ngModelChange)="trocarProfissional($event)">
           @for (p of profissionais(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
         </select></label>
       </div>
@@ -51,19 +51,32 @@
   @switch (aba()) {
     @case ('semana') {
       @if (profissionalId() !== null) {
-        <div class="cartao bloco">
+        <form ngNoForm class="cartao bloco" (submit)="$event.preventDefault(); salvarSemana()">
           <div class="cartao-corpo">
+            @if (outrosProfissionais().length) {
+              <div class="copiar-semana">
+                <label for="copiar-de">Copiar a semana de</label>
+                <select id="copiar-de" [ngModel]="copiarDeId()" (ngModelChange)="copiarDeId.set($event)">
+                  <option [ngValue]="null">Escolha um profissional</option>
+                  @for (p of outrosProfissionais(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
+                </select>
+                <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="copiarDeId() === null" (click)="copiarSemanaDe()">Copiar</button>
+                <span class="fraco pequeno">Substitui os turnos abaixo na tela; só vale depois de salvar.</span>
+              </div>
+            }
             <p class="fraco pequeno explica-turno">
               @if (especialidadesDoProf().length > 1) { Escolha a especialidade de cada turno: o portal e a recepção só oferecem aquele horário para ela. "Todas" vale para qualquer uma. }
               Sala em branco usa a do profissional, cadastrada em Cadastros@if (salaDoProf()) { ({{ salaDoProf() }})}.
             </p>
             <ul class="dias">
               @for (nome of dias; track $index; let dia = $index) {
-                <li>
-                  <span class="nome-dia">{{ nome }}</span>
+                <li [class.dia-mudou]="diaMudou()[dia]">
+                  <span class="nome-dia">{{ nome }}
+                    @if (diaMudou()[dia]) { <small class="nao-salvo"><span class="ponto-sujo" aria-hidden="true"></span>Não salvo</small> }
+                  </span>
                   <div class="turnos">
                     @for (t of semana()[dia]; track $index; let i = $index) {
-                      <div class="turno" role="group" [attr.aria-label]="nome + ', turno ' + (i + 1)">
+                      <div class="turno" [class.turno-mudou]="turnoMudou(dia, i)" role="group" [attr.aria-label]="nome + ', turno ' + (i + 1) + (turnoMudou(dia, i) ? ', não salvo' : '')">
                         <div class="turno-horas">
                           <app-campo-hora [rotulo]="nome + ', início do turno ' + (i + 1)" [ngModel]="t.inicio" (ngModelChange)="mudarTurno(dia, i, 'inicio', $event)" />
                           <span aria-hidden="true">às</span>
@@ -85,15 +98,38 @@
                       </div>
                     } @empty { <span class="fraco-dia">Não atende</span> }
                     <button type="button" class="btn btn-neutro btn-pequeno" (click)="adicionarTurno(dia)" [attr.aria-label]="'Adicionar turno em ' + nome">+ Turno</button>
+                    @if (semana()[dia].length) {
+                      <button type="button" class="btn-texto copiar-dia" (click)="abrirCopia(dia)" [attr.aria-expanded]="copiandoDia() === dia"
+                              [attr.aria-label]="'Copiar os turnos de ' + nome + ' para outros dias'">Copiar para…</button>
+                    }
                   </div>
+                  @if (copiandoDia() === dia) {
+                    <div class="painel-copia" role="group" [attr.aria-label]="'Copiar os turnos de ' + nome">
+                      <span class="pequeno">Copiar os turnos de <strong>{{ nome }}</strong> para:</span>
+                      <div class="dias-destino">
+                        @for (outro of dias; track $index; let d = $index) {
+                          @if (d !== dia) {
+                            <label class="opcao-dia"><input type="checkbox" [checked]="diasDestino().includes(d)" (change)="alternarDestino(d)" /> {{ outro }}</label>
+                          }
+                        }
+                      </div>
+                      <div class="linha-acoes">
+                        <button type="button" class="btn-texto" (click)="marcarDestinos('uteis')">Dias úteis</button>
+                        <button type="button" class="btn-texto" (click)="marcarDestinos('todos')">Todos</button>
+                        <button type="button" class="btn-texto" (click)="marcarDestinos('nenhum')">Nenhum</button>
+                        <span class="espaco"></span>
+                        <button type="button" class="btn btn-neutro btn-pequeno" (click)="copiandoDia.set(null)">Cancelar</button>
+                        <button type="button" class="btn btn-pequeno" [disabled]="!diasDestino().length" (click)="aplicarCopia()">Copiar</button>
+                      </div>
+                    </div>
+                  }
                 </li>
               }
             </ul>
-            <div class="linha-acoes">
-              <button type="button" class="btn" [disabled]="salvando()" (click)="salvarSemana()">Salvar grade</button>
-            </div>
           </div>
-        </div>
+          <app-acoes-formulario [sujo]="sujoSemana()" [salvando]="salvando()" [salvoEm]="salvoEm()" textoSalvar="Salvar grade"
+                                semMudanca="Grade salva, sem alterações" (descartar)="descartarSemana()" />
+        </form>
         <div class="cartao">
           <div class="cartao-corpo">
             <strong>Conferir um dia</strong>

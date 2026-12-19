@@ -8,6 +8,8 @@ import { DIAS_SEMANA, GradeServico, RECORRENCIAS, TIPOS_BLOQUEIO } from '../../n
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { Bloqueio, ConsultaAfetada, DisponibilidadeDoDia, ExcecaoGrade, Feriado, Horario, NovoBloqueio, OfertaDeHorarios, Profissional, TipoConsulta } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, horaAgora, mudou } from '../../nucleo/ui/formulario';
+import { DialogoServico } from '../../nucleo/ui/dialogo';
 
 type Aba = 'semana' | 'excecoes' | 'bloqueios' | 'feriados';
 /** Um turno na edição: especialidade nula = todas; sala vazia = a do profissional. */
@@ -18,15 +20,16 @@ interface TurnoEditavel { inicio: string; fim: string; especialidadeId: number |
  *  servidor; a tela mostra a frase dele. */
 @Component({
   selector: 'app-grade',
-  imports: [FormsModule, KeyValuePipe, RouterLink, CampoData, CampoHora],
+  imports: [FormsModule, KeyValuePipe, RouterLink, CampoData, CampoHora, AcoesFormulario],
   templateUrl: './grade.html',
   styleUrl: './grade.css'
 })
-export class GradePagina implements OnInit {
+export class GradePagina implements OnInit, ComAlteracoes {
   private servico = inject(GradeServico);
   private cadastros = inject(CadastrosServico);
   private toast = inject(ToastServico);
   private rota = inject(ActivatedRoute);
+  private dialogo = inject(DialogoServico);
 
   readonly dias = DIAS_SEMANA;
   readonly tipos = TIPOS_BLOQUEIO;
@@ -44,6 +47,18 @@ export class GradePagina implements OnInit {
 
   /** Turnos por dia da semana (0 = domingo). */
   semana = signal<TurnoEditavel[][]>([[], [], [], [], [], [], []]);
+  /** A semana como está no servidor: o que difere dela está "não salvo". */
+  semanaSalva = signal<TurnoEditavel[][] | null>(null);
+  salvoEm = signal<string | null>(null);
+  sujoSemana = computed(() => mudou(this.semana(), this.semanaSalva()));
+  /** Por dia: algo mudou desde o último salvar? */
+  diaMudou = computed(() => this.semana().map((d, i) => mudou(d, this.semanaSalva()?.[i] ?? [])));
+  /** Copiar um dia para outros: o dia de origem e os dias marcados. */
+  copiandoDia = signal<number | null>(null);
+  diasDestino = signal<number[]>([]);
+  /** Copiar a semana de outro profissional. */
+  copiarDeId = signal<number | null>(null);
+  outrosProfissionais = computed(() => this.profissionais().filter(p => p.id !== this.profissionalId()));
   /** Especialidades e sala do profissional escolhido (o turno só aceita as dele). */
   especialidadesDoProf = computed(() => this.profissionais().find(p => p.id === this.profissionalId())?.especialidades ?? []);
   salaDoProf = computed(() => this.profissionais().find(p => p.id === this.profissionalId())?.sala ?? null);
@@ -88,8 +103,23 @@ export class GradePagina implements OnInit {
     });
   }
 
+  temAlteracoes() { return this.sujoSemana(); }
+
+  /** Trocar de profissional com a semana alterada pergunta antes (a troca descartaria). */
+  async trocarProfissional(id: number) {
+    if (this.sujoSemana() && !(await this.dialogo.confirmar(PERGUNTA_DESCARTAR))) {
+      const atual = this.profissionalId();
+      this.profissionalId.set(null); queueMicrotask(() => this.profissionalId.set(atual));
+      return;
+    }
+    this.salvoEm.set(null);
+    this.escolher(id);
+  }
+
   escolher(id: number) {
     this.profissionalId.set(Number(id));
+    this.copiandoDia.set(null);
+    this.copiarDeId.set(null);
     this.teste.set(null);
     this.oferta.set(null);
     this.servico.grade(Number(id)).subscribe({
@@ -97,6 +127,7 @@ export class GradePagina implements OnInit {
         const s: TurnoEditavel[][] = [[], [], [], [], [], [], []];
         for (const t of g.turnos) s[t.diaSemana].push({ inicio: t.inicio, fim: t.fim, especialidadeId: t.especialidadeId ?? null, sala: t.sala ?? '' });
         this.semana.set(s);
+        this.semanaSalva.set(s.map(d => d.map(t => ({ ...t }))));
       },
       error: e => this.toast.erro(erroAo(e, 'carregar a grade'))
     });
@@ -128,10 +159,68 @@ export class GradePagina implements OnInit {
     })));
     this.salvando.set(true);
     this.servico.salvarGrade(prof, turnos).subscribe({
-      next: g => { this.toast.sucesso('Grade salva.'); this.avisar(g.consultasAfetadas); this.salvando.set(false); this.escolher(prof); },
+      next: g => { this.toast.sucesso('Grade salva.'); this.avisar(g.consultasAfetadas); this.salvando.set(false); this.salvoEm.set(horaAgora()); this.escolher(prof); },
       error: e => { this.toast.erro(erroAo(e, 'salvar a grade')); this.salvando.set(false); }
     });
   }
+  /** O turno mudou (ou é novo) desde o último salvar? */
+  turnoMudou(dia: number, i: number): boolean {
+    const antes = this.semanaSalva()?.[dia]?.[i];
+    return !antes || mudou(this.semana()[dia][i], antes);
+  }
+
+  async descartarSemana() {
+    if (!(await this.dialogo.confirmar(PERGUNTA_DESCARTAR))) return;
+    const s = this.semanaSalva();
+    if (s) this.semana.set(s.map(d => d.map(t => ({ ...t }))));
+  }
+
+  // ---- copiar um dia para outros dias (só na tela: vale depois de "Salvar grade")
+  abrirCopia(dia: number) {
+    this.copiandoDia.set(dia);
+    // Sugestão: os outros dias úteis.
+    this.diasDestino.set([1, 2, 3, 4, 5].filter(d => d !== dia));
+  }
+  alternarDestino(dia: number) {
+    const atual = this.diasDestino();
+    this.diasDestino.set(atual.includes(dia) ? atual.filter(d => d !== dia) : [...atual, dia].sort());
+  }
+  marcarDestinos(qual: 'uteis' | 'todos' | 'nenhum') {
+    const origem = this.copiandoDia();
+    const base = qual === 'uteis' ? [1, 2, 3, 4, 5] : qual === 'todos' ? [0, 1, 2, 3, 4, 5, 6] : [];
+    this.diasDestino.set(base.filter(d => d !== origem));
+  }
+  aplicarCopia() {
+    const origem = this.copiandoDia();
+    if (origem === null || !this.diasDestino().length) return;
+    const modelo = this.semana()[origem];
+    this.semana.set(this.semana().map((d, i) => this.diasDestino().includes(i) ? modelo.map(t => ({ ...t })) : d));
+    const n = this.diasDestino().length;
+    this.toast.sucesso(`Turnos de ${this.dias[origem]} copiados para ${n === 1 ? '1 dia' : n + ' dias'}. Confira e salve a grade.`);
+    this.copiandoDia.set(null);
+  }
+
+  /** Traz a semana de outro profissional para a tela (a especialidade que este não tem vira "Todas"). */
+  copiarSemanaDe() {
+    const de = this.copiarDeId();
+    if (de === null) return;
+    const minhas = new Set(this.especialidadesDoProf().map(e => e.id));
+    this.servico.grade(Number(de)).subscribe({
+      next: g => {
+        const s: TurnoEditavel[][] = [[], [], [], [], [], [], []];
+        for (const t of g.turnos) s[t.diaSemana].push({
+          inicio: t.inicio, fim: t.fim, sala: t.sala ?? '',
+          especialidadeId: t.especialidadeId != null && minhas.has(t.especialidadeId) ? t.especialidadeId : null
+        });
+        this.semana.set(s);
+        const nome = this.profissionais().find(p => p.id === Number(de))?.nome ?? 'o outro profissional';
+        this.toast.sucesso(`Semana de ${nome} copiada. Confira e salve a grade.`);
+        this.copiarDeId.set(null);
+      },
+      error: e => this.toast.erro(erroAo(e, 'copiar a grade'))
+    });
+  }
+
   verDia() {
     const prof = this.profissionalId();
     if (prof === null || !this.diaTeste()) return;

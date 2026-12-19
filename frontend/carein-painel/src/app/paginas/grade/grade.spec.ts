@@ -63,6 +63,50 @@ describe('Grade', () => {
       { diaSemana: 1, inicio: '14:00', fim: '18:00', especialidadeId: 8, sala: 'Sala 5' }] });
   });
 
+  it('marca o que não foi salvo por dia e por turno, e Salvar só acende com mudança', () => {
+    const c = abrir();
+    expect(c.sujoSemana()).toBeFalse();
+    c.mudarTurno(1, 0, 'fim', '11:00');
+    c.adicionarTurno(3);
+    expect(c.sujoSemana()).toBeTrue();
+    expect(c.diaMudou()).toEqual([false, true, false, true, false, false, false]);
+    expect(c.turnoMudou(1, 0)).toBeTrue();
+    expect(c.turnoMudou(3, 0)).toBeTrue();
+  });
+
+  it('copia os turnos de um dia para os dias úteis', () => {
+    const c = abrir();
+    c.abrirCopia(1);
+    expect(c.diasDestino()).toEqual([2, 3, 4, 5]);
+    c.aplicarCopia();
+    for (const d of [1, 2, 3, 4, 5]) expect(c.semana()[d]).toEqual([{ inicio: '08:00', fim: '12:00', especialidadeId: null, sala: '' }]);
+    expect(c.semana()[0]).toEqual([]);
+    expect(c.semana()[6]).toEqual([]);
+    expect(c.sujoSemana()).toBeTrue();
+  });
+
+  it('copia a semana de outro profissional; especialidade que este não tem vira "Todas"', () => {
+    const f = TestBed.createComponent(GradePagina);
+    f.detectChanges();
+    http.expectOne(r => r.url === `${API}/profissionais`).flush([
+      { id: 3, nome: 'Dra. A', especialidades: [{ id: 7, nome: 'Cardiologia' }], sala: null },
+      { id: 4, nome: 'Dr. B', especialidades: [], sala: null }]);
+    http.expectOne(r => r.url === `${API}/tipos-consulta`).flush([]);
+    http.expectOne(`${API}/bloqueios`).flush([]);
+    http.expectOne(r => r.url === `${API}/feriados`).flush([]);
+    http.expectOne(`${API}/profissionais/3/grade`).flush({ profissionalId: 3, turnos: [] });
+    http.expectOne(`${API}/profissionais/3/excecoes`).flush([]);
+    const c = f.componentInstance;
+    c.copiarDeId.set(4);
+    c.copiarSemanaDe();
+    http.expectOne(`${API}/profissionais/4/grade`).flush({ profissionalId: 4, turnos: [
+      { diaSemana: 2, inicio: '09:00', fim: '12:00', especialidadeId: 7, sala: 'Sala 3' },
+      { diaSemana: 4, inicio: '13:00', fim: '17:00', especialidadeId: 99, sala: null }] });
+    expect(c.semana()[2]).toEqual([{ inicio: '09:00', fim: '12:00', especialidadeId: 7, sala: 'Sala 3' }]);
+    expect(c.semana()[4]).toEqual([{ inicio: '13:00', fim: '17:00', especialidadeId: null, sala: '' }]);
+    expect(c.sujoSemana()).toBeTrue();
+  });
+
   it('falha ao carregar os profissionais mostra erro com "Tentar de novo", não "Nenhum profissional"', () => {
     const f = TestBed.createComponent(GradePagina);
     f.detectChanges();

@@ -71,7 +71,7 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/lista-espera/lista-espera').then(m => m.ListaEsperaPagina)
       },
       {
-        path: 'grade', canActivate: [guardaGesto('gerenciar_grade')],
+        path: 'grade', canActivate: [guardaGesto('gerenciar_grade')], canDeactivate: [guardaAlteracoes],
         loadComponent: () => import('./paginas/grade/grade').then(m => m.GradePagina)
       },
       {
