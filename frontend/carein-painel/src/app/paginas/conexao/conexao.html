@@ -368,7 +368,7 @@
     <!-- ---------------------------------------------------- novo número -->
     @if (novoAberto()) {
     <div class="fundo-painel" (click)="fecharNovo()" aria-hidden="true"></div>
-    <aside class="painel-lateral painel-novo" id="novo-numero" role="dialog" aria-modal="true" aria-labelledby="novo-titulo"
+    <aside class="painel-lateral painel-novo" id="novo-numero" role="dialog" aria-modal="true" aria-labelledby="novo-titulo" prenderFoco
            fecharComEscape (fechar)="fecharNovo()">
       <button type="button" class="painel-lateral-fechar" aria-label="Fechar sem criar" (click)="fecharNovo()">×</button>
       <div class="painel-lateral-topo"><h2 id="novo-titulo">Novo número</h2></div>

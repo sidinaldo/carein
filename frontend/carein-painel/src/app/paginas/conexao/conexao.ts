@@ -1,3 +1,4 @@
+import { PrenderFoco } from '../../nucleo/ui/prender-foco';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
@@ -31,7 +32,7 @@ import { telefoneBr } from '../../nucleo/ui/texto';
  *  que a tela descobre que o pareamento deu certo. */
 @Component({
   selector: 'app-conexao',
-  imports: [FormsModule, DatePipe, RouterLink, Situacao, FecharComEscape],
+  imports: [PrenderFoco, FormsModule, DatePipe, RouterLink, Situacao, FecharComEscape],
   templateUrl: './conexao.html',
   styleUrl: './conexao.css'
 })

@@ -1,3 +1,4 @@
+import { PrenderFoco } from '../../nucleo/ui/prender-foco';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CurrencyPipe } from '@angular/common';
@@ -25,7 +26,7 @@ interface FormTipo { id: number | null; nome: string; duracao: number; preco: nu
  *  do servidor; a tela só mostra a frase que ele devolve. */
 @Component({
   selector: 'app-cadastros',
-  imports: [FormsModule, CurrencyPipe, RouterLink, Situacao, AcoesFormulario, FecharComEscape],
+  imports: [PrenderFoco, FormsModule, CurrencyPipe, RouterLink, Situacao, AcoesFormulario, FecharComEscape],
   templateUrl: './cadastros.html',
   styleUrl: './cadastros.css'
 })

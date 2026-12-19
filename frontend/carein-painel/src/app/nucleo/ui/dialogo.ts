@@ -1,3 +1,4 @@
+import { PrenderFoco } from './prender-foco';
 import { Component, ElementRef, Injectable, effect, inject, signal, viewChild } from '@angular/core';
 
 export interface PedidoDialogo { titulo: string; texto: string; confirmar: string; cancelar: string; perigo?: boolean; }
@@ -36,11 +37,12 @@ export class DialogoServico {
 }
 
 @Component({
+  imports: [PrenderFoco],
   selector: 'app-dialogo',
   template: `
     @if (servico.atual(); as p) {
       <div class="dialogo-fundo" (click)="servico.responder(false)"></div>
-      <div class="dialogo" role="alertdialog" aria-modal="true" aria-labelledby="dialogo-titulo" aria-describedby="dialogo-texto"
+      <div class="dialogo" role="alertdialog" aria-modal="true" aria-labelledby="dialogo-titulo" aria-describedby="dialogo-texto" prenderFoco
            (keydown.escape)="$event.stopPropagation(); servico.responder(false)">
         <h2 id="dialogo-titulo">{{ p.titulo }}</h2>
         <p id="dialogo-texto">{{ p.texto }}</p>

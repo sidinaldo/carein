@@ -70,7 +70,7 @@
 
         @if (formProf(); as f) {
           <div class="fundo-painel" (click)="fecharProf()" aria-hidden="true"></div>
-          <aside class="painel-lateral painel-prof" role="dialog" aria-modal="true" aria-labelledby="prof-titulo" fecharComEscape (fechar)="fecharProf()">
+          <aside class="painel-lateral painel-prof" role="dialog" aria-modal="true" aria-labelledby="prof-titulo" prenderFoco fecharComEscape (fechar)="fecharProf()">
             <button type="button" class="painel-lateral-fechar" aria-label="Fechar" (click)="fecharProf()">×</button>
             <form class="form-secao painel-form" (ngSubmit)="salvarProfissional()">
               <div class="painel-lateral-topo">

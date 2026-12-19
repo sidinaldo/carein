@@ -1,3 +1,4 @@
+import { PrenderFoco } from '../../nucleo/ui/prender-foco';
 import { Dialogo } from '../../nucleo/ui/dialogo';
 import { Component, ElementRef, Injector, OnDestroy, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -43,7 +44,7 @@ const I = {
 @Component({
   selector: 'app-shell',
   host: { '(document:keydown)': 'atalho($event)' },
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, ToastPilha, FecharComEscape, Dialogo],
+  imports: [PrenderFoco, RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, ToastPilha, FecharComEscape, Dialogo],
   templateUrl: './shell.html',
   styleUrl: './shell.css'
 })
