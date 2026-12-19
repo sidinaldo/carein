@@ -44,6 +44,33 @@
           </select>
         </label>
       </div>
+      <div class="busca-agenda" role="search">
+        <input type="search" id="busca-agenda" placeholder="Buscar paciente" aria-label="Buscar paciente na agenda" autocomplete="off"
+               [ngModel]="buscaAgenda()" (ngModelChange)="digitarBuscaAgenda($event)" (keydown.escape)="$event.stopPropagation(); limparBuscaAgenda()"
+               aria-controls="busca-agenda-lista" [attr.aria-expanded]="resultadosAgenda().length > 0 || !!achado()" />
+        @if (resultadosAgenda().length || achado()) {
+          <div class="busca-agenda-lista" id="busca-agenda-lista">
+            @if (achado(); as a) {
+              <p class="achado-nome"><strong>{{ a.nome }}</strong></p>
+              @if (a.proximas.length) {
+                <p class="fraco pequeno">Próximas consultas:</p>
+                <ul>
+                  @for (c of a.proximas; track c.id) {
+                    <li><button type="button" (click)="irParaConsulta(c)">{{ quandoAchado(c) }} <span class="fraco">· {{ c.profissionalNome }}</span></button></li>
+                  }
+                </ul>
+              } @else { <p class="fraco pequeno">Nenhuma consulta marcada.</p> }
+              @if (podeAgendar()) { <button type="button" class="btn btn-pequeno" (click)="marcarParaAchado()">Marcar para {{ a.nome.split(' ')[0] }}</button> }
+            } @else {
+              <ul>
+                @for (r of resultadosAgenda(); track r.id) {
+                  <li><button type="button" (click)="escolherNaBusca(r)"><strong>{{ r.nome }}</strong>@if (r.telefone) { <span class="fraco"> · {{ r.telefone }}</span> }</button></li>
+                }
+              </ul>
+            }
+          </div>
+        }
+      </div>
       <span class="ao-vivo" [class.ligado]="aoVivoLigado()" [title]="aoVivoLigado() ? 'Atualiza sozinha quando alguém mexe na agenda' : 'Reconectando…'">
         <span class="ao-vivo-texto">{{ aoVivoLigado() ? 'Ao vivo' : 'Reconectando' }}</span></span>
       @if (podeAgendar()) {
@@ -58,6 +85,8 @@
       @for (e of resumo().estados; track e.estado) {
         <span class="item-legenda" [attr.data-estado]="e.estado"><app-situacao [estado]="e.estado" modo="texto" /><strong>{{ e.n }}</strong></span>
       }
+      @if (achadosNoDia()) { <span class="item-legenda achados" role="status"><span class="marca-achado" aria-hidden="true"></span>{{ achadosNoDia() === 1 ? '1 consulta' : achadosNoDia() + ' consultas' }} de "{{ buscaAgenda().trim() }}"</span> }
+      @if (temEncaixe()) { <span class="item-legenda"><span class="marca-encaixe-legenda" aria-hidden="true"></span>Encaixe</span> }
       @if (resumo().livres) { <span class="item-legenda livres"><span class="marca-livre">+</span>Livres<strong>{{ resumo().livres }}</strong></span> }
       @if (podeAgendar()) { <span class="dica-grade fraco pequeno">Clique num horário para marcar · arraste uma consulta para remarcar</span> }
     </div>
@@ -106,13 +135,13 @@
                 <span class="mais">+</span> {{ l.inicio }} <span class="rotulo">livre</span></button>
             }
             @for (b of blocos()[col.chave] ?? []; track b.consulta.id) {
-              <button type="button" class="consulta" [attr.data-estado]="b.consulta.estado" [class.passou]="passou(b.consulta)" [class.encaixe]="b.consulta.encaixe" [class.curta]="b.altura < 42"
+              <button type="button" class="consulta" [attr.data-estado]="b.consulta.estado" [class.passou]="passou(b.consulta)" [class.encaixe]="b.consulta.encaixe" [class.achado]="destacado(b.consulta)" [class.curta]="b.altura < 42"
                 [style.top.px]="b.topo + 1" [style.height.px]="b.altura - 2" [style.--cor-prof]="b.consulta.profissionalCor"
                 [style.left]="'calc(' + (b.faixa * 100 / b.faixas) + '% + 3px)'" [style.width]="'calc(' + (100 / b.faixas) + '% - 6px)'"
                 [attr.draggable]="podeArrastar(b.consulta)" (dragstart)="comecarArraste($event, b.consulta)" (dragend)="fimArraste()"
                 (click)="abrirConsulta(b.consulta)" [title]="hora(b.consulta.inicio) + '–' + hora(b.consulta.fim) + ' · ' + b.consulta.pacienteNome + ' · ' + estado(b.consulta.estado)">
                 <span class="linha topo-card"><span class="hora">{{ hora(b.consulta.inicio) }}</span><span class="nome">{{ b.consulta.pacienteNome }}</span>@if (b.altura < 42) { <app-situacao [estado]="b.consulta.estado" modo="so-icone" /> }</span>
-                <span class="linha detalhe"><app-situacao [estado]="b.consulta.estado" modo="texto" />@if (b.consulta.tipoConsultaNome) { <span class="sep">·</span>{{ b.consulta.tipoConsultaNome }} }@if (b.consulta.encaixe) { <span class="marca">encaixe</span> }@if (b.consulta.canal === 'portal' && b.consulta.estado !== 'solicitada') { <span class="marca">portal</span> }</span>
+                <span class="linha detalhe"><app-situacao [estado]="b.consulta.estado" modo="texto" />@if (b.consulta.tipoConsultaNome) { <span class="sep">·</span>{{ b.consulta.tipoConsultaNome }} }@if (b.consulta.encaixe) { <span class="marca marca-encaixe">encaixe</span> }@if (b.consulta.canal === 'portal' && b.consulta.estado !== 'solicitada') { <span class="marca">portal</span> }</span>
               </button>
             }
             @if (linhaAgora(col); as y) { <div class="agora" [style.top.px]="y" aria-hidden="true">@if (primeira || col.data !== colunasVisiveis()[0].data) { <span class="agora-hora">{{ agoraTexto() }}</span> }</div> }

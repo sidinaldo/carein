@@ -202,6 +202,28 @@ describe('Agenda', () => {
     http.expectNone(`${API}/consultas`);
   });
 
+  it('buscar paciente destaca as consultas dele no dia e leva às próximas', async () => {
+    const f = abrir(['ver_agenda', 'agendar']);
+    const c = f.componentInstance;
+    const el: HTMLElement = f.nativeElement;
+    c.digitarBuscaAgenda('julia');
+    f.detectChanges();
+    expect(el.querySelectorAll('.consulta.achado').length).toBe(1);
+    expect(el.querySelector('.legenda')!.textContent).toContain('1 consulta de "julia"');
+    await new Promise(r => setTimeout(r, 300));
+    http.expectOne(r => r.url === `${API}/pacientes`).flush([{ id: 5, nome: 'Júlia Lima', telefone: null, dataNascimento: null, ativo: true }]);
+    f.detectChanges();
+    (el.querySelector('.busca-agenda-lista li button') as HTMLButtonElement).click();
+    http.expectOne(`${API}/pacientes/5`).flush({ paciente: { id: 5, nome: 'Júlia Lima', telefone: null }, conversas: null,
+      consultas: [{ id: 10, inicio: '2999-01-05T09:00', profissionalNome: 'Dra. Bia', estado: 'agendada', encaixe: false },
+                  { id: 9, inicio: '2020-01-05T09:00', profissionalNome: 'Dra. Bia', estado: 'atendida', encaixe: false }] });
+    f.detectChanges();
+    const lista = el.querySelector('.busca-agenda-lista')!;
+    expect(lista.querySelectorAll('li').length).toBe(1);
+    expect(lista.textContent).toContain('Dra. Bia');
+    expect(lista.textContent).toContain('Marcar para Júlia');
+  });
+
   it('sem horário livre à vista, diz o que fazer em vez de só pedir a hora', () => {
     const f = abrir(['ver_agenda', 'agendar']);
     const c = f.componentInstance;

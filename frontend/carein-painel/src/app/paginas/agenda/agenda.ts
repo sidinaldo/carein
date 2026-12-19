@@ -12,7 +12,7 @@ import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import {
-  ConflitoDeAgenda, Consulta, ConsultaDetalhe, NovaConsulta, OfertaDeHorarios, PacienteResumo, Profissional, TipoConsulta
+  ConflitoDeAgenda, Consulta, ConsultaDetalhe, ConsultaDoPaciente, NovaConsulta, OfertaDeHorarios, PacienteResumo, Profissional, TipoConsulta
 } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao, rotuloSituacao } from '../../nucleo/ui/situacao';
@@ -31,6 +31,8 @@ export interface ColunaVisivel extends Coluna { vazia: boolean; }
 
 /** Um bloco desenhado: posição em minutos desde o topo e a faixa (encaixes lado a lado). */
 interface Bloco { consulta: Consulta; topo: number; altura: number; faixa: number; faixas: number; }
+
+const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 interface Marcacao {
   coluna: Coluna; hora: string; tipoId: number | null; observacao: string;
@@ -77,7 +79,7 @@ const ESTADOS_LEMBRETE: Record<string, string> = {
  *  ====================================================================================== */
 @Component({
   selector: 'app-agenda',
-  host: { '(document:keydown)': 'atalho($event)' },
+  host: { '(document:keydown)': 'atalho($event)', '(document:click)': 'cliqueFora($event)' },
   imports: [FormsModule, RouterLink, NgTemplateOutlet, Situacao, CampoData, CampoHora, FecharComEscape, PrenderFoco],
   templateUrl: './agenda.html',
   styleUrl: './agenda.css'
@@ -222,6 +224,66 @@ export class Agenda implements OnInit, OnDestroy {
     const livres = this.colunas().reduce((t, c) => t + this.livresDe(c).length, 0);
     return { total: Object.values(n).reduce((a, b) => a + b, 0), livres, estados: estados.map(e => ({ estado: e, rotulo: this.estado(e), n: n[e] })) };
   });
+
+  /** Há encaixe na tela: a legenda explica a marca. */
+  temEncaixe = computed(() => Object.values(this.blocos()).some(l => (l ?? []).some(b => b.consulta.encaixe)));
+
+  // ---------------------------------------------------------------- buscar paciente na agenda
+  buscaAgenda = signal('');
+  resultadosAgenda = signal<PacienteResumo[]>([]);
+  achado = signal<{ id: number; nome: string; telefone: string | null; proximas: ConsultaDoPaciente[] } | null>(null);
+  private esperaBusca?: ReturnType<typeof setTimeout>;
+  /** Quantas consultas do dia na tela são de quem foi buscado (destacadas na grade). */
+  achadosNoDia = computed(() => {
+    const t = semAcento(this.buscaAgenda().trim());
+    if (t.length < 2) return 0;
+    return Object.values(this.blocos()).reduce((n, l) => n + (l ?? []).filter(b => semAcento(b.consulta.pacienteNome).includes(t)).length, 0);
+  });
+  destacado(c: Consulta) { const t = semAcento(this.buscaAgenda().trim()); return t.length >= 2 && semAcento(c.pacienteNome).includes(t); }
+  digitarBuscaAgenda(v: string) {
+    this.buscaAgenda.set(v); this.achado.set(null);
+    if (this.esperaBusca) clearTimeout(this.esperaBusca);
+    if (v.trim().length < 2) { this.resultadosAgenda.set([]); return; }
+    this.esperaBusca = setTimeout(() => this.pacientes.buscar(v.trim()).subscribe({
+      next: r => { if (this.buscaAgenda() === v) this.resultadosAgenda.set(r.slice(0, 6)); }, error: () => { }
+    }), 250);
+  }
+  /** Clique fora da busca fecha a lista (o texto fica, e o destaque na grade continua). */
+  cliqueFora(ev: Event) {
+    if (!(ev.target as HTMLElement | null)?.closest?.('.busca-agenda')) { this.resultadosAgenda.set([]); this.achado.set(null); }
+  }
+  limparBuscaAgenda() { this.buscaAgenda.set(''); this.resultadosAgenda.set([]); this.achado.set(null); }
+  /** Escolhido na busca: mostra as próximas consultas dele (ir até ela) ou marcar uma nova. */
+  escolherNaBusca(r: PacienteResumo) {
+    this.resultadosAgenda.set([]);
+    this.pacientes.obter(r.id).subscribe({
+      next: d => {
+        const agora = `${hojeLocal()}T${deMin(minutoAgora())}`;
+        const proximas = d.consultas.filter(c => c.inicio >= agora.slice(0, 10) && !['cancelada', 'remarcada', 'faltou', 'atendida'].includes(c.estado))
+          .sort((a, b) => a.inicio.localeCompare(b.inicio)).slice(0, 5);
+        this.achado.set({ id: r.id, nome: d.paciente.nome, telefone: d.paciente.telefone, proximas });
+      },
+      error: e => this.toast.erro(erroAo(e, 'buscar o paciente'))
+    });
+  }
+  irParaConsulta(c: ConsultaDoPaciente) {
+    const dia = c.inicio.slice(0, 10);
+    if (dia !== this.data() || this.visao() !== 'dia') { this.visao.set('dia'); this.data.set(dia); this.carregar(); }
+    this.abrirConsulta({ id: c.id } as Consulta);
+    this.achado.set(null);
+  }
+  marcarParaAchado() {
+    const a = this.achado();
+    if (!a) return;
+    this.limparBuscaAgenda();
+    this.marcarNoProximoLivre();
+    this.escolherPaciente({ id: a.id, nome: a.nome, telefone: a.telefone, dataNascimento: null, ativo: true });
+  }
+  quandoAchado(c: ConsultaDoPaciente) {
+    const [d, h] = c.inicio.split('T');
+    const r = this.rotuloDiaLivre(d);
+    return `${r}${r.includes('/') ? '' : ' ' + br(d).slice(0, 5)} às ${h.slice(0, 5)}`;
+  }
 
   /** Minuto do dia agora, para a linha do "agora". Anda sozinho a cada minuto. */
   agora = signal(minutoAgora());
