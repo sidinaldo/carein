@@ -1,3 +1,4 @@
+import { avisoTelefone, mascaraTelefone } from '../../nucleo/ui/texto';
 import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -103,6 +104,14 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
     return this.antecedencias.some(a => a.minutos === m) ? null : m;
   });
   pendentes = computed(() => this.passos()?.passos.filter(p => !p.feito) ?? []);
+  /** Primeiros passos numa linha; a lista do que falta abre sob demanda. */
+  verPassos = signal(false);
+
+  /** Telefone: máscara ao digitar; aviso no campo ao sair dele ou quando o servidor recusa. */
+  telefoneTocado = signal(false);
+  erroTelefoneServidor = signal('');
+  avisoTel = computed(() => this.erroTelefoneServidor() || (this.telefoneTocado() ? avisoTelefone(this.dados()?.telefone) : ''));
+  digitarTelefone(v: string) { this.erroTelefoneServidor.set(''); this.campo('telefone', mascaraTelefone(v)); }
 
   ngOnInit() {
     this.rota.queryParamMap.subscribe(q => {
@@ -204,7 +213,14 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
           this.toast.sucesso(this.aba() === 'agenda-online' ? 'Agenda online salva.' : 'Dados da clínica salvos.');
           this.carregarPassos(); this.auth.atualizar().subscribe({ error: () => { } });
         },
-        error: e => { this.toast.erro(erroAo(e, 'salvar os dados da clínica')); this.salvando.set(false); }
+        error: e => {
+          this.salvando.set(false);
+          const msg = erroAo(e, 'salvar os dados da clínica');
+          if (/telefone/i.test(msg) && this.aba() === 'dados') {
+            this.erroTelefoneServidor.set(msg);
+            (document.getElementById('ktel') as HTMLElement | null)?.focus();
+          } else this.toast.erro(msg);
+        }
       });
   }
 }

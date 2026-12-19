@@ -9,28 +9,44 @@
   @if (passos(); as p) {
     @if (!p.concluido) {
       <section class="cartao bloco passos-cartao" aria-labelledby="passos-titulo">
-        <div class="cartao-topo">
+        <div class="passos-linha">
           <strong id="passos-titulo">Primeiros passos</strong>
-          <span class="fraco progresso-passos">{{ feitos(p) }} de {{ p.passos.length }} feitos</span>
-        </div>
-        <div class="progresso" role="img" [attr.aria-label]="feitos(p) + ' de ' + p.passos.length + ' passos feitos'">
-          <span [style.width.%]="100 * feitos(p) / p.passos.length"></span>
-        </div>
-        <ul class="passos">
-          @for (s of pendentes(); track s.codigo) {
-            <li>
-              <app-situacao estado="falta" modo="texto" />
-              <span class="passo-titulo">{{ s.titulo }}</span>
-              @if (acaoDoPasso(s); as a) {
-                @if (a.campo) {
-                  <button type="button" class="btn btn-neutro btn-pequeno" (click)="irAoCampo(a.campo)">{{ a.rotulo }}</button>
-                } @else {
-                  <a class="btn btn-neutro btn-pequeno" [routerLink]="a.rota" [queryParams]="a.query ?? null">{{ a.rotulo }}</a>
-                }
+          <span class="progresso-passos">{{ feitos(p) }} de {{ p.passos.length }}</span>
+          <span class="progresso" role="img" [attr.aria-label]="feitos(p) + ' de ' + p.passos.length + ' passos feitos'">
+            <span [style.width.%]="100 * feitos(p) / p.passos.length"></span>
+          </span>
+          @if (pendentes()[0]; as s) {
+            <span class="proximo-passo"><span class="fraco">Falta:</span> {{ s.titulo }}</span>
+            @if (acaoDoPasso(s); as a) {
+              @if (a.campo) {
+                <button type="button" class="btn btn-pequeno" (click)="irAoCampo(a.campo)">{{ a.rotulo }}</button>
+              } @else {
+                <a class="btn btn-pequeno" [routerLink]="a.rota" [queryParams]="a.query ?? null">{{ a.rotulo }}</a>
               }
-            </li>
+            }
           }
-        </ul>
+          @if (pendentes().length > 1) {
+            <button type="button" class="btn-texto" [attr.aria-expanded]="verPassos()" aria-controls="lista-passos" (click)="verPassos.set(!verPassos())">
+              {{ verPassos() ? 'Esconder' : (pendentes().length === 2 ? 'Ver o outro' : 'Ver os outros ' + (pendentes().length - 1)) }}</button>
+          }
+        </div>
+        @if (verPassos() && pendentes().length > 1) {
+          <ul class="passos" id="lista-passos">
+            @for (s of pendentes().slice(1); track s.codigo) {
+              <li>
+                <app-situacao estado="falta" modo="texto" />
+                <span class="passo-titulo">{{ s.titulo }}</span>
+                @if (acaoDoPasso(s); as a) {
+                  @if (a.campo) {
+                    <button type="button" class="btn btn-neutro btn-pequeno" (click)="irAoCampo(a.campo)">{{ a.rotulo }}</button>
+                  } @else {
+                    <a class="btn btn-neutro btn-pequeno" [routerLink]="a.rota" [queryParams]="a.query ?? null">{{ a.rotulo }}</a>
+                  }
+                }
+              </li>
+            }
+          </ul>
+        }
       </section>
     }
   }
@@ -56,15 +72,18 @@
           <form class="cartao form-secao" (ngSubmit)="salvar()">
             <div class="cartao-topo"><strong>Dados da clínica</strong></div>
             <div class="cartao-corpo form-grade">
-              <div class="campo">
+              <div class="campo medio">
                 <label for="knome">Nome</label>
                 <input id="knome" name="nome" [ngModel]="d.nome" (ngModelChange)="campo('nome', $event)" maxlength="120" required autocomplete="organization" />
               </div>
               <div class="campo curto">
                 <label for="ktel">Telefone</label>
-                <input id="ktel" name="telefone" type="tel" inputmode="tel" placeholder="Ex.: (84) 3222-4455" [ngModel]="d.telefone" (ngModelChange)="campo('telefone', $event)" maxlength="30" autocomplete="tel" />
+                <input id="ktel" name="telefone" type="tel" inputmode="tel" placeholder="Ex.: (84) 3222-4455" [ngModel]="d.telefone" (ngModelChange)="digitarTelefone($event)"
+                  (blur)="telefoneTocado.set(true)" maxlength="20" autocomplete="tel"
+                  [attr.aria-invalid]="avisoTel() ? true : null" [attr.aria-describedby]="avisoTel() ? 'ktel-erro' : null" />
+                @if (avisoTel()) { <span class="erro-campo" id="ktel-erro">{{ avisoTel() }}</span> }
               </div>
-              <div class="campo">
+              <div class="campo medio">
                 <label for="kemail">E-mail de contato</label>
                 <input id="kemail" name="email" type="email" placeholder="Ex.: recepcao@suaclinica.com.br" [ngModel]="d.emailContato" (ngModelChange)="campo('emailContato', $event)" maxlength="200" autocomplete="email" />
               </div>

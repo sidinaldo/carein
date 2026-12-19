@@ -262,6 +262,12 @@ public sealed class EquipeHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         var texto = await ok.Content.ReadAsStringAsync();
         Assert.Contains("America/Recife", texto);
         Assert.Contains("contato@clinica.com", texto);
+        Assert.Contains("(84) 3333-4444", texto); // telefone sai formatado
+
+        var ruim = await dono.PutAsJsonAsync("/api/clinica", corpo with { telefone = "3333-44" });
+        Assert.Equal(HttpStatusCode.BadRequest, ruim.StatusCode);
+        Assert.Contains("DDD", await ruim.Content.ReadAsStringAsync());
+        Assert.Contains("0800 123 4567", await (await dono.PutAsJsonAsync("/api/clinica", corpo with { telefone = "0800-123-4567" })).Content.ReadAsStringAsync());
 
         var passos = await dono.GetStringAsync("/api/clinica/primeiros-passos");
         Assert.Contains("\"codigo\":\"dados_clinica\",\"titulo\":\"Preencher o telefone de contato da clínica\",\"feito\":true", passos);

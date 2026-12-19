@@ -55,13 +55,15 @@ describe('Clínica em abas', () => {
     expect(f.componentInstance.temAlteracoes()).toBeTrue();
   });
 
-  it('só as pendências aparecem, e "Preencher o telefone" põe o foco no campo', async () => {
+  it('primeiros passos numa linha ("1 de 2" + o que falta), e a ação põe o foco no campo', async () => {
     const f = await abrir();
     const el = f.nativeElement as HTMLElement;
     document.body.appendChild(el);
-    expect(el.textContent).toContain('1 de 2 feitos');
+    const linha = el.querySelector('.passos-linha')!.textContent!.replace(/\s+/g, ' ');
+    expect(linha).toContain('1 de 2');
+    expect(linha).toContain('Falta: Preencher o telefone');
     expect(el.textContent).not.toContain('Convidar a equipe');
-    const botao = Array.from(el.querySelectorAll('.passos button')).find(b => b.textContent?.includes('Preencher o telefone')) as HTMLButtonElement;
+    const botao = Array.from(el.querySelectorAll('.passos-linha button')).find(b => b.textContent?.includes('Preencher o telefone')) as HTMLButtonElement;
     botao.click();
     await new Promise(r => setTimeout(r, 120));
     expect(document.activeElement?.id).toBe('ktel');
@@ -77,5 +79,20 @@ describe('Clínica em abas', () => {
     await f.whenStable(); f.detectChanges();
     expect(el.textContent).toContain('/agendar/clinica-demo');
     expect((el.querySelector('#kdias') as HTMLInputElement)).not.toBeNull();
+  });
+
+  it('telefone ganha máscara ao digitar e aviso no campo quando falta número', async () => {
+    const f = await abrir();
+    const el = f.nativeElement as HTMLElement;
+    const c = f.componentInstance;
+    c.digitarTelefone('84988887777'); await f.whenStable(); f.detectChanges();
+    expect(c.dados()!.telefone).toBe('(84) 98888-7777');
+    c.digitarTelefone('843222'); c.telefoneTocado.set(true); await f.whenStable(); f.detectChanges();
+    expect(c.dados()!.telefone).toBe('(84) 3222');
+    const tel = el.querySelector('#ktel')!;
+    expect(tel.getAttribute('aria-invalid')).toBe('true');
+    expect(el.querySelector('#ktel-erro')!.textContent).toContain('10 ou 11 números');
+    c.digitarTelefone('8432224455'); await f.whenStable(); f.detectChanges();
+    expect(el.querySelector('#ktel-erro')).toBeNull();
   });
 });

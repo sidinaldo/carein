@@ -3,14 +3,16 @@
 .pequeno { font-size: 12.5px; }
 [id] { scroll-margin-top: 16px; }
 
-/* ---- primeiros passos: só o que falta, cada um com a ação que resolve ---- */
-.passos-cartao .progresso { height: 6px; margin: 0 16px; border-radius: 999px; background: var(--cor-fundo); overflow: hidden; }
-.passos-cartao .progresso span { display: block; height: 100%; background: var(--cor-destaque); border-radius: inherit; }
-.passos { list-style: none; margin: 0; padding: 6px 16px 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 0 24px; }
+/* ---- primeiros passos: UMA linha ("5 de 6", barra, o próximo que falta e a ação); o resto sob demanda ---- */
+.passos-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 16px; min-height: 56px; }
+.passos-linha .progresso { flex: 0 0 96px; height: 6px; border-radius: 999px; background: var(--cor-fundo); overflow: hidden; }
+.passos-linha .progresso span { display: block; height: 100%; background: var(--cor-destaque); border-radius: inherit; }
+.progresso-passos { font-weight: 600; font-variant-numeric: tabular-nums; }
+.proximo-passo { flex: 1 1 220px; min-width: 0; }
+.passos { list-style: none; margin: 0; padding: 0 16px 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 0 24px; }
 .passos li { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 0; border-top: 1px solid var(--cor-borda); }
 .passos .passo-titulo { flex: 1; min-width: 0; }
 .passos li .btn { flex: none; }
-.progresso-passos { font-weight: 500; }
 
 /* ---- abas ---- */
 .abas-clinica { margin: 4px 0 16px; }
@@ -44,3 +46,6 @@ fieldset.portal select { max-width: 420px; }
 .estado-config { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .form-secao .cartao-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .estado-desligado { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--cor-fundo); border-left: 3px solid var(--cor-borda-forte, var(--cor-borda)); }
+
+/* Endereço ocupa a linha, mas sem esticar além do que um endereço precisa. */
+#kend { max-width: 640px; }

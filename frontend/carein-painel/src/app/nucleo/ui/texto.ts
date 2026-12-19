@@ -40,3 +40,26 @@ export function preferenciaLegivel(dias: number[], turno: string): string {
   const frase = qualquerDia && !textoTurno ? 'qualquer dia e horário' : textoTurno ? `${textoDias}, ${textoTurno}` : `${textoDias}, qualquer horário`;
   return frase.charAt(0).toUpperCase() + frase.slice(1);
 }
+
+// ---------------------------------------------------------------- telefone digitado
+/** Máscara enquanto digita: "(84) 3222-4455" / "(84) 98888-7777"; 0800 fica "0800 123 4567".
+ *  Só formata: quem diz se vale é o servidor. */
+export function mascaraTelefone(v: string | null | undefined): string {
+  let d = (v ?? '').replace(/\D/g, '');
+  if (/^0[358]00/.test(d)) { d = d.slice(0, 11); return [d.slice(0, 4), d.slice(4, 7), d.slice(7)].filter(Boolean).join(' '); }
+  if (d.length > 11 && d.startsWith('55')) d = d.slice(2);
+  d = d.slice(0, 11);
+  if (d.length === 0) return '';
+  if (d.length <= 2) return `(${d}`;
+  const ddd = d.slice(0, 2), n = d.slice(2);
+  if (n.length <= 4) return `(${ddd}) ${n}`;
+  const corte = n.length === 9 ? 5 : 4;
+  return `(${ddd}) ${n.slice(0, corte)}-${n.slice(corte)}`;
+}
+/** Aviso no campo antes de salvar: número incompleto (o servidor confere de novo ao salvar). */
+export function avisoTelefone(v: string | null | undefined): string {
+  const d = (v ?? '').replace(/\D/g, '');
+  if (!d || /^0[358]00\d{7}$/.test(d)) return '';
+  const local = d.length > 11 && d.startsWith('55') ? d.slice(2) : d;
+  return local.length === 10 || local.length === 11 ? '' : 'Falta número: use DDD + telefone, 10 ou 11 números. Ex.: (84) 3222-4455.';
+}

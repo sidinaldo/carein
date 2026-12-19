@@ -1,3 +1,4 @@
+using CareIn.Core.Whatsapp;
 using CareIn.Core;
 using CareIn.Core.Entidades;
 using CareIn.Core.Servicos;
@@ -24,7 +25,7 @@ public sealed class ServicoClinica(CareInDbContext db, IContextoClinica contexto
 
         clinica.Nome = Validacao.Nome(a.Nome, "nome da clínica");
         clinica.FusoHorario = fuso;
-        clinica.Telefone = Opcional(a.Telefone, 30, "telefone");
+        clinica.Telefone = TelefoneDaClinica(a.Telefone);
         clinica.EmailContato = string.IsNullOrWhiteSpace(a.EmailContato) ? null : Validacao.Email(a.EmailContato);
         clinica.Endereco = Opcional(a.Endereco, 300, "endereço");
         if (a.AntecedenciaMinimaMinutos is { } antecedencia)
@@ -69,6 +70,20 @@ public sealed class ServicoClinica(CareInDbContext db, IContextoClinica contexto
                 await db.TiposConsulta.AsNoTracking().AnyAsync(t => t.Ativo, ct))
         };
         return new OnboardingDto(passos, passos.All(p => p.Feito));
+    }
+
+    /// <summary>Telefone de contato: com DDD (fixo ou celular), gravado já formatado "(84) 3222-4455".
+    /// 0800/0300/0500 valem como vieram (só dígitos agrupados).</summary>
+    private static string? TelefoneDaClinica(string? valor)
+    {
+        var limpo = valor?.Trim();
+        if (string.IsNullOrEmpty(limpo)) return null;
+        var digitos = new string(limpo.Where(char.IsDigit).ToArray());
+        if (digitos.Length == 11 && (digitos.StartsWith("0800") || digitos.StartsWith("0300") || digitos.StartsWith("0500")))
+            return $"{digitos[..4]} {digitos[4..7]} {digitos[7..]}";
+        if (!CanonicalizadorTelefone.EhValido(limpo))
+            throw new RegraDeNegocioException("Telefone com DDD, 10 ou 11 números. Ex.: (84) 3222-4455 ou (84) 98888-7777.");
+        return CanonicalizadorTelefone.Formatar(limpo);
     }
 
     private static string? Opcional(string? valor, int max, string campo)
