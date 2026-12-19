@@ -64,4 +64,24 @@ describe('Tela da TV', () => {
     expect(texto).toContain('Clínica › TV da sala');
     expect(texto).not.toContain('Painel desligado');
   });
+  it('colar o link na mesma aba (só muda o fragmento) relê o token sem recarregar', async () => {
+    history.replaceState(null, '', location.pathname + location.search);
+    const f = TestBed.createComponent(TelaTvPagina);
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).textContent).toContain('Falta o link do painel');
+    history.replaceState(null, '', location.pathname + location.search + '#t=novo1');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    const req = http.expectOne(`${API}/tv/chamadas`);
+    expect(req.request.body).toEqual({ token: 'novo1' });
+    req.flush(tela);
+    await f.whenStable(); f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    expect(el.textContent).not.toContain('Falta o link do painel');
+    expect(el.querySelector('.paciente')?.textContent).toContain('Maria S.');
+    f.componentInstance.ngOnDestroy();
+    // Depois de sair da tela, trocar o fragmento não lê mais nada.
+    history.replaceState(null, '', location.pathname + location.search + '#t=outro');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    http.expectNone(`${API}/tv/chamadas`);
+  });
 });

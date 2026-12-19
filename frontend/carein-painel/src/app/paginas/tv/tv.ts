@@ -29,13 +29,31 @@ export class TelaTvPagina implements OnInit, OnDestroy {
   private relogio?: ReturnType<typeof setInterval>;
   private ultimaChave: string | null = null;
 
+  /** Colar outro link na mesma aba só troca o fragmento: o navegador não recarrega a página, então a
+   *  tela relê o token quando o fragmento muda (senão ficaria em "Falta o link" ou no painel antigo). */
+  private aoTrocarLink = () => this.comecar();
+
   ngOnInit() {
-    this.token = new URLSearchParams(location.hash.replace(/^#/, '')).get('t') ?? '';
-    if (!this.token) { this.semLink.set(true); return; }
+    window.addEventListener('hashchange', this.aoTrocarLink);
+    this.comecar();
+  }
+  ngOnDestroy() {
+    window.removeEventListener('hashchange', this.aoTrocarLink);
+    this.parar();
+  }
+
+  private comecar() {
+    const token = new URLSearchParams(location.hash.replace(/^#/, '')).get('t') ?? '';
+    if (token && token === this.token && this.relogio) return;
+    this.parar();
+    this.token = token;
+    this.tela.set(null); this.desligado.set(false); this.nova.set(false); this.ultimaChave = null;
+    this.semLink.set(!token);
+    if (!token) return;
     this.ler();
     this.relogio = setInterval(() => this.ler(), RELER_TV_MS);
   }
-  ngOnDestroy() { if (this.relogio) clearInterval(this.relogio); }
+  private parar() { if (this.relogio) { clearInterval(this.relogio); this.relogio = undefined; } }
 
   ler() {
     this.servico.chamadas(this.token).subscribe({
@@ -50,7 +68,7 @@ export class TelaTvPagina implements OnInit, OnDestroy {
       },
       error: (e: HttpErrorResponse) => {
         // 404 = revogado ou inexistente: esvazia já. Outra falha (rede): mantém a última tela.
-        if (e.status === 404) { this.tela.set(null); this.desligado.set(true); if (this.relogio) clearInterval(this.relogio); }
+        if (e.status === 404) { this.tela.set(null); this.desligado.set(true); this.parar(); }
       }
     });
   }
