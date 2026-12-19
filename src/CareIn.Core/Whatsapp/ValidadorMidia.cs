@@ -1,4 +1,5 @@
 using System.Globalization;
+using CareIn.Core.Entidades;
 
 namespace CareIn.Core.Whatsapp;
 
@@ -72,4 +73,29 @@ public static class ValidadorMidia
 
         return null;
     }
+
+    // ==================================================================== o que a recepção ENVIA
+
+    /// <summary>Foto pela API oficial: a Meta aceita até 5 MB (o resto do teto é 16 MB).</summary>
+    public const long LimiteFotoOficialBytes = 5L * 1024 * 1024;
+
+    /// <summary>Legenda de foto ou PDF: o teto do WhatsApp.</summary>
+    public const int TetoLegenda = 1024;
+
+    /// <summary>O que a recepção manda pela conversa (pedido do Muse): foto, PDF e áudio. Vídeo e WebP
+    /// ficam de fora — a Meta não aceita WebP como foto, e vídeo não é caso da recepção.</summary>
+    public static readonly IReadOnlyDictionary<string, (TipoMidia Tipo, string MediaType, string Extensao)> ParaEnviar =
+        new Dictionary<string, (TipoMidia, string, string)>
+        {
+            ["image/jpeg"] = (TipoMidia.Imagem, "image", ".jpg"),
+            ["image/png"] = (TipoMidia.Imagem, "image", ".png"),
+            ["application/pdf"] = (TipoMidia.Documento, "document", ".pdf"),
+            ["audio/mpeg"] = (TipoMidia.Audio, "audio", ".mp3"),
+            ["audio/ogg"] = (TipoMidia.Audio, "audio", ".ogg"),
+            ["audio/mp4"] = (TipoMidia.Audio, "audio", ".m4a"),
+            ["audio/amr"] = (TipoMidia.Audio, "audio", ".amr")
+        };
+
+    public const string TipoNaoEnviavel =
+        "Este arquivo não sai pela conversa. Dá para enviar foto (JPG ou PNG), PDF ou áudio (MP3, M4A, OGG).";
 }
