@@ -39,16 +39,55 @@ describe('LgpdPagina', () => {
     expect(el.querySelector('.chip')).toBeNull();
   });
 
-  it('sem pedidos explica e oferece registrar; falha na carga oferece tentar de novo', async () => {
+  it('sem pedidos explica e aponta o único Registrar pedido; falha na carga oferece tentar de novo', async () => {
     const f = abrir();
     http.expectOne(r => r.url === `${API}/lgpd/solicitacoes`).flush([]);
     await f.whenStable(); f.detectChanges();
     const el: HTMLElement = f.nativeElement;
     expect(el.querySelector('.estado-vazio')?.textContent).toContain('Nenhum pedido aberto.');
+    const registrar = [...el.querySelectorAll('button')].filter(b => b.textContent?.trim() === 'Registrar pedido');
+    expect(registrar.length).toBe(1);
+    expect(registrar[0].classList.contains('btn-neutro')).toBeFalse();
 
     (el.querySelector('.segmentado button:nth-child(2)') as HTMLButtonElement).click();
     http.expectOne(r => r.url === `${API}/lgpd/solicitacoes`).flush({ erro: 'x' }, { status: 500, statusText: 'Erro' });
     await f.whenStable(); f.detectChanges();
     expect(el.querySelector('.erro-carga button')?.textContent).toContain('Tentar de novo');
+  });
+
+  it('encarregado vazio avisa a falta', async () => {
+    const f = abrir();
+    http.expectOne(r => r.url === `${API}/lgpd/solicitacoes`).flush([]);
+    await f.whenStable(); f.detectChanges();
+    expect((f.nativeElement as HTMLElement).querySelector('.aviso-falta')?.textContent).toContain('Falta indicar o encarregado');
+  });
+
+  it('modal Registrar pedido: prazo do servidor, WhatsApp com máscara, erro no campo e Escape fecha', async () => {
+    const f = abrir();
+    http.expectOne(r => r.url === `${API}/lgpd/solicitacoes`).flush([]);
+    await f.whenStable(); f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    (el.querySelector('.cabecalho-pagina .btn') as HTMLButtonElement).click();
+    f.detectChanges();
+    http.expectOne(`${API}/lgpd/solicitacoes/prazo`).flush({ dias: 15, responderAte: '2027-01-04 19:22' });
+    await f.whenStable(); f.detectChanges();
+    const modal = el.querySelector('[role=dialog]') as HTMLElement;
+    expect(modal).not.toBeNull();
+    expect(modal.querySelector('.prazo-novo')?.textContent).toContain('seg 04/01/2027');
+
+    const contato = modal.querySelector('#p-contato') as HTMLInputElement;
+    contato.value = '8498888'; contato.dispatchEvent(new Event('input'));
+    f.detectChanges(); await f.whenStable(); f.detectChanges();
+    expect(f.componentInstance.novo()!.contato).toBe('(84) 9888-8');
+
+    (modal.querySelector('button[type=submit]') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(modal.querySelector('#p-nome-erro')?.textContent).toContain('Informe o nome');
+    expect(modal.querySelector('#p-contato-erro')?.textContent).toContain('DDD');
+    http.expectNone(`${API}/lgpd/solicitacoes`);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    f.detectChanges();
+    expect(el.querySelector('[role=dialog]')).toBeNull();
   });
 });

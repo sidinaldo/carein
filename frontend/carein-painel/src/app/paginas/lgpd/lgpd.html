@@ -5,32 +5,68 @@
       <p class="sub fraco">A clínica é a controladora dos dados dos pacientes. Aqui ficam os pedidos dos titulares, com prazo de 15 dias, e o encarregado.
         Leia a <a routerLink="/privacidade" target="_blank">Política de privacidade</a> e os <a routerLink="/termos" target="_blank">Termos de uso</a>.</p>
     </div>
-    @if (!novo()) { <div class="acoes"><button type="button" class="btn" (click)="abrirNovo()">Registrar pedido</button></div> }
+    <div class="acoes"><button #botaoNovo type="button" class="btn" (click)="abrirNovo()">Registrar pedido</button></div>
   </header>
 
   @if (novo(); as n) {
-    <section class="cartao bloco" aria-labelledby="titulo-novo">
-      <div class="cartao-corpo">
-        <form (ngSubmit)="registrar()">
+    <div class="fundo-painel" (click)="fecharNovo()" aria-hidden="true"></div>
+    <aside class="painel-lateral modal-largo modal-medio" role="dialog" aria-modal="true" aria-labelledby="titulo-novo" prenderFoco
+           fecharComEscape (fechar)="fecharNovo()">
+      <button type="button" class="painel-lateral-fechar" aria-label="Fechar sem registrar" (click)="fecharNovo()">×</button>
+      <form class="modal-form" (ngSubmit)="registrar()" novalidate>
+        <div class="painel-lateral-topo">
+          <span class="sobretitulo">Privacidade (LGPD)</span>
           <h2 id="titulo-novo">Registrar pedido do titular</h2>
-          <p class="fraco dica">Registre o pedido que chegou por telefone, balcão ou WhatsApp. A resposta precisa sair em até 15 dias.</p>
-          <div class="grade">
+          <p class="prazo-novo" role="status">
+            @if (prazoNovo(); as pz) {
+              Responder até <strong>{{ diaDoPrazo(pz.responderAte) }}</strong> <span class="fraco">({{ pz.dias }} dias a partir de hoje)</span>
+            } @else { <span class="fraco">Prazo de resposta: 15 dias a partir de hoje.</span> }
+          </p>
+        </div>
+        <div class="painel-lateral-corpo">
+          <p class="fraco dica">Registre o pedido que chegou por telefone, balcão ou WhatsApp.</p>
+          <div class="form-grade">
             <div class="campo"><label for="p-nome">Nome de quem pediu</label>
-              <input id="p-nome" name="nome" [ngModel]="n.nome" (ngModelChange)="campo('nome', $event)" maxlength="120" /></div>
-            <div class="campo"><label for="p-contato">Contato para a resposta</label>
-              <input id="p-contato" name="contato" placeholder="E-mail ou telefone" [ngModel]="n.contato" (ngModelChange)="campo('contato', $event)" maxlength="200" /></div>
+              <input id="p-nome" name="nome" [ngModel]="n.nome" (ngModelChange)="campo('nome', $event)" maxlength="120" autocomplete="off"
+                [attr.aria-invalid]="errosNovo().nome ? 'true' : null" [attr.aria-describedby]="errosNovo().nome ? 'p-nome-erro' : null" />
+              @if (errosNovo().nome) { <p class="erro-campo" id="p-nome-erro">{{ errosNovo().nome }}</p> }
+              @if (n.pacienteId) { <p class="fraco pequeno">Ligado ao cadastro do paciente.</p> }</div>
             <div class="campo"><label for="p-tipo">O que a pessoa pediu</label>
               <select id="p-tipo" name="tipo" [ngModel]="n.tipo" (ngModelChange)="campo('tipo', $event)">
                 @for (t of tipos; track t[0]) { <option [value]="t[0]">{{ t[1] }}</option> }</select></div>
-            <div class="campo largo"><label for="p-detalhe">Detalhe (opcional)</label>
-              <textarea id="p-detalhe" name="detalhe" rows="2" maxlength="1000" [ngModel]="n.detalhe" (ngModelChange)="campo('detalhe', $event)"></textarea></div>
+            <fieldset class="campo inteiro contato">
+              <legend>Por onde responder</legend>
+              <div class="segmentado" role="group" aria-label="Por onde responder">
+                <button type="button" [attr.aria-pressed]="n.canal === 'whatsapp'" (click)="canal('whatsapp')">WhatsApp</button>
+                <button type="button" [attr.aria-pressed]="n.canal === 'email'" (click)="canal('email')">E-mail</button>
+                <button type="button" [attr.aria-pressed]="n.canal === null" (click)="canal(null)">No balcão</button>
+              </div>
+              @if (n.canal === 'whatsapp') {
+                <label for="p-contato" class="so-leitor">WhatsApp com DDD</label>
+                <input id="p-contato" name="contato" class="curto" type="tel" inputmode="tel" autocomplete="off" placeholder="(84) 98888-7777"
+                  [ngModel]="n.contato" (ngModelChange)="campo('contato', $event)" maxlength="16"
+                  [attr.aria-invalid]="errosNovo().contato ? 'true' : null" [attr.aria-describedby]="errosNovo().contato ? 'p-contato-erro' : null" />
+              } @else if (n.canal === 'email') {
+                <label for="p-contato" class="so-leitor">E-mail</label>
+                <input id="p-contato" name="contato" type="email" inputmode="email" autocomplete="off" placeholder="nome@exemplo.com"
+                  [ngModel]="n.contato" (ngModelChange)="campo('contato', $event)" maxlength="200"
+                  [attr.aria-invalid]="errosNovo().contato ? 'true' : null" [attr.aria-describedby]="errosNovo().contato ? 'p-contato-erro' : null" />
+              } @else {
+                <p class="fraco pequeno">Sem contato: a resposta é dada quando a pessoa voltar à clínica.</p>
+              }
+              @if (errosNovo().contato) { <p class="erro-campo" id="p-contato-erro">{{ errosNovo().contato }}</p> }
+            </fieldset>
+            <div class="campo inteiro"><label for="p-detalhe">Detalhe (opcional)</label>
+              <textarea id="p-detalhe" name="detalhe" rows="3" maxlength="1000" [ngModel]="n.detalhe" (ngModelChange)="campo('detalhe', $event)"></textarea></div>
           </div>
-          @if (n.pacienteId) { <p class="fraco pequeno">Ligado ao cadastro do paciente.</p> }
-          <div class="em-linha"><button type="submit" class="btn">Registrar pedido</button>
-            <button type="button" class="btn btn-neutro" (click)="novo.set(null)">Cancelar</button></div>
-        </form>
-      </div>
-    </section>
+        </div>
+        <div class="painel-lateral-rodape">
+          @if (errosNovo().geral) { <p class="erro-campo erro-geral" role="alert">{{ errosNovo().geral }}</p> }
+          <button type="submit" class="btn" [disabled]="enviando()">{{ enviando() ? 'Registrando…' : 'Registrar pedido' }}</button>
+          <button type="button" class="btn btn-neutro" (click)="fecharNovo()">Cancelar</button>
+        </div>
+      </form>
+    </aside>
   }
 
   <section class="cartao bloco" aria-labelledby="titulo-pedidos">
@@ -58,7 +94,7 @@
               } @else { <app-situacao [estado]="tomPedido(p.estado)" [texto]="estado(p.estado)" /> }
               @if (p.pacienteId) { <a class="pequeno" [routerLink]="['/pacientes']" [queryParams]="{ id: p.pacienteId }">Ver paciente</a> }
             </div>
-            <div class="fraco pequeno">Recebido em {{ br(p.recebidaEm) }} · responder até {{ br(p.prazoEm) }}@if (p.contato) { · {{ p.contato }} }</div>
+            <div class="fraco pequeno">Recebido em {{ br(p.recebidaEm) }} · @if (p.estado === 'aberta') { <strong class="prazo">Responder até {{ diaDoPrazo(p.prazoEm) }}</strong> } @else { prazo era {{ diaDoPrazo(p.prazoEm) }} }@if (p.contato) { · {{ p.contato }} }</div>
             @if (p.detalhe) { <p class="pequeno">{{ p.detalhe }}</p> }
             @if (p.resposta) { <p class="pequeno"><strong>Resposta:</strong> {{ p.resposta }}</p> }
             @if (p.estado === 'aberta' && auth.pode('configurar_clinica')) {
@@ -75,8 +111,7 @@
         } @empty {
           <div class="estado-vazio">
             <strong>{{ textoVazio() }}</strong>
-            <span>Quando um paciente pedir acesso, correção ou exclusão dos dados, registre aqui para não perder o prazo de 15 dias.</span>
-            @if (!novo()) { <button type="button" class="btn btn-neutro" (click)="abrirNovo()">Registrar pedido</button> }
+            <span>Quando um paciente pedir acesso, correção ou exclusão dos dados, use <strong>Registrar pedido</strong>, no topo, para não perder o prazo de 15 dias.</span>
           </div>
         }
       }
@@ -86,18 +121,31 @@
   <section class="cartao bloco" aria-labelledby="titulo-encarregado">
     <div class="cartao-topo"><h2 id="titulo-encarregado">Encarregado pelo tratamento de dados</h2></div>
     <div class="cartao-corpo">
+      @if (!encarregadoSalvo().nome) {
+        <div class="aviso-falta" role="status">
+          <app-situacao estado="tom_atencao" modo="so-icone" />
+          <div><strong>Falta indicar o encarregado.</strong>
+            @if (auth.pode('configurar_clinica')) {
+              <span> A LGPD pede um nome e um contato para o paciente falar sobre os próprios dados. Preencha abaixo e salve.</span>
+            } @else {
+              <span> A LGPD pede um nome e um contato para o paciente falar sobre os próprios dados. Avise quem cuida da clínica para preencher aqui.</span>
+            }</div>
+        </div>
+      }
       @if (auth.pode('configurar_clinica')) {
-        <form class="encarregado" (ngSubmit)="salvarEncarregado()">
+        <form class="encarregado" (ngSubmit)="salvarEncarregado()" novalidate>
           <div class="campo"><label for="e-nome">Nome</label>
-            <input id="e-nome" name="enome" maxlength="120" [ngModel]="encarregado().nome ?? ''" (ngModelChange)="campoEncarregado('nome', $event)" /></div>
+            <input id="e-nome" name="enome" maxlength="120" [ngModel]="encarregado().nome ?? ''" (ngModelChange)="campoEncarregado('nome', $event)"
+              [attr.aria-invalid]="errosEncarregado().nome ? 'true' : null" />
+            @if (errosEncarregado().nome) { <p class="erro-campo">{{ errosEncarregado().nome }}</p> }</div>
           <div class="campo"><label for="e-contato">Contato</label>
-            <input id="e-contato" name="econtato" placeholder="E-mail ou telefone" maxlength="200" [ngModel]="encarregado().contato ?? ''" (ngModelChange)="campoEncarregado('contato', $event)" /></div>
+            <input id="e-contato" name="econtato" placeholder="E-mail ou telefone" maxlength="200" [ngModel]="encarregado().contato ?? ''" (ngModelChange)="campoEncarregado('contato', $event)"
+              [attr.aria-invalid]="errosEncarregado().contato ? 'true' : null" />
+            @if (errosEncarregado().contato) { <p class="erro-campo">{{ errosEncarregado().contato }}</p> }</div>
           <button type="submit" class="btn btn-neutro">Salvar encarregado</button>
         </form>
-      } @else if (encarregado().nome) {
-        <p>{{ encarregado().nome }} · {{ encarregado().contato }}</p>
-      } @else {
-        <p class="fraco">A clínica ainda não indicou o encarregado. Quem cuida da clínica preenche aqui.</p>
+      } @else if (encarregadoSalvo().nome) {
+        <p>{{ encarregadoSalvo().nome }} · {{ encarregadoSalvo().contato }}</p>
       }
     </div>
   </section>
@@ -117,7 +165,10 @@
             </tbody>
           </table>
         } @else {
-          <p class="fraco">Ninguém aceitou ainda. Os documentos são publicados pelo CareIn e cada pessoa aceita no próximo acesso.</p>
+          <div class="estado-vazio">
+            <strong>Ninguém aceitou os termos ainda.</strong>
+            <span>Próximo passo: cada pessoa da equipe aceita a Política de privacidade e os Termos de uso ao entrar no CareIn. Quem ainda não tem acesso, convide em <a routerLink="/equipe">Equipe</a>; o aceite aparece aqui depois do primeiro acesso.</span>
+          </div>
         }
       </div>
     </section>

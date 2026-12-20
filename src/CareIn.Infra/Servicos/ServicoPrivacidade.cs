@@ -136,7 +136,7 @@ public sealed class ServicoPrivacidade(CareInDbContext db, IContextoClinica cont
         var agora = relogio.GetUtcNow().UtcDateTime;
         var s = new SolicitacaoTitular
         {
-            ClinicaId = contexto.ClinicaId, PacienteId = nova.PacienteId, Nome = nome, Contato = Opcional(nova.Contato, 200, "O contato"),
+            ClinicaId = contexto.ClinicaId, PacienteId = nova.PacienteId, Nome = nome, Contato = ContatoDoTitular(nova.Canal, nova.Contato),
             Tipo = tipo, Detalhe = Opcional(nova.Detalhe, SolicitacaoTitular.MaxTexto, "O detalhe"), RecebidaEm = agora,
             PrazoEm = agora.AddDays(SolicitacaoTitular.PrazoDias), RegistradaPor = contexto.UsuarioId
         };
@@ -146,6 +146,30 @@ public sealed class ServicoPrivacidade(CareInDbContext db, IContextoClinica cont
             $"solicitacao:{s.Id}:{TextosLgpd.TipoSolicitacao.Texto(tipo)}");
         await db.SaveChangesAsync(ct);
         return (await SolicitacoesDtoAsync(db.SolicitacoesTitular.Where(x => x.Id == s.Id), await leitor.FusoAsync(ct), ct))[0];
+    }
+
+    public async Task<PrazoSolicitacaoDto> PrazoNovaSolicitacaoAsync(CancellationToken ct) =>
+        new(SolicitacaoTitular.PrazoDias, Local(relogio.GetUtcNow().UtcDateTime.AddDays(SolicitacaoTitular.PrazoDias), await leitor.FusoAsync(ct)));
+
+    /// <summary>Contato guiado: WhatsApp com DDD (gravado formatado) ou e-mail válido; o canal vai junto
+    /// no texto, para quem for responder saber por onde. Sem canal, texto livre como antes.</summary>
+    private static string? ContatoDoTitular(string? canal, string? contato)
+    {
+        switch (canal?.Trim().ToLowerInvariant())
+        {
+            case null or "":
+                return Opcional(contato, 200, "O contato");
+            case "whatsapp":
+                if (string.IsNullOrWhiteSpace(contato)) throw new RegraDeNegocioException("Informe o WhatsApp para a resposta.");
+                if (!CanonicalizadorTelefone.EhValido(contato))
+                    throw new RegraDeNegocioException("WhatsApp inválido. Use DDD e número, como (84) 98888-7777.");
+                return "WhatsApp " + CanonicalizadorTelefone.Formatar(contato);
+            case "email":
+                if (string.IsNullOrWhiteSpace(contato)) throw new RegraDeNegocioException("Informe o e-mail para a resposta.");
+                return "E-mail " + Validacao.Email(contato);
+            default:
+                throw new RegraDeNegocioException("Canal de contato desconhecido. Use whatsapp ou email.");
+        }
     }
 
     public async Task<SolicitacaoTitularDto> ConcluirAsync(long id, ConclusaoSolicitacao conclusao, CancellationToken ct)

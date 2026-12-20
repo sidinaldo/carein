@@ -19,7 +19,12 @@ public sealed record ConsentimentoDto(string Acao, string? Motivo, string? Usuar
 public sealed record SolicitacaoTitularDto(long Id, long? PacienteId, string Nome, string? Contato, string Tipo, string Estado,
     string? Detalhe, string? Resposta, string RecebidaEm, string PrazoEm, bool Vencida, string? ConcluidaEm);
 
-public sealed record NovaSolicitacaoTitular(long? PacienteId, string? Nome, string? Contato, string? Tipo, string? Detalhe);
+/// <summary>`Canal` guia o contato: "whatsapp" (telefone com DDD) ou "email". Sem canal, o contato vale
+/// como veio (texto livre, compatível com quem já chamava assim).</summary>
+public sealed record NovaSolicitacaoTitular(long? PacienteId, string? Nome, string? Contato, string? Tipo, string? Detalhe, string? Canal = null);
+
+/// <summary>Até quando responder um pedido registrado agora, já no fuso da clínica ("aaaa-mm-dd hh:mm").</summary>
+public sealed record PrazoSolicitacaoDto(int Dias, string ResponderAte);
 
 public sealed record ConclusaoSolicitacao(bool Atendida, string? Resposta);
 

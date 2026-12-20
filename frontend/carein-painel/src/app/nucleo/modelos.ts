@@ -528,6 +528,8 @@ export interface PrivacidadePaciente {
   naoQuerMensagem: boolean; historico: Consentimento[]; solicitacoes: SolicitacaoTitular[]; podeAnonimizar: boolean; motivoNaoAnonimiza: string | null;
 }
 export interface Encarregado { nome: string | null; contato: string | null; }
+/** Até quando responder um pedido registrado agora (servidor, fuso da clínica: "aaaa-mm-dd hh:mm"). */
+export interface PrazoSolicitacao { dias: number; responderAte: string; }
 
 // ===================== OPERADOR SOFTIO (FASE 4, BLOCO 6) =====================
 /** A clínica vista pelo operador: cliente, equipe, WhatsApp. Nada de paciente. Sem plano: os planos

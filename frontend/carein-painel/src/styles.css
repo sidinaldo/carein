@@ -952,6 +952,12 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 @media (max-width: 860px) {
   .painel-lateral.modal-largo { inset: 0; transform: none; width: auto; max-width: none; height: auto; border-radius: 0; border: 0; }
 }
+/* Modal médio (formulário curto, ex.: Registrar pedido da LGPD): mesma regra do largo, na altura do conteúdo. */
+.painel-lateral.modal-largo.modal-medio { width: min(640px, calc(100vw - 32px)); height: auto; max-height: calc(100dvh - 32px); }
+@media (max-width: 860px) { .painel-lateral.modal-largo.modal-medio { max-height: none; } }
+/* Formulário que ocupa o modal: topo e rodapé parados, só o corpo rola (o rodapé com a ação nunca some). */
+.modal-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.modal-form .painel-lateral-corpo { min-height: 0; }
 /* Erro de um campo: aparece colado nele, com o campo marcado. */
 .erro-campo { margin: 4px 0 0; font-size: 13px; font-weight: 500; color: color-mix(in srgb, var(--cor-erro) 85%, var(--cor-texto)); }
 [aria-invalid="true"] { border-color: var(--cor-erro) !important; box-shadow: 0 0 0 1px var(--cor-erro); }

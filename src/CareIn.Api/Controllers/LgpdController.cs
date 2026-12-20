@@ -76,6 +76,10 @@ public sealed class PrivacidadeController(IServicoPrivacidade privacidade) : Con
     public async Task<IActionResult> Registrar(NovaSolicitacaoTitular nova, CancellationToken ct) =>
         StatusCode(StatusCodes.Status201Created, await privacidade.RegistrarAsync(nova, ct));
 
+    [HttpGet("api/lgpd/solicitacoes/prazo")]
+    [Authorize(Policy = nameof(Permissao.VerPacientes))]
+    public Task<PrazoSolicitacaoDto> Prazo(CancellationToken ct) => privacidade.PrazoNovaSolicitacaoAsync(ct);
+
     [HttpPost("api/lgpd/solicitacoes/{id:long}/concluir")]
     [Authorize(Policy = nameof(Permissao.ConfigurarClinica))]
     public Task<SolicitacaoTitularDto> Concluir(long id, ConclusaoSolicitacao c, CancellationToken ct) => privacidade.ConcluirAsync(id, c, ct);

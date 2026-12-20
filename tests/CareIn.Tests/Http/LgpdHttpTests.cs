@@ -189,6 +189,32 @@ public sealed class LgpdHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
     }
 
     [Fact]
+    public async Task PEDIDO_COM_CONTATO_GUIADO_E_PRAZO_CALCULADO_PELO_SERVIDOR()
+    {
+        var c = await Semente.ClinicaAsync("LgpdContatoGuiado");
+        var recepcao = await api.ComoAsync(c.Recepcionista.Email);
+
+        var prazo = (await recepcao.GetFromJsonAsync<Prazo>("/api/lgpd/solicitacoes/prazo"))!;
+        Assert.Equal(15, prazo.Dias);
+        Assert.Matches(@"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$", prazo.ResponderAte);
+
+        var zap = (await (await recepcao.PostAsJsonAsync("/api/lgpd/solicitacoes",
+            new { nome = "Rita Lima", tipo = "acesso", canal = "whatsapp", contato = "84988887777" })).Content.ReadFromJsonAsync<Solicitacao>())!;
+        Assert.Equal("WhatsApp (84) 98888-7777", zap.Contato);
+        var mail = (await (await recepcao.PostAsJsonAsync("/api/lgpd/solicitacoes",
+            new { nome = "Rita Lima", tipo = "acesso", canal = "email", contato = " Rita@Exemplo.com " })).Content.ReadFromJsonAsync<Solicitacao>())!;
+        Assert.Equal("E-mail rita@exemplo.com", mail.Contato);
+
+        foreach (var (canal, contato) in new[] { ("whatsapp", "9888"), ("whatsapp", ""), ("email", "rita@"), ("sms", "84988887777") })
+        {
+            var r = await recepcao.PostAsJsonAsync("/api/lgpd/solicitacoes", new { nome = "Rita Lima", tipo = "acesso", canal, contato });
+            Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        }
+    }
+
+    private sealed record Prazo(int Dias, string ResponderAte);
+
+    [Fact]
     public async Task EXPORTA_TUDO_E_ANONIMIZA_SO_QUEM_NUNCA_FOI_ATENDIDO()
     {
         var c = await Semente.ClinicaAsync("LgpdExporta");

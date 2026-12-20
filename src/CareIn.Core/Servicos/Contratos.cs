@@ -236,6 +236,7 @@ public interface IServicoPrivacidade
     Task AnonimizarAsync(long pacienteId, CancellationToken ct);
     Task<IReadOnlyList<SolicitacaoTitularDto>> SolicitacoesAsync(string? estado, CancellationToken ct);
     Task<SolicitacaoTitularDto> RegistrarAsync(NovaSolicitacaoTitular nova, CancellationToken ct);
+    Task<PrazoSolicitacaoDto> PrazoNovaSolicitacaoAsync(CancellationToken ct);
     Task<SolicitacaoTitularDto> ConcluirAsync(long id, ConclusaoSolicitacao conclusao, CancellationToken ct);
     Task<EncarregadoDto> EncarregadoAsync(CancellationToken ct);
     Task<EncarregadoDto> AlterarEncarregadoAsync(EncarregadoDto encarregado, CancellationToken ct);

@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API } from '../api-base';
-import { AceiteLegal, DocumentoLegal, Encarregado, PendenciasLegais, PrivacidadePaciente, SolicitacaoTitular } from '../modelos';
+import { AceiteLegal, DocumentoLegal, Encarregado, PendenciasLegais, PrazoSolicitacao, PrivacidadePaciente, SolicitacaoTitular } from '../modelos';
 
 /** LGPD: documentos e aceite, consentimento, pedidos do titular. As regras são do servidor. */
 @Injectable({ providedIn: 'root' })
@@ -23,7 +23,10 @@ export class LgpdServico {
   solicitacoes(estado?: string): Observable<SolicitacaoTitular[]> {
     return this.http.get<SolicitacaoTitular[]>(`${API}/lgpd/solicitacoes`, { params: estado ? { estado } : {} });
   }
-  registrar(s: { pacienteId: number | null; nome: string | null; contato: string | null; tipo: string; detalhe: string | null }): Observable<SolicitacaoTitular> {
+  /** Prazo de um pedido registrado agora: o servidor calcula (15 dias, no fuso da clínica). */
+  prazo(): Observable<PrazoSolicitacao> { return this.http.get<PrazoSolicitacao>(`${API}/lgpd/solicitacoes/prazo`); }
+  /** `canal` guia o contato: 'whatsapp' (telefone com DDD) ou 'email'; nulo = sem contato. */
+  registrar(s: { pacienteId: number | null; nome: string | null; contato: string | null; canal: 'whatsapp' | 'email' | null; tipo: string; detalhe: string | null }): Observable<SolicitacaoTitular> {
     return this.http.post<SolicitacaoTitular>(`${API}/lgpd/solicitacoes`, s);
   }
   concluir(id: number, atendida: boolean, resposta: string | null): Observable<SolicitacaoTitular> {
