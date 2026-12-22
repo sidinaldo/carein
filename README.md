@@ -34,6 +34,28 @@ dotnet run --project src/CareIn.Api          # http://localhost:5080
 
 `src/CareIn.Api/CareIn.Api.http` tem os pedidos de exemplo (criar clínica, login, equipe).
 
+## Dados de teste (clínica de demonstração)
+
+Cria uma clínica cheia para testar as telas, no banco de DEV (recusa banco chamado `carein` ou com
+`prod` no nome, e nunca apaga nada; se o endereço já existe, recusa e pede outro `--slug`):
+
+```bash
+dotnet run --project tools/CareIn.DadosDeTeste -- --conexao "Host=localhost;Database=carein_dev;Username=postgres;Password=SUA_SENHA"
+# ou com CAREIN_CONN definida. Opções: --slug, --senha, --dias-passados, --dias-futuros, --semente, --ajuda
+```
+
+O que entra: equipe com login (dono, 2 recepcionistas, 3 médicos e um convite pendente; senha
+`demo-carein-123`, e-mails `*@clinicademo.local`), 5 especialidades, 4 profissionais com grade,
+tipos de consulta, feriados nacionais do ano e do próximo, bloqueios (reunião semanal, férias,
+dedetização), uma exceção de grade, 46 pacientes, ~30 dias de histórico (atendidas, faltas,
+cancelamentos, confirmações pelo WhatsApp, retornos indicados), a agenda de hoje com sala de espera e
+atraso, ~3 semanas à frente (confirmadas, canceladas, remarcadas) e a lista de espera. O passado é
+gravado direto pelo EF (a regra não marca no passado); o resto passa pelos serviços de verdade.
+Para encher uma clínica que já existe (sem apagar nem mudar o que ela tem), use
+`--clinica-do-usuario <email do dono>`: acrescenta especialidades, tipos e profissionais que faltam
+(até o limite do plano), grade só para quem não tem, pacientes, agenda sem sobrepor consultas e lista de espera.
+Ficam de fora: conversas do WhatsApp, lembretes enviados e prontuário.
+
 ## Testes
 
 ```bash

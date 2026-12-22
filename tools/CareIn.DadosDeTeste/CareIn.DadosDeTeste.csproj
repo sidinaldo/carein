@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Ferramenta de DEV: cria uma clínica de demonstração cheia de dados para testar as telas.
+       Não vai para a imagem da API nem para produção. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- A Infra compila contra o EF 10.0.16 (pelo Design); o Npgsql sozinho traria a 10.0.15. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CareIn.Core\CareIn.Core.csproj" />
+    <ProjectReference Include="..\..\src\CareIn.Infra\CareIn.Infra.csproj" />
+  </ItemGroup>
+
+</Project>
