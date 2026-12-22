@@ -40,13 +40,13 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
     /// <summary>A ação de um toque da fila, com as mesmas regras das rotas (check-in só no dia; chamar
     /// quem está na sala; encerrar quem foi chamado ou ficou esquecido; aprovar pedido do portal;
     /// confirmar quem ainda não confirmou). Chegou vale a partir de 30 min antes do horário.</summary>
-    private string? Acao(Consulta c, bool eHoje, DateTime agora)
+    private string? Acao(Consulta c, bool eHoje, DateTime agora, IReadOnlyDictionary<long, string> travadas)
     {
         if (!contexto.Pode(Permissao.Agendar)) return null;
         return c.Estado switch
         {
             EstadoConsulta.Solicitada => "aprovar",
-            EstadoConsulta.Aguardando => "chamar",
+            EstadoConsulta.Aguardando => travadas.ContainsKey(c.ProfissionalId) ? null : "chamar",
             EstadoConsulta.EmAtendimento => "encerrar",
             EstadoConsulta.Agendada or EstadoConsulta.Confirmada when eHoje && c.Inicio <= agora.AddMinutes(30) => "chegou",
             EstadoConsulta.Agendada when c.Inicio > agora => "confirmar",
@@ -88,14 +88,18 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
         var remarcadasPara = await db.Consultas.AsNoTracking().Where(c => c.OrigemId != null && ids.Contains(c.OrigemId.Value))
             .Select(c => new { Origem = c.OrigemId!.Value, c.Inicio }).ToDictionaryAsync(x => x.Origem, x => x.Inicio, ct);
 
+        // Trava da chamada: quem espera um profissional ocupado fica sem o "Chamar", e a linha diz por quê.
+        var travadas = await leitor.ChamadasTravadasAsync(agora, fuso, ct);
         var itens = consultas.Select(x =>
         {
             var (situacao, detalhe) = Situacao(x.c, lembretes[x.c.Id].ToList(), eventos[x.c.Id].LastOrDefault(),
                 ambiguas.Contains(x.c.Id), remarcadasPara.TryGetValue(x.c.Id, out var para) ? para : null, fuso);
+            if (x.c.Estado == EstadoConsulta.Aguardando && travadas.TryGetValue(x.c.ProfissionalId, out var atual))
+                detalhe = $"{detalhe} O profissional ainda está com {atual}.".TrimStart();
             return new ItemFilaDoDia(x.c.Id, HoraLocal(x.c.Inicio, fuso), HoraLocal(x.c.Fim, fuso), x.c.ProfissionalId, x.Profissional,
                 x.c.PacienteId, x.Paciente, x.Telefone is { } t ? CanonicalizadorTelefone.Formatar(t) : null,
                 EstadosDaConsulta.Nome(x.c.Estado), situacao, detalhe, PrecisamAgir.Contains(situacao),
-                x.c.Fim <= agora || EstadosDaConsulta.Final(x.c.Estado), Acao(x.c, dia == hoje, agora));
+                x.c.Fim <= agora || EstadosDaConsulta.Final(x.c.Estado), Acao(x.c, dia == hoje, agora, travadas));
         }).ToList();
 
         // Esquecidos de outros dias (só na fila de hoje): nada se encerra sozinho, a recepção vê e encerra.
@@ -112,7 +116,7 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
                 .Select(x => new ItemFilaDoDia(x.c.Id, HoraLocal(x.c.Inicio, fuso), HoraLocal(x.c.Fim, fuso), x.c.ProfissionalId, x.Profissional,
                     x.c.PacienteId, x.Paciente, x.Telefone is { } t ? CanonicalizadorTelefone.Formatar(t) : null,
                     EstadosDaConsulta.Nome(x.c.Estado), x.c.Estado == EstadoConsulta.EmAtendimento ? "em_atendimento" : "chegou",
-                    $"De {Curta(x.c.Inicio, fuso)} e ninguém encerrou.", true, true, Acao(x.c, false, agora)))
+                    $"De {Curta(x.c.Inicio, fuso)} e ninguém encerrou.", true, true, Acao(x.c, false, agora, travadas)))
                 .ToList();
 
         var resumo = OrdemSituacoes.Select(s => new ContagemSituacao(s, itens.Count(i => i.Situacao == s)))

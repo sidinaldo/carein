@@ -370,19 +370,23 @@
                   }
                 </div>
               }
-              @if (a.chegou || a.confirmar || a.chamar || a.encerrar || a.atendida || a.faltou || a.remarcar || a.marcarDeNovo || a.desfazerChegada || (a.cancelar && !a.aprovar)) {
+              @if (a.chegou || a.confirmar || a.chamar || a.chamadaTravadaPor || a.encerrar || a.atendida || a.faltou || a.remarcar || a.marcarDeNovo || a.desfazerChegada || (a.cancelar && !a.aprovar)) {
                 <section class="secao acoes-consulta" aria-labelledby="tit-acoes">
                   <h3 id="tit-acoes">O que fazer</h3>
                   <div class="acoes-estado">
                     @if (a.chegou) { <button type="button" class="btn" (click)="checkIn()" aria-keyshortcuts="C" title="Atalho: C">Chegou</button> }
                     @if (a.chamar) { <button type="button" class="btn" (click)="agirNaConsulta('chamar')" aria-keyshortcuts="H" title="Atalho: H">Chamar</button> }
-                    @if (a.encerrar) { <button type="button" class="btn" [class.btn-neutro]="a.chamar" id="acao-encerrar" (click)="pedirConfirmacao('encerrar')">Encerrar atendimento</button> }
+                    @else if (a.chamadaTravadaPor) { <button type="button" class="btn" disabled aria-describedby="chamada-travada">Chamar</button> }
+                    @if (a.encerrar) { <button type="button" class="btn" [class.btn-neutro]="a.chamar || a.chamadaTravadaPor" id="acao-encerrar" (click)="pedirConfirmacao('encerrar')">Encerrar atendimento</button> }
                     @if (a.confirmar) { <button type="button" class="btn" [class.btn-neutro]="a.chegou" (click)="mudarEstado('confirmada')">Confirmar</button> }
                     @if (a.remarcar) { <button type="button" class="btn btn-neutro" [attr.aria-expanded]="remarcandoLivres() !== undefined" (click)="abrirRemarcacao()">Remarcar</button> }
                     @if (a.atendida) { <button type="button" class="btn btn-neutro" (click)="mudarEstado('atendida')">Atendida</button> }
                     @if (a.faltou) { <button type="button" class="btn btn-neutro" id="acao-faltou" (click)="pedirConfirmacao('faltou')">Faltou</button> }
                     @if (a.marcarDeNovo) { <button type="button" class="btn" (click)="marcarDeNovo()">Marcar de novo</button> }
                   </div>
+                  @if (a.chamadaTravadaPor) {
+                    <p class="ajuda" id="chamada-travada">O profissional ainda está com {{ a.chamadaTravadaPor }}. Encerre esse atendimento antes de chamar.</p>
+                  }
                   <div class="acoes-discretas">
                     @if (a.desfazerChegada) { <button type="button" class="btn-texto" (click)="agirNaConsulta('desfazer')">Desfazer chegada</button> }
                     @if (a.cancelar && !a.aprovar) { <button type="button" class="btn-texto perigo" id="acao-cancelar" (click)="pedirConfirmacao('cancelar')">Cancelar consulta</button> }

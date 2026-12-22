@@ -77,18 +77,23 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         bool Pode(EstadoConsulta para) => EstadosDaConsulta.Recusa(c.Estado, para, c.Inicio, agora) is null;
         var aChegar = c.Estado is EstadoConsulta.Agendada or EstadoConsulta.Confirmada;
         var hoje = DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(agora, fuso)) == DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(c.Inicio, fuso));
+        var chamar = proprio && c.Estado == EstadoConsulta.Aguardando;
+        var travadaPor = chamar
+            ? (await leitor.ChamadasTravadasAsync(agora, fuso, ct, c.ProfissionalId)).GetValueOrDefault(c.ProfissionalId)
+            : null;
         return new AcoesDaConsulta(
             Aprovar: agenda && c.Estado == EstadoConsulta.Solicitada,
             Confirmar: agenda && c.Estado == EstadoConsulta.Agendada,
             Chegou: agenda && aChegar && hoje,
-            Chamar: proprio && c.Estado == EstadoConsulta.Aguardando,
+            Chamar: chamar && travadaPor is null,
             DesfazerChegada: agenda && c.Estado == EstadoConsulta.Aguardando,
             Encerrar: proprio && c.Estado is EstadoConsulta.Aguardando or EstadoConsulta.EmAtendimento,
             Atendida: agenda && aChegar && Pode(EstadoConsulta.Atendida),
             Faltou: agenda && aChegar && Pode(EstadoConsulta.Faltou),
             Remarcar: agenda && aChegar,
             Cancelar: agenda && (aChegar || c.Estado == EstadoConsulta.Solicitada),
-            MarcarDeNovo: agenda && c.Estado is EstadoConsulta.Cancelada or EstadoConsulta.Faltou);
+            MarcarDeNovo: agenda && c.Estado is EstadoConsulta.Cancelada or EstadoConsulta.Faltou,
+            ChamadaTravadaPor: travadaPor);
     }
 
     /// <summary>A conversa é da recepção (decisão da Fase 1): quem não atende conversas não recebe nem o id.</summary>
@@ -344,8 +349,8 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
     }
 
     /// <summary>Chama da sala de espera. Quem agenda, ou o próprio profissional da consulta. Chamar com
-    /// outro ainda em atendimento no mesmo profissional CONTINUA PERMITIDO (decisão do Sidinaldo,
-    /// 2026-12-19); "Encerrar e chamar" é a opção a mais que encerra esse e chama este numa transação.</summary>
+    /// outro ainda em atendimento no mesmo profissional é permitido, a não ser que a clínica ligue a trava
+    /// da chamada (`Clinica.TravaChamada`, desligada por padrão): aí é 409 até encerrar. "Encerrar e chamar" é a opção a mais que encerra esse e chama este numa transação.</summary>
     public Task<ConsultaDto> ChamarAsync(long id, CancellationToken ct) => ChamarComoAsync(id, encerrarAtual: false, ct);
 
     public Task<ConsultaDto> EncerrarEChamarAsync(long id, CancellationToken ct) => ChamarComoAsync(id, encerrarAtual: true, ct);
@@ -376,6 +381,10 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
                             && x.Inicio >= iniUtc && x.Inicio < fimUtc).ToListAsync(ct);
             foreach (var a in atuais) Finalizar(a, agora);
         }
+        // Lida sob a trava da agenda do profissional: duas chamadas simultâneas não passam juntas.
+        else if ((await leitor.ChamadasTravadasAsync(agora, await leitor.FusoAsync(ct), ct, c.ProfissionalId))
+                 .TryGetValue(c.ProfissionalId, out var atual))
+            throw new RegraDeNegocioException($"O profissional ainda está com {atual}. Encerre esse atendimento antes de chamar o próximo.", conflito: true);
 
         c.Estado = EstadoConsulta.EmAtendimento;
         c.ChamadoEm = agora;

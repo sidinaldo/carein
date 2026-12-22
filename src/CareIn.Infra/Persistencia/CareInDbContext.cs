@@ -123,6 +123,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.PortalExigeAprovacao).HasColumnName("portal_exige_aprovacao").HasDefaultValue(false);
             e.Property(x => x.PortalDiasAFrente).HasColumnName("portal_dias_a_frente")
                 .HasDefaultValue(Clinica.PortalDiasPadrao);
+            e.Property(x => x.TravaChamada).HasColumnName("trava_chamada").HasDefaultValue(false);
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.HasIndex(x => x.Slug).IsUnique().HasDatabaseName("uq_clinicas_slug");
 

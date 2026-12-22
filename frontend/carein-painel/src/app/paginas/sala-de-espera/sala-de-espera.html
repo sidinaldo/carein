@@ -122,6 +122,9 @@
                   }
                   @if (c.chave === 'naSala' && i.podeChamar) {
                     <button type="button" class="btn" [disabled]="ocupado() === i.consultaId" (click)="chamar(i)" aria-keyshortcuts="H" title="Atalho: H" [attr.aria-label]="'Chamar ' + i.paciente">Chamar</button>
+                  } @else if (c.chave === 'naSala' && i.chamadaTravada) {
+                    <button type="button" class="btn" disabled [attr.aria-label]="'Chamar ' + i.paciente" [attr.aria-describedby]="'encerra-' + i.consultaId"
+                            [title]="'Encerre ' + i.encerraAntes + ' antes de chamar'">Chamar</button>
                   }
                   @if (c.chave === 'emAtendimento' && i.podeFinalizar) {
                     <button type="button" class="btn btn-neutro" [id]="'encerrar-' + i.consultaId" [disabled]="ocupado() === i.consultaId" (click)="pedirEncerrar(i)" [attr.aria-label]="'Encerrar ' + i.paciente">Encerrar</button>
@@ -145,11 +148,11 @@
                   </div>
                 } @else if (temRapidas(c.chave, i)) {
                   <div class="rapidas">
-                    @if (c.chave === 'naSala' && i.podeChamar && i.encerraAntes) {
+                    @if (c.chave === 'naSala' && podeEncerrarEChamar(i)) {
                       <span class="encerra-grupo">
                         <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="ocupado() === i.consultaId" (click)="encerrarEChamar(i)"
                                 [attr.aria-describedby]="'encerra-' + i.consultaId">Encerrar e chamar</button>
-                        <span class="encerra" [id]="'encerra-' + i.consultaId">encerra {{ i.encerraAntes }}</span>
+                        <span class="encerra" [id]="'encerra-' + i.consultaId">{{ i.chamadaTravada ? 'ainda em atendimento: ' : 'encerra ' }}{{ i.encerraAntes }}</span>
                       </span>
                     }
                     @if (c.chave === 'aChegar' && i.podeMarcarFalta) {

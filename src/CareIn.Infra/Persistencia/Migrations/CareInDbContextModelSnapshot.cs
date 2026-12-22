@@ -546,6 +546,12 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("telefone");
 
+                    b.Property<bool>("TravaChamada")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("trava_chamada");
+
                     b.Property<bool>("WhatsappOficialLiberado")
                         .HasColumnType("boolean")
                         .HasColumnName("whatsapp_oficial_liberado");

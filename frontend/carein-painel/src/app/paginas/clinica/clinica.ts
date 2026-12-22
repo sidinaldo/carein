@@ -14,12 +14,13 @@ import { Situacao } from '../../nucleo/ui/situacao';
 import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, PERGUNTA_SAIR, horaAgora, mudou } from '../../nucleo/ui/formulario';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 
-export type AbaClinica = 'dados' | 'agenda-online' | 'lembretes' | 'lista-espera' | 'tv';
+export type AbaClinica = 'dados' | 'agenda-online' | 'lembretes' | 'lista-espera' | 'sala-espera' | 'tv';
 export const ABAS_CLINICA: { id: AbaClinica; rotulo: string }[] = [
   { id: 'dados', rotulo: 'Dados' },
   { id: 'agenda-online', rotulo: 'Agenda online' },
   { id: 'lembretes', rotulo: 'Lembretes' },
   { id: 'lista-espera', rotulo: 'Lista de espera' },
+  { id: 'sala-espera', rotulo: 'Sala de espera' },
   { id: 'tv', rotulo: 'TV da sala' }
 ];
 
@@ -51,6 +52,7 @@ export const ANTECEDENCIAS: { minutos: number; rotulo: string }[] = [
 /** Os campos de cada aba que salva os dados da clínica (o PUT leva tudo; cada aba compara só os seus). */
 const CAMPOS_DADOS = ['nome', 'telefone', 'emailContato', 'fusoHorario', 'endereco', 'antecedenciaMinimaMinutos'] as const;
 const CAMPOS_AGENDA = ['portalAtivo', 'portalExigeAprovacao', 'portalDiasAFrente'] as const;
+const CAMPOS_SALA = ['travaChamada'] as const;
 
 /** O que fazer com cada pendência dos primeiros passos: ir ao campo ou à tela certa. */
 const ACOES_PASSO: Record<string, { rotulo: string; rota?: string; query?: Record<string, string>; campo?: string }> = {
@@ -62,7 +64,7 @@ const ACOES_PASSO: Record<string, { rotulo: string; rota?: string; query?: Recor
   tipo_consulta: { rotulo: 'Cadastrar', rota: '/cadastros', query: { aba: 'tipos' } }
 };
 
-/** A TELA DA CLÍNICA em abas (Muse, 19/12): Dados | Agenda online | Lembretes | Lista de espera | TV.
+/** A TELA DA CLÍNICA em abas (Muse, 19/12): Dados | Agenda online | Lembretes | Lista de espera | Sala de espera | TV.
  *  A aba vai na URL (?aba=). Cada aba com formulário segue o sistema de formulários: Salvar fixo, só
  *  ativo com mudança, e trocar de aba ou de tela com alteração pergunta antes. O Plano virou tela
  *  própria (/plano, em Conta). Os passos vêm do servidor, derivados do estado real. */
@@ -97,6 +99,7 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
 
   sujoDados = computed(() => this.mudouEm(CAMPOS_DADOS));
   sujoAgenda = computed(() => this.mudouEm(CAMPOS_AGENDA));
+  sujoSala = computed(() => this.mudouEm(CAMPOS_SALA));
 
   /** A antecedência gravada fora das opções (ex.: 45 min de antes) continua escolhível. */
   antecedenciaFora = computed(() => {
@@ -143,6 +146,7 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
     switch (a) {
       case 'dados': return this.sujoDados();
       case 'agenda-online': return this.sujoAgenda();
+      case 'sala-espera': return this.sujoSala();
       case 'lembretes': return this.lembretes()?.sujo() ?? false;
       case 'lista-espera': return this.listaEspera()?.sujo() ?? false;
       default: return false;
@@ -206,11 +210,12 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
     this.salvando.set(true);
     this.servico.alterar({ nome: d.nome, fusoHorario: d.fusoHorario, telefone: d.telefone, emailContato: d.emailContato, endereco: d.endereco,
       antecedenciaMinimaMinutos: Number(d.antecedenciaMinimaMinutos) || 0,
-      portalAtivo: !!d.portalAtivo, portalExigeAprovacao: !!d.portalExigeAprovacao, portalDiasAFrente: Number(d.portalDiasAFrente) || 30 })
+      portalAtivo: !!d.portalAtivo, portalExigeAprovacao: !!d.portalExigeAprovacao, portalDiasAFrente: Number(d.portalDiasAFrente) || 30,
+      travaChamada: !!d.travaChamada })
       .subscribe({
         next: novo => {
           this.dados.set(novo); this.original.set(novo); this.salvando.set(false); this.salvoEm.set(horaAgora());
-          this.toast.sucesso(this.aba() === 'agenda-online' ? 'Agenda online salva.' : 'Dados da clínica salvos.');
+          this.toast.sucesso(this.aba() === 'agenda-online' ? 'Agenda online salva.' : this.aba() === 'sala-espera' ? 'Sala de espera salva.' : 'Dados da clínica salvos.');
           this.carregarPassos(); this.auth.atualizar().subscribe({ error: () => { } });
         },
         error: e => {

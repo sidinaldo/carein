@@ -52,6 +52,8 @@ export interface DadosClinica {
   telefone: string | null; emailContato: string | null; endereco: string | null;
   antecedenciaMinimaMinutos: number;
   portalAtivo: boolean; portalExigeAprovacao: boolean; portalDiasAFrente: number;
+  /** Ligada: o próximo só é chamado depois de encerrar o atendimento anterior do mesmo profissional. */
+  travaChamada: boolean;
 }
 export interface PassoOnboarding { codigo: string; titulo: string; feito: boolean; }
 export interface Onboarding { passos: PassoOnboarding[]; concluido: boolean; }
@@ -382,6 +384,8 @@ export interface EventoConsulta { de: string | null; para: string; motivo: strin
 export interface AcoesDaConsulta {
   aprovar: boolean; confirmar: boolean; chegou: boolean; chamar: boolean; desfazerChegada: boolean; encerrar: boolean;
   atendida: boolean; faltou: boolean; remarcar: boolean; cancelar: boolean; marcarDeNovo: boolean;
+  /** Trava da chamada: o profissional ainda está com este paciente (nome curto). */
+  chamadaTravadaPor?: string | null;
 }
 export interface ConsultaDetalhe {
   consulta: Consulta; historico: EventoConsulta[]; lembretes?: LembreteConsulta[] | null;
@@ -486,6 +490,8 @@ export interface ItemSalaDeEspera {
   sala?: string | null;
   /** O profissional ainda está com este paciente (nome curto): o botão vira "Encerrar e chamar". */
   encerraAntes?: string | null;
+  /** A clínica trava a chamada: só "Encerrar e chamar" vale enquanto o profissional está com `encerraAntes`. */
+  chamadaTravada?: boolean;
   /** Na sala: chegou cedo e faltam X min para o horário (não é espera). */
   faltamMinutos?: number | null;
   /** Na sala: espera depois do horário (do horário, ou da chegada se chegou depois). */

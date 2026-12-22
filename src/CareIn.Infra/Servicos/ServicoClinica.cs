@@ -42,6 +42,7 @@ public sealed class ServicoClinica(CareInDbContext db, IContextoClinica contexto
                 throw new RegraDeNegocioException($"O portal mostra de 1 a {Clinica.PortalDiasMaximo} dias à frente.");
             clinica.PortalDiasAFrente = dias;
         }
+        if (a.TravaChamada is { } trava) clinica.TravaChamada = trava;
 
         ServicoTrilha.Registrar(db, relogio, clinica.Id, contexto.UsuarioId, AcoesTrilha.ClinicaAlterada, $"clinica:{clinica.Slug}");
         await db.SaveChangesAsync(ct);
@@ -96,5 +97,5 @@ public sealed class ServicoClinica(CareInDbContext db, IContextoClinica contexto
 
     private static DadosClinica Dto(Clinica c) =>
         new(c.Id, c.Nome, c.Slug, c.FusoHorario, c.Telefone, c.EmailContato, c.Endereco, c.AntecedenciaMinimaMinutos,
-            c.PortalAtivo, c.PortalExigeAprovacao, c.PortalDiasAFrente);
+            c.PortalAtivo, c.PortalExigeAprovacao, c.PortalDiasAFrente, c.TravaChamada);
 }

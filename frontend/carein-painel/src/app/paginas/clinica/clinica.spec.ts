@@ -14,7 +14,7 @@ describe('Clínica em abas', () => {
 
   const dados: DadosClinica = {
     id: 1, nome: 'Clínica Demo', slug: 'clinica-demo', fusoHorario: 'America/Fortaleza', telefone: null, emailContato: null,
-    endereco: null, antecedenciaMinimaMinutos: 60, portalAtivo: true, portalExigeAprovacao: false, portalDiasAFrente: 30
+    endereco: null, antecedenciaMinimaMinutos: 60, portalAtivo: true, portalExigeAprovacao: false, portalDiasAFrente: 30, travaChamada: false
   };
   const passos: Onboarding = {
     concluido: false, passos: [
@@ -74,11 +74,29 @@ describe('Clínica em abas', () => {
     const f = await abrir();
     const el = f.nativeElement as HTMLElement;
     const abas = Array.from(el.querySelectorAll('[role=tab]')).map(a => a.textContent?.trim());
-    expect(abas).toEqual(['Dados', 'Agenda online', 'Lembretes', 'Lista de espera', 'TV da sala']);
+    expect(abas).toEqual(['Dados', 'Agenda online', 'Lembretes', 'Lista de espera', 'Sala de espera', 'TV da sala']);
     await f.componentInstance.trocarAba('agenda-online');
     await f.whenStable(); f.detectChanges();
     expect(el.textContent).toContain('/agendar/clinica-demo');
     expect((el.querySelector('#kdias') as HTMLInputElement)).not.toBeNull();
+  });
+
+  it('trava da chamada: vem desligada, liga na aba Sala de espera e vai no PUT', async () => {
+    const f = await abrir();
+    const el = f.nativeElement as HTMLElement;
+    await f.componentInstance.trocarAba('sala-espera');
+    await f.whenStable(); f.detectChanges(); await f.whenStable();
+    const caixa = el.querySelector('input[name=travaChamada]') as HTMLInputElement;
+    expect(caixa.checked).toBeFalse();
+    caixa.click(); await f.whenStable(); f.detectChanges();
+    expect(f.componentInstance.temAlteracoes()).toBeTrue();
+    (el.querySelector('app-acoes-formulario button[type=submit]') as HTMLButtonElement).click();
+    const put = http.expectOne(r => r.method === 'PUT' && r.url === `${API}/clinica`);
+    expect(put.request.body.travaChamada).toBeTrue();
+    put.flush({ ...dados, travaChamada: true });
+    http.expectOne(`${API}/clinica/primeiros-passos`).flush(passos);
+    http.match(() => true);
+    expect(f.componentInstance.temAlteracoes()).toBeFalse();
   });
 
   it('telefone ganha máscara ao digitar e aviso no campo quando falta número', async () => {

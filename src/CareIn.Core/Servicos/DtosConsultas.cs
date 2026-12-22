@@ -15,9 +15,11 @@ public sealed record ConsultaDetalhe(ConsultaDto Consulta, IReadOnlyList<EventoC
 
 /// <summary>O que quem está vendo pode fazer com a consulta AGORA, decidido aqui (estado, hora e
 /// permissão): o painel só desenha os botões. `ConversaId` (no detalhe) é a conversa de WhatsApp mais
-/// recente do paciente, só para quem atende conversas.</summary>
+/// recente do paciente, só para quem atende conversas. `ChamadaTravadaPor`: a clínica trava a chamada e
+/// o profissional ainda está com este paciente (nome curto); `Chamar` vem falso.</summary>
 public sealed record AcoesDaConsulta(bool Aprovar, bool Confirmar, bool Chegou, bool Chamar, bool DesfazerChegada,
-    bool Encerrar, bool Atendida, bool Faltou, bool Remarcar, bool Cancelar, bool MarcarDeNovo);
+    bool Encerrar, bool Atendida, bool Faltou, bool Remarcar, bool Cancelar, bool MarcarDeNovo,
+    string? ChamadaTravadaPor = null);
 
 /// <summary>Cadastro mínimo na marcação (o completo é a tela de pacientes).</summary>
 public sealed record NovoPacienteMinimo(string Nome, string? Telefone);

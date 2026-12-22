@@ -2,7 +2,7 @@
   <header class="cabecalho-pagina">
     <div>
       <h1>Clínica</h1>
-      <p class="sub fraco">Dados da clínica, agenda online, lembretes, lista de espera e TV da sala. O plano fica em <a routerLink="/plano">Conta › Plano</a>.</p>
+      <p class="sub fraco">Dados da clínica, agenda online, lembretes, lista de espera, sala de espera e TV da sala. O plano fica em <a routerLink="/plano">Conta › Plano</a>.</p>
     </div>
   </header>
 
@@ -150,6 +150,27 @@
       }
       @case ('lembretes') { <app-lembretes-clinica /> }
       @case ('lista-espera') { <app-lista-espera-clinica /> }
+      @case ('sala-espera') {
+        @if (dados(); as d) {
+          <form class="cartao form-secao" (ngSubmit)="salvar()">
+            <div class="cartao-topo"><strong>Chamada de pacientes</strong></div>
+            <div class="cartao-corpo form-grade">
+              <div class="campo inteiro">
+                <label class="opcao-marcavel"><input type="checkbox" name="travaChamada" [ngModel]="d.travaChamada" (ngModelChange)="campo('travaChamada', $event)" aria-describedby="ktrava-ajuda" />
+                  Só chamar o próximo depois de encerrar o atendimento anterior</label>
+                <span class="ajuda" id="ktrava-ajuda">
+                  @if (d.travaChamada) {
+                    Enquanto o profissional estiver com um paciente, “Chamar” fica bloqueado para os próximos dele. “Encerrar e chamar” continua disponível. Outros profissionais não são afetados.
+                  } @else {
+                    Desligada: dá para chamar o próximo mesmo com o profissional ainda em atendimento.
+                  }
+                </span>
+              </div>
+            </div>
+            <app-acoes-formulario [sujo]="sujoSala()" [salvando]="salvando()" [salvoEm]="salvoEm()" (descartar)="pedirDescarte()" />
+          </form>
+        }
+      }
       @case ('tv') { <app-paineis-tv /> }
     }
   </div>

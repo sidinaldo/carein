@@ -74,6 +74,21 @@ describe('Sala de espera', () => {
     expect((f.nativeElement as HTMLElement).querySelectorAll('.fila button').length).toBe(0);
     f.componentInstance.ngOnDestroy();
   });
+  it('com a trava da clínica, Chamar fica desabilitado e só "Encerrar e chamar" age', async () => {
+    const f = abrir();
+    http.expectOne(r => r.url === `${API}/sala-de-espera`).flush({
+      ...sala, naSala: [{ ...sala.naSala[0], podeChamar: false, chamadaTravada: true, encerraAntes: 'Caio L.' }]
+    });
+    await f.whenStable(); f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    const botao = (t: string) => [...el.querySelectorAll('button')].find(b => b.textContent?.trim() === t)!;
+    expect(botao('Chamar').disabled).toBeTrue();
+    expect(el.querySelector('#encerra-2')!.textContent).toContain('ainda em atendimento: Caio L.');
+    botao('Encerrar e chamar').click();
+    http.expectOne(`${API}/consultas/2/encerrar-e-chamar`).flush({ id: 2, estado: 'em_atendimento' });
+    http.expectOne(r => r.url === `${API}/sala-de-espera`).flush(sala);
+    f.componentInstance.ngOnDestroy();
+  });
   it('com o profissional ocupado, Chamar continua e "Encerrar e chamar" aparece ao lado, dizendo quem sai', async () => {
     const f = abrir();
     http.expectOne(r => r.url === `${API}/sala-de-espera`).flush({

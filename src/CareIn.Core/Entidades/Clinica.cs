@@ -64,5 +64,10 @@ public class Clinica
     public const int PortalDiasPadrao = 30;
     public const int PortalDiasMaximo = 120;
 
+    /// <summary>Trava da chamada: ligada, o próximo paciente só é chamado depois que o profissional
+    /// encerra o atendimento anterior de HOJE ("Encerrar e chamar" continua valendo). DESLIGADA por
+    /// padrão: chamar com outro em atendimento é permitido.</summary>
+    public bool TravaChamada { get; set; }
+
     public DateTime CriadoEm { get; set; }
 }

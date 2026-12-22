@@ -11,13 +11,15 @@ namespace CareIn.Core.Servicos;
 /// horário ainda não chegou) ou `AlemDoHorarioMinutos` (desde o horário, ou desde a chegada se chegou
 /// depois dele). `ChegouAtrasadoMinutos`: quanto o paciente chegou depois do horário. `EmAtendimentoMinutos`: desde a chamada. `PodeMarcarFalta`: a chegar, depois do
 /// horário, para quem agenda. `ConversaId`: a conversa de WhatsApp mais recente do paciente, só para
-/// quem atende conversas.</summary>
+/// quem atende conversas. `ChamadaTravada`: a clínica trava a chamada e o profissional ainda está com
+/// `EncerraAntes`; `PodeChamar` vem falso e só "Encerrar e chamar" vale.</summary>
 public sealed record ItemSalaDeEspera(long ConsultaId, string Inicio, string Fim, long ProfissionalId, string Profissional,
     string Cor, long PacienteId, string Paciente, string Estado, string? ChegouEm, string? ChamadoEm,
     int? AtrasoMinutos, int? EsperaMinutos, bool PodeCheckIn, bool PodeDesfazerCheckIn, bool PodeChamar, bool PodeFinalizar,
     string? Sala = null, string? EncerraAntes = null,
     int? FaltamMinutos = null, int? AlemDoHorarioMinutos = null, int? EmAtendimentoMinutos = null,
-    bool PodeMarcarFalta = false, bool PodeVerFicha = false, long? ConversaId = null, int? ChegouAtrasadoMinutos = null);
+    bool PodeMarcarFalta = false, bool PodeVerFicha = false, long? ConversaId = null, int? ChegouAtrasadoMinutos = null,
+    bool ChamadaTravada = false);
 
 /// <summary>A sala de hoje, em três filas: a chegar, na sala, em atendimento. Atendidas e faltas
 /// só como contagem.</summary>

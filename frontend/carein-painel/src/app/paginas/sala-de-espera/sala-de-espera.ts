@@ -156,9 +156,10 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
   }
   compactarEsquecidos() { this.esquecidosCompactos.set(true); }
 
+  podeEncerrarEChamar(i: ItemSalaDeEspera) { return !!i.encerraAntes && (i.podeChamar || !!i.chamadaTravada); }
   temRapidas(c: ColunaSala, i: ItemSalaDeEspera) {
     return !!(i.podeVerFicha || i.conversaId || (c === 'aChegar' && i.podeMarcarFalta)
-      || (c === 'naSala' && (i.podeDesfazerCheckIn || (i.podeChamar && i.encerraAntes))));
+      || (c === 'naSala' && (i.podeDesfazerCheckIn || this.podeEncerrarEChamar(i))));
   }
   pedirFalta(i: ItemSalaDeEspera) { this.confirmandoFalta.set(i.consultaId); setTimeout(() => document.getElementById('falta-sim-' + i.consultaId)?.focus()); }
   cancelarFalta(i: ItemSalaDeEspera) { this.confirmandoFalta.set(null); setTimeout(() => document.getElementById('falta-' + i.consultaId)?.focus()); }

@@ -22,6 +22,28 @@ public sealed class LeitorDeAgenda(CareInDbContext db)
         await db.Clinicas.AsNoTracking().Select(c => c.FusoHorario).FirstOrDefaultAsync(ct)
         ?? throw new Core.Servicos.NaoEncontradoException();
 
+    /// <summary>A trava da chamada: com ela ligada na clínica, os profissionais que ainda têm paciente em
+    /// atendimento HOJE e o nome curto de quem está lá. Vazio = ninguém travado (ou trava desligada). O
+    /// esquecido de outro dia não trava: sai pela faixa da sala de espera.</summary>
+    public async Task<IReadOnlyDictionary<long, string>> ChamadasTravadasAsync(DateTime agoraUtc, string fuso, CancellationToken ct,
+        long? profissionalId = null)
+    {
+        if (!await db.Clinicas.AsNoTracking().Select(c => c.TravaChamada).FirstOrDefaultAsync(ct)) return new Dictionary<long, string>();
+        var hoje = DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(agoraUtc, fuso));
+        var iniUtc = HorarioDaClinica.ParaUtc(hoje.ToDateTime(TimeOnly.MinValue), fuso);
+        var fimUtc = HorarioDaClinica.ParaUtc(hoje.AddDays(1).ToDateTime(TimeOnly.MinValue), fuso);
+        var atuais = await (
+                from c in db.Consultas
+                join p in db.Pacientes on c.PacienteId equals p.Id
+                where c.Estado == EstadoConsulta.EmAtendimento && c.Inicio >= iniUtc && c.Inicio < fimUtc
+                      && (profissionalId == null || c.ProfissionalId == profissionalId)
+                orderby c.ChamadoEm
+                select new { c.ProfissionalId, p.Nome })
+            .AsNoTracking().ToListAsync(ct);
+        return atuais.GroupBy(x => x.ProfissionalId)
+            .ToDictionary(g => g.Key, g => ServicoSalaDeEspera.Juntar(g.Select(x => ServicoTv.NomeCurto(x.Nome)).ToList()));
+    }
+
     /// <summary>As consultas que ocupam a agenda do profissional no período (encaixes inclusive), em
     /// hora local. `excetoId`: a consulta que está sendo remarcada não ocupa o lugar dela mesma.</summary>
     public async Task<IReadOnlyList<IntervaloLocal>> OcupadosAsync(long profissionalId, DateOnly de, DateOnly ate, string fuso,

@@ -70,6 +70,8 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
             .GroupBy(x => x.C.ProfissionalId)
             .ToDictionary(g => g.Key, g => Juntar(g.Select(x => ServicoTv.NomeCurto(x.Paciente)).ToList()));
 
+        var travadas = await leitor.ChamadasTravadasAsync(agora, fuso, ct, profissionalId);
+
         var salas = await leitor.SalasAsync(linhas.Select(x => (x.C.Id, x.C.ProfissionalId, HorarioDaClinica.ParaLocal(x.C.Inicio, fuso))).ToList(), ct);
         var agenda = contexto.Pode(Permissao.Agendar);
         ItemSalaDeEspera Item(Linha x)
@@ -98,7 +100,7 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
                 c.ChegouEm is { } a ? Hora(a, fuso) : null, c.ChamadoEm is { } b ? Hora(b, fuso) : null, atraso, espera,
                 PodeCheckIn: agenda && aChegar,
                 PodeDesfazerCheckIn: agenda && c.Estado == EstadoConsulta.Aguardando,
-                PodeChamar: proprio && c.Estado == EstadoConsulta.Aguardando,
+                PodeChamar: proprio && c.Estado == EstadoConsulta.Aguardando && !travadas.ContainsKey(c.ProfissionalId),
                 PodeFinalizar: proprio && c.Estado is EstadoConsulta.Aguardando or EstadoConsulta.EmAtendimento,
                 Sala: salas.GetValueOrDefault(c.Id),
                 EncerraAntes: proprio && c.Estado == EstadoConsulta.Aguardando ? emAtendimento.GetValueOrDefault(c.ProfissionalId) : null,
@@ -106,7 +108,8 @@ public sealed class ServicoSalaDeEspera(CareInDbContext db, IContextoClinica con
                 PodeMarcarFalta: agenda && aChegar && c.Inicio <= agora,
                 PodeVerFicha: verFicha,
                 ConversaId: x.Telefone is { } t && conversas.TryGetValue(t, out var conv) ? conv : null,
-                ChegouAtrasadoMinutos: chegouAtrasado);
+                ChegouAtrasadoMinutos: chegouAtrasado,
+                ChamadaTravada: proprio && c.Estado == EstadoConsulta.Aguardando && travadas.ContainsKey(c.ProfissionalId));
         }
 
         var itens = linhas.Select(x => (c: x.C, Item: Item(x))).ToList();
