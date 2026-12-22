@@ -1,24 +1,68 @@
+/* Desenho da tela de Modelos do Nexora, com as cores e os componentes do CareIn. */
 .pequeno { font-size: 12px; }
-.motivo { font-size: 13px; margin: 6px 0; padding: 8px 11px; border-radius: 8px; border: 1px solid var(--cor-erro-borda); background: var(--cor-erro-area); }
-.modelo .confirmar { max-width: 560px; }
-.modelo .linha-acoes { display: flex; gap: 6px; flex-wrap: wrap; }
-.aviso-conta { margin: 14px 20px 0; }
+.mono { font-variant-numeric: tabular-nums; }
+/* Quem cede espaço é o parágrafo: o "+ Novo modelo" fica ao lado e não quebra em duas linhas. */
+.texto-topo { flex: 1 1 320px; min-width: 0; }
+.cabecalho-pagina .acoes .btn { white-space: nowrap; }
+
+/* ---- a conta: nome e números na mesma linha ---- */
+.topo-conta { justify-content: flex-start; gap: 6px 12px; flex-wrap: wrap; }
+.topo-conta h2 { overflow-wrap: anywhere; }
+.numeros { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.numeros li { display: inline-flex; flex-wrap: wrap; gap: 6px; overflow-wrap: anywhere; }
+.aviso-conta { margin: 0; padding: 10px 20px; border-bottom: 1px solid var(--cor-borda); font-size: 13px; color: color-mix(in srgb, var(--cor-aviso) 65%, var(--cor-texto)); }
+.vazio-conta { padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.vazio-conta p { margin: 0; }
+
+/* ---- os modelos ---- */
 .modelos { list-style: none; margin: 0; padding: 0; }
-.modelo { padding: 14px 20px; border-top: 1px solid var(--cor-borda); }
-.modelo:first-child { border-top: 0; }
-.cabeca-modelo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.modelo { padding: 12px 20px; border-bottom: 1px solid var(--cor-borda); }
+.modelo:last-child { border-bottom: 0; }
+.modelo.em-edicao { background: var(--cor-fundo); }
+.linha-modelo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.titulo-modelo, .nome-meta { overflow-wrap: anywhere; }
+.corpo { margin: 6px 0 0; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.corpo.inteiro { display: block; }
+.motivo { margin: 6px 0 0; font-size: 13px; color: color-mix(in srgb, var(--cor-erro) 85%, var(--cor-texto)); }
+.usado-por { margin: 6px 0 0; font-size: 12px; }
+.acoes-modelo { margin-top: 8px; }
+.modelo .confirmar { max-width: 620px; }
+
+/* Apagar é discreto, no canto direito: o tom de alerta fica na confirmação, onde a ação acontece. */
+.apagar, .ver-texto { background: none; border: 0; padding: 4px 2px; font: inherit; font-size: 12.5px; color: var(--cor-texto-suave); cursor: pointer; border-radius: 6px; }
+.apagar { margin-left: auto; min-height: 32px; }
+.apagar:hover:not(:disabled) { color: var(--cor-erro); text-decoration: underline; }
+.apagar:disabled { opacity: .5; cursor: not-allowed; }
+.ver-texto { text-decoration: underline; }
+
+/* ---- o formulário, em faixa de fundo próprio ---- */
+.form-topo { padding: 16px 20px; background: var(--cor-fundo); border-radius: 0 0 var(--raio) var(--raio); }
+.modelo-form { display: flex; flex-direction: column; gap: 12px; }
+.modelo-form .campo { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.modelo-form textarea { min-height: 96px; width: 100%; resize: vertical; }
+.modelo-form .dica { margin: 0; line-height: 1.6; }
+.variaveis { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
 
 /* Prévia como o paciente recebe: um balão do WhatsApp, sem {{1}} cru. */
-.previa-bloco { margin: 10px 0 6px; max-width: 620px; }
+.previa-bloco { max-width: 620px; }
 .rotulo-previa { display: block; font-size: 12px; font-weight: 600; color: var(--cor-texto-suave); margin-bottom: 4px; }
 .balao-previa { margin: 0; padding: 9px 12px; border-radius: 4px 12px 12px 12px; background: #e8f5e3; border: 1px solid #cfe6c6;
   color: #17251a; white-space: pre-wrap; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
-.nome-meta { display: block; margin-bottom: 6px; font-size: 12px; }
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
-/* Testar no próprio número: o campo e o envio na própria linha do modelo. */
+/* ---- testar no próprio número, na linha do modelo ---- */
 .testar-modelo { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--cor-borda); border-radius: 10px; background: var(--cor-fundo); }
 .testar-modelo label { font-weight: 600; font-size: 13.5px; }
 .linha-teste { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .linha-teste input { flex: 0 1 220px; min-width: 0; min-height: 44px; }
 .linha-teste .btn { min-height: 44px; }
+
+.esqueleto { padding: 12px 20px; }
+.skel-linha { height: 42px; margin-bottom: 8px; }
+.skel-linha:last-child { margin-bottom: 0; }
+
+@media (max-width: 640px) {
+  .cabecalho-pagina .acoes, .cabecalho-pagina .acoes .btn { width: 100%; justify-content: center; }
+  .acoes-modelo .btn, .modelo-form > .linha-acoes .btn { flex: 1 1 auto; justify-content: center; }
+  .apagar, .ver-texto { min-height: 44px; }
+}

@@ -1,127 +1,174 @@
-<div class="pagina">
+<div class="pagina formulario">
   <header class="cabecalho-pagina">
-    <div>
+    <div class="texto-topo">
       <h1>Modelos de mensagem</h1>
-      <p class="sub fraco">Os templates aprovados pela Meta, para falar com o paciente fora da janela de 24h. Só de utilidade: lembrete, confirmação, aviso.</p>
+      <p class="sub fraco">Depois de 24 horas sem mensagem do paciente, só sai modelo aprovado pela Meta. A revisão leva de minutos a um dia. Na lista, os textos aparecem com dados de exemplo.</p>
     </div>
-    @if (podeCriar() && !formularioAberto()) { <div class="acoes"><button type="button" class="btn" (click)="novo()">Novo modelo</button></div> }
+    @if (podeCriar() && editando() !== 'novo') {
+      <div class="acoes"><button type="button" class="btn" data-foco="novo" [disabled]="ocupado()" (click)="novo()">+ Novo modelo</button></div>
+    }
   </header>
 
-  @if (formularioAberto()) {
-    <div class="cartao bloco">
-      <form class="cartao-corpo formulario" (ngSubmit)="salvar()">
-        <div class="campo">
-          <label for="tnome">Nome</label>
-          <input id="tnome" name="nome" [ngModel]="nome()" (ngModelChange)="nome.set($event)" maxlength="200" required />
-          <div class="dica">Vira o nome na Meta: minúsculas e "_" ("Lembrete da consulta" fica lembrete_da_consulta).</div>
-        </div>
-        @if (!editandoId() && escolherConta()) {
-          <div class="campo">
-            <label for="tconta">Conta da Meta</label>
-            <select id="tconta" name="conta" [ngModel]="wabaId()" (ngModelChange)="wabaId.set($event)" required>
-              <option [ngValue]="null">Escolha a conta</option>
-              @for (c of contasComNumero(); track c.wabaId) { <option [ngValue]="c.wabaId">{{ c.rotulo }}</option> }
-            </select>
-          </div>
-        }
-        <div class="campo">
-          <label for="tcorpo">Texto</label>
-          <textarea id="tcorpo" name="corpo" rows="5" maxlength="1024" [ngModel]="corpo()" (ngModelChange)="corpo.set($event)" required></textarea>
-          <div class="dica">Variáveis: {{ ajudaVariaveis() }}. Sem diagnóstico, exame ou motivo da consulta. Não comece nem termine com variável.</div>
-        </div>
-        @if (corpo().trim()) {
-          <div class="previa-bloco">
-            <span class="rotulo-previa">Como o paciente recebe <span class="fraco">(com dados de exemplo)</span></span>
-            <p class="balao-previa" aria-live="polite">{{ previaForm() }}</p>
-          </div>
-        }
-        <div class="linha-acoes">
-          <button type="submit" class="btn" [disabled]="salvando()">{{ editandoId() ? 'Salvar rascunho' : 'Criar rascunho' }}</button>
-          <button type="button" class="btn btn-neutro" (click)="cancelar()">Cancelar</button>
-        </div>
-      </form>
+  <!-- Conta sem número da clínica não envia nada: fica atrás de "Arquivados", que só existe quando há o que mostrar. -->
+  @if (temArquivados()) {
+    <div class="abas" role="tablist" aria-label="Quais contas mostrar">
+      <button type="button" role="tab" [attr.aria-selected]="abaAtual() === 'em-uso'" [disabled]="ocupado()" (click)="aba.set('em-uso')">Em uso</button>
+      <button type="button" role="tab" [attr.aria-selected]="abaAtual() === 'arquivados'" [disabled]="ocupado()" (click)="aba.set('arquivados')">Arquivados</button>
     </div>
   }
 
+  @if (editando() === 'novo') {
+    <section class="cartao bloco" aria-labelledby="titulo-novo">
+      <div class="cartao-topo"><h2 id="titulo-novo">Novo modelo</h2></div>
+      <div class="form-topo"><ng-container *ngTemplateOutlet="formulario" /></div>
+    </section>
+  }
+
   @if (carregando()) {
-    <p class="carregando-linha">Carregando os modelos…</p>
+    <section class="cartao bloco esqueleto" role="status">
+      <span class="so-leitor">Carregando os modelos…</span>
+      @for (i of [1, 2, 3]; track i) { <div class="skel skel-linha"></div> }
+    </section>
   } @else if (erro()) {
     <div class="erro-carga" role="alert"><span>{{ erro() }}</span>
       <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar()">Tentar de novo</button></div>
   } @else {
-    @for (conta of contas(); track conta.wabaId) {
-      <div class="cartao bloco">
-        <div class="cartao-topo">
-          <div>
-            <strong>{{ conta.rotulo }}</strong>
-            @if (conta.numeros.length) {
-              <div class="fraco pequeno">Números: @for (n of conta.numeros; track n.conexaoId; let ultimo = $last) { {{ n.nome }}@if (!ultimo) {, } }</div>
+    @for (conta of contasDaAba(); track conta.wabaId) {
+      <section class="cartao bloco conta-meta" [attr.aria-labelledby]="'conta-' + conta.wabaId">
+        <div class="cartao-topo topo-conta">
+          <h2 [id]="'conta-' + conta.wabaId">{{ conta.rotulo }}</h2>
+          @if (conta.semNumero) {
+            <app-situacao estado="tom_atencao" texto="Sem número nesta conta" />
+          } @else {
+            <ul class="numeros" aria-label="Números nesta conta">
+              @for (n of conta.numeros; track n.conexaoId) {
+                <li><strong>{{ n.nome }}</strong> @if (n.numero) { <span class="mono fraco">{{ telefone(n.numero) }}</span> }</li>
+              }
+            </ul>
+          }
+        </div>
+        @if (conta.aviso) { <p class="aviso-conta">{{ conta.aviso }}</p> }
+
+        @if (conta.modelos.length === 0) {
+          <div class="vazio-conta">
+            <p class="fraco">Nenhum modelo nesta conta ainda.</p>
+            @if (!conta.semNumero && editando() !== 'novo') {
+              <button type="button" class="btn btn-pequeno" [disabled]="ocupado()" (click)="novo(conta.wabaId)">Criar modelo</button>
             }
           </div>
-        </div>
-        @if (conta.aviso) { <p class="nota aviso-conta">{{ conta.aviso }}</p> }
-        @if (conta.modelos.length === 0) {
-          <div class="estado-vazio"><strong>Nenhum modelo nesta conta.</strong>
-            @if (podeCriar()) { <span>Crie um em "Novo modelo": ele nasce como rascunho e só sai depois que a Meta aprovar.</span> }</div>
         } @else {
           <ul class="modelos">
             @for (m of conta.modelos; track m.id) {
-              <li class="modelo">
-                <div class="cabeca-modelo">
-                  <strong class="titulo-modelo">{{ m.titulo || m.nome }}</strong>
-                  <app-situacao [estado]="'tom_' + m.statusTom" [texto]="m.statusRotulo" />
-                  @if (m.qualidade) { <app-situacao [estado]="'tom_' + m.qualidadeTom" [texto]="'Qualidade: ' + m.qualidade" modo="texto" /> }
-                  <small class="fraco">{{ idioma(m.idioma) }} · atualizado em {{ m.atualizadoEm | date: 'dd/MM/yyyy HH:mm' }}</small>
-                </div>
-                <div class="previa-bloco">
-                  <span class="rotulo-previa">Como o paciente recebe <span class="fraco">(exemplo)</span></span>
-                  <p class="balao-previa">{{ m.previa ?? m.corpo }}</p>
-                </div>
-                <small class="fraco nome-meta">Nome na Meta: <span class="mono">{{ m.nome }}</span></small>
-                @if (m.motivoRejeicao) { <p class="motivo"><strong>Por que a Meta recusou:</strong> {{ m.motivoRejeicao }}</p> }
-                @if (m.usadoPor) { <p class="fraco pequeno">{{ m.usadoPor }}</p> }
-                <div class="linha-acoes">
-                  @if (m.podeEditar) { <button type="button" class="btn btn-neutro btn-pequeno" (click)="editar(m)">Editar</button> }
-                  @if (m.podeSubmeter) { <button type="button" class="btn btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="submeter(m)">Enviar à Meta</button> }
-                  @if (m.podeAtualizar) { <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="atualizar(m)">Perguntar à Meta agora</button> }
-                  @if (m.status === 'aprovado') {
-                    <button type="button" class="btn btn-neutro btn-pequeno" [attr.aria-expanded]="testandoId() === m.id" (click)="abrirTeste(m)">Testar no meu WhatsApp</button>
-                  }
-                  @if (m.podeExcluir) {
-                    <button type="button" class="btn btn-perigo btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="confirmarExclusaoId.set(m.id)">Apagar</button>
-                  }
-                </div>
-                @if (testandoId() === m.id) {
-                  <form class="testar-modelo" (submit)="$event.preventDefault(); enviarTeste(m)" (keydown.escape)="testandoId.set(null)">
-                    <label [for]="'teste-' + m.id">Celular que recebe o teste</label>
-                    <div class="linha-teste">
-                      <input [id]="'teste-' + m.id" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ex.: (84) 98888-7777" maxlength="20"
-                        [ngModel]="numeroTeste()" (ngModelChange)="digitarNumeroTeste($event)" [ngModelOptions]="{ standalone: true }"
-                        [attr.aria-invalid]="erroTeste() ? true : null" [attr.aria-describedby]="erroTeste() ? 'teste-erro-' + m.id : 'teste-ajuda-' + m.id" />
-                      <button type="submit" class="btn btn-pequeno" [disabled]="enviandoTeste()">{{ enviandoTeste() ? 'Enviando…' : 'Enviar teste' }}</button>
-                      <button type="button" class="btn-texto" (click)="testandoId.set(null)">Cancelar</button>
-                    </div>
-                    @if (erroTeste()) { <span class="erro-campo" [id]="'teste-erro-' + m.id">{{ erroTeste() }}</span> }
-                    @else { <span class="fraco pequeno" [id]="'teste-ajuda-' + m.id">Chega com os dados do exemplo acima, pelo número oficial. Não vira conversa de paciente.</span> }
-                  </form>
-                }
-                @if (confirmarExclusaoId() === m.id) {
-                  <div class="confirmar perigo" role="alert">
-                    <span>Apagar "{{ m.nome }}"? @if (m.status !== 'rascunho') { Ele sai daqui <strong>e da conta da Meta</strong>, e não dá para desfazer. } @else { O rascunho some daqui. }</span>
-                    <div class="linha-acoes">
-                      <button type="button" class="btn btn-perigo btn-pequeno" (click)="excluir(m)">Apagar</button>
-                      <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmarExclusaoId.set(null)">Cancelar</button>
-                    </div>
+              @let titulo = m.titulo || m.nome;
+              <li class="modelo" [class.em-edicao]="editando() === m.id">
+                @if (editando() === m.id) {
+                  <ng-container *ngTemplateOutlet="formulario" />
+                } @else {
+                  <div class="linha-modelo">
+                    <strong class="titulo-modelo">{{ titulo }}</strong>
+                    <app-situacao [estado]="'tom_' + m.statusTom" [texto]="m.statusRotulo" />
+                    <small class="fraco">{{ categoria(m.categoria) }} · {{ idioma(m.idioma) }} · <span class="nome-meta" title="Nome do modelo na Meta">{{ m.nome }}</span></small>
+                    @if (m.qualidade) { <app-situacao [estado]="'tom_' + m.qualidadeTom" [texto]="'Qualidade: ' + m.qualidade" /> }
                   </div>
+                  <p class="corpo" [class.inteiro]="textoAbertoId() === m.id">{{ m.previa ?? m.corpo }}</p>
+                  @if (textoLongo(m)) {
+                    <button type="button" class="ver-texto" [attr.aria-expanded]="textoAbertoId() === m.id" [attr.aria-label]="(textoAbertoId() === m.id ? 'Mostrar menos do texto de ' : 'Ver o texto inteiro de ') + titulo"
+                      (click)="textoAbertoId.set(textoAbertoId() === m.id ? null : m.id)">{{ textoAbertoId() === m.id ? 'Mostrar menos' : 'Ver o texto inteiro' }}</button>
+                  }
+                  @if (m.motivoRejeicao) { <p class="motivo"><strong>Por que a Meta recusou:</strong> {{ m.motivoRejeicao }}</p> }
+                  @if (m.usadoPor) { <p class="fraco usado-por">{{ m.usadoPor }}</p> }
+
+                  @if (confirmarExclusaoId() === m.id) {
+                    <div class="confirmar perigo" (keydown.escape)="$event.preventDefault(); cancelarExclusao()">
+                      <span>Apagar o modelo <strong>{{ titulo }}</strong>?
+                        @if (m.status === 'rascunho') { O rascunho some daqui. } @else { Ele sai daqui e da conta da Meta, e não dá para desfazer. }</span>
+                      <div class="linha-acoes">
+                        <button type="button" class="btn btn-perigo btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="excluir(m)">{{ ocupadoId() === m.id ? 'Apagando…' : 'Apagar' }}</button>
+                        <button type="button" class="btn btn-neutro btn-pequeno" [attr.data-foco]="'cancelar-' + m.id" [disabled]="ocupadoId() === m.id" (click)="cancelarExclusao()">Cancelar</button>
+                      </div>
+                    </div>
+                  } @else if (testandoId() === m.id) {
+                    <form class="testar-modelo" (submit)="$event.preventDefault(); enviarTeste(m)" (keydown.escape)="fecharTeste()">
+                      <label [for]="'teste-' + m.id">Celular que recebe o teste</label>
+                      <div class="linha-teste">
+                        <input [id]="'teste-' + m.id" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ex.: (84) 98888-7777" maxlength="20"
+                          [ngModel]="numeroTeste()" (ngModelChange)="digitarNumeroTeste($event)" [ngModelOptions]="{ standalone: true }"
+                          [attr.aria-invalid]="erroTeste() ? true : null" [attr.aria-describedby]="erroTeste() ? 'teste-erro-' + m.id : 'teste-ajuda-' + m.id" />
+                        <button type="submit" class="btn btn-pequeno" [disabled]="enviandoTeste()">{{ enviandoTeste() ? 'Enviando…' : 'Enviar teste' }}</button>
+                        <button type="button" class="btn-texto" (click)="fecharTeste()">Cancelar</button>
+                      </div>
+                      @if (erroTeste()) { <span class="erro-campo" [id]="'teste-erro-' + m.id">{{ erroTeste() }}</span> }
+                      @else { <span class="fraco pequeno" [id]="'teste-ajuda-' + m.id">Chega com os dados do exemplo acima, pelo número oficial. Não vira conversa de paciente.</span> }
+                    </form>
+                  } @else if (m.podeSubmeter || m.podeEditar || m.podeAtualizar || m.podeExcluir || podeTestar(m, conta)) {
+                    <!-- aria-label com o nome: sem ele o leitor de tela anuncia "Apagar" várias vezes, sem dizer de qual. -->
+                    <div class="linha-acoes acoes-modelo">
+                      @if (m.podeSubmeter) {
+                        <button type="button" class="btn btn-pequeno" [disabled]="parado(m)" (click)="submeter(m)" [attr.aria-label]="'Enviar para revisão o modelo ' + titulo">Enviar para revisão</button>
+                      }
+                      @if (m.podeEditar) {
+                        <button type="button" class="btn btn-neutro btn-pequeno" [attr.data-foco]="'editar-' + m.id" [disabled]="parado(m)" (click)="editar(m)" [attr.aria-label]="'Editar o modelo ' + titulo">Editar</button>
+                      }
+                      @if (m.podeAtualizar) {
+                        <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="parado(m)" (click)="atualizar(m)" [attr.aria-label]="'Atualizar status do modelo ' + titulo">Atualizar status</button>
+                      }
+                      @if (podeTestar(m, conta)) {
+                        <button type="button" class="btn btn-neutro btn-pequeno" [attr.data-foco]="'testar-' + m.id" [disabled]="parado(m)" (click)="abrirTeste(m)" [attr.aria-label]="'Testar no meu WhatsApp o modelo ' + titulo">Testar no meu WhatsApp</button>
+                      }
+                      @if (m.podeExcluir) {
+                        <button type="button" class="apagar" [attr.data-foco]="'apagar-' + m.id" [disabled]="parado(m)" (click)="pedirExclusao(m)" [attr.aria-label]="'Apagar o modelo ' + titulo">Apagar</button>
+                      }
+                    </div>
+                  }
                 }
               </li>
             }
           </ul>
         }
-      </div>
-    } @empty {
-      <div class="estado-vazio"><strong>Nenhum número oficial ainda.</strong>
+      </section>
+    }
+    @if (abaAtual() === 'em-uso' && !podeCriar()) {
+      <div class="estado-vazio"><strong>Nenhum número oficial em uso.</strong>
         <span>Os modelos são da conta da Meta de um número oficial. Conecte um em <a routerLink="/conexoes">Conexão do WhatsApp</a>.</span></div>
     }
   }
 </div>
+
+<!-- Um formulário só, para criar (no topo) e para editar (na linha do rascunho). -->
+<ng-template #formulario>
+  <form class="modelo-form" (ngSubmit)="salvar()" (keydown.escape)="$event.preventDefault(); cancelar()">
+    @if (editando() === 'novo' && escolherConta()) {
+      <div class="campo">
+        <label for="tconta">Conta da Meta</label>
+        <select id="tconta" name="conta" [ngModel]="wabaId()" (ngModelChange)="wabaId.set($event)">
+          <option [ngValue]="null">Escolha a conta</option>
+          @for (c of contasComNumero(); track c.wabaId) { <option [ngValue]="c.wabaId">{{ c.rotulo }} ({{ nomesDosNumeros(c) }})</option> }
+        </select>
+      </div>
+    }
+    <div class="campo">
+      <label for="tnome">Nome</label>
+      <input id="tnome" name="nome" maxlength="200" autocomplete="off" placeholder="Ex.: lembrete da consulta" [ngModel]="nome()" (ngModelChange)="nome.set($event)" />
+    </div>
+    <div class="campo">
+      <label for="tcorpo">Texto</label>
+      <textarea id="tcorpo" #campoCorpo name="corpo" rows="4" maxlength="1024" aria-describedby="dica-modelo" [ngModel]="corpo()" (ngModelChange)="corpo.set($event)"></textarea>
+      <div class="variaveis" role="group" aria-label="Inserir variável no texto">
+        <span class="fraco">Inserir:</span>
+        @for (v of variaveis(); track v) { <button type="button" class="btn btn-neutro btn-pequeno" (click)="inserir(v, campoCorpo)">{{ marcador(v) }}</button> }
+      </div>
+      <span class="dica" id="dica-modelo">Não comece nem termine o texto com uma variável: a Meta recusa. Sem diagnóstico, exame ou motivo da consulta.</span>
+    </div>
+    @if (corpo().trim()) {
+      <div class="previa-bloco">
+        <span class="rotulo-previa">Como o paciente recebe <span class="fraco">(com dados de exemplo)</span></span>
+        <p class="balao-previa" aria-live="polite">{{ previaForm() }}</p>
+      </div>
+    }
+    @if (erroForm()) { <div class="erro-campo" role="alert">{{ erroForm() }}</div> }
+    <div class="linha-acoes">
+      <button type="submit" class="btn" [disabled]="salvando()">{{ salvando() ? 'Salvando…' : 'Salvar rascunho' }}</button>
+      <button type="button" class="btn btn-neutro" [disabled]="salvando()" (click)="cancelar()">Cancelar</button>
+    </div>
+  </form>
+</ng-template>
