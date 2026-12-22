@@ -19,6 +19,7 @@ public sealed class PainelTvHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste
     private sealed record Pac(long Id);
     private sealed record Consulta(long Id);
     private sealed record Painel(long Id, string Nome, string CriadoEm, string? UltimoAcessoEm, bool Ativo, string? RevogadoEm);
+    private sealed record Link(long Id, string Nome, string? Token);
     private sealed record Criado(Painel Painel, string Token);
     private sealed record Chamada(string Chave, string Paciente, string Profissional, string Hora);
     private sealed record Tela(string Clinica, string Agora, Chamada? Atual, List<Chamada> Anteriores);
@@ -132,6 +133,43 @@ public sealed class PainelTvHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste
 
         await using var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Id });
         Assert.Equal(5, await db.EventosAcesso.CountAsync(e => e.Acao == AcoesTrilha.PainelTvCriado));
+    }
+
+    [Fact]
+    public async Task O_ENDERECO_DA_TV_APARECE_DE_NOVO_PARA_A_RECEPCAO_E_SOME_AO_REVOGAR()
+    {
+        var (c, dono, _, _) = await PreparaAsync("TvLink");
+        var criado = (await (await dono.PostAsJsonAsync("/api/paineis-tv", new { nome = "TV" })).Content.ReadFromJsonAsync<Criado>())!;
+        var recepcao = await api.ComoAsync(c.Recepcionista.Email);
+
+        var r = await recepcao.GetAsync("/api/sala-de-espera/tvs");
+        Assert.Equal("no-store", r.Headers.CacheControl?.ToString());
+        var link = Assert.Single((await r.Content.ReadFromJsonAsync<List<Link>>())!);
+        Assert.Equal((criado.Painel.Id, "TV", criado.Token), (link.Id, link.Nome, link.Token));
+        Assert.Equal(HttpStatusCode.OK, (await TvAsync(link.Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.CreateClient().GetAsync("/api/sala-de-espera/tvs")).StatusCode);
+
+        var (_, outroDono, _, _) = await PreparaAsync("TvLinkOutra");
+        Assert.Empty((await outroDono.GetFromJsonAsync<List<Link>>("/api/sala-de-espera/tvs"))!);
+
+        await using var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Id });
+        Assert.DoesNotContain(criado.Token, (await db.PaineisTv.AsNoTracking().SingleAsync()).TokenCifrado!);
+        (await dono.DeleteAsync($"/api/paineis-tv/{criado.Painel.Id}")).EnsureSuccessStatusCode();
+        Assert.Empty((await recepcao.GetFromJsonAsync<List<Link>>("/api/sala-de-espera/tvs"))!);
+        Assert.Null((await db.PaineisTv.AsNoTracking().SingleAsync()).TokenCifrado);
+    }
+
+    [Fact]
+    public async Task PAINEL_ANTIGO_SO_COM_HASH_GANHA_O_ENDERECO_QUANDO_A_TV_ABRE()
+    {
+        var (c, dono, _, _) = await PreparaAsync("TvAntiga");
+        var criado = (await (await dono.PostAsJsonAsync("/api/paineis-tv", new { nome = "TV" })).Content.ReadFromJsonAsync<Criado>())!;
+        await using var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Id });
+        await db.PaineisTv.ExecuteUpdateAsync(s => s.SetProperty(p => p.TokenCifrado, (string?)null));
+
+        Assert.Null(Assert.Single((await dono.GetFromJsonAsync<List<Link>>("/api/sala-de-espera/tvs"))!).Token);
+        Assert.Equal(HttpStatusCode.OK, (await TvAsync(criado.Token)).StatusCode);
+        Assert.Equal(criado.Token, Assert.Single((await dono.GetFromJsonAsync<List<Link>>("/api/sala-de-espera/tvs"))!).Token);
     }
 
     [Fact]

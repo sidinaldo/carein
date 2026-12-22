@@ -22,6 +22,9 @@ public static class FinalidadeSegredo
 
     /// <summary>O app secret da Meta de uma conexão do modo avançado (`conexoes.app_secret_cifrado`).</summary>
     public const string AppSecret = "whatsapp.app_secret";
+
+    /// <summary>O token de um painel de TV (`paineis_tv.token_cifrado`), para mostrar o endereço de novo.</summary>
+    public const string TokenTv = "tv.token";
 }
 
 /// <summary>===================== SEGREDO CIFRADO EM REPOUSO (do Nexora) =====================

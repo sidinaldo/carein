@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using CareIn.Core;
 using CareIn.Core.Entidades;
+using CareIn.Core.Seguranca;
 using CareIn.Core.Servicos;
 using CareIn.Core.Tempo;
 using CareIn.Infra.Persistencia;
@@ -9,9 +10,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CareIn.Infra.Servicos;
 
-/// <summary>Cria, lista e revoga os painéis de TV. O token sai UMA vez; no banco, só o hash.</summary>
+/// <summary>Cria, lista e revoga os painéis de TV. No banco, o hash (entrada) e o token cifrado (mostrar de novo).</summary>
 public sealed class ServicoPaineisTv(CareInDbContext db, IContextoClinica contexto, LeitorDeAgenda leitor, TimeProvider relogio,
-    IAvisosAoVivo avisos)
+    IAvisosAoVivo avisos, CifraSegredos cifra)
     : IServicoPaineisTv
 {
     public async Task<IReadOnlyList<PainelTvDto>> ListarAsync(CancellationToken ct)
@@ -33,7 +34,8 @@ public sealed class ServicoPaineisTv(CareInDbContext db, IContextoClinica contex
         var agora = relogio.GetUtcNow().UtcDateTime;
         var painel = new PainelTv
         {
-            ClinicaId = contexto.ClinicaId, Nome = nome, TokenHash = ServicoRespostas.Hash(token), CriadoEm = agora, CriadoPor = contexto.UsuarioId
+            ClinicaId = contexto.ClinicaId, Nome = nome, TokenHash = ServicoRespostas.Hash(token),
+            TokenCifrado = cifra.Cifrar(token, FinalidadeSegredo.TokenTv), CriadoEm = agora, CriadoPor = contexto.UsuarioId
         };
         db.PaineisTv.Add(painel);
         await db.SaveChangesAsync(ct);
@@ -42,11 +44,27 @@ public sealed class ServicoPaineisTv(CareInDbContext db, IContextoClinica contex
         return new PainelTvCriado(Dto(painel, await leitor.FusoAsync(ct)), token);
     }
 
+    public async Task<IReadOnlyList<LinkTvDto>> LinksAsync(CancellationToken ct)
+    {
+        var paineis = await db.PaineisTv.AsNoTracking().Where(p => p.RevogadoEm == null).OrderBy(p => p.Nome).ThenBy(p => p.Id)
+            .Select(p => new { p.Id, p.Nome, p.TokenCifrado }).ToListAsync(ct);
+        return paineis.Select(p => new LinkTvDto(p.Id, p.Nome, Decifrar(p.TokenCifrado))).ToList();
+    }
+
+    /// <summary>Chave de cifra trocada não derruba a lista: o painel só fica sem endereço para mostrar (a TV entra pelo hash).</summary>
+    private string? Decifrar(string? cifrado)
+    {
+        if (cifrado is null) return null;
+        try { return cifra.Decifrar(cifrado, FinalidadeSegredo.TokenTv); }
+        catch (CryptographicException) { return null; }
+    }
+
     public async Task RevogarAsync(long id, CancellationToken ct)
     {
         var painel = await db.PaineisTv.FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw new NaoEncontradoException();
         if (painel.RevogadoEm is not null) return;
         painel.RevogadoEm = relogio.GetUtcNow().UtcDateTime;
+        painel.TokenCifrado = null;
         ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.PainelTvRevogado, $"painel_tv:{painel.Id}");
         await db.SaveChangesAsync(ct);
         // A TV ligada a ele para de receber avisos na hora (sai do grupo).
@@ -67,7 +85,7 @@ public sealed class ServicoPaineisTv(CareInDbContext db, IContextoClinica contex
 /// a mais recente em destaque, com primeiro nome + inicial do sobrenome e o profissional. Nada mais.
 /// ======================================================================</summary>
 public sealed class ServicoTv(CareInDbContext db, ContextoDeFundo fundo, IContextoClinica contexto, TimeProvider relogio,
-    LeitorDeAgenda leitor) : IServicoTv
+    LeitorDeAgenda leitor, CifraSegredos cifra) : IServicoTv
 {
     public const int MaxAnteriores = 5;
 
@@ -104,6 +122,14 @@ public sealed class ServicoTv(CareInDbContext db, ContextoDeFundo fundo, IContex
         // Último acesso sem uma escrita por leitura: no máximo uma por minuto.
         if (achado.Painel.UltimoAcessoEm is null || agora - achado.Painel.UltimoAcessoEm > TimeSpan.FromMinutes(1))
             await db.PaineisTv.Where(p => p.Id == achado.Painel.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.UltimoAcessoEm, agora), ct);
+
+        // Painel de antes de o token ser guardado: a TV acabou de provar o token, então guarda agora.
+        if (achado.Painel.TokenCifrado is null)
+        {
+            var cifrado = cifra.Cifrar(token!.Trim(), FinalidadeSegredo.TokenTv);
+            await db.PaineisTv.Where(p => p.Id == achado.Painel.Id && p.RevogadoEm == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.TokenCifrado, cifrado), ct);
+        }
 
         var fuso = achado.FusoHorario;
         var hoje = DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(agora, fuso));

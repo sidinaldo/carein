@@ -1142,6 +1142,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.CriadoPor).HasColumnName("criado_por");
             e.Property(x => x.RevogadoEm).HasColumnName("revogado_em");
             e.Property(x => x.UltimoAcessoEm).HasColumnName("ultimo_acesso_em");
+            e.Property(x => x.TokenCifrado).HasColumnName("token_cifrado").HasMaxLength(200);
             e.HasIndex(x => x.TokenHash).IsUnique().HasDatabaseName("uq_paineis_tv_token");
             e.HasIndex(x => x.ClinicaId).HasDatabaseName("ix_paineis_tv_clinica");
             e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)

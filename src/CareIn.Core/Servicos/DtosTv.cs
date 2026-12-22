@@ -4,11 +4,15 @@ namespace CareIn.Core.Servicos;
 
 public sealed record NovoPainelTv(string? Nome);
 
-/// <summary>Horas locais "dd/MM HH:mm". O token nunca volta depois da criação.</summary>
+/// <summary>Horas locais "dd/MM HH:mm". O token não vem aqui: ver `LinkTvDto`.</summary>
 public sealed record PainelTvDto(long Id, string Nome, string CriadoEm, string? UltimoAcessoEm, bool Ativo, string? RevogadoEm);
 
-/// <summary>A ÚNICA vez em que o token aparece: vai no fragmento do endereço da TV (#t=...).</summary>
+/// <summary>O painel recém-criado, com o token: vai no fragmento do endereço da TV (#t=...).</summary>
 public sealed record PainelTvCriado(PainelTvDto Painel, string Token);
+
+/// <summary>Um painel ligado e o token do endereço dele. `Token` nulo = painel antigo, de quando só o
+/// hash era guardado: o endereço aparece depois que a TV dele abrir uma vez.</summary>
+public sealed record LinkTvDto(long Id, string Nome, string? Token);
 
 public sealed record TokenTv(string? Token);
 

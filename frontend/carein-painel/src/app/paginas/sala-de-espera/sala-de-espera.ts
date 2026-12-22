@@ -9,7 +9,10 @@ import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
 import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { horaAgora } from '../../nucleo/ui/formulario';
-import { Consulta, ItemSalaDeEspera, ItemSalaDeEsperaEsquecido, Profissional, SalaDeEspera } from '../../nucleo/modelos';
+import { Consulta, LinkTv, ItemSalaDeEspera, ItemSalaDeEsperaEsquecido, Profissional, SalaDeEspera } from '../../nucleo/modelos';
+import { TvServico } from '../../nucleo/servicos/tv.servico';
+import { AuthServico } from '../../nucleo/servicos/auth.servico';
+import { LinkTvCampo } from '../../nucleo/ui/link-tv';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { plural } from '../../nucleo/ui/texto';
@@ -34,7 +37,7 @@ const CHAVE_ESQUECIDOS_VISTOS = 'carein.sala.esquecidosVistos';
 @Component({
   selector: 'app-sala-de-espera',
   host: { '(document:keydown)': 'atalho($event)' },
-  imports: [FormsModule, RouterLink, Situacao, FichaRapida],
+  imports: [FormsModule, RouterLink, Situacao, FichaRapida, LinkTvCampo],
   templateUrl: './sala-de-espera.html',
   styleUrl: './sala-de-espera.css'
 })
@@ -73,6 +76,20 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
   private cadastros = inject(CadastrosServico);
   private aoVivo = inject(AoVivoServico);
   private toast = inject(ToastServico);
+
+  private tv = inject(TvServico);
+  auth = inject(AuthServico);
+
+  /** Endereços da TV: lidos só quando a pessoa abre o quadro (o token não fica na tela à toa). */
+  tvAberta = signal(false);
+  tvs = signal<LinkTv[] | null>(null);
+  erroTv = signal('');
+  alternarTv() {
+    this.tvAberta.update(a => !a);
+    this.tvs.set(null); this.erroTv.set('');
+    if (this.tvAberta()) this.tv.links().subscribe({ next: l => this.tvs.set(l), error: e => this.erroTv.set(erroAo(e, 'carregar os painéis de TV')) });
+  }
+  fecharTv() { if (this.tvAberta()) this.alternarTv(); document.getElementById('botao-tv')?.focus(); }
 
   sala = signal<SalaDeEspera | null>(null);
   profissionais = signal<Profissional[]>([]);

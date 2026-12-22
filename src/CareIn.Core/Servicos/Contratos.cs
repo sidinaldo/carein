@@ -205,6 +205,9 @@ public interface IServicoPaineisTv
 {
     Task<IReadOnlyList<PainelTvDto>> ListarAsync(CancellationToken ct);
     Task<PainelTvCriado> CriarAsync(NovoPainelTv novo, CancellationToken ct);
+
+    /// <summary>Os endereços dos painéis ligados, para quem vê a sala abrir a TV.</summary>
+    Task<IReadOnlyList<LinkTvDto>> LinksAsync(CancellationToken ct);
     Task RevogarAsync(long id, CancellationToken ct);
 }
 

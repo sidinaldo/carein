@@ -52,6 +52,23 @@ describe('Sala de espera', () => {
     f.componentInstance.ngOnDestroy();
   });
 
+  it('Painel de TV: só busca o endereço ao abrir, e dá para abrir ou copiar', async () => {
+    const f = abrir();
+    http.expectOne(r => r.url === `${API}/sala-de-espera`).flush(sala);
+    http.expectNone(`${API}/sala-de-espera/tvs`);
+    const el: HTMLElement = f.nativeElement;
+    (el.querySelector('#botao-tv') as HTMLButtonElement).click();
+    http.expectOne(`${API}/sala-de-espera/tvs`).flush([{ id: 1, nome: 'TV da recepção', token: 'abc' }, { id: 2, nome: 'TV antiga', token: null }]);
+    await f.whenStable(); f.detectChanges();
+    const link = el.querySelector<HTMLAnchorElement>('.quadro-tv a.btn')!;
+    expect(link.href).toBe(`${location.origin}/tv#t=abc`);
+    expect(link.target).toBe('_blank');
+    expect(el.querySelectorAll('.linha-tv')[1].textContent).toContain('aparece aqui depois que a TV abrir');
+    f.componentInstance.fecharTv(); f.detectChanges();
+    expect(el.querySelector('.quadro-tv')).toBeNull();
+    f.componentInstance.ngOnDestroy();
+  });
+
   it('chamar pede ao servidor e relê a sala', async () => {
     const f = abrir();
     http.expectOne(r => r.url === `${API}/sala-de-espera`).flush(sala);

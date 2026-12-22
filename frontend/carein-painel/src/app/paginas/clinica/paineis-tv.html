@@ -2,18 +2,11 @@
   <div class="cartao-topo"><strong>Painel de TV da sala de espera</strong></div>
   <div class="cartao-corpo">
     @if (erro()) { <p class="erro">{{ erro() }}</p> }
-    <div class="dica">A TV mostra quem foi chamado, só com o primeiro nome e a inicial do sobrenome, e o profissional. Abra o endereço no navegador da TV. Revogar desliga a TV na hora.</div>
+    <div class="dica">A TV mostra quem foi chamado, só com o primeiro nome e a inicial do sobrenome, e o profissional. Abra o endereço no navegador da TV; ele também fica no botão <strong>Painel de TV</strong> da Sala de espera. Revogar desliga a TV na hora.</div>
     <form class="em-linha" (ngSubmit)="criar()">
       <input name="nome" aria-label="Nome do painel" class="nome-painel" maxlength="60" [ngModel]="nome()" (ngModelChange)="nome.set($event)" />
       <button type="submit" class="btn">Criar painel</button>
     </form>
-    @if (link(); as l) {
-      <div class="link-novo">
-        <p><strong>Endereço da TV</strong> (aparece só agora):</p>
-        <div class="em-linha"><input readonly [value]="l" aria-label="Endereço da TV" class="largo" />
-          <button type="button" class="btn btn-neutro" (click)="copiar()">Copiar</button></div>
-      </div>
-    }
     @if (paineis().length) {
       <ul class="lista-simples">
         @for (p of paineis(); track p.id) {
@@ -21,6 +14,10 @@
             <div><strong>{{ p.nome }}</strong>
               <div class="fraco pequeno">Criado {{ p.criadoEm }} · @if (p.ativo) { {{ p.ultimoAcessoEm ? 'última leitura ' + p.ultimoAcessoEm : 'ainda não aberto' }} } @else { revogado {{ p.revogadoEm }} }</div></div>
             @if (p.ativo) { <button type="button" class="btn btn-perigo btn-pequeno" (click)="revogando.set(p.id)">Revogar</button> }
+            @if (p.ativo) {
+              @if (tokens()[p.id]; as t) { <app-link-tv [nome]="p.nome" [token]="t" /> }
+              @else { <p class="fraco pequeno sem-link">O endereço deste painel não foi guardado. Ele aparece aqui depois que a TV abrir de novo; se você não tem mais o endereço, crie outro painel e revogue este.</p> }
+            }
             @if (revogando() === p.id) {
               <div class="confirmar perigo" role="alert">
                 <span>Revogar {{ p.nome }}? A TV apaga em até 10 segundos e o endereço não volta a funcionar.</span>

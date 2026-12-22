@@ -516,7 +516,8 @@ export interface SalaDeEspera {
 
 // ===================== PAINEL DE TV (FASE 4, BLOCO 2) =====================
 export interface PainelTv { id: number; nome: string; criadoEm: string; ultimoAcessoEm: string | null; ativo: boolean; revogadoEm: string | null; }
-/** O token só vem aqui, uma vez. */
+/** Painel ligado e o token do endereço; nulo = painel antigo, o endereço aparece depois que a TV abrir. */
+export interface LinkTv { id: number; nome: string; token: string | null; }
 export interface PainelTvCriado { painel: PainelTv; token: string; }
 export interface ChamadaTv { chave: string; paciente: string; profissional: string; hora: string; sala?: string | null; }
 export interface TelaTv { clinica: string; agora: string; atual: ChamadaTv | null; anteriores: ChamadaTv[]; }
