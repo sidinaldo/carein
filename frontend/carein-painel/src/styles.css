@@ -103,10 +103,13 @@ html, body {
    que a captura mostrou: `/contatos` usando quase toda a largura e `/configuracoes` numa coluna
    estreita CENTRALIZADA, com faixa morta simétrica dos dois lados.
 
-   Agora há UMA largura e UM recuo, e nenhuma página define os seus. O que varia é só o tipo de
-   conteúdo, e são dois:
+   Agora há UM recuo e UMA borda esquerda, e nenhuma página define os seus. O conteúdo NÃO é
+   centralizado: começa sempre a 28px do menu, em qualquer monitor. Centralizar com teto de 1520px
+   deixava ~104px mortos de cada lado em 1920px e ~424px em 2560px. O que varia é o tipo:
 
-     .pagina            → todas as telas. MESMA largura, MESMO recuo.
+     .pagina            → todas as telas. MESMO recuo; teto de 1700px, que em 1920px preenche a área.
+     .pagina.larga      → telas de trabalho em colunas (agenda, sala, conversas, pacientes,
+                          prontuário): sem teto, usam o monitor inteiro.
      .pagina.formulario → marca as telas de formulário: o CARTÃO acompanha a largura padrão,
                           e só o miolo de leitura é limitado.
 
@@ -123,10 +126,10 @@ html, body {
    ================================================================================= */
 .pagina {
   width: 100%;
-  max-width: 1520px;
-  margin-inline: auto;
+  max-width: 1700px;
   padding: 22px 28px 28px;
 }
+.pagina.larga { max-width: none; }
 
 /* ===================== O TEXTO NÃO É MAIS LIMITADO =====================
    Havia um teto de 860px em `.sub`, `.explica`, `.dica` e `.nota` nas telas de formulário, pela
