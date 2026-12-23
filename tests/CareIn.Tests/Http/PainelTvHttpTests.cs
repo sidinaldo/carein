@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using CareIn.Core.Entidades;
 using CareIn.Infra.Servicos;
+using CareIn.Core.Servicos;
 using CareIn.Tests.Infra;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 
 namespace CareIn.Tests.Http;
@@ -103,7 +105,12 @@ public sealed class PainelTvHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste
         Assert.Equal(HttpStatusCode.NoContent, (await dono.DeleteAsync($"/api/paineis-tv/{criado.Painel.Id}")).StatusCode);
         var r = await TvAsync(criado.Token);
         Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
-        Assert.DoesNotContain("Ana", await r.Content.ReadAsStringAsync());
+        var corpo = await r.Content.ReadFromJsonAsync<Dictionary<string, string>>();
+        Assert.Equal("Este painel não está ligado.", Assert.Single(corpo!, x => x.Key == "erro").Value);
+        Assert.Single(corpo!);
+        // Desligar a TV aberta é o caminho normal: o serviço responde nulo, sem lançar exceção.
+        await using (var escopo = api.Services.CreateAsyncScope())
+            Assert.Null(await escopo.ServiceProvider.GetRequiredService<IServicoTv>().ChamadasAsync(criado.Token, default));
 
         Assert.Equal(HttpStatusCode.NotFound, (await TvAsync("nao-existe")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await TvAsync(null)).StatusCode);

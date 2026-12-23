@@ -18,7 +18,8 @@ namespace CareIn.Api.Controllers;
 public sealed class TvController(IServicoTv tv) : ControllerBase, IActionFilter
 {
     [HttpPost("chamadas")]
-    public Task<TelaTvDto> Chamadas(TokenTv t, CancellationToken ct) => tv.ChamadasAsync(t.Token, ct);
+    public async Task<ActionResult<TelaTvDto>> Chamadas(TokenTv t, CancellationToken ct) =>
+        await tv.ChamadasAsync(t.Token, ct) is { } tela ? tela : NotFound(new { erro = "Este painel não está ligado." });
 
     [NonAction]
     public void OnActionExecuting(ActionExecutingContext context) => context.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());

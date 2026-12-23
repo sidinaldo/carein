@@ -214,7 +214,7 @@ public interface IServicoPaineisTv
 /// <summary>A tela da TV, sem login: só com o token do painel.</summary>
 public interface IServicoTv
 {
-    Task<TelaTvDto> ChamadasAsync(string? token, CancellationToken ct);
+    Task<TelaTvDto?> ChamadasAsync(string? token, CancellationToken ct);
 
     /// <summary>O painel ligado deste token, ou null (desconhecido, revogado ou clínica inativa).
     /// Usado pelo canal ao vivo da TV para decidir o grupo.</summary>

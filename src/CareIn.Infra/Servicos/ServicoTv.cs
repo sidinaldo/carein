@@ -81,7 +81,9 @@ public sealed class ServicoPaineisTv(CareInDbContext db, IContextoClinica contex
 /// <summary>===================== A TELA DA TV =====================
 ///
 /// Sem login: o token do painel diz a clínica. Token desconhecido, revogado ou de clínica inativa →
-/// o MESMO 404, e a TV não mostra nada. Mostra as chamadas de HOJE (em atendimento ou já atendidas),
+/// nulo, que a rota responde com o MESMO 404, e a TV não mostra nada. Não é exceção: toda TV aberta
+/// passa por aqui ao ser desligada, e o depurador pararia nela a cada vez.
+/// Mostra as chamadas de HOJE (em atendimento ou já atendidas),
 /// a mais recente em destaque, com primeiro nome + inicial do sobrenome e o profissional. Nada mais.
 /// ======================================================================</summary>
 public sealed class ServicoTv(CareInDbContext db, ContextoDeFundo fundo, IContextoClinica contexto, TimeProvider relogio,
@@ -104,7 +106,7 @@ public sealed class ServicoTv(CareInDbContext db, ContextoDeFundo fundo, IContex
     private static string Hash(string? token) =>
         string.IsNullOrWhiteSpace(token) || token.Length > 100 ? "" : ServicoRespostas.Hash(token.Trim());
 
-    public async Task<TelaTvDto> ChamadasAsync(string? token, CancellationToken ct)
+    public async Task<TelaTvDto?> ChamadasAsync(string? token, CancellationToken ct)
     {
         var hash = Hash(token);
         var achado = await (
@@ -113,7 +115,7 @@ public sealed class ServicoTv(CareInDbContext db, ContextoDeFundo fundo, IContex
                 where p.TokenHash == hash && p.RevogadoEm == null && c.Ativa
                 select new { Painel = p, c.Nome, c.FusoHorario })
             .FirstOrDefaultAsync(ct);
-        if (achado is null) throw new NaoEncontradoException("Este painel não está ligado.");
+        if (achado is null) return null;
         fundo.Assumir(achado.Painel.ClinicaId);
         if (contexto.ClinicaId != achado.Painel.ClinicaId)
             throw new InvalidOperationException("TV com contexto de outra clínica: a rota não descartou o usuário.");
