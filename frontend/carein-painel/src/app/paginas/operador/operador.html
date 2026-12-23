@@ -142,7 +142,7 @@
                 <input id="motivo" name="motivo" maxlength="300" [(ngModel)]="motivo" /></div>
               <div class="linha">
                 <button type="button" class="btn btn-perigo" [disabled]="ocupado() || !motivo.trim()" (click)="bloquear()">Bloquear clínica</button>
-                <button type="button" class="btn btn-neutro" (click)="pedindoBloqueio.set(false)">Cancelar</button>
+                <button type="button" class="btn btn-neutro" (click)="pedindoBloqueio.set(false)">Voltar</button>
               </div>
             </div>
           } @else {

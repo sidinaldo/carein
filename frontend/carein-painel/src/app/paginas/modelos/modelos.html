@@ -84,7 +84,7 @@
                         @if (m.status === 'rascunho') { O rascunho some daqui. } @else { Ele sai daqui e da conta da Meta, e não dá para desfazer. }</span>
                       <div class="linha-acoes">
                         <button type="button" class="btn btn-perigo btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="excluir(m)">{{ ocupadoId() === m.id ? 'Apagando…' : 'Apagar' }}</button>
-                        <button type="button" class="btn btn-neutro btn-pequeno" [attr.data-foco]="'cancelar-' + m.id" [disabled]="ocupadoId() === m.id" (click)="cancelarExclusao()">Cancelar</button>
+                        <button type="button" class="btn btn-neutro btn-pequeno" [attr.data-foco]="'cancelar-' + m.id" [disabled]="ocupadoId() === m.id" (click)="cancelarExclusao()">Voltar</button>
                       </div>
                     </div>
                   } @else if (testandoId() === m.id) {

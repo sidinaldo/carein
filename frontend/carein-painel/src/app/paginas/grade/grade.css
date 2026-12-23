@@ -78,3 +78,7 @@ td strong + .pequeno { margin-left: 8px; }
 .previa-grade ul { margin: 4px 0 0; padding-left: 18px; }
 .previa-grade .ok { color: var(--cor-sucesso, #166534); }
 .campo-invalido ::ng-deep input, ::ng-deep .campo-invalido input { border-color: var(--cor-erro, #b42318) !important; box-shadow: 0 0 0 1px var(--cor-erro, #b42318); }
+
+/* A barra de salvar é fixa embaixo: o que entra na vista para acima dela. */
+.traz-para-vista { scroll-margin-bottom: 88px; }
+@media (max-width: 860px) { .traz-para-vista { scroll-margin-bottom: calc(150px + env(safe-area-inset-bottom)); } }

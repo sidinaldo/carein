@@ -135,7 +135,7 @@
                     }
                   </div>
                   @if (copiandoDia() === dia) {
-                    <div class="painel-copia" role="group" [attr.aria-label]="'Copiar os turnos de ' + nome">
+                    <div trazerParaVista class="painel-copia" role="group" [attr.aria-label]="'Copiar os turnos de ' + nome">
                       <span class="pequeno">Copiar os turnos de <strong>{{ nome }}</strong> para:</span>
                       <div class="dias-destino">
                         @for (outro of dias; track $index; let d = $index) {
