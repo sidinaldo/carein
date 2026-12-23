@@ -57,7 +57,7 @@ describe('OperadorPagina', () => {
   // ---- com a chave aceita
   const whatsapp = { numeros: 4, conectados: 4, limite: 5, oficialLiberado: false, alertasCriticos: 2, limiteDoPlano: 3, limiteProprio: true, oficialDoPlano: false, oficialAParte: false };
   const resumo = { plano: 'Piloto', codigo: 'piloto', gratuito: true, estado: 'piloto', venceEm: null, enviaAutomatico: true, avisar: false };
-  const clinica = { id: 7, nome: 'Clínica Sol', slug: 'sol', bloqueada: false, bloqueadaEm: null, motivoBloqueio: null, criadaEm: '2026-12-01 10:00',
+  const clinica = { demonstracao: false, ativacao: { etapa: 'ativa', paradaHaDias: null, primeiraMensagemEm: '2026-12-03 10:00', diasAteMensagem: 2, atencao: [] as string[] }, id: 7, nome: 'Clínica Sol', slug: 'sol', bloqueada: false, bloqueadaEm: null, motivoBloqueio: null, criadaEm: '2026-12-01 10:00',
     usuarios: 1, convitesPendentes: 0, ultimoAcessoEm: null, whatsapp, plano: resumo };
   const plano = (id: number, codigo: string, clinicas: number) => ({ id, codigo, nome: codigo, descricao: null, gratuito: codigo === 'piloto',
     precoMensalCentavos: codigo === 'piloto' ? null : 14900, whatsappOficial: false, limiteConexoes: 3, ativo: true, clinicas, limiteProfissionais: null,
@@ -154,6 +154,31 @@ describe('OperadorPagina', () => {
     r.flush(resumo); listas(); await f.whenStable();
     expect(aba.textContent).toContain('Nenhum pedido pendente');
     expect(aba.textContent).toContain('Atendido');
+  });
+
+  it('ativação: filtra quem está travado, busca sem acento e marca demonstração', async () => {
+    const { f, el, clicar, abrir } = await entrar();
+    f.componentInstance.clinicas.set([clinica as never,
+      { ...clinica, id: 8, nome: 'Ótica São José', slug: 'otica', ativacao: { etapa: 'whatsapp', paradaHaDias: 10, primeiraMensagemEm: null, diasAteMensagem: null, atencao: ['whatsapp'] } } as never]);
+    await f.whenStable();
+    const linhas = () => [...el.querySelectorAll('.nome-clinica')].map(x => x.textContent);
+    expect(el.textContent).toContain('há 10 dias');
+    expect(el.textContent).toContain('1ª mensagem em 2 dias');
+    expect(el.querySelectorAll('.filtro').length).toBe(1);
+    await clicar('Nunca conectou o WhatsApp');
+    expect(linhas()).toEqual(['Ótica São José']);
+    const b = el.querySelector<HTMLInputElement>('[aria-label="Buscar clínica"]')!;
+    b.value = 'sol'; b.dispatchEvent(new Event('input')); await f.whenStable();
+    expect(el.textContent).toContain('Nenhuma clínica com esse filtro.');
+    await clicar('Mostrar todas');
+    b.value = 'otica sao'; b.dispatchEvent(new Event('input')); await f.whenStable();
+    expect(linhas()).toEqual(['Ótica São José']);
+    f.componentInstance.limparFiltros(); await f.whenStable();
+    await abrir();
+    await clicar('Marcar como demonstração');
+    const r = http.expectOne(`${API}/admin/operador/clinicas/7/demonstracao`);
+    expect(r.request.body).toEqual({ demonstracao: true });
+    r.flush({ ...clinica, demonstracao: true }); listas(); http.expectOne(`${API}/admin/operador/clinicas/7`).flush(detalhe);
   });
 
   it('o limite próprio pede motivo e pode voltar ao do plano', async () => {

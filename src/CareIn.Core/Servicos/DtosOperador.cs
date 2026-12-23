@@ -9,7 +9,15 @@ namespace CareIn.Core.Servicos;
 public sealed record ClinicaDoOperador(
     long Id, string Nome, string Slug, bool Bloqueada, string? BloqueadaEm, string? MotivoBloqueio, string CriadaEm,
     int Usuarios, int ConvitesPendentes, string? UltimoAcessoEm,
-    WhatsappDaClinicaOperador Whatsapp, PlanoDaClinicaResumo? Plano = null);
+    WhatsappDaClinicaOperador Whatsapp, PlanoDaClinicaResumo? Plano = null,
+    AtivacaoDaClinica? Ativacao = null, bool Demonstracao = false);
+
+/// <summary>Até onde a clínica chegou: `Etapa` é o que FALTA ("convite", "whatsapp", "mensagem") ou "ativa".
+/// `ParadaHaDias` conta desde o passo anterior; `DiasAteMensagem`, da criação à primeira mensagem enviada.
+/// `Atencao` junta a etapa que falta com o piloto acabando ou encerrado; vazia em clínica bloqueada ou de
+/// demonstração, que não são cliente travado.</summary>
+public sealed record AtivacaoDaClinica(string Etapa, int? ParadaHaDias, string? PrimeiraMensagemEm, int? DiasAteMensagem,
+    IReadOnlyList<string> Atencao);
 
 /// <summary>O WhatsApp da clínica, contado: quantos números, quantos conectados, avisos abertos. `Limite` e
 /// `OficialLiberado` são o que vale agora; `LimiteProprio` e `OficialAParte` dizem se vêm de um ajuste do
@@ -33,6 +41,7 @@ public sealed record DetalheClinicaOperador(
     MetricasDto Metricas, IReadOnlyList<EventoDoOperador> UltimosEventosDoOperador);
 
 public sealed record BloqueioDeClinica(string? Motivo);
+public sealed record MarcaDeDemonstracao(bool Demonstracao);
 
 /// <summary>O link do convite sai uma vez só, para o operador entregar ao dono.</summary>
 public sealed record ConviteDoOperador(long UsuarioId, string Token, string ExpiraEm);
@@ -43,5 +52,6 @@ public interface IServicoOperador
     Task<DetalheClinicaOperador> DetalharAsync(long clinicaId, CancellationToken ct);
     Task<ClinicaDoOperador> BloquearAsync(long clinicaId, string? motivo, string? ip, CancellationToken ct);
     Task<ClinicaDoOperador> DesbloquearAsync(long clinicaId, string? ip, CancellationToken ct);
+    Task<ClinicaDoOperador> MarcarDemonstracaoAsync(long clinicaId, bool demonstracao, string? ip, CancellationToken ct);
     Task<ConviteDoOperador> ReenviarConviteAsync(long clinicaId, long usuarioId, string? ip, CancellationToken ct);
 }

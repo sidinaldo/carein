@@ -33,7 +33,8 @@ public sealed class ServicoOperador(
     [
         AcoesTrilha.ClinicaCriada, AcoesTrilha.ClinicaBloqueada, AcoesTrilha.ClinicaDesbloqueada,
         AcoesTrilha.ConviteReenviadoPeloOperador, AcoesTrilha.WhatsappOficialAlterado, AcoesTrilha.LimiteConexoesAlterado,
-        AcoesTrilha.PlanoDaClinicaAlterado, AcoesTrilha.CobrancaPaga, AcoesTrilha.CobrancaRecusada
+        AcoesTrilha.PlanoDaClinicaAlterado, AcoesTrilha.CobrancaPaga, AcoesTrilha.CobrancaRecusada,
+        AcoesTrilha.PedidoDePlanoRecusado, AcoesTrilha.DemonstracaoAlterada
     ];
 
     private DateTime Agora => relogio.GetUtcNow().UtcDateTime;
@@ -128,6 +129,19 @@ public sealed class ServicoOperador(
         return usuarios.Select(u => u.Id).ToList();
     }
 
+    /// <summary>O selo de demonstração não muda nada na clínica: só tira ela das contas de ativação.</summary>
+    public async Task<ClinicaDoOperador> MarcarDemonstracaoAsync(long clinicaId, bool demonstracao, string? ip, CancellationToken ct)
+    {
+        var clinica = await ClinicaAsync(clinicaId, ct);
+        if (clinica.Demonstracao != demonstracao)
+        {
+            clinica.Demonstracao = demonstracao;
+            ServicoTrilha.Registrar(db, relogio, clinicaId, null, AcoesTrilha.DemonstracaoAlterada, demonstracao ? "marcada" : "desmarcada", ip);
+            await db.SaveChangesAsync(ct);
+        }
+        return (await LinhasAsync([clinicaId], ct))[0];
+    }
+
     // ==================================================================== convite
     public async Task<ConviteDoOperador> ReenviarConviteAsync(long clinicaId, long usuarioId, string? ip, CancellationToken ct)
     {
@@ -178,7 +192,10 @@ public sealed class ServicoOperador(
         var conexoes = await db.Conexoes.IgnoreQueryFilters().AsNoTracking()
             .Where(c => ids.Contains(c.ClinicaId))
             .GroupBy(c => c.ClinicaId)
-            .Select(g => new { ClinicaId = g.Key, Total = g.Count(), Conectados = g.Count(c => c.Status == StatusConexao.Conectado) })
+            .Select(g => new { ClinicaId = g.Key, Total = g.Count(), Conectados = g.Count(c => c.Status == StatusConexao.Conectado), 
+                // O cadastro do número que já conectou, e não ConectadoEm: este é regravado a cada reconexão
+                // e zeraria a contagem justamente de quem vive caindo.
+                Primeira = g.Min(c => c.ConectadoEm != null || c.Status == StatusConexao.Conectado ? c.CriadoEm : (DateTime?)null) })
             .ToDictionaryAsync(x => x.ClinicaId, ct);
 
         var alertas = await db.EventosConexao.IgnoreQueryFilters().AsNoTracking()
@@ -186,6 +203,15 @@ public sealed class ServicoOperador(
             .GroupBy(e => e.ClinicaId)
             .Select(g => new { ClinicaId = g.Key, Total = g.Count() })
             .ToDictionaryAsync(x => x.ClinicaId, x => x.Total, ct);
+
+        var primeiras = await db.Clinicas.IgnoreQueryFilters().AsNoTracking().Where(c => ids.Contains(c.Id))
+            .Select(c => new
+            {
+                c.Id,
+                Em = db.Mensagens.IgnoreQueryFilters().Where(m => m.ClinicaId == c.Id && m.EnviadaEm != null)
+                    .OrderBy(m => m.EnviadaEm).Select(m => m.EnviadaEm).FirstOrDefault()
+            })
+            .ToDictionaryAsync(x => x.Id, x => x.Em, ct);
 
         var planosDasClinicas = await planos.ResumosAsync(ids, ct);
         var direitos = await (from a in db.AssinaturasClinica.IgnoreQueryFilters().AsNoTracking()
@@ -205,8 +231,31 @@ public sealed class ServicoOperador(
                 new WhatsappDaClinicaOperador(x?.Total ?? 0, x?.Conectados ?? 0, c.LimiteConexoes ?? doPlano,
                     c.WhatsappOficialLiberado || d?.WhatsappOficial == true, alertas.GetValueOrDefault(c.Id),
                     doPlano, c.LimiteConexoes is not null, d?.WhatsappOficial == true, c.WhatsappOficialLiberado),
-                planosDasClinicas.GetValueOrDefault(c.Id));
+                planosDasClinicas.GetValueOrDefault(c.Id),
+                Ativacao(c, u?.Ativos ?? 0, x?.Primeira, primeiras.GetValueOrDefault(c.Id), planosDasClinicas.GetValueOrDefault(c.Id)),
+                c.Demonstracao);
         }).ToList();
+    }
+
+    /// <summary>Os passos, em ordem: alguém entrou, um número conectou, uma mensagem saiu. Quem já enviou
+    /// está ativa mesmo que tenha apagado o número depois. Dias contados no calendário da clínica.</summary>
+    private AtivacaoDaClinica Ativacao(Clinica c, int pessoas, DateTime? conectou, DateTime? enviou, PlanoDaClinicaResumo? plano)
+    {
+        DateOnly Dia(DateTime utc) => DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(utc, c.FusoHorario));
+        int Dias(DateTime de, DateTime ate) => Math.Max(0, Dia(ate).DayNumber - Dia(de).DayNumber);
+        var (etapa, desde) = enviou is not null ? ("ativa", (DateTime?)null)
+            : conectou is not null ? ("mensagem", conectou)
+            : pessoas == 0 ? ("convite", c.CriadoEm) : ("whatsapp", c.CriadoEm);
+
+        var atencao = new List<string>();
+        if (c.Ativa && !c.Demonstracao)
+        {
+            if (etapa != "ativa") atencao.Add(etapa);
+            if (plano?.Estado == "piloto_vencido") atencao.Add("piloto_encerrado");
+            else if (plano is { Estado: "piloto", Avisar: true }) atencao.Add("piloto_terminando");
+        }
+        return new AtivacaoDaClinica(etapa, desde is { } d ? Dias(d, Agora) : null, Hora(enviou, c.FusoHorario),
+            enviou is { } e ? Dias(c.CriadoEm, e) : null, atencao);
     }
 
     private static string? Hora(DateTime? utc, string fuso) =>

@@ -56,6 +56,16 @@ public sealed class OperadorController(
         return await operador.DesbloquearAsync(id, RateLimitingConfig.Ip(HttpContext), ct);
     }
 
+    /// <summary>Marca ou desmarca a clínica como demonstração (selo; fora das contas de ativação).</summary>
+    [HttpPut("{id:long}/demonstracao")]
+    [EnableRateLimiting(RateLimitingConfig.PolAdmin)]
+    public async Task<ActionResult<ClinicaDoOperador>> MarcarDemonstracao(
+        long id, MarcaDeDemonstracao corpo, [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave, CancellationToken ct)
+    {
+        if (Barrar(chave) is { } barrado) return barrado;
+        return await operador.MarcarDemonstracaoAsync(id, corpo.Demonstracao, RateLimitingConfig.Ip(HttpContext), ct);
+    }
+
     /// <summary>Gera um link de convite novo (o anterior deixa de valer) para quem ainda não aceitou.
     /// O token sai uma vez só, nesta resposta, para o operador entregar.</summary>
     [HttpPost("{id:long}/usuarios/{usuarioId:long}/convite")]

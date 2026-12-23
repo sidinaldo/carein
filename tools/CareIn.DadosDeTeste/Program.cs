@@ -183,6 +183,7 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
         contexto.UsuarioId = criada.DonoId;
         contexto.Papel = PapelUsuario.Dono;
         usuarios["dono"] = criada.DonoId;
+        await Servico<IServicoOperador>(escopo).MarcarDemonstracaoAsync(criada.ClinicaId, true, null, default);
         Console.WriteLine($"Clínica {criada.ClinicaId} criada ({opcoes.Slug}).");
 
         await Servico<IServicoClinica>(escopo).AlterarAsync(new AlteracaoClinica(

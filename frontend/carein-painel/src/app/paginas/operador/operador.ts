@@ -2,7 +2,7 @@ import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { OperadorServico } from '../../nucleo/servicos/operador.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
-import { ClinicaCriada, ClinicaDoOperador, PedidoDePlano, PlanoCatalogo } from '../../nucleo/modelos';
+import { AtencaoDaClinica, ClinicaCriada, ClinicaDoOperador, PedidoDePlano, PlanoCatalogo } from '../../nucleo/modelos';
 import { ESTADOS_PLANO, diaBr } from '../../nucleo/servicos/plano.servico';
 import { dataBr, plural } from '../../nucleo/ui/texto';
 import { Situacao } from '../../nucleo/ui/situacao';
@@ -17,6 +17,13 @@ const ABAS = [
   { id: 'clinicas', nome: 'Clínicas' }, { id: 'pedidos', nome: 'Pedidos' }, { id: 'planos', nome: 'Planos' },
   { id: 'alertas', nome: 'Alertas' }, { id: 'documentos', nome: 'Documentos legais' }
 ] as const;
+/** O que pede atenção, na ordem em que a clínica avança. O servidor diz quem está em cada um. */
+const ATENCOES: { id: AtencaoDaClinica; nome: string }[] = [
+  { id: 'convite', nome: 'Ninguém entrou' }, { id: 'whatsapp', nome: 'Nunca conectou o WhatsApp' },
+  { id: 'mensagem', nome: 'Sem nenhuma mensagem enviada' }, { id: 'piloto_terminando', nome: 'Piloto terminando' },
+  { id: 'piloto_encerrado', nome: 'Piloto encerrado' }
+];
+const ETAPAS = { convite: 'Ninguém entrou', whatsapp: 'Falta conectar o WhatsApp', mensagem: 'Falta a primeira mensagem', ativa: 'Enviando' };
 type Aba = (typeof ABAS)[number]['id'];
 
 /** Tela do operador SoftIO (Fase 4, bloco 6). Fora do shell da clínica: quem entra aqui não é usuário
@@ -48,6 +55,17 @@ export class OperadorPagina {
   criando = signal(false);
   aberta = signal<number | null>(null);
   link = signal<LinkDeConvite | null>(null);
+  busca = signal('');
+  filtro = signal<AtencaoDaClinica | null>(null);
+  readonly etapas = ETAPAS;
+  /** Só os filtros com alguém dentro (e o escolhido, para dar para desligar). */
+  filtros = computed(() => ATENCOES.map(a => ({ ...a, total: (this.clinicas() ?? []).filter(c => c.ativacao.atencao.includes(a.id)).length }))
+    .filter(a => a.total || a.id === this.filtro()));
+  filtradas = computed(() => {
+    const termo = semAcento(this.busca()), f = this.filtro();
+    return (this.clinicas() ?? []).filter(c => (!f || c.ativacao.atencao.includes(f)) && (!termo || semAcento(`${c.nome} ${c.slug}`).includes(termo)));
+  });
+  limparFiltros() { this.busca.set(''); this.filtro.set(null); }
   totalPedidos = computed(() => (this.pedidos() ?? []).filter(p => p.situacao === 'pendente').length);
   totalAlertas = computed(() => (this.clinicas() ?? []).reduce((n, c) => n + c.whatsapp.alertasCriticos, 0));
 
@@ -68,6 +86,7 @@ export class OperadorPagina {
     this.aberta.set(null);
     this.criando.set(false);
     this.link.set(null);
+    this.limparFiltros();
   }
 
   /** Falha ao carregar a lista: a tabela diz que não carregou, nunca "Nenhuma clínica ainda". */
@@ -104,6 +123,7 @@ export class OperadorPagina {
   }
 
   clinicaCriada(c: { clinica: ClinicaCriada; dono: string }) {
+    this.limparFiltros();   // a nova aparece na lista mesmo com um filtro ligado
     this.criando.set(false);
     this.toast.sucesso('Clínica criada. Entregue o link do convite ao dono.');
     this.abrir(c.clinica.clinicaId);
@@ -130,6 +150,8 @@ export class OperadorPagina {
     return frase;
   }
 }
+
+function semAcento(t: string) { return t.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 
 /** O instante da API (ISO, UTC) na hora deste computador, no formato das outras datas ("aaaa-mm-dd hh:mm"). */
 function horaLocal(iso: string | null): string {

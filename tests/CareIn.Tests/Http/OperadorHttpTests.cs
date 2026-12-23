@@ -70,6 +70,85 @@ public sealed class OperadorHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste
         Assert.Equal(HttpStatusCode.NotFound, (await EnviarAsync(HttpMethod.Get, "/api/admin/operador/clinicas/999999999")).StatusCode);
     }
 
+    private sealed record Ativ(string Etapa, int? ParadaHaDias, string? PrimeiraMensagemEm, int? DiasAteMensagem, List<string> Atencao);
+    private sealed record LinhaAtiv(long Id, Ativ Ativacao, bool Demonstracao);
+
+    [Fact]
+    public async Task ATIVACAO_DIZ_O_PASSO_QUE_FALTA_HA_QUANTOS_DIAS_E_IGNORA_DEMONSTRACAO()
+    {
+        async Task<LinhaAtiv> Ver(long id) => (await (await EnviarAsync(HttpMethod.Get, "/api/admin/operador/clinicas"))
+            .Content.ReadFromJsonAsync<List<LinhaAtiv>>())!.Single(l => l.Id == id);
+        async Task Mudar(Func<CareIn.Infra.Persistencia.CareInDbContext, Task> f)
+        {
+            await using var db = BancoTeste.NovoContexto(new ContextoMutavel());
+            await f(db);
+        }
+        // Só o convite foi entregue: falta o dono entrar.
+        var nova = (await (await EnviarAsync(HttpMethod.Post, "/api/admin/clinicas", new
+        {
+            nome = "Ativação", slug = $"ativ-{Guid.NewGuid():N}"[..20], nomeDono = "Dona", emailDono = $"{Guid.NewGuid():N}@teste.local"
+        })).Content.ReadFromJsonAsync<Criada>())!;
+        var a = (await Ver(nova.ClinicaId)).Ativacao;
+        Assert.Equal(("convite", 0), (a.Etapa, a.ParadaHaDias));
+        Assert.Equal(["convite"], a.Atencao);
+
+        // Equipe entrou e ninguém conectou o WhatsApp em 10 dias.
+        var c = await Semente.ClinicaAsync("OpAtiv");
+        var criada = DateTime.UtcNow.AddDays(-10);
+        await Mudar(db => db.Clinicas.IgnoreQueryFilters().Where(x => x.Id == c.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.CriadoEm, criada)));
+        a = (await Ver(c.Id)).Ativacao;
+        Assert.Equal(("whatsapp", 10), (a.Etapa, a.ParadaHaDias));
+
+        // Conectou há 4 dias e nada saiu.
+        long conexaoId = 0;
+        await Mudar(async db =>
+        {
+            var x = new Conexao { ClinicaId = c.Id, Nome = "Recepção", Canal = CanalWhatsapp.Evolution, InstanceName = $"carein-{Guid.NewGuid():N}",
+                Status = StatusConexao.Desconectado, CriadoEm = DateTime.UtcNow.AddDays(-4), ConectadoEm = DateTime.UtcNow };   // reconectou hoje: a conta não zera
+            db.Conexoes.Add(x);
+            await db.SaveChangesAsync();
+            conexaoId = x.Id;
+        });
+        a = (await Ver(c.Id)).Ativacao;
+        Assert.Equal(("mensagem", 4), (a.Etapa, a.ParadaHaDias));
+
+        // Mensagem recebida ou que falhou não conta; a enviada conta.
+        await Mudar(async db =>
+        {
+            var conversa = new Conversa { ClinicaId = c.Id, ConexaoId = conexaoId, Telefone = "5584999990000", TelefoneChave = "5584999990000", CriadoEm = DateTime.UtcNow };
+            db.Conversas.Add(conversa);
+            await db.SaveChangesAsync();
+            var inst = await db.Conexoes.IgnoreQueryFilters().Where(x => x.Id == conexaoId).Select(x => x.InstanceName).SingleAsync();
+            db.Mensagens.Add(new Mensagem { ClinicaId = c.Id, ConversaId = conversa.Id, ConexaoId = conexaoId, InstanceName = inst,
+                Direcao = DirecaoMensagem.Entrada, WaMessageId = "E1", Texto = "oi", CriadoEm = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        });
+        Assert.Equal("mensagem", (await Ver(c.Id)).Ativacao.Etapa);
+        await Mudar(async db =>
+        {
+            var m = await db.Mensagens.IgnoreQueryFilters().AsNoTracking().FirstAsync(x => x.ClinicaId == c.Id);
+            db.Mensagens.Add(new Mensagem { ClinicaId = c.Id, ConversaId = m.ConversaId, ConexaoId = conexaoId, InstanceName = m.InstanceName,
+                Direcao = DirecaoMensagem.Saida, WaMessageId = "S1", Texto = "olá", Origem = OrigemMensagem.Manual,
+                CriadoEm = DateTime.UtcNow.AddDays(-3), EnvioIniciadoEm = DateTime.UtcNow.AddDays(-3), EnviadaEm = DateTime.UtcNow.AddDays(-3) });
+            await db.SaveChangesAsync();
+        });
+        a = (await Ver(c.Id)).Ativacao;
+        Assert.Equal(("ativa", (int?)null, 7), (a.Etapa, a.ParadaHaDias, a.DiasAteMensagem));
+        Assert.NotNull(a.PrimeiraMensagemEm);
+        Assert.Empty(a.Atencao);
+
+        // Piloto perto do fim e encerrado chamam atenção; demonstração não.
+        await Mudar(db => db.AssinaturasClinica.IgnoreQueryFilters().Where(x => x.ClinicaId == c.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.PilotoAte, DateTime.UtcNow.AddDays(3))));
+        Assert.Equal(["piloto_terminando"], (await Ver(c.Id)).Ativacao.Atencao);
+        await Mudar(db => db.AssinaturasClinica.IgnoreQueryFilters().Where(x => x.ClinicaId == c.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.PilotoAte, DateTime.UtcNow.AddDays(-1))));
+        Assert.Equal(["piloto_encerrado"], (await Ver(c.Id)).Ativacao.Atencao);
+        (await EnviarAsync(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/demonstracao", new { demonstracao = true })).EnsureSuccessStatusCode();
+        var demo = await Ver(c.Id);
+        Assert.True(demo.Demonstracao);
+        Assert.Empty(demo.Ativacao.Atencao);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await EnviarAsync(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/demonstracao", new { demonstracao = false }, chave: null)).StatusCode);
+    }
+
     private sealed record WhatsDireito(int Limite, int LimiteDoPlano, bool LimiteProprio, bool OficialLiberado, bool OficialDoPlano, bool OficialAParte);
     private sealed record LinhaDireito(WhatsDireito Whatsapp);
     private sealed record DetalheDireito(LinhaDireito Clinica);

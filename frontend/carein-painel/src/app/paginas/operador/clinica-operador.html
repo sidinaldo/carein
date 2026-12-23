@@ -5,7 +5,7 @@
 @if (detalhe(); as d) {
   <section class="cartao" [trazerParaVista]="d.clinica.id">
     <div class="cartao-topo">
-      <h2>{{ d.clinica.nome }}</h2>
+      <h2>{{ d.clinica.nome }} @if (d.clinica.demonstracao) { <span class="selo-demo">Demonstração</span> }</h2>
       <span class="fraco pequeno">criada em {{ br(d.clinica.criadaEm) }} · {{ d.fusoHorario }} · portal {{ d.portalAtivo ? 'ligado' : 'desligado' }}</span>
     </div>
     <div class="cartao-corpo">
@@ -27,7 +27,11 @@
           </div>
         </div>
       } @else {
-        <button type="button" class="btn btn-perigo" (click)="pedindoBloqueio.set(true)">Bloquear clínica…</button>
+        <div class="linha">
+          <button type="button" class="btn btn-perigo" (click)="pedindoBloqueio.set(true)">Bloquear clínica…</button>
+          <button type="button" class="btn btn-neutro" [disabled]="ocupado()" (click)="demonstracao(!d.clinica.demonstracao)"
+            title="Demonstração não entra nas contas de ativação. Nada muda na clínica.">{{ d.clinica.demonstracao ? 'Tirar o selo de demonstração' : 'Marcar como demonstração' }}</button>
+        </div>
       }
 
       @if (link(); as l) {

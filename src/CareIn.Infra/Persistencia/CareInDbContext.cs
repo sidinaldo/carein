@@ -125,6 +125,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.PortalDiasAFrente).HasColumnName("portal_dias_a_frente")
                 .HasDefaultValue(Clinica.PortalDiasPadrao);
             e.Property(x => x.TravaChamada).HasColumnName("trava_chamada").HasDefaultValue(false);
+            e.Property(x => x.Demonstracao).HasColumnName("demonstracao").HasDefaultValue(false);
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.HasIndex(x => x.Slug).IsUnique().HasDatabaseName("uq_clinicas_slug");
 
@@ -587,6 +588,9 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             // A conversa aberta, em ordem.
             e.HasIndex(x => new { x.ClinicaId, x.ConversaId, x.CriadoEm })
                 .HasDatabaseName("ix_mensagens_conversa");
+            // A primeira mensagem que a clínica enviou (ativação, no painel do operador).
+            e.HasIndex(x => new { x.ClinicaId, x.EnviadaEm }).HasFilter("enviada_em IS NOT NULL")
+                .HasDatabaseName("ix_mensagens_enviadas");
         });
 
         // ==================================================================== midias

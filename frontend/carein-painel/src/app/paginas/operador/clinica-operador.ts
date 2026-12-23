@@ -16,6 +16,7 @@ const ACOES: Record<string, string> = {
   clinica_criada: 'Clínica criada', clinica_bloqueada: 'Bloqueada', clinica_desbloqueada: 'Desbloqueada',
   convite_reenviado_operador: 'Convite reenviado', whatsapp_oficial_alterado: 'WhatsApp oficial alterado',
   limite_conexoes_alterado: 'Limite de números alterado', plano_alterado: 'Plano alterado',
+  demonstracao_alterada: 'Selo de demonstração',
   plano_pedido: 'Pediu um plano', pedido_plano_cancelado: 'Cancelou o pedido de plano', pedido_plano_recusado: 'Pedido de plano recusado',
   cobranca_paga: 'Mensalidade paga', cobranca_recusada: 'Pagamento recusado (valor não confere)'
 };
@@ -97,6 +98,12 @@ export class ClinicaOperador {
       next: () => { this.ocupado.set(false); this.toast.sucesso('Clínica desbloqueada. A equipe precisa entrar de novo.'); this.atualizar(); },
       error: e => { this.ocupado.set(false); this.falhou(e, 'desbloquear a clínica'); }
     });
+  }
+
+  /** O selo não muda nada na clínica: só tira ela das contas de ativação. */
+  demonstracao(marcar: boolean) {
+    this.fazer(this.servico.marcarDemonstracao(this.id(), marcar), 'mudar o selo de demonstração',
+      () => this.pronto(marcar ? 'Marcada como demonstração.' : 'Voltou a contar como cliente.'));
   }
 
   convite(u: UsuarioDoOperador) {

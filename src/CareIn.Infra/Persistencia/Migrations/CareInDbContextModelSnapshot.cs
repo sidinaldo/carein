@@ -494,6 +494,12 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnName("criado_em")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<bool>("Demonstracao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("demonstracao");
+
                     b.Property<string>("EmailContato")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -2192,6 +2198,10 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     b.HasAlternateKey("Id", "ClinicaId")
                         .HasName("uq_mensagens_id_clinica");
+
+                    b.HasIndex("ClinicaId", "EnviadaEm")
+                        .HasDatabaseName("ix_mensagens_enviadas")
+                        .HasFilter("enviada_em IS NOT NULL");
 
                     b.HasIndex("InstanceName", "WaMessageId")
                         .IsUnique()

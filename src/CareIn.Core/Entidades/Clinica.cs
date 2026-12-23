@@ -22,6 +22,10 @@ public class Clinica
     public DateTime? BloqueadaEm { get; set; }
     public string? MotivoBloqueio { get; set; }
 
+    /// <summary>Clínica de DEMONSTRAÇÃO (apresentação, teste). Funciona igual às outras; só ganha um selo
+    /// no painel do operador e não entra na contagem de quem está travado na ativação. Só o operador marca.</summary>
+    public bool Demonstracao { get; set; }
+
     /// <summary>LGPD (Fase 4): o encarregado indicado pela CLÍNICA (a controladora) e como falar com ele.</summary>
     public string? EncarregadoNome { get; set; }
     public string? EncarregadoContato { get; set; }

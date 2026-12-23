@@ -552,7 +552,12 @@ export interface ClinicaDoOperador {
     limiteDoPlano: number; limiteProprio: boolean; oficialDoPlano: boolean; oficialAParte: boolean;
   };
   plano: PlanoDaClinicaResumo | null;
+  /** O passo que falta (`etapa`) e o que pede atenção, decididos no servidor. */
+  ativacao: { etapa: EtapaDeAtivacao | 'ativa'; paradaHaDias: number | null; primeiraMensagemEm: string | null; diasAteMensagem: number | null; atencao: AtencaoDaClinica[] };
+  demonstracao: boolean;
 }
+export type EtapaDeAtivacao = 'convite' | 'whatsapp' | 'mensagem';
+export type AtencaoDaClinica = EtapaDeAtivacao | 'piloto_terminando' | 'piloto_encerrado';
 export interface UsuarioDoOperador {
   id: number; nome: string; email: string; papel: string; ativo: boolean; convitePendente: boolean;
   conviteExpiraEm: string | null; ultimoAcessoEm: string | null;

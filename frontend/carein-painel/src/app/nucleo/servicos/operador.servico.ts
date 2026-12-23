@@ -38,6 +38,9 @@ export class OperadorServico {
     return this.http.post<ClinicaDoOperador>(`${this.base}/${id}/bloqueio`, { motivo }, this.opcoes);
   }
   desbloquear(id: number): Observable<ClinicaDoOperador> { return this.http.delete<ClinicaDoOperador>(`${this.base}/${id}/bloqueio`, this.opcoes); }
+  marcarDemonstracao(id: number, demonstracao: boolean): Observable<ClinicaDoOperador> {
+    return this.http.put<ClinicaDoOperador>(`${this.base}/${id}/demonstracao`, { demonstracao }, this.opcoes);
+  }
   convite(id: number, usuarioId: number): Observable<ConviteDoOperador> {
     return this.http.post<ConviteDoOperador>(`${this.base}/${id}/usuarios/${usuarioId}/convite`, null, this.opcoes);
   }
