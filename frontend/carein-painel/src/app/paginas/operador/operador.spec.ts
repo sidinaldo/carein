@@ -52,6 +52,8 @@ describe('OperadorPagina', () => {
     http.match(`${API}/admin/operador/pedidos`).forEach(r => r.flush({ erro: 'Chave inválida.' }, { status: 401, statusText: 'Unauthorized' }));
     expect(TestBed.inject(OperadorServico).temChave()).toBeFalse();
     expect(f.componentInstance.erroChave()).toBe('Chave inválida.');
+    await f.whenStable();
+    expect((f.nativeElement as HTMLElement).querySelector('[role=alert]')!.textContent).toContain('cole só o valor, sem o nome');
   });
 
   // ---- com a chave aceita

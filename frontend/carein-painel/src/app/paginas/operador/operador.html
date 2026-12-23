@@ -19,7 +19,7 @@
         <input id="chave" type="password" name="chave" autocomplete="off" [(ngModel)]="chaveDigitada" required aria-describedby="chave-dica" />
         <p id="chave-dica" class="dica">A chave fica só na memória desta aba. Recarregou ou fechou, digite de novo.</p>
       </div>
-      @if (erroChave()) { <p class="erro" role="alert">{{ erroChave() }} Confira a chave no gerenciador de senhas da SoftIO e digite de novo.</p> }
+      @if (erroChave()) { <p class="erro" role="alert">{{ erroChave() }} {{ ajudaDaChave }}</p> }
       <button type="submit" class="btn largo" [disabled]="entrando()">{{ entrando() ? 'Entrando…' : 'Entrar' }}</button>
     </form>
   } @else {

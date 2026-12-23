@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { OperadorServico } from '../../nucleo/servicos/operador.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
@@ -42,6 +42,10 @@ export class OperadorPagina {
   private toast = inject(ToastServico);
 
   chaveDigitada = '';
+  /** No PC de desenvolvimento a chave está nos user-secrets da API, que só os lê ao iniciar. */
+  readonly ajudaDaChave = isDevMode()
+    ? 'Neste ambiente ela é o valor de Cadastro:ChaveAdministracao nos user-secrets da API: cole só o valor, sem o nome. Se a chave mudou, reinicie a API.'
+    : 'Confira a chave de administração configurada no servidor e digite de novo.';
   erroChave = this.servico.erroChave;
   entrando = signal(false);
   clinicas = signal<ClinicaDoOperador[] | null>(null);
