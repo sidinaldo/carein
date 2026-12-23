@@ -10,6 +10,11 @@ export class TrazerParaVista {
   constructor() {
     const el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     // Depois do foco que a tela dá ao botão seguro, para a posição final ser a do bloco inteiro.
-    effect(() => { this.trazerParaVista(); setTimeout(() => el.scrollIntoView({ block: 'nearest' })); });
+    // Trocou de item ou o bloco sumiu antes da vez: a rolagem velha não acontece.
+    effect(limpar => {
+      this.trazerParaVista();
+      const vez = setTimeout(() => el.scrollIntoView({ block: 'nearest' }));
+      limpar(() => clearTimeout(vez));
+    });
   }
 }

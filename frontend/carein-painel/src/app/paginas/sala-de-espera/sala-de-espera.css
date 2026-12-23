@@ -63,6 +63,7 @@
   .abas-sala button[aria-selected=true] strong { color: var(--cor-sobre-primaria); }
   .colunas { grid-template-columns: 1fr; }
   .coluna:not(.ativa) { display: none; }
+  .traz-para-vista { scroll-margin-top: 72px; } /* abaixo da faixa de abas, que fica presa no topo */
   .coluna .cartao-topo { display: none; }
   .cabecalho-pagina .acoes, .filtro-nomeado { width: 100%; }
   .filtro-nomeado select { flex: 1; max-width: none; }

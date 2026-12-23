@@ -688,6 +688,7 @@ export class Agenda implements OnInit, OnDestroy {
   atalho(ev: KeyboardEvent) {
     const t = teclaDeAtalho(ev), p = this.painel();
     if (!t || p?.tipo !== 'consulta' || this.enviando() || this.confirmando()) return;
+    if (document.querySelector('.janela-atalhos, [role=alertdialog]')) return; // ajuda ou pergunta por cima da consulta
     if (t === 'c' && p.d.acoes?.chegou) { ev.preventDefault(); this.checkIn(); }
     else if (t === 'h' && p.d.acoes?.chamar) { ev.preventDefault(); this.agirNaConsulta('chamar'); }
   }

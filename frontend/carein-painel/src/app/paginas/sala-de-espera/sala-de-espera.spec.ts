@@ -6,6 +6,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { SalaDeEsperaPagina } from './sala-de-espera';
 import { ItemSalaDeEspera, SalaDeEspera } from '../../nucleo/modelos';
 import { API } from '../../nucleo/api-base';
+import { ToastServico } from '../../nucleo/toast/toast.servico';
 
 /** A sala de espera: três filas e só os botões que o servidor libera. */
 describe('Sala de espera', () => {
@@ -247,18 +248,67 @@ describe('Sala de espera', () => {
     f.componentInstance.ngOnDestroy();
   });
 
-  it('C leva o foco ao primeiro a chegar e, no cartão com foco, registra a chegada', async () => {
-    const f = await com({ ...sala, aChegar: [{ ...base, podeCheckIn: true }] });
+  const tecla = (key: string, alvo: EventTarget = document) => alvo.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  /** A tela no documento (o foco só pega ali) e, se `estreita`, com uma coluna por vez, como abaixo de 861px. */
+  async function naPagina(dados: SalaDeEspera, estreita = false) {
+    const f = await com(dados);
     const el = f.nativeElement as HTMLElement;
+    const estilo = document.createElement('style');
+    estilo.textContent = `.coluna:not(.ativa) { display: ${estreita ? 'none' : 'block'} !important; }`;
+    el.append(estilo);
     document.body.appendChild(el);
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }));
-    const cartao = el.querySelector('#col-aChegar li.cartao-sala') as HTMLElement;
-    expect(document.activeElement).toBe(cartao);
-    cartao.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }));
-    http.expectOne(`${API}/consultas/1/check-in`).flush({ id: 1, estado: 'aguardando' });
-    http.match(r => r.url === `${API}/sala-de-espera`).forEach(r => r.flush(sala));
-    el.remove();
-    f.componentInstance.ngOnDestroy();
+    return { f, el, cartao: el.querySelector<HTMLElement>('#col-aChegar li.cartao-sala')!, fim: () => { el.remove(); f.componentInstance.ngOnDestroy(); } };
+  }
+
+  for (const estreita of [false, true])
+    it(`C leva o foco ao primeiro a chegar e, no cartão com foco, registra a chegada (${estreita ? 'uma coluna por vez' : 'três colunas'})`, async () => {
+      const { el, cartao, fim } = await naPagina(sala, estreita);
+      // Abre em "Na sala" (tem gente lá): na janela estreita a coluna A chegar começa escondida.
+      expect(cartao.offsetParent === null).toBe(estreita);
+      tecla('c');
+      expect(document.activeElement).toBe(cartao);
+      expect(cartao.offsetParent).not.toBeNull();
+      http.expectNone(`${API}/consultas/1/check-in`);
+      tecla('c', cartao);
+      http.expectOne(`${API}/consultas/1/check-in`).flush({ id: 1, estado: 'aguardando' });
+      http.expectOne(r => r.url === `${API}/sala-de-espera`).flush(sala);
+      expect(TestBed.inject(ToastServico).toasts().some(t => t.texto === 'Joana Prado chegou.')).toBeTrue();
+      expect(el.querySelector('#aba-aChegar')!.getAttribute('aria-selected')).toBe(String(estreita));
+      fim();
+    });
+
+  it('C não age com a pessoa digitando, com janela aberta nem com uma pergunta aberta no cartão', async () => {
+    const { f, el, cartao, fim } = await naPagina(sala);
+    cartao.focus();
+    const campo = document.createElement('input'); el.append(campo);
+    tecla('c', campo);
+    for (const papel of ['dialog', 'alertdialog']) {
+      const janela = document.createElement('div'); janela.setAttribute('role', papel); el.append(janela);
+      tecla('c', cartao); janela.remove();
+    }
+    f.componentInstance.pedirFalta(sala.aChegar[0]); f.detectChanges();
+    tecla('c', cartao.querySelector('.confirmar button')!);
+    http.expectNone(`${API}/consultas/1/check-in`);
+    expect(f.componentInstance.confirmandoFalta()).toBe(1);
+    fim();
+  });
+
+  it('C e H no cartão em que a ação não vale dizem por quê', async () => {
+    const { el, cartao, fim } = await naPagina({ ...sala, aChegar: [{ ...base, podeCheckIn: false }],
+      naSala: [{ ...sala.naSala[0], podeChamar: false, chamadaTravada: true, encerraAntes: 'Caio Lima' }] });
+    cartao.focus(); tecla('c', cartao);
+    const naSala = el.querySelector<HTMLElement>('#col-naSala li.cartao-sala')!;
+    naSala.focus(); tecla('h', naSala);
+    expect(TestBed.inject(ToastServico).toasts().map(t => t.texto))
+      .toEqual(['A chegada deste paciente não pode ser registrada por aqui.', 'Encerre Caio Lima antes de chamar.']);
+    fim();
+  });
+
+  it('C sem ninguém a chegar avisa em vez de ficar mudo', async () => {
+    const { fim } = await naPagina({ ...sala, aChegar: [] });
+    tecla('c');
+    expect(TestBed.inject(ToastServico).toasts().some(t => t.texto === 'Ninguém a chegar agora.')).toBeTrue();
+    fim();
   });
 
   it('coluna vazia encolhe para dar espaço às outras', async () => {

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Observable, Subscription, forkJoin, merge, of } from 'rxjs';
@@ -18,7 +18,7 @@ import { Situacao } from '../../nucleo/ui/situacao';
 import { plural } from '../../nucleo/ui/texto';
 import { FichaRapida } from '../../nucleo/ui/ficha-rapida';
 import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
-import { teclaDeAtalho } from '../../nucleo/ui/atalhos';
+import { teclaDeAtalho, temJanelaAberta } from '../../nucleo/ui/atalhos';
 
 export type ColunaSala = 'aChegar' | 'naSala' | 'emAtendimento';
 /** Espera DEPOIS do horário a partir da qual a sala avisa (vermelho + ícone). */
@@ -49,29 +49,44 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
   /**
    * Atalhos: C = Chegou e H = Chamar no cartão com foco (sem foco, o foco vai ao primeiro cartão
    * da coluna, e a próxima tecla age: nunca age sem a pessoa ver em quem); ↑/↓ andam entre os cartões.
+   * Parados com janela aberta e com uma pergunta aberta no cartão (falta, encerrar): ali a tecla não responde por ela.
    */
   atalho(ev: KeyboardEvent) {
     const t = teclaDeAtalho(ev);
-    if (!t || this.fichaDe() !== null || document.querySelector('.painel-lateral')) return;
+    if (!t || this.fichaDe() !== null || temJanelaAberta()) return;
     const cartao = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('li.cartao-sala') ?? null;
     if (t === 'ArrowDown' || t === 'ArrowUp') {
-      const todos = [...document.querySelectorAll<HTMLElement>('li.cartao-sala')];
+      const todos = [...document.querySelectorAll<HTMLElement>('li.cartao-sala')].filter(c => c.offsetParent !== null);
       if (!todos.length) return;
       ev.preventDefault();
       const i = cartao ? todos.indexOf(cartao) : -1;
       const prox = t === 'ArrowDown' ? todos[Math.min(i + 1, todos.length - 1)] : todos[Math.max(i - 1, 0)];
-      prox.focus();
+      this.focarCartao(prox);
       return;
     }
     const coluna = t === 'c' ? 'aChegar' : t === 'h' ? 'naSala' : null;
     if (!coluna) return;
     ev.preventDefault();
+    if (cartao?.querySelector('.confirmar')) return;
     if (cartao?.dataset['coluna'] === coluna) {
-      cartao.querySelector<HTMLButtonElement>('.principal .btn:not([disabled])')?.click();
+      const botao = cartao.querySelector<HTMLButtonElement>('.principal .btn');
+      if (!botao) this.toast.info(coluna === 'aChegar' ? 'A chegada deste paciente não pode ser registrada por aqui.' : 'Este paciente não pode ser chamado por aqui.');
+      else if (!botao.disabled) botao.click();
+      else if (botao.title.startsWith('Encerre')) this.toast.info(botao.title + '.');
       return;
     }
-    document.querySelector<HTMLElement>(`li.cartao-sala[data-coluna="${coluna}"]`)?.focus();
+    const primeiro = document.querySelector<HTMLElement>(`li.cartao-sala[data-coluna="${coluna}"]`);
+    if (!primeiro) {
+      if (this.sala()) this.toast.info(coluna === 'aChegar' ? 'Ninguém a chegar agora.' : 'Ninguém na sala para chamar.');
+      return;
+    }
+    // Na janela estreita só uma coluna aparece: a da tecla vem para a frente antes do foco, senão ele não pega.
+    if (primeiro.offsetParent === null) { this.escolherAba(coluna); this.cdr.detectChanges(); }
+    this.focarCartao(primeiro);
   }
+  /** O cartão escolhido fica inteiro à vista, acima da barra de baixo do celular. */
+  private focarCartao(cartao: HTMLElement) { cartao.focus({ preventScroll: true }); cartao.scrollIntoView({ block: 'nearest' }); }
+  private cdr = inject(ChangeDetectorRef);
   private servico = inject(SalaDeEsperaServico);
   private consultas = inject(ConsultasServico);
   private cadastros = inject(CadastrosServico);

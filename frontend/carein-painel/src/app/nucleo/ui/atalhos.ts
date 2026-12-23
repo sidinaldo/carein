@@ -9,6 +9,12 @@ export function teclaDeAtalho(ev: KeyboardEvent): string | null {
   return ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
 }
 
+/** Há janela ou painel aberto por cima da tela (marcação, ficha, menu, confirmação, ajuda)? Com ele
+ *  aberto, atalho que age na tela de trás fica parado. */
+export function temJanelaAberta(): boolean {
+  return document.querySelector('.painel-lateral, [role=dialog], [role=alertdialog]') !== null;
+}
+
 /** A lista que aparece no "?" (a mesma para todas as telas; o que não vale numa tela não faz nada lá). */
 export const LISTA_DE_ATALHOS: { tecla: string; oQue: string }[] = [
   { tecla: '/', oQue: 'Buscar (paciente, conversa ou o que a tela tiver)' },
