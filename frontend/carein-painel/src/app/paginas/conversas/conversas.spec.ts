@@ -126,9 +126,10 @@ describe('Conversas (caixa da recepção)', () => {
     botao('Não lidas').click(); f.detectChanges();
     expect(nomes()).toEqual(['Caio']);
     expect(el.querySelector('.item .contador')?.textContent).toContain('2 mensagens não lidas');
-    botao('Aguardando').click(); f.detectChanges();
+    botao('A responder').click(); f.detectChanges();
     expect(nomes()).toEqual(['Maria Souza']);
-    expect(botao('Aguardando').getAttribute('aria-pressed')).toBe('true');
+    expect(botao('A responder').getAttribute('aria-pressed')).toBe('true');
+    expect(botao('A responder').textContent).toContain('(1)');
 
     f.componentInstance.lista.set([lida]); f.detectChanges();
     expect(el.querySelector('.estado-vazio')?.textContent).toContain('Ninguém aguardando resposta');

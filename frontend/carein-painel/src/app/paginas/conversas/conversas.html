@@ -23,10 +23,10 @@
         <div class="segmentado" role="group" aria-label="Mostrar">
           <button type="button" [attr.aria-pressed]="filtro() === 'todas'" (click)="filtro.set('todas')">Todas</button>
           <button type="button" [attr.aria-pressed]="filtro() === 'nao_lidas'" (click)="filtro.set('nao_lidas')">
-            Não lidas@if (naoLidas() > 0) {<span class="numero">{{ naoLidas() }}</span>}
+            Não lidas@if (naoLidas() > 0) {<span class="numero">({{ naoLidas() }})</span>}
           </button>
           <button type="button" [attr.aria-pressed]="filtro() === 'aguardando'" (click)="filtro.set('aguardando')">
-            Aguardando@if (aguardando() > 0) {<span class="numero">{{ aguardando() }}</span>}
+            A responder@if (aguardando() > 0) {<span class="numero">({{ aguardando() }})</span>}
           </button>
         </div>
       </div>
