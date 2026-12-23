@@ -69,9 +69,9 @@
             <span>Encerrar {{ plural(esquecidosEncerraveis(s).length, 'atendimento', 'atendimentos') }} de dias anteriores como <strong>atendidos</strong>?
               Eles passam a contar como atendidos nas métricas.</span>
             <div class="linha-acoes">
+              <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="encerrandoTodos()" (click)="voltarEncerrarTodos()">Voltar</button>
               <button type="button" class="btn btn-pequeno" id="encerrar-todos-sim" [disabled]="encerrandoTodos()" (click)="encerrarTodos(s)">
                 {{ encerrandoTodos() ? 'Encerrando…' : 'Encerrar todos' }}</button>
-              <button type="button" class="btn-texto" [disabled]="encerrandoTodos()" (click)="voltarEncerrarTodos()">Voltar</button>
             </div>
           </div>
         }
@@ -159,16 +159,16 @@
                   <div class="confirmar confirmar-falta" role="group" [attr.aria-label]="'Confirmar encerrar o atendimento de ' + i.paciente" (keydown.escape)="cancelarEncerrar(i)">
                     <span>Encerrar o atendimento de <strong>{{ i.paciente }}</strong>? A consulta fica como atendida e não dá para desfazer.</span>
                     <div class="linha-acoes">
+                      <button type="button" class="btn btn-neutro btn-pequeno" [id]="'encerrar-voltar-' + i.consultaId" (click)="cancelarEncerrar(i)">Voltar</button>
                       <button type="button" class="btn btn-pequeno" [disabled]="ocupado() === i.consultaId" (click)="finalizar(i)">Encerrar atendimento</button>
-                      <button type="button" class="btn-texto" [id]="'encerrar-voltar-' + i.consultaId" (click)="cancelarEncerrar(i)">Voltar</button>
                     </div>
                   </div>
                 } @else if (confirmandoFalta() === i.consultaId) {
-                  <div class="confirmar perigo confirmar-falta" role="group" [attr.aria-label]="'Confirmar falta de ' + i.paciente" (keydown.escape)="cancelarFalta(i)">
+                  <div class="confirmar confirmar-falta" role="group" [attr.aria-label]="'Confirmar falta de ' + i.paciente" (keydown.escape)="cancelarFalta(i)">
                     <span>Marcar falta de <strong>{{ i.paciente }}</strong>? Não dá para desfazer.</span>
                     <div class="linha-acoes">
-                      <button type="button" class="btn btn-perigo btn-pequeno" [id]="'falta-sim-' + i.consultaId" (click)="marcarFalta(i)">Marcar falta</button>
-                      <button type="button" class="btn-texto" (click)="cancelarFalta(i)">Voltar</button>
+                      <button type="button" class="btn btn-neutro btn-pequeno" (click)="cancelarFalta(i)">Voltar</button>
+                      <button type="button" class="btn btn-pequeno" [id]="'falta-sim-' + i.consultaId" (click)="marcarFalta(i)">Marcar falta</button>
                     </div>
                   </div>
                 } @else if (temRapidas(c.chave, i)) {

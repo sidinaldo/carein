@@ -21,8 +21,8 @@ import { dataBr, plural } from '../../nucleo/ui/texto';
         @if (encerrando()) {
           <span role="alert">Encerrar agora? As próximas cobranças voltam ao valor cheio. As que já saíram com desconto continuam com ele.</span>
           <div class="linha">
-            <button type="button" class="btn btn-perigo" [disabled]="ocupado()" (click)="encerrar()">Encerrar desconto</button>
             <button type="button" class="btn btn-neutro" (click)="encerrando.set(false)">Voltar</button>
+            <button type="button" class="btn btn-perigo" [disabled]="ocupado()" (click)="encerrar()">Encerrar desconto</button>
           </div>
         } @else {
           <div class="linha"><button type="button" class="btn btn-neutro" (click)="encerrando.set(true)">Encerrar desconto…</button></div>
@@ -54,8 +54,8 @@ import { dataBr, plural } from '../../nucleo/ui/texto';
             @for (l of v.linhas; track l) { <span>{{ l }}</span> }</div>
         }
         <div class="linha">
-          <button type="submit" class="btn" [disabled]="ocupado() || !percentual || !cobrancas || !motivo.trim()">{{ previa() ? 'Dar desconto' : 'Ver quanto fica' }}</button>
           <button type="button" class="btn btn-neutro" (click)="fechar()">Voltar</button>
+          <button type="submit" class="btn" [disabled]="ocupado() || !percentual || !cobrancas || !motivo.trim()">{{ previa() ? 'Dar desconto' : 'Ver quanto fica' }}</button>
         </div>
       </form>
     }`

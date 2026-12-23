@@ -7,7 +7,7 @@
 
 .colunas { display: grid; grid-template-columns: var(--grade-colunas, repeat(3, minmax(0, 1fr))); gap: 16px; align-items: start; }
 .coluna .cartao-topo { padding: 12px 16px; }
-.coluna h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.coluna h2 { display: flex; align-items: center; gap: 8px; }
 .coluna h2 app-situacao, .coluna h2 .pilula-situacao { color: var(--sit-texto); }
 .total { min-width: 28px; height: 28px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px;
   background: var(--cor-fundo); border: 1px solid var(--cor-borda); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -74,7 +74,7 @@
 
 /* atendimentos esquecidos de outros dias: depois de vista, a faixa fica em uma linha */
 .esquecidos-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.esquecidos h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 0; }
+.esquecidos h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
 .esquecidos-dias { font-weight: 400; font-size: 13.5px; margin-left: 6px; }
 .esquecidos .esquecidos-topo .btn-texto { min-height: 36px; }
 .esquecidos p { margin: 4px 0 4px; font-size: 13.5px; }

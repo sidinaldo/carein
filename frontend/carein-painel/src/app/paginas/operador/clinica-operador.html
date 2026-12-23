@@ -22,8 +22,8 @@
           <div class="campo"><label for="motivo">Motivo do bloqueio (fica na trilha da clínica)</label>
             <input id="motivo" name="motivo" maxlength="300" [(ngModel)]="motivo" /></div>
           <div class="linha">
-            <button type="button" class="btn btn-perigo" [disabled]="ocupado() || !motivo.trim()" (click)="bloquear()">Bloquear clínica</button>
             <button type="button" class="btn btn-neutro" (click)="pedindoBloqueio.set(false)">Voltar</button>
+            <button type="button" class="btn btn-perigo" [disabled]="ocupado() || !motivo.trim()" (click)="bloquear()">Bloquear clínica</button>
           </div>
         </div>
       } @else {
@@ -119,8 +119,8 @@
               <input id="motivo-limite" name="motivoLimite" maxlength="300" [(ngModel)]="motivoLimite" /></div>
             <span>Vale no lugar do limite do plano, mesmo se a clínica trocar de plano.</span>
             <div class="linha">
-              <button type="submit" class="btn" [disabled]="ocupado() || !motivoLimite.trim() || !limite">Salvar limite</button>
               <button type="button" class="btn btn-neutro" (click)="mudandoLimite.set(false)">Voltar</button>
+              <button type="submit" class="btn" [disabled]="ocupado() || !motivoLimite.trim() || !limite">Salvar limite</button>
             </div>
           </form>
         }
@@ -133,11 +133,11 @@
           @else { O plano não inclui. A clínica pode receber, mas não envia pelo oficial. }
         </span>
         @if (confirmandoOficial()) {
-          <div class="confirmar" role="group" aria-label="Desligar o WhatsApp oficial">
+          <div class="confirmar perigo" role="group" aria-label="Desligar o WhatsApp oficial">
             <span>{{ d.clinica.whatsapp.oficialDoPlano ? 'A liberação à parte sai, e o oficial continua porque faz parte do plano.' : 'Os números oficiais desta clínica param de enviar na hora. Continuam recebendo, e nada é apagado.' }}</span>
             <div class="linha">
-              <button type="button" class="btn btn-perigo" [disabled]="ocupado()" (click)="mudarOficial(false)">Tirar a liberação</button>
               <button type="button" class="btn btn-neutro" (click)="confirmandoOficial.set(false)">Voltar</button>
+              <button type="button" class="btn btn-perigo" [disabled]="ocupado()" (click)="mudarOficial(false)">Tirar a liberação</button>
             </div>
           </div>
         } @else if (d.clinica.whatsapp.oficialAParte) {

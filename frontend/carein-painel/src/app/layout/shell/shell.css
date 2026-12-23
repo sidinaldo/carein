@@ -108,12 +108,12 @@
 .atalhos-botao:hover { opacity: 1; background: color-mix(in srgb, var(--cor-sobre-lateral) 10%, transparent); }
 .atalhos-botao:focus-visible { outline: 2px solid var(--cor-destaque-lateral); outline-offset: -2px; opacity: 1; }
 @media (pointer: coarse) { .atalhos-botao { display: none; } }
-.janela-atalhos { position: fixed; z-index: 40; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 24px));
-  max-height: calc(100vh - 24px); overflow: auto; background: var(--cor-superficie, #fff); color: var(--cor-texto); border-radius: 14px;
+.janela-atalhos { position: fixed; z-index: 40; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px); overflow: auto; background: var(--cor-superficie, #fff); color: var(--cor-texto); border-radius: 14px;
   padding: 20px 22px; box-shadow: 0 18px 48px rgb(0 0 0 / .22); }
 .fundo-atalhos { position: fixed; inset: 0; z-index: 39; background: color-mix(in srgb, var(--cor-sombra) 45%, transparent); }
 .janela-atalhos .painel-lateral-fechar { position: absolute; top: 10px; right: 10px; }
-.janela-atalhos h2 { margin: 0 0 2px; font-size: 18px; }
+.janela-atalhos h2 { margin: 0 0 2px; font-size: 20px; }
 .janela-atalhos dl { margin: 12px 0 0; display: grid; gap: 6px; }
 .janela-atalhos dl > div { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 10px; }
 .janela-atalhos dt, .janela-atalhos dd { margin: 0; }

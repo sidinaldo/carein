@@ -284,9 +284,9 @@
           <div class="painel-lateral-rodape">
             <p class="resumo-curto">@if (nomeDaMarcacao(p.m); as n) { <strong>{{ n }}</strong> } @else { <span class="falta">Falta o paciente</span> } ·
               @if (p.m.hora) { {{ rotuloDiaLivre(p.m.coluna.data) }} {{ p.m.hora }}@if (terminoDaMarcacao(p.m); as fim) {–{{ fim }}} } @else { <span class="falta">falta a hora</span> }</p>
+            <button type="button" class="btn btn-neutro" (click)="fecharPeloUsuario()">Cancelar</button>
             <button type="button" class="btn" [disabled]="enviando()" (click)="marcar()">{{ p.m.retornoDeId ? 'Marcar retorno' : 'Marcar consulta' }}</button>
             @if (ofereceEncaixe()) { <button type="button" class="btn btn-aviso" [disabled]="enviando()" (click)="marcar(true)">Marcar como encaixe</button> }
-            <button type="button" class="btn btn-neutro" (click)="fecharPeloUsuario()">Cancelar</button>
           </div>
         }
         @case ('consulta') {
@@ -363,8 +363,8 @@
                     <div class="confirmar perigo" role="group" aria-label="Confirmar recusa do pedido" (keydown.escape)="voltarDaConfirmacao()">
                       <span>Recusar o pedido de <strong>{{ c.pacienteNome }}</strong>? O horário volta a ficar livre e não dá para desfazer. O paciente não recebe aviso automático.</span>
                       <div class="linha-acoes">
+                        <button type="button" class="btn btn-neutro btn-pequeno" id="conf-recusar-voltar" (click)="voltarDaConfirmacao()">Voltar</button>
                         <button type="button" class="btn btn-perigo btn-pequeno" (click)="mudarEstado('cancelada', mrec.value || null)">Recusar pedido</button>
-                        <button type="button" class="btn-texto" id="conf-recusar-voltar" (click)="voltarDaConfirmacao()">Voltar</button>
                       </div>
                     </div>
                   }
@@ -393,11 +393,11 @@
                   </div>
 
                   @if (confirmando() === 'faltou') {
-                    <div class="confirmar perigo" role="group" aria-label="Confirmar falta" (keydown.escape)="voltarDaConfirmacao()">
+                    <div class="confirmar" role="group" aria-label="Confirmar falta" (keydown.escape)="voltarDaConfirmacao()">
                       <span>Marcar falta de <strong>{{ c.pacienteNome }}</strong>? Não dá para desfazer.</span>
                       <div class="linha-acoes">
-                        <button type="button" class="btn btn-perigo btn-pequeno" id="conf-faltou" (click)="mudarEstado('faltou')">Marcar falta</button>
-                        <button type="button" class="btn-texto" (click)="voltarDaConfirmacao()">Voltar</button>
+                        <button type="button" class="btn btn-neutro btn-pequeno" (click)="voltarDaConfirmacao()">Voltar</button>
+                        <button type="button" class="btn btn-pequeno" id="conf-faltou" (click)="mudarEstado('faltou')">Marcar falta</button>
                       </div>
                     </div>
                   }
@@ -405,8 +405,8 @@
                     <div class="confirmar" role="group" aria-label="Confirmar encerrar atendimento" (keydown.escape)="voltarDaConfirmacao()">
                       <span>Encerrar o atendimento de <strong>{{ c.pacienteNome }}</strong>? A consulta fica como atendida e não dá para desfazer.</span>
                       <div class="linha-acoes">
+                        <button type="button" class="btn btn-neutro btn-pequeno" id="conf-encerrar-voltar" (click)="voltarDaConfirmacao()">Voltar</button>
                         <button type="button" class="btn btn-pequeno" (click)="confirmando.set(null); agirNaConsulta('encerrar')">Encerrar atendimento</button>
-                        <button type="button" class="btn-texto" id="conf-encerrar-voltar" (click)="voltarDaConfirmacao()">Voltar</button>
                       </div>
                     </div>
                   }
@@ -416,8 +416,8 @@
                       <label for="cmot">Motivo <span class="fraco">(opcional)</span></label>
                       <input id="cmot" #mot placeholder="Ex.: paciente pediu" maxlength="200" />
                       <div class="linha-acoes">
+                        <button type="button" class="btn btn-neutro btn-pequeno" (click)="voltarDaConfirmacao()">Voltar</button>
                         <button type="button" class="btn btn-perigo btn-pequeno" (click)="mudarEstado('cancelada', mot.value || null)">Cancelar consulta</button>
-                        <button type="button" class="btn-texto" (click)="voltarDaConfirmacao()">Voltar</button>
                       </div>
                     </div>
                   }
@@ -504,9 +504,9 @@
             <ng-container *ngTemplateOutlet="recusa" />
           </div>
           <div class="painel-lateral-rodape">
+            <button type="button" class="btn btn-neutro" (click)="fechar()">Voltar</button>
             <button type="button" class="btn" [disabled]="enviando()" (click)="confirmarRemarcacao()">Remarcar</button>
             @if (ofereceEncaixe()) { <button type="button" class="btn btn-aviso" [disabled]="enviando()" (click)="confirmarRemarcacao(true)">Marcar como encaixe</button> }
-            <button type="button" class="btn btn-neutro" (click)="fechar()">Voltar</button>
           </div>
         }
       }

@@ -28,8 +28,8 @@
               <div class="confirmar perigo" role="alert">
                 <span>Desligar {{ p.nome }}? A TV desliga em até 10 segundos e o endereço não volta a funcionar.</span>
                 <div class="linha-acoes">
-                  <button type="button" class="btn btn-perigo btn-pequeno" (click)="revogando.set(null); revogar(p)">Desligar TV</button>
                   <button type="button" class="btn btn-neutro btn-pequeno" (click)="revogando.set(null)">Voltar</button>
+                  <button type="button" class="btn btn-perigo btn-pequeno" (click)="revogando.set(null); revogar(p)">Desligar TV</button>
                 </div>
               </div>
             }

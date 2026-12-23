@@ -1,6 +1,5 @@
 .cartao { margin-bottom: 16px; }
 .cartao-topo { flex-wrap: wrap; }
-.cartao-topo h2 { font-size: 16px; }
 .btn.icone { min-width: 44px; padding: 0; font-size: 20px; line-height: 1; }
 .carregando { opacity: .6; transition: opacity .15s; }
 

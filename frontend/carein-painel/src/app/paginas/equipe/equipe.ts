@@ -10,6 +10,7 @@ import { DialogoServico } from '../../nucleo/ui/dialogo';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
+import { PrenderFoco } from '../../nucleo/ui/prender-foco';
 
 /** A EQUIPE DA CLÍNICA (Fase 2, bloco 1). Só o dono abre.
  *
@@ -18,7 +19,7 @@ import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
  *  não deixa (dono, gesto do dono) nem aparece como opção. */
 @Component({
   selector: 'app-equipe',
-  imports: [FormsModule, DatePipe, Situacao, FecharComEscape, TrazerParaVista],
+  imports: [FormsModule, DatePipe, Situacao, FecharComEscape, PrenderFoco, TrazerParaVista],
   templateUrl: './equipe.html',
   styleUrl: './equipe.css'
 })

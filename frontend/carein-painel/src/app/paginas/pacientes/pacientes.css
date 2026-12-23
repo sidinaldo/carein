@@ -25,7 +25,6 @@
 .detalhe { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .detalhe > .cartao, .detalhe > app-privacidade-paciente { display: block; }
 .voltar { display: none; align-self: flex-start; padding-left: 0; }
-.cartao-topo h2 { font-size: 16px; }
 .ficha-topo { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 18px 20px 4px; }
 .ficha-nome { flex: 1; min-width: 180px; }
 .ficha-nome h2 { font-size: 21px; overflow-wrap: anywhere; }

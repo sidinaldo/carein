@@ -63,8 +63,8 @@
         <app-previa-plano [previa]="v" [titulo]="'Salvar o plano ' + e.nome + ' assim?'" [ocupado]="ocupado()" (confirmar)="gravar()" (voltar)="previa.set(null)" />
       } @else {
         <div class="linha">
-          <button type="submit" class="btn" [disabled]="ocupado()">{{ ocupado() ? 'Conferindo…' : 'Salvar plano' }}</button>
           <button type="button" class="btn btn-neutro" (click)="fechar()">Cancelar</button>
+          <button type="submit" class="btn" [disabled]="ocupado()">{{ ocupado() ? 'Conferindo…' : 'Salvar plano' }}</button>
         </div>
       }
     </form>

@@ -67,7 +67,7 @@ h3 { margin: 18px 0 8px; font-size: 1rem; }
 .campo { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .campo label { font-weight: 600; }
 .campo input {
-  font: inherit; font-size: 16px; min-height: 48px; padding: 10px 12px;
+  font: inherit; font-size: 16px; min-height: 44px; padding: 8px 12px;
   border: 1px solid var(--cor-borda); border-radius: 10px; background: var(--cor-superficie); color: var(--cor-texto);
 }
 .campo p { margin: 0; }

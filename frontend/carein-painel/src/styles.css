@@ -191,7 +191,7 @@ html, body {
 
 h1, h2, h3 { margin: 0; color: var(--cor-primaria); font-weight: 600; letter-spacing: -.01em; }
 h1 { font-size: 22px; }
-h2 { font-size: 17px; }
+h2 { font-size: 16px; }             /* título de card; o de modal e painel é 20px */
 a { color: var(--cor-primaria-hover); }
 
 /* ============================================================================
@@ -525,6 +525,7 @@ a { color: var(--cor-primaria-hover); }
   border-bottom: 1px solid var(--cor-borda);
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
+.cartao-topo > strong { font-size: 16px; font-weight: 600; }
 
 /* ---------------------------------------------------------------- botoes */
 .btn {
@@ -584,6 +585,8 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor-primaria) 8%, transparent);
 }
 textarea { resize: vertical; min-height: 90px; font-family: inherit; }
+/* ALTURA ÚNICA: todo campo de uma linha tem 44px. A exceção é a tabela da Grade semanal (36px). */
+select, input:where(:not([type=checkbox], [type=radio], [type=range], [type=file])) { min-height: 44px; }
 .campo { margin-bottom: 14px; }
 .dica { font-size: 12px; color: var(--cor-texto-suave); margin-top: 5px; }
 
@@ -756,41 +759,6 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 }
 @keyframes skel { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
-/* ---------------------------------------------------------------- modal */
-/* ===================== O MODAL PRECISA CABER NA JANELA (MOB-2) =====================
-   O overlay centralizava com `align-items: center` e o modal não tinha teto de altura nem rolagem
-   própria. Modal mais alto que a janela perdia o TOPO e o rodapé, e não havia como chegar neles —
-   não é que ficasse feio: o botão de confirmar deixava de existir para o usuário.
-
-   No celular esse é o caso COMUM, não o extremo: com o teclado virtual aberto a área útil cai
-   para ~350px de altura, e o cadastro de contato tem seis campos.
-
-   ⚠️ A CORREÇÃO JÁ ESTAVA ESCRITA NESTE ARQUIVO, no `.tela-centro`, e os modais não a receberam.
-   É a mesma: centralizar por `margin: auto` no FILHO, e não por `align-items` no pai. A diferença
-   aparece exatamente quando falta espaço — com `align-items: center` o topo sai para cima da área
-   visível e fica inalcançável, porque não há como rolar para trás do início; com `margin: auto` o
-   navegador simplesmente para de centralizar.
-
-   `100dvh` e não `100vh`: no celular o `vh` mede a janela com a barra do navegador escondida, e o
-   rodapé do modal — onde ficam Cancelar e Confirmar — é o que sairia da tela.
-   =================================================================================== */
-.overlay {
-  position: fixed; inset: 0; z-index: 50; background: color-mix(in srgb, var(--cor-sombra) 35%, transparent);
-  display: flex; align-items: flex-start; justify-content: center;
-  padding: 20px; overflow-y: auto;
-}
-.modal {
-  width: 100%; max-width: 460px; background: var(--cor-superficie); border-radius: 12px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .3); overflow: hidden;
-  margin-block: auto;
-  max-height: calc(100dvh - 40px);          /* 40px = o padding do overlay, dos dois lados */
-  display: flex; flex-direction: column;
-}
-/* Quem rola é o CORPO, não o modal: cabeçalho e rodapé de ação ficam parados, que é o que faz o
-   botão de confirmar continuar alcançável numa lista longa. `min-height: 0` é obrigatório — sem
-   ele um filho flex não encolhe abaixo do próprio conteúdo e a rolagem interna não acontece. */
-.modal-corpo { padding: 18px 20px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-
 .linha { display: flex; align-items: center; gap: 10px; }
 .espaco { flex: 1; }
 .fraco { color: var(--cor-texto-suave); }
@@ -893,7 +861,7 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 .btn:not(.btn-pequeno) { min-height: 44px; }
 .btn { justify-content: center; }
 .btn:focus-visible { outline-offset: 2px; }
-.so-leitor { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.so-leitor { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .btn-aviso { background: var(--cor-aviso); border-color: var(--cor-aviso); color: #fff; }
 .btn-aviso:hover:not(:disabled) { background: color-mix(in srgb, var(--cor-aviso) 85%, #000); }
 
@@ -931,19 +899,26 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 .pilula-situacao.so-icone { padding: 0; background: none; border: 0; }
 
 /* ---- painel lateral: topo, corpo que rola, rodapé fixo com a ação principal ---- */
-.painel-lateral { position: fixed; top: 12px; right: 12px; bottom: 12px; width: 400px; max-width: calc(100vw - 24px); z-index: 20; display: flex; flex-direction: column;
+/* MEDIDAS ÚNICAS (auditoria, 23/12). Nenhuma tela define a largura do próprio modal ou painel:
+     aviso (.dialogo, atalhos)   440px   confirmar, avisar
+     painel lateral              480px   ver detalhe ou preencher até seis campos
+     modal médio                 640px   formulário com texto livre
+     modal largo                 960px   trabalho em duas colunas
+   Título de 20px, X no canto, rodapé sempre visível com a saída à esquerda e a ação principal à
+   direita, e no máximo a altura da janela menos 32px. */
+.painel-lateral { position: fixed; top: 16px; right: 16px; bottom: 16px; width: 480px; max-width: calc(100vw - 32px); z-index: 20; display: flex; flex-direction: column;
   background: var(--cor-superficie); border: 1px solid var(--cor-borda); border-radius: 14px; overflow: hidden;
   box-shadow: 0 18px 48px color-mix(in srgb, var(--cor-sombra) 22%, transparent); }
 .painel-lateral-topo { position: relative; padding: 18px 60px 14px 22px; border-bottom: 1px solid var(--cor-borda); }
 .painel-lateral-topo h2 { margin: 6px 0 2px; font-size: 20px; overflow-wrap: anywhere; }
 .painel-lateral-corpo { flex: 1; overflow-y: auto; padding: 4px 22px 32px; overscroll-behavior: contain; scroll-padding-bottom: 32px; }
-.painel-lateral-rodape { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 22px; border-top: 1px solid var(--cor-borda); background: var(--cor-fundo); }
-.painel-lateral-rodape .btn:first-child { flex: 1; }
+.painel-lateral-rodape { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 12px 22px; border-top: 1px solid var(--cor-borda); background: var(--cor-fundo); }
 .painel-lateral-fechar { position: absolute; z-index: 2; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 10px; background: none; border: 0; font-size: 24px; line-height: 1; cursor: pointer; color: var(--cor-texto-suave); }
 .painel-lateral-fechar:hover { background: var(--cor-fundo); color: var(--cor-texto); }
 .sobretitulo { font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--cor-texto-suave); }
 @media (max-width: 860px) {
-  .painel-lateral { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 88vh; }
+  .painel-lateral { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-width: none; max-height: 88vh; }
+  .painel-lateral-rodape .btn { flex: 1 1 auto; }
 }
 /* Fundo que escurece a tela atrás de painel/modal (clicar fecha). */
 .fundo-painel { position: fixed; inset: 0; background: rgb(15 23 42 / .28); z-index: 19; }
@@ -987,7 +962,7 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 .campo-data > input[type=text] { flex: 1; min-width: 0; padding-right: 46px; font-variant-numeric: tabular-nums; }
 .campo-data .abrir { position: absolute; right: 2px; top: 2px; bottom: 2px; min-width: 40px; border: 0; border-radius: 6px; background: none; color: var(--cor-texto-suave); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; }
 .campo-data .abrir:hover:not(:disabled) { background: var(--cor-fundo); color: var(--cor-primaria); }
-.campo-data .nativo { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.campo-data .nativo { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; min-height: 0; opacity: 0; pointer-events: none; border: 0; padding: 0; }
 .campo-data.so-botao > input[type=text] { display: none; }
 .campo-data.so-botao .abrir { position: static; min-height: 44px; padding: 0 12px; border: 1px solid var(--cor-borda); border-radius: 8px; background: var(--cor-superficie); color: var(--cor-primaria); font-weight: 500; }
 .campo-hora { font-variant-numeric: tabular-nums; }
@@ -1010,7 +985,7 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 .barra-ferramentas { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .barra-ferramentas input, .barra-ferramentas select { width: auto; }
 .filtro-nomeado { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--cor-texto-suave); }
-.filtro-nomeado select { min-height: 44px; min-width: 200px; max-width: 280px; }
+.filtro-nomeado select { min-width: 200px; max-width: 280px; }
 
 /* ---- seletor segmentado (abas curtas ou filtro de poucos valores, sempre com nome) ---- */
 .segmentado { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--cor-borda); border-radius: 10px; background: var(--cor-fundo); }
@@ -1032,6 +1007,7 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 .confirmar { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--cor-aviso-borda); background: var(--cor-aviso-area); border-radius: 10px; font-size: 13.5px; display: flex; flex-direction: column; gap: 10px; text-align: left; white-space: normal; }
 .traz-para-vista { scroll-margin: 16px; }
 @media (max-width: 860px) { .traz-para-vista { scroll-margin-bottom: calc(80px + env(safe-area-inset-bottom)); } } /* acima da barra de baixo */
+/* Vermelho para o que apaga, desativa, cancela ou recusa; âmbar para o resto. A saída é sempre "Voltar", à esquerda. */
 .confirmar.perigo { border-color: var(--cor-erro-borda); background: var(--cor-erro-area); }
 .confirmar .linha-acoes { justify-content: flex-start; }
 /* Confirmação numa tabela: linha própria logo abaixo, ocupando a largura toda (colspan), para
@@ -1185,7 +1161,7 @@ a.logotipo { min-height: 44px; }
   position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 32px));
   padding: 22px 22px 18px; border-radius: 14px; background: var(--cor-superficie); box-shadow: 0 20px 50px -20px var(--cor-sombra);
 }
-.dialogo h2 { margin: 0 0 8px; font-size: 19px; }
+.dialogo h2 { margin: 0 0 8px; font-size: 20px; }
 .dialogo p { margin: 0 0 18px; color: var(--cor-texto-suave); }
 .dialogo-acoes { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 8px; }
 .btn-perigo-texto { color: var(--cor-erro); }

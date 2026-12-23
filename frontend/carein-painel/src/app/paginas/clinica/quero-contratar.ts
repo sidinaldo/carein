@@ -60,8 +60,8 @@ import { erroAo } from '../../nucleo/erros';
             <div class="campo"><label for="obs-pedido">Quer dizer algo? (opcional)</label>
               <input id="obs-pedido" name="observacao" maxlength="300" [(ngModel)]="observacao" placeholder="ex.: começar em janeiro" /></div>
             <div class="linha">
-              <button type="submit" class="btn" [disabled]="ocupado()">{{ ocupado() ? 'Enviando…' : 'Enviar pedido' }}</button>
               <button type="button" class="btn btn-neutro" [disabled]="ocupado()" (click)="escolhido.set(null)">Voltar</button>
+              <button type="submit" class="btn" [disabled]="ocupado()">{{ ocupado() ? 'Enviando…' : 'Enviar pedido' }}</button>
             </div>
           </form>
         }

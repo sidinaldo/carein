@@ -114,8 +114,8 @@
                     <p>O anual vale até {{ dia(p.cicloFim) }}; depois a clínica passa para o mensal de {{ valor(p.valorMensalCentavos) }}. Nada muda antes disso.</p>
                   }
                   @if (p.creditoCentavos) { <p>O crédito de {{ valor(p.creditoCentavos) }} é devolvido.</p> }
-                  <button type="button" class="btn" [disabled]="ocupado()" (click)="executarAnual()">Confirmar</button>
                   <button type="button" class="btn btn-neutro" (click)="confirmarAnual.set(null)">Voltar</button>
+                  <button type="button" class="btn" [disabled]="ocupado()" (click)="executarAnual()">Confirmar</button>
                 </div>
               } @else {
                 <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmarAnual.set('nao_renovar')">Não renovar</button>
@@ -140,8 +140,8 @@
                     Anual à vista: {{ valor(p.valorAnualAVistaCentavos) }}</label>
                 </div>
                 <p>Começa no próximo vencimento, depois de {{ dia(p.resumo.venceEm) }}. O mês já pago segue até o fim; não há cobrança proporcional.</p>
-                <button type="button" class="btn" [disabled]="ocupado()" (click)="passarParaAnual()">Confirmar</button>
                 <button type="button" class="btn btn-neutro" (click)="paraAnual.set(null)">Voltar</button>
+                <button type="button" class="btn" [disabled]="ocupado()" (click)="passarParaAnual()">Confirmar</button>
               </div>
             } @else {
               <button type="button" class="btn btn-neutro btn-pequeno" (click)="paraAnual.set('anual_12x')">Passar para o anual</button>
@@ -166,8 +166,8 @@
                   } @else if (menorEscolhido()?.id === o.id) {
                     <div class="aviso-plano" trazerParaVista>
                       <p>Vale a partir de <strong>{{ dia(o.valeEm) }}</strong>, no fim do período já pago: {{ valor(o.valorCentavos) }} {{ porForma(o.forma) }}. Até lá nada muda, sem cobrança nem devolução, e dá para desfazer.</p>
-                      <button type="button" class="btn" [disabled]="ocupado()" (click)="agendarDowngrade()">Agendar troca</button>
                       <button type="button" class="btn btn-neutro" (click)="menorEscolhido.set(null)">Voltar</button>
+                      <button type="button" class="btn" [disabled]="ocupado()" (click)="agendarDowngrade()">Agendar troca</button>
                     </div>
                   } @else {
                     <button type="button" class="btn btn-pequeno" (click)="menorEscolhido.set(o)">Agendar {{ o.nome }}</button>
@@ -189,8 +189,8 @@
                 @if (escolhido()?.id === o.id) {
                   <div class="aviso-plano" trazerParaVista>
                     <p>Vale agora. A diferença de {{ valor(o.diferencaMesCentavos) }} por mês por {{ plural(o.meses, 'mês que falta', 'meses que faltam') }} do período pago (o mês atual conta inteiro): uma cobrança de <strong>{{ valor(o.diferencaCentavos) }}</strong>@if (p.creditoCentavos) {, com o crédito abatido}. As próximas já vêm no plano novo.</p>
-                    <button type="button" class="btn" [disabled]="ocupado()" (click)="confirmarUpgrade()">Confirmar troca</button>
                     <button type="button" class="btn btn-neutro" (click)="escolhido.set(null)">Voltar</button>
+                    <button type="button" class="btn" [disabled]="ocupado()" (click)="confirmarUpgrade()">Confirmar troca</button>
                   </div>
                 } @else {
                   <button type="button" class="btn btn-pequeno" (click)="escolhido.set(o)">Mudar para {{ o.nome }}</button>
@@ -202,12 +202,12 @@
           <button type="button" class="btn btn-neutro btn-pequeno" (click)="verUpgrades()">Mudar para um plano maior</button>
         }
         @if (cancelamento(); as c) {
-          <div class="aviso-plano" trazerParaVista>
+          <div class="aviso-plano ruim" trazerParaVista>
             <p>Se cancelar agora, a clínica usa o plano até <strong>{{ dia(c.usaAte) }}</strong>; nada é apagado e não há multa.</p>
             @if (c.cobrarCentavos > 0) { <p>No anual em 12x você perde o desconto de {{ plural(c.mesesUsados, 'mês usado', 'meses usados') }}: uma cobrança de <strong>{{ valor(c.cobrarCentavos) }}</strong>.</p> }
             @if (c.devolverCentavos > 0) { <p>O período usado ({{ plural(c.mesesUsados, 'mês', 'meses') }}) conta pelo preço mensal. Devolvemos <strong>{{ valor(c.devolverCentavos) }}</strong>.</p> }
-            <button type="button" class="btn btn-perigo" [disabled]="cancelando()" (click)="confirmarCancelamento()">Confirmar cancelamento</button>
             <button type="button" class="btn btn-neutro" (click)="cancelamento.set(null)">Voltar</button>
+            <button type="button" class="btn btn-perigo" [disabled]="cancelando()" (click)="confirmarCancelamento()">Confirmar cancelamento</button>
           </div>
         } @else {
           <button type="button" class="btn btn-neutro btn-pequeno" (click)="simularCancelamento()">Cancelar assinatura</button>

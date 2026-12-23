@@ -28,7 +28,7 @@
 .marcar-principal { white-space: nowrap; }
 .filtro { display: inline-flex; align-items: center; margin: 0; border: 1px solid var(--cor-borda); border-radius: 8px; background: var(--cor-superficie); }
 .filtro > span { padding: 0 2px 0 12px; font-size: 12px; font-weight: 500; color: var(--cor-texto-suave); white-space: nowrap; }
-.filtro select { border: 0; box-shadow: none; min-height: 42px; max-width: 190px; font-weight: 500; background: transparent; }
+.filtro select { border: 0; box-shadow: none; max-width: 190px; font-weight: 500; background: transparent; }
 .filtro:focus-within { border-color: var(--cor-primaria); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor-primaria) 12%, transparent); }
 .ao-vivo { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--cor-borda); color: var(--cor-texto-suave); white-space: nowrap; }
 .ao-vivo::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }

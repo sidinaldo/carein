@@ -224,16 +224,16 @@
                   <div class="confirmar" role="alert">
                     <span>Depois de assinado, não muda mais: correção só por adendo.</span>
                     <div class="linha">
-                      <button type="button" class="btn" (click)="assinar(r)">Confirmar assinatura</button>
                       <button type="button" class="btn btn-neutro" (click)="assinando.set(null)">Voltar</button>
+                      <button type="button" class="btn" (click)="assinar(r)">Confirmar assinatura</button>
                     </div>
                   </div>
                 } @else if (descartando() === r.id) {
                   <div class="confirmar perigo" role="alert">
                     <span><strong>Descartar este rascunho?</strong> O texto se perde.</span>
                     <div class="linha">
-                      <button type="button" class="btn btn-perigo" (click)="descartar(r)">Sim, descartar</button>
                       <button type="button" class="btn btn-neutro" (click)="descartando.set(null)">Voltar</button>
+                      <button type="button" class="btn btn-perigo" (click)="descartar(r)">Sim, descartar</button>
                     </div>
                   </div>
                 } @else if (adendando() === r.id) {
@@ -244,8 +244,8 @@
                     <div class="confirmar" role="group" aria-label="Confirmar adendo" (keydown.escape)="confirmandoAdendo.set(null)">
                       <span><strong>Assinar este adendo?</strong> Depois de assinado, não muda nem se apaga: fica sob o registro original.</span>
                       <div class="linha">
-                        <button type="button" class="btn" (click)="adendar(r)">Confirmar assinatura</button>
                         <button type="button" class="btn btn-neutro" [id]="'adendo-voltar-' + r.id" (click)="confirmandoAdendo.set(null)">Voltar</button>
+                        <button type="button" class="btn" (click)="adendar(r)">Confirmar assinatura</button>
                       </div>
                     </div>
                   } @else {
@@ -320,8 +320,8 @@
                 <div class="confirmar" role="group" aria-label="Confirmar anexo" (keydown.escape)="confirmandoAnexo.set(false)">
                   <span><strong>Anexar {{ arquivo.name }}?</strong> Depois de anexado, ele não pode ser apagado.</span>
                   <div class="linha">
-                    <button type="button" class="btn" (click)="anexar()">Anexar</button>
                     <button type="button" class="btn btn-neutro" id="anexo-voltar" (click)="confirmandoAnexo.set(false)">Voltar</button>
+                    <button type="button" class="btn" (click)="anexar()">Anexar</button>
                   </div>
                 </div>
               } @else {

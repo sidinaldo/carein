@@ -13,7 +13,7 @@
 .selo[data-estado=aberta] { border-color: #3b82f6; color: #1d4ed8; }
 .selo[data-estado=perdida], .selo[data-estado=expirada], .selo[data-estado=saiu], .selo[data-estado=recusada] { opacity: .75; }
 .sairam { border-top: 1px solid var(--cor-borda); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.vagas h2 { margin: 0 0 8px; font-size: 16px; }
+.vagas h2 { margin: 0 0 8px; }
 .vaga { margin-bottom: 12px; }
 .vaga .cartao-topo { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .vaga[data-estado=perdida], .vaga[data-estado=expirada] { opacity: .7; }
@@ -23,7 +23,6 @@
 .grade-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; margin: 12px 0 8px; }
 .grade-form .largo { grid-column: 1 / -1; }
 .formulario input, .formulario select { width: 100%; }
-input, select { font: inherit; padding: 7px 10px; border: 1px solid var(--cor-borda); border-radius: 8px; background: var(--cor-superficie); color: var(--cor-texto); box-sizing: border-box; }
 label, .rotulo { display: block; font-weight: 500; margin-bottom: 5px; }
 .dias { display: flex; gap: 6px; flex-wrap: wrap; }
 .dia { display: inline-flex; align-items: center; gap: 4px; font-weight: 400; border: 1px solid var(--cor-borda); border-radius: 999px; padding: 4px 10px; cursor: pointer; margin: 0; }

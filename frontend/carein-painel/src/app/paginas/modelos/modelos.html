@@ -83,8 +83,8 @@
                       <span>Apagar o modelo <strong>{{ titulo }}</strong>?
                         @if (m.status === 'rascunho') { O rascunho some daqui. } @else { Ele sai daqui e da conta da Meta, e não dá para desfazer. }</span>
                       <div class="linha-acoes">
-                        <button type="button" class="btn btn-perigo btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="excluir(m)">{{ ocupadoId() === m.id ? 'Apagando…' : 'Apagar' }}</button>
                         <button type="button" class="btn btn-neutro btn-pequeno" [attr.data-foco]="'cancelar-' + m.id" [disabled]="ocupadoId() === m.id" (click)="cancelarExclusao()">Voltar</button>
+                        <button type="button" class="btn btn-perigo btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="excluir(m)">{{ ocupadoId() === m.id ? 'Apagando…' : 'Apagar' }}</button>
                       </div>
                     </div>
                   } @else if (testandoId() === m.id) {
@@ -94,8 +94,8 @@
                         <input [id]="'teste-' + m.id" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ex.: (84) 98888-7777" maxlength="20"
                           [ngModel]="numeroTeste()" (ngModelChange)="digitarNumeroTeste($event)" [ngModelOptions]="{ standalone: true }"
                           [attr.aria-invalid]="erroTeste() ? true : null" [attr.aria-describedby]="erroTeste() ? 'teste-erro-' + m.id : 'teste-ajuda-' + m.id" />
+                        <button type="button" class="btn btn-neutro btn-pequeno" (click)="fecharTeste()">Cancelar</button>
                         <button type="submit" class="btn btn-pequeno" [disabled]="enviandoTeste()">{{ enviandoTeste() ? 'Enviando…' : 'Enviar teste' }}</button>
-                        <button type="button" class="btn-texto" (click)="fecharTeste()">Cancelar</button>
                       </div>
                       @if (erroTeste()) { <span class="erro-campo" [id]="'teste-erro-' + m.id">{{ erroTeste() }}</span> }
                       @else { <span class="fraco pequeno" [id]="'teste-ajuda-' + m.id">Chega com os dados do exemplo acima, pelo número oficial. Não vira conversa de paciente.</span> }
@@ -167,8 +167,8 @@
     }
     @if (erroForm()) { <div class="erro-campo" role="alert">{{ erroForm() }}</div> }
     <div class="linha-acoes">
-      <button type="submit" class="btn" [disabled]="salvando()">{{ salvando() ? 'Salvando…' : 'Salvar rascunho' }}</button>
       <button type="button" class="btn btn-neutro" [disabled]="salvando()" (click)="cancelar()">Cancelar</button>
+      <button type="submit" class="btn" [disabled]="salvando()">{{ salvando() ? 'Salvando…' : 'Salvar rascunho' }}</button>
     </div>
   </form>
 </ng-template>

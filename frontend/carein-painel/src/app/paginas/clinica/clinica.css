@@ -43,7 +43,6 @@
 }
 
 /* ---- bloco: o que é à esquerda, os campos à direita ---- */
-.cartao-topo h2 { font-size: 16px; }
 .linha-config { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 32px; padding: 20px; }
 .linha-config + .linha-config { border-top: 1px solid var(--cor-borda); }
 @container (min-width: 720px) { .linha-config { grid-template-columns: 220px minmax(0, 1fr); padding: 24px 20px; } }

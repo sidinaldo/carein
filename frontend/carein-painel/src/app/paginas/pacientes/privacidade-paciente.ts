@@ -42,11 +42,11 @@ import { ESTADOS_PEDIDO, TIPOS_PEDIDO, dataBr } from '../lgpd/lgpd';
             }
           </div>
           @if (confirmando()) {
-            <div class="confirmar" role="alert">
+            <div class="confirmar perigo" role="alert">
               <span><strong>Anonimizar {{ nome() }}?</strong> Apaga nome, telefone, e-mail, CPF e nascimento. Não tem volta.</span>
               <div class="em-linha">
-                <button type="button" class="btn btn-perigo" (click)="anonimizar()">Sim, anonimizar</button>
                 <button type="button" class="btn btn-neutro" (click)="confirmando.set(false)">Voltar</button>
+                <button type="button" class="btn btn-perigo" (click)="anonimizar()">Sim, anonimizar</button>
               </div>
             </div>
           }
@@ -63,7 +63,7 @@ import { ESTADOS_PEDIDO, TIPOS_PEDIDO, dataBr } from '../lgpd/lgpd';
       </section>
     }`,
   styles: [`.nao { color: var(--cor-erro); font-weight: 500; } .hist { margin: 4px 0 8px; padding-left: 18px; } .pequeno { font-size: 12.5px; }
-    .cartao-topo h2 { font-size: 16px; } .linha-estado { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
+    .linha-estado { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
     .em-linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
     .confirmar { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--cor-erro-borda); background: var(--cor-erro-area); border-radius: 10px; font-size: 13.5px; }`]
 })

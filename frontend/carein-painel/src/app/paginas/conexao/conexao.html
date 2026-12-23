@@ -74,8 +74,8 @@
                   <input [ngModel]="eNome()" (ngModelChange)="eNome.set($event)" maxlength="40"
                          [attr.aria-label]="'Nome de ' + c.nome" />
                 </div>
-                <button type="button" class="btn" (click)="salvarEdicao(c)">Salvar</button>
                 <button type="button" class="btn btn-neutro" (click)="cancelarEdicao()">Cancelar</button>
+                <button type="button" class="btn" (click)="salvarEdicao(c)">Salvar</button>
               </div>
             } @else {
               <div class="linha">
@@ -131,8 +131,8 @@
                       para usar este celular de novo, será preciso conectar outra vez.</span>
                   }
                   <div class="linha-acoes">
-                    <button type="button" class="btn btn-perigo btn-pequeno" (click)="confirmarRemocao()">Apagar</button>
                     <button type="button" class="btn btn-neutro btn-pequeno" (click)="cancelarRemocao()">Voltar</button>
+                    <button type="button" class="btn btn-perigo btn-pequeno" (click)="confirmarRemocao()">Apagar</button>
                   </div>
                 </div>
               }
@@ -405,9 +405,6 @@
             <input id="nome" [ngModel]="fNome()" (ngModelChange)="fNome.set($event)" maxlength="40"
                    placeholder="Ex.: Recepção, Agendamentos" />
           </div>
-          @if (fCanal() === 'evolution') {
-            <button class="btn" (click)="criar()" [disabled]="criando()">{{ criando() ? 'Criando…' : 'Criar' }}</button>
-          }
         </div>
 
         @if (fCanal() === 'cloud_api') {
@@ -471,9 +468,6 @@
             @if (cadastroMeta()?.podeConectar === false) {
               <p class="aviso-em-breve" role="status">A conexão pela Meta estará disponível em breve para a clínica.</p>
             }
-            <button class="btn" (click)="conectarPelaMeta()" [disabled]="criando() || !podeConectarMeta()">
-              {{ criando() ? 'Conectando…' : 'Conectar com a Meta' }}
-            </button>
             <p class="dica fraco">
               @if (meta.falhou()) {
                 A janela da Meta não carregou: um bloqueador de anúncios pode estar impedindo. Libere este
@@ -484,9 +478,6 @@
             </p>
             <button type="button" class="link-editar" (click)="modoAvancado.set(true)">Tenho as chaves do meu app (modo avançado)</button>
           } @else {
-            <button class="btn" (click)="criar()" [disabled]="criando() || !oficialCompleto()">
-              {{ criando() ? 'Conferindo na Meta…' : 'Criar conexão oficial' }}
-            </button>
             <p class="dica fraco">O CareIn confere as chaves na Meta antes de criar. Elas ficam protegidas e não
               aparecem mais na tela.</p>
             @if (cadastroMeta()) {
@@ -497,7 +488,19 @@
           <p class="dica fraco">Depois de criar, conecte o celular da clínica pelo QR Code.</p>
         }
 
-        @if (erroNovo()) { <div class="erro">{{ erroNovo() }}</div> }
+        @if (erroNovo()) { <div class="erro" role="alert" trazerParaVista>{{ erroNovo() }}</div> }
+        }
+      </div>
+      <div class="painel-lateral-rodape">
+        <button type="button" class="btn btn-neutro" (click)="fecharNovo()">Cancelar</button>
+        @if (podeAdicionar()) {
+          @if (fCanal() === 'evolution') {
+            <button type="button" class="btn" (click)="criar()" [disabled]="criando()">{{ criando() ? 'Criando…' : 'Criar' }}</button>
+          } @else if (cadastroMeta() !== null && !modoAvancado()) {
+            <button type="button" class="btn" (click)="conectarPelaMeta()" [disabled]="criando() || !podeConectarMeta()">{{ criando() ? 'Conectando…' : 'Conectar com a Meta' }}</button>
+          } @else {
+            <button type="button" class="btn" (click)="criar()" [disabled]="criando() || !oficialCompleto()">{{ criando() ? 'Conferindo na Meta…' : 'Criar conexão oficial' }}</button>
+          }
         }
       </div>
     </aside>

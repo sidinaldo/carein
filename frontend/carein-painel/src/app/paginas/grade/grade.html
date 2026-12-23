@@ -236,11 +236,11 @@
               <button type="button" class="btn btn-neutro btn-pequeno" (click)="adicionarTurnoExcecao()">+ Turno</button>
             </div>
             @if (confirmandoExcSemTurno()) {
-              <div class="confirmar perigo" role="group" aria-label="Confirmar exceção sem turno" (keydown.escape)="voltarExcSemTurno()">
+              <div class="confirmar" role="group" aria-label="Confirmar exceção sem turno" (keydown.escape)="voltarExcSemTurno()">
                 <span>Salvar a exceção de {{ br(excData()) }} sem turno? <strong>{{ nomeDoProf() }}</strong> não atende neste dia e a agenda deixa de oferecer horários nele. Nenhuma consulta marcada é cancelada: as que ficarem fora aparecem para você remarcar.</span>
                 <div class="linha-acoes">
-                  <button type="button" class="btn btn-perigo btn-pequeno" (click)="salvarExcecao()">Salvar sem turno</button>
-                  <button type="button" class="btn-texto" id="exc-sem-turno-voltar" (click)="voltarExcSemTurno()">Voltar</button>
+                  <button type="button" class="btn btn-neutro btn-pequeno" id="exc-sem-turno-voltar" (click)="voltarExcSemTurno()">Voltar</button>
+                  <button type="button" class="btn btn-pequeno" (click)="salvarExcecao()">Salvar sem turno</button>
                 </div>
               </div>
             } @else {
@@ -273,8 +273,8 @@
                 @if (confirmando() === 'x' + x.data) {
                   <tr class="linha-confirmar"><td colspan="4">
                         <div class="confirmar perigo" role="alert"><span>Remover a exceção de {{ br(x.data) }}? O dia volta à grade da semana.</span>
-                          <div class="linha-acoes"><button type="button" class="btn btn-perigo btn-pequeno" (click)="confirmando.set(null); removerExcecao(x)">Remover</button>
-                            <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set(null)">Voltar</button></div></div>
+                          <div class="linha-acoes"><button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set(null)">Voltar</button>
+                            <button type="button" class="btn btn-perigo btn-pequeno" (click)="confirmando.set(null); removerExcecao(x)">Remover</button></div></div>
                   </td></tr>
                 }
                 }
@@ -347,8 +347,8 @@
               @if (confirmando() === 'b' + b.id) {
                 <tr class="linha-confirmar"><td colspan="6">
                       <div class="confirmar perigo" role="alert"><span>Remover este bloqueio? Os horários voltam a ser oferecidos.</span>
-                        <div class="linha-acoes"><button type="button" class="btn btn-perigo btn-pequeno" (click)="confirmando.set(null); removerBloqueio(b)">Remover</button>
-                          <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set(null)">Voltar</button></div></div>
+                        <div class="linha-acoes"><button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set(null)">Voltar</button>
+                          <button type="button" class="btn btn-perigo btn-pequeno" (click)="confirmando.set(null); removerBloqueio(b)">Remover</button></div></div>
                 </td></tr>
               }
               }
@@ -393,8 +393,8 @@
               @if (confirmando() === 'f' + f.id) {
                 <tr class="linha-confirmar"><td colspan="3">
                       <div class="confirmar perigo" role="alert"><span>Remover {{ f.nome }}? A agenda volta a oferecer horários em {{ br(f.data) }}.</span>
-                        <div class="linha-acoes"><button type="button" class="btn btn-perigo btn-pequeno" (click)="confirmando.set(null); removerFeriado(f)">Remover</button>
-                          <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set(null)">Voltar</button></div></div>
+                        <div class="linha-acoes"><button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set(null)">Voltar</button>
+                          <button type="button" class="btn btn-perigo btn-pequeno" (click)="confirmando.set(null); removerFeriado(f)">Remover</button></div></div>
                 </td></tr>
               }
               }

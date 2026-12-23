@@ -42,8 +42,8 @@ export function sugerirEndereco(nome: string): string {
         <p class="fraco pequeno">A clínica nasce no plano Piloto, sem data para terminar. Depois de criar, você recebe o link para o dono definir a senha e pode escolher o plano.</p>
         @if (erro()) { <p class="erro" role="alert">{{ erro() }}</p> }
         <div class="linha">
-          <button type="submit" class="btn" [disabled]="ocupado() || !completo()">{{ ocupado() ? 'Criando…' : 'Criar clínica' }}</button>
           <button type="button" class="btn btn-neutro" [disabled]="ocupado()" (click)="cancelar.emit()">Cancelar</button>
+          <button type="submit" class="btn" [disabled]="ocupado() || !completo()">{{ ocupado() ? 'Criando…' : 'Criar clínica' }}</button>
         </div>
       </form>
     </section>`

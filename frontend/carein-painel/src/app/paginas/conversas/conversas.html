@@ -298,6 +298,7 @@
 </div>
 
 @if (fichaId(); as fid) {
+  <div class="fundo-painel" (click)="fecharFicha()" aria-hidden="true"></div>
   <aside class="painel-lateral ficha-rapida" role="dialog" aria-modal="false" aria-labelledby="ficha-titulo" fecharComEscape (fechar)="fecharFicha()">
     <button type="button" class="painel-lateral-fechar" aria-label="Fechar a ficha e voltar à conversa" (click)="fecharFicha()">×</button>
     @if (ficha(); as f) {

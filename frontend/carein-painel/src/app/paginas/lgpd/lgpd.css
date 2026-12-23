@@ -1,6 +1,5 @@
 /* Desvios desta tela; campos, filtro, situação e tabela vêm do padrão global (styles.css). */
 .linha { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.linha h2, .cartao-topo h2 { font-size: 15px; }
 .em-linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; margin-top: 12px; }
 .grade .largo { grid-column: 1 / -1; }

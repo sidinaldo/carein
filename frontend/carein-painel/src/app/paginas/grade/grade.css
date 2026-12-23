@@ -63,7 +63,7 @@ td strong + .pequeno { margin-left: 8px; }
 @media (max-width: 600px) { .painel-copia { grid-column: 1 / -1; } }
 
 /* Quem atende hoje: uma linha por profissional; tocar abre a grade dele. */
-.quem-hoje h2 { font-size: 15px; margin: 0 0 6px; }
+.quem-hoje h2 { margin: 0 0 6px; }
 .quem-hoje ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 16px; }
 .quem-hoje li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 44px; font-size: 14px; }
 .quem-hoje .quem { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; }

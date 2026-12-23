@@ -29,8 +29,8 @@ import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
         </div>
       }
       <div class="linha">
-        <button type="button" class="btn" [disabled]="ocupado()" (click)="confirmar.emit()">{{ previa().acima.length ? acao() + ' mesmo assim' : acao() }}</button>
         <button type="button" class="btn btn-neutro" [disabled]="ocupado()" (click)="voltar.emit()">Voltar</button>
+        <button type="button" class="btn" [disabled]="ocupado()" (click)="confirmar.emit()">{{ previa().acima.length ? acao() + ' mesmo assim' : acao() }}</button>
       </div>
     </div>`
 })

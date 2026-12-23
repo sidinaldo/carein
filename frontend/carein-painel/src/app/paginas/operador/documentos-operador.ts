@@ -70,14 +70,14 @@ const TIPOS = [
                 : 'Todas as pessoas de todas as clínicas precisam aceitar para continuar usando o CareIn, inclusive quem está com a tela aberta agora.' }}
                 Depois de publicada, ela não pode ser editada nem apagada.</span>
               <div class="linha">
-                <button type="button" class="btn" [disabled]="ocupado()" (click)="publicar()">{{ ocupado() ? 'Publicando…' : 'Publicar para todos' }}</button>
                 <button type="button" class="btn btn-neutro" [disabled]="ocupado()" (click)="confirmando.set(false)">Voltar</button>
+                <button type="button" class="btn" [disabled]="ocupado()" (click)="publicar()">{{ ocupado() ? 'Publicando…' : 'Publicar para todos' }}</button>
               </div>
             </div>
           } @else {
             <div class="linha">
-              <button type="submit" class="btn" [disabled]="!titulo.trim() || !versao.trim() || !conteudo.trim()">Publicar…</button>
               <button type="button" class="btn btn-neutro" (click)="tipo.set(null)">Cancelar</button>
+              <button type="submit" class="btn" [disabled]="!titulo.trim() || !versao.trim() || !conteudo.trim()">Publicar…</button>
             </div>
           }
         </form>

@@ -131,7 +131,7 @@
 .canal.escolhido { border-color: var(--cor-primaria); background: var(--cor-fundo); }
 .canal small { font-size: 12px; }
 
-.oficial-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin-top: 12px; }
+.oficial-campos { margin-top: 12px; }
 
 .aviso-oficial {
   margin: 4px 0 12px; padding: 10px 12px; font-size: 13px; line-height: 1.5;
@@ -152,7 +152,7 @@
 h3 { font-size: 13px; margin: 0 0 6px; }
 
 @media (max-width: 720px) {
-  .canais, .oficial-campos { grid-template-columns: 1fr; }
+  .canais { grid-template-columns: 1fr; }
   .copiar { flex-wrap: wrap; }
   .copiar .rotulo { width: auto; }
 }
@@ -182,7 +182,6 @@ h3 { font-size: 13px; margin: 0 0 6px; }
   border: 1px solid var(--cor-borda); background: var(--cor-primaria-suave); color: var(--cor-texto); font-size: 13.5px; line-height: 1.5; }
 
 /* Novo número em painel lateral: a tela abre na lista e o formulário só vem quando pedem. */
-.painel-novo { width: 580px; }
 .painel-novo .painel-lateral-corpo { padding-top: 14px; }
 
 .avancado { border-top: 1px solid var(--cor-borda); }

@@ -92,8 +92,8 @@
               <input id="lobs" name="obs" maxlength="300" [ngModel]="f.observacao" (ngModelChange)="campo('observacao', $event)" /></div>
           </div>
           <div class="linha-acoes">
-            <button type="submit" class="btn" [disabled]="salvando()">Incluir</button>
             <button type="button" class="btn btn-neutro" (click)="cancelarInclusao()">Cancelar</button>
+            <button type="submit" class="btn" [disabled]="salvando()">Incluir</button>
           </div>
           @if (faltaNaInclusao(f); as falta) { <p class="fraco pequeno motivo-desabilitado">Para incluir, {{ falta }}.</p> }
         </form>
@@ -130,8 +130,8 @@
                   <div class="confirmar perigo" role="group" [attr.aria-label]="'Confirmar tirar ' + e.paciente + ' da lista'" (keydown.escape)="cancelarTirar(e)">
                     <span>Tirar <strong>{{ e.paciente }}</strong> da lista de espera? Não dá para desfazer: para voltar, inclua de novo.@if (e.estado === 'ofertada') { A oferta de vaga aberta para este paciente é encerrada. }</span>
                     <div class="linha-acoes">
+                      <button type="button" class="btn btn-neutro btn-pequeno" [id]="'tirar-voltar-' + e.id" (click)="cancelarTirar(e)">Voltar</button>
                       <button type="button" class="btn btn-perigo btn-pequeno" (click)="retirar(e)">Tirar da lista</button>
-                      <button type="button" class="btn-texto" [id]="'tirar-voltar-' + e.id" (click)="cancelarTirar(e)">Voltar</button>
                     </div>
                   </div>
                 }

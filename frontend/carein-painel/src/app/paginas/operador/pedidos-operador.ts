@@ -42,12 +42,12 @@ const SITUACOES = {
             @if (aberto() === p.id && previa(); as v) {
               <app-previa-plano [previa]="v" [titulo]="'Trocar o plano de ' + p.clinica + '?'" acao="Trocar plano" [ocupado]="ocupado()" (confirmar)="atender(p)" (voltar)="fechar()" />
             } @else if (aberto() === p.id && recusando()) {
-              <form class="confirmar" [trazerParaVista]="p.id" (ngSubmit)="recusar(p)">
+              <form class="confirmar perigo" [trazerParaVista]="p.id" (ngSubmit)="recusar(p)">
                 <div class="campo"><label for="motivo-recusa">Motivo da recusa (o dono vai ler)</label>
                   <input id="motivo-recusa" name="motivo" maxlength="300" [(ngModel)]="motivo" /></div>
                 <div class="linha">
-                  <button type="submit" class="btn btn-perigo" [disabled]="ocupado() || !motivo.trim()">Recusar pedido</button>
                   <button type="button" class="btn btn-neutro" [disabled]="ocupado()" (click)="fechar()">Voltar</button>
+                  <button type="submit" class="btn btn-perigo" [disabled]="ocupado() || !motivo.trim()">Recusar pedido</button>
                 </div>
               </form>
             } @else {
