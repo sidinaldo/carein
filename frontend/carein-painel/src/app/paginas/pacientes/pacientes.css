@@ -61,7 +61,7 @@
   .dados { margin: 12px 14px 14px; grid-template-columns: 1fr 1fr; }
   .consultas > li { grid-template-columns: 4px 84px minmax(0, 1fr); }
   .sub-lista { margin-inline: 14px; }
-  .rodape-form { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .rodape-form { position: sticky; bottom: 0; }
 }
 .dados .email { grid-column: span 2; }
 .dados .email dd { overflow-wrap: anywhere; }

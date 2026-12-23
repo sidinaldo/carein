@@ -114,7 +114,7 @@ describe('Conexao (tela de WhatsApp da clínica)', () => {
     const caixa = el.querySelector('.conexoes .confirmar')!;
     expect(caixa).toBeTruthy();
     http.expectNone(r => r.method === 'DELETE');
-    botao('Cancelar', caixa).click();
+    botao('Voltar', caixa).click();
     await fixture.whenStable(); fixture.detectChanges();
     expect(el.querySelector('.conexoes .confirmar')).toBeNull();
   });
@@ -132,7 +132,7 @@ describe('Conexao (tela de WhatsApp da clínica)', () => {
     // Selo da linha e aviso dizem o MESMO estado, com o próximo passo.
     expect(linhas[0].querySelector('.saude')!.textContent).toContain('Situação não confirmada');
     expect(linhas[0].querySelector('.alerta-meta')!.textContent).toContain('Situação não confirmada');
-    expect(linhas[0].textContent).toContain('Detalhes › Credenciais');
+    expect(linhas[0].textContent).toContain('Abrir configuração');
     expect(linhas[0].textContent).not.toContain('Funcionando');
     expect(linhas[0].textContent).not.toContain('Conectado');
     expect(linhas[0].textContent).not.toContain('Qualidade');

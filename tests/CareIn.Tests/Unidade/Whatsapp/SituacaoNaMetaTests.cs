@@ -77,7 +77,7 @@ public class SituacaoNaMetaTests
 
         Assert.Equal(QualidadeMeta.Vermelho, cor);
         Assert.Equal(SeveridadeEvento.Critico, evento.Severidade);
-        Assert.Equal("A qualidade do template retomada (pt_BR) caiu para baixa", evento.Titulo);
+        Assert.Equal("A qualidade do modelo retomada (pt_BR) caiu para baixa", evento.Titulo);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public class SituacaoNaMetaTests
         var (_, evento) = SituacaoNaMeta.Modelo(new AvisoQualidadeModelo("1", "retomada", null, "GREEN", "YELLOW"));
 
         Assert.Equal(SeveridadeEvento.Info, evento.Severidade);
-        Assert.Equal("A qualidade do template retomada subiu para alta", evento.Titulo);
+        Assert.Equal("A qualidade do modelo retomada subiu para alta", evento.Titulo);
     }
 
     // ==================================================================== a conta

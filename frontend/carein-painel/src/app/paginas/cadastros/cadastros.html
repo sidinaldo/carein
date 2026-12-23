@@ -2,7 +2,7 @@
   <header class="cabecalho-pagina">
     <div>
       <h1>Cadastros</h1>
-      <p class="sub fraco">Quem atende, os tipos de consulta e as especialidades da clínica. Nada se apaga: o que sai de uso é desativado e some das opções da agenda.</p>
+      <p class="sub fraco">Quem atende, os tipos de consulta e as especialidades da clínica. O que você desativar some da agenda, mas o histórico continua.</p>
     </div>
     <div class="acoes">
       @if (aba() === 'profissionais') { <button id="novo-profissional" type="button" class="btn" (click)="pedir(novoProfissional)">Novo profissional</button> }
@@ -51,7 +51,7 @@
                 </div>
                 @if (desativando() === p.id) {
                   <div class="confirmar desativar-prof" role="group" [attr.aria-label]="'Desativar ' + p.nome" fecharComEscape (fechar)="cancelarDesativar()">
-                    <p><strong>Desativar {{ p.nome }}?</strong> Sai das opções da agenda e do portal; o histórico e as consultas já marcadas continuam.</p>
+                    <p><strong>Desativar {{ p.nome }}?</strong> Sai da agenda e da agenda online. O histórico e as consultas já marcadas continuam.</p>
                     <div class="motivos" role="radiogroup" aria-label="Motivo">
                       @for (m of motivos; track m.id) {
                         <label class="opcao-marcavel"><input type="radio" [name]="'motivo-' + p.id" [id]="'motivo-' + p.id + '-' + m.id" [checked]="motivo() === m.id" (change)="motivo.set(m.id)" /> {{ m.rotulo }}</label>
@@ -215,7 +215,7 @@
         </form>
         @if (especialidades().length === 0) {
           <div class="cartao estado-vazio"><strong>Nenhuma especialidade ainda</strong>
-            <span>Escreva o nome acima e toque em Adicionar. O portal do paciente começa pela especialidade.</span></div>
+            <span>Escreva o nome acima e toque em Adicionar. Na agenda online, o paciente escolhe primeiro a especialidade.</span></div>
         } @else {
           <div class="cartao tabela-rolagem">
             <table class="tabela tabela-cartoes">

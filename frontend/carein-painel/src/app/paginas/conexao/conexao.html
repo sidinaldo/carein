@@ -24,10 +24,9 @@
 
   @if (!carregando() && !qrConfigurado()) {
     <div class="nao-configurado" role="status">
-      <strong>WhatsApp não configurado neste ambiente.</strong>
-      <span>A conexão por QR Code ainda não foi ligada no servidor do CareIn. A lista abaixo continua
-        visível, mas conectar ou enviar por QR fica desligado até isso ser feito.</span>
-      <span class="fraco">Próximo passo: peça a quem cuida do servidor do CareIn para ligar o WhatsApp por QR Code.</span>
+      <strong>O WhatsApp por QR Code ainda não está disponível.</strong>
+      <span>Você vê os números abaixo, mas ainda não pode conectar nem enviar mensagens por eles.</span>
+      <span class="fraco">Fale com o suporte do CareIn para ativar.</span>
     </div>
   }
 
@@ -133,7 +132,7 @@
                   }
                   <div class="linha-acoes">
                     <button type="button" class="btn btn-perigo btn-pequeno" (click)="confirmarRemocao()">Apagar</button>
-                    <button type="button" class="btn btn-neutro btn-pequeno" (click)="cancelarRemocao()">Cancelar</button>
+                    <button type="button" class="btn btn-neutro btn-pequeno" (click)="cancelarRemocao()">Voltar</button>
                   </div>
                 </div>
               }
@@ -151,7 +150,7 @@
                   <app-situacao estado="tom_atencao" texto="Situação não confirmada" modo="texto" />
                   <span>{{ problema }}</span>
                   <button type="button" class="btn btn-neutro btn-pequeno" (click)="irParaCredenciais(c)">
-                    {{ c.viaMeta ? 'Abrir Detalhes' : 'Detalhes › Credenciais' }}</button>
+                    {{ c.viaMeta ? 'Abrir Detalhes' : 'Abrir configuração' }}</button>
                 </div>
               }
 
@@ -169,7 +168,7 @@
 
     <!-- ---------------------------------------------------- painel da conexão aberta -->
     @if (aberta(); as a) {
-      <section class="cartao bloco" id="detalhes-conexao" tabindex="-1">
+      <section class="cartao bloco" id="detalhes-conexao" tabindex="-1" [trazerParaVista]="a.id">
         <div class="cartao-topo">
           <h2>{{ a.nome }}</h2>
           <app-situacao [estado]="tomEstado()" [texto]="rotuloEstado()" />
@@ -182,7 +181,7 @@
               <div>
                 <strong>{{ a.perfilNome ?? 'Sem nome verificado' }}</strong><br />
                 <span class="nowrap">{{ tel(a.numero) }}</span><br />
-                <small class="fraco">API oficial da Meta · Phone Number ID <span class="mono">{{ a.phoneNumberId }}</span></small>
+                <small class="fraco">WhatsApp oficial · identificação <span class="mono">{{ a.phoneNumberId }}</span></small>
               </div>
             </div>
             @if (a.soRecebe) {
@@ -201,11 +200,11 @@
               }
             </div>
             @if (cToken().trim() || cAppSecret().trim()) {
-              <p class="dica fraco">O teste usa as credenciais guardadas. Salve as novas para testar com elas.</p>
+              <p class="dica fraco">O teste usa as chaves guardadas. Salve as novas para testar com elas.</p>
             }
             @if (teste(); as t) {
               @if (t.ok) {
-                <p class="teste-ok">Tudo certo: a Meta respondeu pelo número e o webhook está confirmado.</p>
+                <p class="teste-ok">Tudo certo: a Meta respondeu e o número está recebendo mensagens.</p>
               } @else {
                 <ul class="problemas">@for (p of t.problemas; track p) { <li>{{ p }}</li> }</ul>
               }
@@ -258,19 +257,21 @@
 
           <!-- Conexão pelo botão usa o app da Meta do CareIn: webhook e credenciais não são da clínica. -->
           @if (!a.viaMeta) {
+            <details class="avancado" [open]="avancadoAberto(a)">
+            <summary>Configuração avançada</summary>
             <div class="cartao-corpo">
-              <h3>Webhook</h3>
+              <h3>Receber mensagens</h3>
               <p class="explica fraco">No app da Meta, em <strong>WhatsApp → Configuração</strong>, cadastre
                 estes dois valores. Sem isso, as mensagens dos pacientes não chegam aqui.</p>
               <div class="copiar">
-                <span class="rotulo">URL de retorno</span>
+                <span class="rotulo">Endereço de retorno <span class="fraco">(URL)</span></span>
                 <code class="mono">{{ urlWebhook }}</code>
-                <button type="button" class="btn btn-pequeno" (click)="copiar(urlWebhook)">Copiar</button>
+                <button type="button" class="btn btn-neutro btn-pequeno" (click)="copiar(urlWebhook)">Copiar</button>
               </div>
               <div class="copiar">
-                <span class="rotulo">Verify token</span>
+                <span class="rotulo">Código de verificação <span class="fraco">(Verify token)</span></span>
                 <code class="mono">{{ a.verifyToken }}</code>
-                <button type="button" class="btn btn-pequeno" (click)="copiar(a.verifyToken)">Copiar</button>
+                <button type="button" class="btn btn-neutro btn-pequeno" (click)="copiar(a.verifyToken)">Copiar</button>
               </div>
               <small class="fraco">
                 @if (a.webhookVerificadoEm) { Confirmado pela Meta em {{ a.webhookVerificadoEm | date:'dd/MM/yyyy HH:mm' }}. }
@@ -279,7 +280,7 @@
             </div>
 
             <div class="cartao-corpo">
-              <h3>Credenciais</h3>
+              <h3>Chaves de acesso</h3>
               <div class="campo">
                 <label for="ctoken">Token de acesso @if (a.tokenConfigurado) { <span class="selo selo-ok">guardado</span> }</label>
                 <input id="ctoken" type="password" autocomplete="new-password"
@@ -287,22 +288,23 @@
                        [ngModel]="cToken()" (ngModelChange)="cToken.set($event)" />
               </div>
               <div class="campo">
-                <label for="csecret">App secret @if (a.appSecretConfigurado) { <span class="selo selo-ok">guardado</span> }</label>
+                <label for="csecret">Chave secreta do app <span class="fraco">(App secret)</span> @if (a.appSecretConfigurado) { <span class="selo selo-ok">guardado</span> }</label>
                 <input id="csecret" type="password" autocomplete="new-password"
-                       [placeholder]="a.appSecretConfigurado ? 'Cole um novo só para substituir' : 'App secret'"
+                       [placeholder]="a.appSecretConfigurado ? 'Cole um novo só para substituir' : 'Chave secreta do app'"
                        [ngModel]="cAppSecret()" (ngModelChange)="cAppSecret.set($event)" />
               </div>
               <button type="button" class="btn" (click)="salvarCredenciais(a)"
-                      [disabled]="!cToken().trim() && !cAppSecret().trim()">Salvar credenciais</button>
-              <p class="dica fraco">O token e o app secret nunca voltam para esta tela: só dá para
-                substituir. O token novo é conferido na Meta antes de entrar no lugar do antigo.</p>
+                      [disabled]="!cToken().trim() && !cAppSecret().trim()">Salvar chaves</button>
+              <p class="dica fraco">Por segurança, as chaves guardadas não aparecem aqui. Você pode trocar por novas, que são
+                conferidas na Meta antes de valer.</p>
             </div>
+            </details>
           }
 
           @if (templatesVisiveis()) {
             <div class="cartao-corpo">
               <h3>Modelos de mensagem</h3>
-              <p class="explica fraco">Os modelos (templates) são da conta da Meta: todo número oficial dela usa os mesmos.</p>
+              <p class="explica fraco">Os modelos são da conta da Meta: todos os números oficiais da conta usam os mesmos.</p>
               <a routerLink="/modelos" class="btn btn-neutro">Modelos desta conta</a>
             </div>
           }
@@ -326,12 +328,12 @@
                 Ao conectar, só as mensagens novas aparecem no CareIn: as conversas antigas ficam no celular.</p>
               <div class="linha-acoes">
                 <button type="button" class="btn" (click)="gerarQr(a.id)" [disabled]="gerandoQr() || !qrConfigurado()"
-                  [title]="qrConfigurado() ? '' : 'WhatsApp não configurado neste ambiente'">
+                  [title]="qrConfigurado() ? '' : 'O WhatsApp por QR Code ainda não está disponível'">
                   {{ gerandoQr() ? 'Gerando…' : (a.numero ? 'Reconectar com QR Code' : 'Conectar com QR Code') }}
                 </button>
                 <button type="button" class="btn-neutro btn" (click)="modoPareamento.set(!modoPareamento())" [disabled]="!qrConfigurado()">Usar código</button>
               </div>
-              @if (!qrConfigurado()) { <p class="fraco pequeno">Conectar por QR fica desligado até o WhatsApp ser configurado neste ambiente (aviso no topo).</p> }
+              @if (!qrConfigurado()) { <p class="fraco pequeno">Para conectar, fale com o suporte do CareIn (veja o aviso no topo).</p> }
 
               @if (modoPareamento()) {
                 <div class="campo pareamento">
@@ -346,7 +348,7 @@
           </div>
 
           @if (!conectado() && qr()) {
-            <div class="cartao-corpo qr-area">
+            <div class="cartao-corpo qr-area" [trazerParaVista]="qr()">
               @if (qr()?.pairingCode) {
                 <p class="fraco">Digite este código no WhatsApp do celular da clínica:</p>
                 <div class="codigo mono">{{ qr()!.pairingCode }}</div>
@@ -389,7 +391,7 @@
             <label class="canal" [class.escolhido]="fCanal() === 'cloud_api'">
               <input type="radio" name="canal" [checked]="fCanal() === 'cloud_api'" (change)="escolherCanal('cloud_api')" />
               <strong>Oficial · API da Meta</strong>
-              <small class="fraco">Exige conta no WhatsApp Business da Meta e templates aprovados.</small>
+              <small class="fraco">Exige conta no WhatsApp Business da Meta e modelos aprovados.</small>
             </label>
           </div>
         } @else {
@@ -413,16 +415,16 @@
           @if (!botaoDaMeta) {
             <!-- `new-password` nos segredos: com `off` o navegador colava o e-mail salvo no WABA ID. -->
             <div class="oficial-campos">
-              <div class="campo"><label for="pnid">Phone Number ID</label>
+              <div class="campo"><label for="pnid">Identificação do número <span class="fraco">(Phone Number ID)</span></label>
                 <input id="pnid" class="mono" inputmode="numeric" autocomplete="off"
                        [ngModel]="fPhoneNumberId()" (ngModelChange)="fPhoneNumberId.set($event)" /></div>
-              <div class="campo"><label for="waba">WABA ID</label>
+              <div class="campo"><label for="waba">Conta do WhatsApp Business <span class="fraco">(WABA ID)</span></label>
                 <input id="waba" class="mono" inputmode="numeric" autocomplete="off"
                        [ngModel]="fWabaId()" (ngModelChange)="fWabaId.set($event)" /></div>
               <div class="campo"><label for="token">Token de acesso</label>
                 <input id="token" type="password" autocomplete="new-password"
                        [ngModel]="fToken()" (ngModelChange)="fToken.set($event)" /></div>
-              <div class="campo"><label for="secret">App secret</label>
+              <div class="campo"><label for="secret">Chave secreta do app <span class="fraco">(App secret)</span></label>
                 <input id="secret" type="password" autocomplete="new-password"
                        [ngModel]="fAppSecret()" (ngModelChange)="fAppSecret.set($event)" /></div>
             </div>
@@ -454,13 +456,13 @@
                 Entendi, quero usar este número no app e no CareIn.
               </label>
             } @else {
-              <strong>Antes de continuar:</strong> na API oficial, este número <strong>sai do aplicativo
+              <strong>Antes de continuar:</strong> no WhatsApp oficial, este número <strong>sai do aplicativo
               do WhatsApp</strong> (celular e WhatsApp Web param de funcionar com ele) e o histórico de
-              conversas do aparelho <strong>não é migrado</strong>. Fora das 24h depois da última
-              mensagem do paciente, só sai template aprovado pela Meta.
+              conversas do aparelho <strong>não vem para o CareIn</strong>. Se o paciente não escreve há mais
+              de 24 horas, só dá para enviar um modelo aprovado pela Meta.
               <label class="ciente">
                 <input type="checkbox" [checked]="fCiente()" (change)="fCiente.set(!fCiente())" />
-                Entendi, quero usar este número pela API oficial.
+                Entendi, quero usar este número no WhatsApp oficial.
               </label>
             }
           </div>
@@ -480,13 +482,13 @@
                 Abre a janela da Meta: entre com o Facebook da clínica e escolha o número. O CareIn faz o resto.
               }
             </p>
-            <button type="button" class="link-editar" (click)="modoAvancado.set(true)">Tenho as credenciais do meu app (modo avançado)</button>
+            <button type="button" class="link-editar" (click)="modoAvancado.set(true)">Tenho as chaves do meu app (modo avançado)</button>
           } @else {
             <button class="btn" (click)="criar()" [disabled]="criando() || !oficialCompleto()">
               {{ criando() ? 'Conferindo na Meta…' : 'Criar conexão oficial' }}
             </button>
-            <p class="dica fraco">O CareIn confere na Meta que o token lê o número antes de criar. O token e
-              o app secret ficam cifrados e nunca voltam para a tela.</p>
+            <p class="dica fraco">O CareIn confere as chaves na Meta antes de criar. Elas ficam protegidas e não
+              aparecem mais na tela.</p>
             @if (cadastroMeta()) {
               <button type="button" class="link-editar" (click)="modoAvancado.set(false)">Voltar para o botão da Meta</button>
             }

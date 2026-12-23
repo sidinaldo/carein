@@ -6,7 +6,7 @@ namespace CareIn.Core.Servicos;
 public sealed record ConsultaDto(long Id, long ProfissionalId, string ProfissionalNome, string ProfissionalCor,
     long PacienteId, string PacienteNome, string? PacienteTelefone, long? TipoConsultaId, string? TipoConsultaNome,
     string Inicio, string Fim, string Estado, bool Encaixe, string? Observacao,
-    long? OrigemId, long? RemarcadaParaId, long? RetornoDeId, string? RetornoAte, string Canal = "recepcao");
+    long? OrigemId, long? RemarcadaParaId, long? RetornoDeId, string? RetornoAte, string Canal = "recepcao", string? OrigemInicio = null);
 
 public sealed record EventoConsultaDto(string? De, string Para, string? Motivo, string? UsuarioNome, string Quando,
     string Canal = "recepcao");

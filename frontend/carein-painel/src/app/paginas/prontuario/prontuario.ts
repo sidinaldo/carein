@@ -8,6 +8,7 @@ import { CampoAnamnese, ModeloAnamnese, Prontuario, RegistroClinico } from '../.
 import { erroAo } from '../../nucleo/erros';
 import { dataBr } from '../lgpd/lgpd';
 import { Situacao } from '../../nucleo/ui/situacao';
+import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { plural } from '../../nucleo/ui/texto';
 
 export const TIPOS_DOCUMENTO: Record<string, string> = { exame: 'Exame', atestado: 'Atestado', receita: 'Receita', outro: 'Outro' };
@@ -25,7 +26,7 @@ function salvar(b: Blob, nome: string) {
  *  bate com o selo) vem do servidor; a tela só mostra e pede. */
 @Component({
   selector: 'app-prontuario',
-  imports: [FormsModule, RouterLink, Situacao],
+  imports: [FormsModule, RouterLink, Situacao, TrazerParaVista],
   templateUrl: './prontuario.html',
   styleUrl: './prontuario.css'
 })

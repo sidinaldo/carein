@@ -212,7 +212,7 @@ public sealed class LembretesDbTests
         await using var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Clinica.Id, UsuarioId = c.Clinica.Dono.Id });
         var cfg = await new ServicoLembretes(db, new ContextoMutavel { ClinicaId = c.Clinica.Id }, c.Relogio,
             new DireitoWhatsappOficialDaClinica(db)).ObterAsync(default);
-        Assert.Contains(cfg.Avisos, a => a.Contains("Sem template para o lembrete da véspera"));
+        Assert.Contains(cfg.Avisos, a => a.Contains("Sem modelo para o lembrete da véspera"));
     }
 
     [Fact]

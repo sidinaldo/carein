@@ -9,7 +9,7 @@ import { erroAo } from '../../nucleo/erros';
 import { PrivacidadePacienteSecao } from './privacidade-paciente';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { CampoData } from '../../nucleo/ui/campos-data-hora';
-import { avisoCpf, avisoTelefone, plural } from '../../nucleo/ui/texto';
+import { avisoCpf, avisoTelefone, plural, quandoBr } from '../../nucleo/ui/texto';
 import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, PERGUNTA_SAIR, mudou } from '../../nucleo/ui/formulario';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 
@@ -26,6 +26,9 @@ const ESTADOS: Record<string, string> = {
 /** PACIENTES (Fase 2, bloco 6): busca rápida da recepção (nome sem acento, pedaço do telefone ou CPF),
  *  a ficha com as consultas e as conversas do mesmo número, e o cadastro. Abre direto num paciente com
  *  `?id=`, ou num cadastro novo vindo da conversa com `?novo=1&telefone=&nome=`. */
+/** O teto da busca no servidor (ServicoPacientes.MaxResultados). */
+const MAX_RESULTADOS = 30;
+
 @Component({
   selector: 'app-pacientes',
   imports: [FormsModule, RouterLink, PrivacidadePacienteSecao, Situacao, CampoData, AcoesFormulario],
@@ -108,13 +111,18 @@ export class Pacientes implements OnInit, OnDestroy, ComAlteracoes {
   /** A seção de privacidade avisa quando mudou o cadastro (anonimização): a ficha e a busca releem. */
   recarregar = () => { const id = this.ficha()?.paciente?.id; if (id) this.abrir(id); this.buscar(); };
 
-  /** "Hoje 15:00 · Dra. Lia" / "Qui, 21/12 10:00 · Dr. Bruno" / "Sem consulta marcada". */
+  /** A busca devolve no máximo 30: com a lista cheia, diz que pode haver mais em vez de dar um total. */
+  contagem() {
+    const n = this.resultados().length;
+    return n >= MAX_RESULTADOS ? `Mostrando ${n}. Para achar outros, busque pelo nome.` : plural(n, 'paciente', 'pacientes');
+  }
+
+  /** "Hoje às 15:00 · Dra. Lia" / "Qui, 21/12 às 10:00 · Dr. Bruno" / "Sem consulta marcada". */
   quando(p: PacienteResumo) {
     if (!p.proxima) return null;
     const [data, hora] = p.proxima.split('T');
-    const d = new Date(data + 'T12:00');
-    const dia = p.hoje && data === this.hojeIso() ? 'Hoje' : d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '');
-    return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} ${hora}${p.proximaProfissional ? ' · ' + p.proximaProfissional : ''}`;
+    const quando = p.hoje && data === this.hojeIso() ? `Hoje às ${hora}` : quandoBr(p.proxima);
+    return `${quando}${p.proximaProfissional ? ' · ' + p.proximaProfissional : ''}`;
   }
   private hojeIso() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
   /** O rótulo do grupo antes da linha i (só sem busca: "Hoje" e depois "Todos os pacientes"). */

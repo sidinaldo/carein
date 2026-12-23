@@ -69,22 +69,22 @@ public class SaidaDaAutomatica(
 
         const string Fechou = "A janela de 24h do WhatsApp fechou";
         if (pedido.ModeloId == null)
-            return SaidaAutomatica.NaoSai($"{Fechou} e não há template escolhido para {pedido.Finalidade}.");
+            return SaidaAutomatica.NaoSai($"{Fechou} e não há modelo escolhido para {pedido.Finalidade}.");
 
         var modelo = await db.ModelosMensagem.IgnoreQueryFilters().AsNoTracking()
             .FirstOrDefaultAsync(m => m.Id == pedido.ModeloId && m.ClinicaId == pedido.ClinicaId, ct);
         if (modelo == null || modelo.Status != StatusModelo.Aprovado)
             return SaidaAutomatica.NaoSai(
-                $"{Fechou} e o template escolhido para {pedido.Finalidade} não está aprovado pela Meta.");
+                $"{Fechou} e o modelo escolhido para {pedido.Finalidade} não está aprovado pela Meta.");
         if (modelo.WabaId != conexao.WabaId)
             return SaidaAutomatica.NaoSai(
-                $"{Fechou} e o template escolhido para {pedido.Finalidade} é de outra conta da Meta: não sai por este número.");
+                $"{Fechou} e o modelo escolhido para {pedido.Finalidade} é de outra conta da Meta: não sai por este número.");
 
         // Template só sai inteiro (decisão do Muse): sem o dado de uma variável, não sai, e o motivo
         // fica na conversa — nunca uma mensagem com buraco.
         if (PreenchedorModelo.Faltando(modelo.Variaveis, pedido.Dados) is { Count: > 0 } faltam)
             return SaidaAutomatica.NaoSai(
-                $"O template escolhido para {pedido.Finalidade} usa {string.Join(" e ", faltam.Select(v => "{{" + v + "}}"))}, "
+                $"O modelo escolhido para {pedido.Finalidade} usa {string.Join(" e ", faltam.Select(v => "{{" + v + "}}"))}, "
               + "e este envio não tem esse dado.");
 
         return SaidaAutomatica.PorModelo(

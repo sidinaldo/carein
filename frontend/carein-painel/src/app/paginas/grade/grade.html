@@ -2,7 +2,7 @@
   <header class="cabecalho-pagina">
     <div>
       <h1>Grade e bloqueios</h1>
-      <p class="sub fraco">Quando cada profissional atende, os dias fora do padrão, os bloqueios e os feriados. Todas as horas são no fuso da clínica.</p>
+      <p class="sub fraco">Quando cada profissional atende, os dias fora do padrão, os bloqueios e os feriados.</p>
     </div>
   </header>
 
@@ -93,7 +93,7 @@
               </div>
             }
             <p class="fraco pequeno explica-turno">
-              @if (especialidadesDoProf().length > 1) { Escolha a especialidade de cada turno: o portal e a recepção só oferecem aquele horário para ela. "Todas" vale para qualquer uma. }
+              @if (especialidadesDoProf().length > 1) { Escolha a especialidade de cada turno: a agenda online e a recepção só oferecem aquele horário para ela. "Todas" vale para qualquer uma. }
               Sala em branco usa a do profissional, cadastrada em Cadastros@if (salaDoProf()) { ({{ salaDoProf() }})}.
             </p>
             <ul class="dias">
@@ -274,7 +274,7 @@
                   <tr class="linha-confirmar"><td colspan="4">
                         <div class="confirmar perigo" role="alert"><span>Remover a exceção de {{ br(x.data) }}? O dia volta à grade da semana.</span>
                           <div class="linha-acoes"><button type="button" class="btn btn-perigo btn-pequeno" (click)="confirmando.set(null); removerExcecao(x)">Remover</button>
-                            <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set(null)">Cancelar</button></div></div>
+                            <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set(null)">Voltar</button></div></div>
                   </td></tr>
                 }
                 }
@@ -348,7 +348,7 @@
                 <tr class="linha-confirmar"><td colspan="6">
                       <div class="confirmar perigo" role="alert"><span>Remover este bloqueio? Os horários voltam a ser oferecidos.</span>
                         <div class="linha-acoes"><button type="button" class="btn btn-perigo btn-pequeno" (click)="confirmando.set(null); removerBloqueio(b)">Remover</button>
-                          <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set(null)">Cancelar</button></div></div>
+                          <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set(null)">Voltar</button></div></div>
                 </td></tr>
               }
               }
@@ -394,7 +394,7 @@
                 <tr class="linha-confirmar"><td colspan="3">
                       <div class="confirmar perigo" role="alert"><span>Remover {{ f.nome }}? A agenda volta a oferecer horários em {{ br(f.data) }}.</span>
                         <div class="linha-acoes"><button type="button" class="btn btn-perigo btn-pequeno" (click)="confirmando.set(null); removerFeriado(f)">Remover</button>
-                          <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set(null)">Cancelar</button></div></div>
+                          <button type="button" class="btn btn-neutro btn-pequeno" (click)="confirmando.set(null)">Voltar</button></div></div>
                 </td></tr>
               }
               }

@@ -63,7 +63,7 @@ describe('Sala de espera', () => {
     const link = el.querySelector<HTMLAnchorElement>('.quadro-tv a.btn')!;
     expect(link.href).toBe(`${location.origin}/tv#t=abc`);
     expect(link.target).toBe('_blank');
-    expect(el.querySelectorAll('.linha-tv')[1].textContent).toContain('aparece aqui depois que a TV abrir');
+    expect(el.querySelectorAll('.linha-tv')[1].textContent).toContain('aparece aqui quando a TV abrir');
     f.componentInstance.fecharTv(); f.detectChanges();
     expect(el.querySelector('.quadro-tv')).toBeNull();
     f.componentInstance.ngOnDestroy();

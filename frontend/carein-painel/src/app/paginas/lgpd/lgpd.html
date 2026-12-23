@@ -2,7 +2,7 @@
   <header class="cabecalho-pagina">
     <div>
       <h1>Privacidade (LGPD)</h1>
-      <p class="sub fraco">A clínica é a controladora dos dados dos pacientes. Aqui ficam os pedidos dos titulares, com prazo de 15 dias, e o encarregado.
+      <p class="sub fraco">Pedidos de pacientes sobre os próprios dados. A clínica tem 15 dias para responder.
         Leia a <a routerLink="/privacidade" target="_blank">Política de privacidade</a> e os <a routerLink="/termos" target="_blank">Termos de uso</a>.</p>
     </div>
     <div class="acoes"><button #botaoNovo type="button" class="btn" (click)="abrirNovo()">Registrar pedido</button></div>
@@ -16,10 +16,10 @@
       <form class="modal-form" (ngSubmit)="registrar()" novalidate>
         <div class="painel-lateral-topo">
           <span class="sobretitulo">Privacidade (LGPD)</span>
-          <h2 id="titulo-novo">Registrar pedido do titular</h2>
+          <h2 id="titulo-novo">Registrar pedido</h2>
           <p class="prazo-novo" role="status">
             @if (prazoNovo(); as pz) {
-              Responder até <strong>{{ diaDoPrazo(pz.responderAte) }}</strong> <span class="fraco">({{ pz.dias }} dias a partir de hoje)</span>
+              Responder até <strong>{{ diaDoPrazo(pz.responderAte) }}</strong>&ngsp;<span class="fraco">({{ pz.dias }} dias a partir de hoje)</span>
             } @else { <span class="fraco">Prazo de resposta: 15 dias a partir de hoje.</span> }
           </p>
         </div>
@@ -71,7 +71,7 @@
 
   <section class="cartao bloco" aria-labelledby="titulo-pedidos">
     <div class="cartao-topo linha">
-      <h2 id="titulo-pedidos">Pedidos dos titulares</h2>
+      <h2 id="titulo-pedidos">Pedidos dos pacientes</h2>
       <div class="segmentado" role="group" aria-label="Mostrar">
         @for (f of filtros; track f[0]) {
           <button type="button" [attr.aria-pressed]="filtro() === f[0]" (click)="filtrar(f[0])">{{ f[1] }}</button>
@@ -100,12 +100,12 @@
             @if (p.estado === 'aberta' && auth.pode('configurar_clinica')) {
               <div class="concluir">
                 <label class="so-leitor" [for]="'resp-' + p.id">Resposta dada a {{ p.nome }}</label>
-                <input class="resposta" [id]="'resp-' + p.id" placeholder="Resposta dada ao titular (obrigatória ao recusar)" maxlength="1000"
+                <input class="resposta" [id]="'resp-' + p.id" placeholder="Resposta dada ao paciente (obrigatória ao recusar)" maxlength="1000"
                   [ngModel]="respostas()[p.id] ?? ''" (ngModelChange)="resposta(p.id, $event)" [ngModelOptions]="{ standalone: true }" />
                 <button type="button" class="btn" (click)="concluir(p, true)">Marcar como atendido</button>
                 <button type="button" class="btn btn-neutro" [disabled]="!(respostas()[p.id] ?? '').trim()" (click)="concluir(p, false)">Recusar</button>
               </div>
-              @if (!(respostas()[p.id] ?? '').trim()) { <p class="fraco pequeno motivo-desabilitado">Para recusar, escreva a resposta dada ao titular com o motivo.</p> }
+              @if (!(respostas()[p.id] ?? '').trim()) { <p class="fraco pequeno motivo-desabilitado">Para recusar, escreva a resposta dada ao paciente, com o motivo.</p> }
             }
           </article>
         } @empty {
@@ -119,12 +119,12 @@
   </section>
 
   <section class="cartao bloco" aria-labelledby="titulo-encarregado">
-    <div class="cartao-topo"><h2 id="titulo-encarregado">Encarregado pelo tratamento de dados</h2></div>
+    <div class="cartao-topo"><h2 id="titulo-encarregado">Responsável pelos dados (encarregado)</h2></div>
     <div class="cartao-corpo">
       @if (!encarregadoSalvo().nome) {
         <div class="aviso-falta" role="status">
           <app-situacao estado="tom_atencao" modo="so-icone" />
-          <div><strong>Falta indicar o encarregado.</strong>
+          <div><strong>Falta indicar o responsável pelos dados.</strong>
             @if (auth.pode('configurar_clinica')) {
               <span> A LGPD pede um nome e um contato para o paciente falar sobre os próprios dados. Preencha abaixo e salve.</span>
             } @else {
@@ -142,7 +142,7 @@
             <input id="e-contato" name="econtato" placeholder="E-mail ou telefone" maxlength="200" [ngModel]="encarregado().contato ?? ''" (ngModelChange)="campoEncarregado('contato', $event)"
               [attr.aria-invalid]="errosEncarregado().contato ? 'true' : null" />
             @if (errosEncarregado().contato) { <p class="erro-campo">{{ errosEncarregado().contato }}</p> }</div>
-          <button type="submit" class="btn btn-neutro">Salvar encarregado</button>
+          <button type="submit" class="btn btn-neutro">Salvar responsável</button>
         </form>
       } @else if (encarregadoSalvo().nome) {
         <p>{{ encarregadoSalvo().nome }} · {{ encarregadoSalvo().contato }}</p>

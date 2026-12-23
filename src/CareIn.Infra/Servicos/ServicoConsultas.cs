@@ -236,7 +236,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         if (para == EstadoConsulta.Remarcada)
             throw new RegraDeNegocioException("Para remarcar, use remarcar: ele cria a consulta nova no horário escolhido.");
         if (para == EstadoConsulta.Solicitada)
-            throw new RegraDeNegocioException("Só o portal cria pedido de marcação.");
+            throw new RegraDeNegocioException("Só a agenda online cria pedido de marcação.");
         if (para == EstadoConsulta.Aguardando)
             throw new RegraDeNegocioException("Para registrar a chegada, use o check-in.");
         if (para == EstadoConsulta.EmAtendimento)
@@ -464,7 +464,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
                 c.Com is { } i ? ServicoHorarios.Horario(i) : null)).ToList();
             if (!forcar)
                 throw new ConflitoDeAgendaException("O horário tem conflito. " + string.Join(" ", dtos.Select(x => x.Descricao).Distinct()), dtos);
-            contexto.Exigir(Permissao.ForcarEncaixe, "Só quem pode forçar encaixe marca por cima de um conflito.");
+            contexto.Exigir(Permissao.ForcarEncaixe, "Só quem pode marcar encaixe usa um horário já ocupado.");
             // O mesmo paciente, no mesmo profissional, num horário que cruza: é o clique repetido, não
             // um encaixe. Visto sob a trava, então dois "forçar" simultâneos dão UM encaixe.
             var iniUtc = HorarioDaClinica.ParaUtc(pedido.Inicio, fuso);
@@ -534,7 +534,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
             c.Canal = CanalConsulta.Portal;
             c.Estado = estado;
         }, doPortal: true);
-        db.ConsultasEventos.Add(Evento(nova.Id, null, estado, "pelo portal"));
+        db.ConsultasEventos.Add(Evento(nova.Id, null, estado, "pela agenda online"));
         // O pedido que espera aprovação ganha os lembretes quando for aprovado.
         if (estado == EstadoConsulta.Agendada) await ServicoLembretes.PlanejarAsync(db, nova, await leitor.FusoAsync(ct), agora, ct);
         Trilha(AcoesTrilha.ConsultaMarcadaPeloPortal, $"consulta:{nova.Id}");
@@ -638,13 +638,17 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         var tipos = await db.TiposConsulta.AsNoTracking().Where(t => tipoIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Nome, ct);
         var remarcadas = await db.Consultas.AsNoTracking().Where(c => c.OrigemId != null && ids.Contains(c.OrigemId.Value))
             .ToDictionaryAsync(c => c.OrigemId!.Value, c => c.Id, ct);
+        var origemIds = consultas.Where(c => c.OrigemId != null).Select(c => c.OrigemId!.Value).Distinct().ToList();
+        var origens = origemIds.Count == 0 ? [] : await db.Consultas.AsNoTracking().Where(c => origemIds.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, c => c.Inicio, ct);
 
         return consultas.Select(c => new ConsultaDto(c.Id, c.ProfissionalId, profs[c.ProfissionalId].Nome, profs[c.ProfissionalId].Cor,
             c.PacienteId, pacs[c.PacienteId].Nome, pacs[c.PacienteId].Telefone is { } t ? CanonicalizadorTelefone.Formatar(t) : null,
             c.TipoConsultaId, c.TipoConsultaId is { } tid ? tipos[tid] : null,
             HoraLocal(c.Inicio, fuso), HoraLocal(c.Fim, fuso), EstadosDaConsulta.Nome(c.Estado), c.Encaixe, c.Observacao,
             c.OrigemId, remarcadas.TryGetValue(c.Id, out var para) ? para : null, c.RetornoDeId,
-            c.RetornoAte?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), TextosConsulta.Canal.Texto(c.Canal))).ToList();
+            c.RetornoAte?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), TextosConsulta.Canal.Texto(c.Canal),
+            c.OrigemId is { } o && origens.TryGetValue(o, out var antes) ? HoraLocal(antes, fuso) : null)).ToList();
     }
 
     private ConsultaEvento Evento(long consultaId, EstadoConsulta? de, EstadoConsulta para, string? motivo) => new()

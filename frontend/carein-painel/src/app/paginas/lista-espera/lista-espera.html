@@ -2,8 +2,7 @@
   <header class="cabecalho-pagina">
     <div>
       <h1>Lista de espera</h1>
-      <p class="sub fraco">Com a lista ligada, quando uma consulta é cancelada ou remarcada, a vaga é oferecida pelo WhatsApp ao primeiro da fila que combina com ela.
-        Quem não responde no prazo perde a vez nesta vaga, e ela pode passar ao próximo.</p>
+      <p class="sub fraco">Quando uma vaga abre, o CareIn oferece pelo WhatsApp ao primeiro da fila que combina. Sem resposta no prazo, passa para o próximo.</p>
     </div>
     <div class="acoes"><button type="button" class="btn" (click)="novo()">Incluir paciente</button></div>
   </header>
@@ -125,9 +124,6 @@
                     <a class="btn btn-neutro btn-pequeno" routerLink="/conversas" [queryParams]="{ busca: e.telefone }"
                        [attr.aria-label]="'Abrir a conversa de WhatsApp de ' + e.paciente">WhatsApp</a>
                   }
-                  @if (e.estado === 'aguardando' && vagasLivres().length) {
-                    <button type="button" class="btn btn-pequeno" [attr.aria-expanded]="oferecendo() === e.id" (click)="abrirOferta(e)">Oferecer vaga</button>
-                  }
                   <button type="button" class="btn-texto tirar" [id]="'tirar-' + e.id" [attr.aria-expanded]="confirmandoTirar() === e.id" (click)="pedirTirar(e)" [attr.aria-label]="'Tirar ' + e.paciente + ' da lista'">Tirar</button>
                 </div>
                 @if (confirmandoTirar() === e.id) {
@@ -137,16 +133,6 @@
                       <button type="button" class="btn btn-perigo btn-pequeno" (click)="retirar(e)">Tirar da lista</button>
                       <button type="button" class="btn-texto" [id]="'tirar-voltar-' + e.id" (click)="cancelarTirar(e)">Voltar</button>
                     </div>
-                  </div>
-                }
-                @if (oferecendo() === e.id) {
-                  <div class="oferecer-linha">
-                    <select [attr.aria-label]="'Vaga para oferecer a ' + e.paciente" [ngModel]="vagaEscolhida()" (ngModelChange)="vagaEscolhida.set($event)">
-                      <option [ngValue]="null">Escolha a vaga</option>
-                      @for (v of vagasLivres(); track v.id) { <option [ngValue]="v.id">{{ quando(v.inicio) }} · {{ v.profissional }}</option> }
-                    </select>
-                    <button type="button" class="btn btn-pequeno" [disabled]="vagaEscolhida() === null" (click)="oferecerA(e)">Oferecer pelo WhatsApp</button>
-                    <button type="button" class="btn-texto" (click)="oferecendo.set(null)">Cancelar</button>
                   </div>
                 }
               </li>
@@ -197,7 +183,7 @@
                     <option value="">Oferecer a…</option>
                     @for (e of aguardando(); track e.id) { <option [value]="e.id">{{ e.posicao }}. {{ e.paciente }} ({{ alvo(e) }})</option> }
                   </select>
-                  <button type="button" class="btn btn-neutro" [disabled]="!escolha()[v.id]" (click)="ofertar(v)">Oferecer</button>
+                  <button type="button" class="btn" [disabled]="!escolha()[v.id]" (click)="ofertar(v)">Oferecer vaga</button>
                 </div>
               }
             </div>

@@ -213,7 +213,7 @@ public class ClienteCloudApiTests
         var erro = await Assert.ThrowsAsync<IntegracaoWhatsAppException>(
             () => cliente.EnviarTextoAsync("1090000000001", "tok", "5584988887777", "oi", default));
 
-        Assert.Contains("janela de 24h", erro.Message);
+        Assert.Contains("mais de 24 horas", erro.Message);
     }
 
     [Fact]
@@ -305,11 +305,11 @@ public class ClienteCloudApiTests
         var erro = await Assert.ThrowsAsync<IntegracaoWhatsAppException>(() => cliente.CriarModeloAsync(
             "2090000000001", "tok", "boas_vindas", "utility", "pt_BR", "Olá {{1}}!", ["Maria"], default));
 
-        Assert.Equal("A Meta recusou o template: Já existe conteúdo neste idioma.", erro.Message);
+        Assert.Equal("A Meta recusou o modelo: Já existe conteúdo neste idioma.", erro.Message);
     }
 
     [Theory]
-    [InlineData(132001, "não achou este template")]
+    [InlineData(132001, "não achou este modelo")]
     [InlineData(132015, "pausou")]
     [InlineData(132000, "variáveis")]
     public async Task O_ERRO_DO_ENVIO_DE_TEMPLATE_VOLTA_EM_PORTUGUES(int codigo, string trecho)
@@ -374,8 +374,8 @@ public class ClienteCloudApiTests
     /// o que ele quer dizer no resto. O 1 e o 101 são o app do Nexora mal configurado.</summary>
     [Theory]
     [InlineData(100, "30 segundos")]
-    [InlineData(101, "mal configurada no servidor")]
-    [InlineData(1, "mal configurada no servidor")]
+    [InlineData(101, "está com problema")]
+    [InlineData(1, "está com problema")]
     [InlineData(4, "código 4")]
     public async Task A_TROCA_RECUSADA_DIZ_O_QUE_FAZER(int codigo, string trecho)
     {

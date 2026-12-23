@@ -117,12 +117,12 @@
                 } @empty {
                   @if (auth.pode('gerenciar_pacientes')) {
                     <a class="paciente-link novo" [routerLink]="['/pacientes']"
-                      [queryParams]="{ novo: 1, telefone: a.conversa.telefoneFormatado, nome: a.conversa.nomePerfil ?? '' }">+ Cadastrar paciente</a>
+                      [queryParams]="{ novo: 1, telefone: a.conversa.telefoneFormatado, nome: a.conversa.nomePerfil ?? '' }">Cadastrar paciente</a>
                   } @else { <span class="fraco">Sem paciente cadastrado com este número</span> }
                 }
                 <label class="opt-out" title="O paciente pediu para não receber lembretes e avisos automáticos">
                   <input type="checkbox" [checked]="a.conversa.optOut" (change)="alternarOptOut()" />
-                  Não enviar automáticas
+                  Não enviar mensagens automáticas
                 </label>
               </div>
             </div>
@@ -181,7 +181,7 @@
                 <div class="rodape-balao">
                   @if (m.historico) { <span title="Conversa de antes do CareIn, importada do app WhatsApp Business. Os anexos dela não foram baixados.">Histórico do app ·</span> }
                   @if (m.origem === 'automatica') { <span>Automática ·</span> }
-                  @if (m.modelo) { <span>Template ·</span> }
+                  @if (m.modelo) { <span>Modelo ·</span> }
                   @if (m.enviadaPor) { <span>{{ m.enviadaPor }} ·</span> }
                   <span>{{ m.quando | date: 'HH:mm' }}</span>
                   @if (m.direcao === 'saida' && rotulo[m.situacao]) {
@@ -256,11 +256,11 @@
             }
             @if (a.envio.modelos.length > 0) {
               <div class="escrever">
-                <select aria-label="Template" [ngModel]="modeloId()" (ngModelChange)="modeloId.set($event)">
-                  <option [ngValue]="null">Escolha um template aprovado</option>
+                <select aria-label="Modelo" [ngModel]="modeloId()" (ngModelChange)="modeloId.set($event)">
+                  <option [ngValue]="null">Escolha um modelo aprovado</option>
                   @for (t of a.envio.modelos; track t.id) { <option [ngValue]="t.id">{{ t.nome }}</option> }
                 </select>
-                <button type="button" class="btn" [disabled]="enviando() || !modeloId()" (click)="enviarModelo()">Enviar template</button>
+                <button type="button" class="btn" [disabled]="enviando() || !modeloId()" (click)="enviarModelo()">Enviar modelo</button>
               </div>
               @if (previa()) { <p class="previa-modelo">{{ previa() }}</p> }
             }

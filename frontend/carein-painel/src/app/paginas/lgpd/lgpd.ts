@@ -166,13 +166,13 @@ export class LgpdPagina implements OnInit {
     const e = this.encarregado(), nome = e.nome?.trim(), contato = e.contato?.trim();
     // Os dois juntos ou nenhum (regra do servidor): o erro aparece no campo que falta.
     if (!!nome !== !!contato) {
-      this.errosEncarregado.set(nome ? { contato: 'Informe o contato do encarregado (e-mail ou telefone).' } : { nome: 'Informe o nome do encarregado.' });
+      this.errosEncarregado.set(nome ? { contato: 'Informe o contato do responsável (e-mail ou telefone).' } : { nome: 'Informe o nome do responsável.' });
       setTimeout(() => document.getElementById(nome ? 'e-contato' : 'e-nome')?.focus());
       return;
     }
     this.servico.alterarEncarregado(e).subscribe({
-      next: r => { this.encarregado.set(r); this.encarregadoSalvo.set(r); this.toast.sucesso('Encarregado salvo.'); },
-      error: err => this.toast.erro(erroAo(err, 'salvar o encarregado'))
+      next: r => { this.encarregado.set(r); this.encarregadoSalvo.set(r); this.toast.sucesso('Responsável salvo.'); },
+      error: err => this.toast.erro(erroAo(err, 'salvar o responsável'))
     });
   }
 

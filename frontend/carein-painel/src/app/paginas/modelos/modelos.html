@@ -2,10 +2,10 @@
   <header class="cabecalho-pagina">
     <div class="texto-topo">
       <h1>Modelos de mensagem</h1>
-      <p class="sub fraco">Depois de 24 horas sem mensagem do paciente, só sai modelo aprovado pela Meta. A revisão leva de minutos a um dia. Na lista, os textos aparecem com dados de exemplo.</p>
+      <p class="sub fraco">Se o paciente não escreve há mais de 24 horas, só dá para enviar um modelo aprovado pela Meta. A aprovação leva até um dia.</p>
     </div>
     @if (podeCriar() && editando() !== 'novo') {
-      <div class="acoes"><button type="button" class="btn" data-foco="novo" [disabled]="ocupado()" (click)="novo()">+ Novo modelo</button></div>
+      <div class="acoes"><button type="button" class="btn" data-foco="novo" [disabled]="ocupado()" (click)="novo()">Novo modelo</button></div>
     }
   </header>
 

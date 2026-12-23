@@ -23,7 +23,7 @@ export class Login {
     this.erro.set('');
     this.ocupado.set(true);
     this.auth.entrar(this.email(), this.senha()).subscribe({
-      next: () => this.router.navigateByUrl(this.auth.pode('gerenciar_conexoes') ? '/conexoes' : '/inicio'),
+      next: () => this.router.navigateByUrl('/inicio'),
       error: e => {
         // A resposta do servidor é genérica (não revela se o e-mail existe), e o 429 do rate limit
         // e o bloqueio por tentativas também chegam com a frase dele.

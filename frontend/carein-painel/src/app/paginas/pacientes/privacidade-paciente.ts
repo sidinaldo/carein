@@ -5,6 +5,7 @@ import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { PrivacidadePaciente } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { ESTADOS_PEDIDO, TIPOS_PEDIDO, dataBr } from '../lgpd/lgpd';
 
@@ -12,7 +13,7 @@ import { ESTADOS_PEDIDO, TIPOS_PEDIDO, dataBr } from '../lgpd/lgpd';
  *  para o dono, exportar os dados e anonimizar — o servidor diz se pode e por quê. */
 @Component({
   selector: 'app-privacidade-paciente',
-  imports: [RouterLink, Situacao],
+  imports: [RouterLink, Situacao, TrazerParaVista],
   template: `
     @if (dados(); as d) {
       <section class="cartao" aria-labelledby="tit-lgpd">
@@ -32,7 +33,7 @@ import { ESTADOS_PEDIDO, TIPOS_PEDIDO, dataBr } from '../lgpd/lgpd';
             <p class="pequeno">Pedido de {{ tipo(s.tipo).toLowerCase() }} em {{ br(s.recebidaEm) }}: <strong>{{ estado(s.estado).toLowerCase() }}</strong>@if (s.vencida) { <span class="nao"> (prazo vencido)</span> }</p>
           }
           <div class="em-linha">
-            <a class="btn btn-neutro" [routerLink]="['/privacidade-lgpd']" [queryParams]="{ paciente: pacienteId(), nome: nome() }">Registrar pedido do titular</a>
+            <a class="btn btn-neutro" [routerLink]="['/privacidade-lgpd']" [queryParams]="{ paciente: pacienteId(), nome: nome() }">Registrar pedido do paciente</a>
             @if (auth.pode('configurar_clinica')) {
               <button type="button" class="btn btn-neutro" (click)="exportar()">Exportar dados (JSON)</button>
               @if (d.podeAnonimizar && !confirmando()) {
@@ -45,7 +46,7 @@ import { ESTADOS_PEDIDO, TIPOS_PEDIDO, dataBr } from '../lgpd/lgpd';
               <span><strong>Anonimizar {{ nome() }}?</strong> Apaga nome, telefone, e-mail, CPF e nascimento. Não tem volta.</span>
               <div class="em-linha">
                 <button type="button" class="btn btn-perigo" (click)="anonimizar()">Sim, anonimizar</button>
-                <button type="button" class="btn btn-neutro" (click)="confirmando.set(false)">Cancelar</button>
+                <button type="button" class="btn btn-neutro" (click)="confirmando.set(false)">Voltar</button>
               </div>
             </div>
           }

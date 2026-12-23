@@ -184,3 +184,8 @@ h3 { font-size: 13px; margin: 0 0 6px; }
 /* Novo número em painel lateral: a tela abre na lista e o formulário só vem quando pedem. */
 .painel-novo { width: 580px; }
 .painel-novo .painel-lateral-corpo { padding-top: 14px; }
+
+.avancado { border-top: 1px solid var(--cor-borda); }
+.avancado > summary { display: flex; align-items: center; min-height: 44px; padding: 6px 20px; font-weight: 600; cursor: pointer; }
+.avancado > summary::before { content: '▸'; margin-right: 8px; color: var(--cor-texto-suave); }
+.avancado[open] > summary::before { content: '▾'; }

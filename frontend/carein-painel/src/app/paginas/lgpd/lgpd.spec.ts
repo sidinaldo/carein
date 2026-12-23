@@ -59,7 +59,7 @@ describe('LgpdPagina', () => {
     const f = abrir();
     http.expectOne(r => r.url === `${API}/lgpd/solicitacoes`).flush([]);
     await f.whenStable(); f.detectChanges();
-    expect((f.nativeElement as HTMLElement).querySelector('.aviso-falta')?.textContent).toContain('Falta indicar o encarregado');
+    expect((f.nativeElement as HTMLElement).querySelector('.aviso-falta')?.textContent).toContain('Falta indicar o responsável pelos dados');
   });
 
   it('modal Registrar pedido: prazo do servidor, WhatsApp com máscara, erro no campo e Escape fecha', async () => {

@@ -47,9 +47,9 @@ public static class PreenchedorModelo
     public static IReadOnlyList<string> VariaveisDe(string corpo)
     {
         if (string.IsNullOrWhiteSpace(corpo))
-            throw new RegraDeNegocioException("Escreva o texto do template.");
+            throw new RegraDeNegocioException("Escreva o texto do modelo.");
         if (corpo.Length > TetoCorpo)
-            throw new RegraDeNegocioException($"O texto do template passa de {TetoCorpo} caracteres.");
+            throw new RegraDeNegocioException($"O texto do modelo passa de {TetoCorpo} caracteres.");
 
         var ordem = new List<string>();
         foreach (Match m in Variavel.Matches(corpo))
@@ -64,7 +64,7 @@ public static class PreenchedorModelo
         var aparado = corpo.Trim();
         if (aparado.StartsWith("{{", StringComparison.Ordinal) || aparado.EndsWith("}}", StringComparison.Ordinal))
             throw new RegraDeNegocioException(
-                "A Meta não aceita template que começa ou termina com variável. Escreva um texto antes e depois.");
+                "A Meta não aceita modelo que começa ou termina com variável. Escreva um texto antes e depois.");
 
         return ordem;
     }
@@ -182,7 +182,7 @@ public static class PreenchedorModelo
 
         var final = saida.ToString().Trim('_');
         if (final.Length == 0)
-            throw new RegraDeNegocioException("Dê um nome ao template, com letras ou números.");
+            throw new RegraDeNegocioException("Dê um nome ao modelo, com letras ou números.");
         if (final.Length > 512) final = final[..512].TrimEnd('_');
         return final;
     }
@@ -224,13 +224,13 @@ public static class PreenchedorModelo
 
     private static DateTime HorarioOuFalha(DadosDoModelo dados) =>
         dados.Horario ?? throw new RegraDeNegocioException(
-            "Este template usa {{data}} ou {{hora}}, e este envio não tem consulta marcada.");
+            "Este modelo usa {{data}} ou {{hora}}, e este envio não tem consulta marcada.");
 
     private static int IndiceDe(IReadOnlyList<string> variaveis, string nome)
     {
         var chave = nome.Trim().ToLowerInvariant();
         for (var i = 0; i < variaveis.Count; i++)
             if (variaveis[i] == chave) return i;
-        throw new RegraDeNegocioException($"A variável {{{{{nome}}}}} não está na lista do template.");
+        throw new RegraDeNegocioException($"A variável {{{{{nome}}}}} não está na lista do modelo.");
     }
 }

@@ -957,7 +957,7 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 }
 /* Modal médio (formulário curto, ex.: Registrar pedido da LGPD): mesma regra do largo, na altura do conteúdo. */
 .painel-lateral.modal-largo.modal-medio { width: min(640px, calc(100vw - 32px)); height: auto; max-height: calc(100dvh - 32px); }
-@media (max-width: 860px) { .painel-lateral.modal-largo.modal-medio { max-height: none; } }
+@media (max-width: 860px) { .painel-lateral.modal-largo.modal-medio { width: auto; max-height: none; } }
 /* Formulário que ocupa o modal: topo e rodapé parados, só o corpo rola (o rodapé com a ação nunca some). */
 .modal-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .modal-form .painel-lateral-corpo { min-height: 0; }
@@ -1030,6 +1030,8 @@ textarea { resize: vertical; min-height: 90px; font-family: inherit; }
 
 /* ---- confirmação na própria linha, só para o que é destrutivo ---- */
 .confirmar { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--cor-aviso-borda); background: var(--cor-aviso-area); border-radius: 10px; font-size: 13.5px; display: flex; flex-direction: column; gap: 10px; text-align: left; white-space: normal; }
+.traz-para-vista { scroll-margin: 16px; }
+@media (max-width: 860px) { .traz-para-vista { scroll-margin-bottom: calc(80px + env(safe-area-inset-bottom)); } } /* acima da barra de baixo */
 .confirmar.perigo { border-color: var(--cor-erro-borda); background: var(--cor-erro-area); }
 .confirmar .linha-acoes { justify-content: flex-start; }
 /* Confirmação numa tabela: linha própria logo abaixo, ocupando a largura toda (colspan), para
@@ -1169,7 +1171,10 @@ a.logotipo { min-height: 44px; }
 .ponto-sujo { width: 9px; height: 9px; border-radius: 50%; background: var(--cor-destaque); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor-destaque) 25%, transparent); }
 .acoes-form-botoes { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
 @media (max-width: 860px) {
-  .acoes-formulario { bottom: calc(64px + env(safe-area-inset-bottom)); padding: 10px 14px; }
+  /* O respiro da barra de baixo já é do `.conteudo`: aqui é 0, senão a barra flutua sobre os campos.
+     Sem alteração ela não acompanha a rolagem: não há o que salvar. */
+  .acoes-formulario { padding: 10px 14px; }
+  .acoes-formulario:not(.sujo) { position: static; }
   .acoes-form-botoes { width: 100%; }
   .acoes-form-botoes .btn[type=submit] { flex: 1; }
 }

@@ -38,11 +38,11 @@ public sealed class ServicoLembretes(CareInDbContext db, IContextoClinica contex
         {
             if (id is null) continue;
             var modelo = await db.ModelosMensagem.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, ct)
-                         ?? throw new NaoEncontradoException("Template não encontrado.");
+                         ?? throw new NaoEncontradoException("Modelo não encontrado.");
             if (conexao is null || modelo.WabaId != conexao.WabaId)
-                throw new RegraDeNegocioException($"O template {nome} tem de ser da conta da Meta do número escolhido.");
+                throw new RegraDeNegocioException($"O modelo {nome} tem de ser da conta da Meta do número escolhido.");
             if (modelo.Categoria != CategoriaModelo.Utility)
-                throw new RegraDeNegocioException($"O template {nome} tem de ser de utilidade: lembrete não é marketing.");
+                throw new RegraDeNegocioException($"O modelo {nome} tem de ser de utilidade: lembrete não é marketing.");
         }
 
         var agora = relogio.GetUtcNow().UtcDateTime;
@@ -160,11 +160,11 @@ public sealed class ServicoLembretes(CareInDbContext db, IContextoClinica contex
                     if (!ligado) continue;
                     var modelo = modelos.FirstOrDefault(m => m.Id == id);
                     if (modelo is null)
-                        avisos.Add($"Sem template para o lembrete {nome}: no número oficial ele só sai se o paciente tiver escrito nas últimas 24 horas.");
+                        avisos.Add($"Sem modelo para o lembrete {nome}: no número oficial ele só sai se o paciente tiver escrito nas últimas 24 horas.");
                     else if (modelo.Status != StatusModelo.Aprovado)
-                        avisos.Add($"O template do lembrete {nome} ainda não foi aprovado pela Meta: até lá, ele só sai com a janela de 24 horas aberta.");
+                        avisos.Add($"O modelo do lembrete {nome} ainda não foi aprovado pela Meta: até lá, ele só sai com a janela de 24 horas aberta.");
                     else if (modelo.WabaId != conexao.WabaId)
-                        avisos.Add($"O template do lembrete {nome} é de outra conta da Meta.");
+                        avisos.Add($"O modelo do lembrete {nome} é de outra conta da Meta.");
                 }
             }
         }

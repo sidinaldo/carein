@@ -6,7 +6,7 @@ namespace CareIn.Infra.Evolution;
 /// para a rede, e quem chamou recebe a recusa esperada (sai como `{ "erro": ... }`, nunca 500).</summary>
 public sealed class EvolutionDesligada : DelegatingHandler
 {
-    public const string Mensagem = "O WhatsApp por QR não está configurado neste ambiente.";
+    public const string Mensagem = "O WhatsApp por QR Code ainda não está disponível. Fale com o suporte do CareIn para ativar.";
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
         throw new RegraDeNegocioException(Mensagem);

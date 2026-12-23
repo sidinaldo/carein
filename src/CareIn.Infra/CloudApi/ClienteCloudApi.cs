@@ -292,7 +292,7 @@ public class ClienteCloudApi(HttpClient http, ILogger<ClienteCloudApi> log) : IC
             return "A autorização da Meta vale 30 segundos e só pode ser usada uma vez. "
                  + "Clique em Conectar com a Meta de novo.";
         if (codigo is 1 or 101)
-            return "A ligação do CareIn com a Meta está mal configurada no servidor. Fale com o suporte.";
+            return "A ligação do CareIn com a Meta está com problema. Fale com o suporte do CareIn.";
         if (codigo != null)
             return $"A Meta recusou a autorização (código {codigo}). Clique em Conectar com a Meta de novo; "
                  + "se repetir, fale com o suporte.";
@@ -447,7 +447,7 @@ public class ClienteCloudApi(HttpClient http, ILogger<ClienteCloudApi> log) : IC
 
         using var doc = JsonDocument.Parse(texto);
         var id = Texto(doc.RootElement, "id")
-            ?? throw new IntegracaoWhatsAppException("A Meta aceitou o template mas não devolveu o id dele.");
+            ?? throw new IntegracaoWhatsAppException("A Meta aceitou o modelo mas não devolveu o id dele.");
         return new ModeloNaMeta(id, Texto(doc.RootElement, "status") ?? "PENDING", null);
     }
 
@@ -673,7 +673,7 @@ public class ClienteCloudApi(HttpClient http, ILogger<ClienteCloudApi> log) : IC
         if (codigo == 190)
             return "A Meta recusou o token: ele expirou ou não vale para esta conta.";
         if (codigo == 100)
-            return "A Meta não encontrou este número com este token. Confira o Phone Number ID e o WABA ID.";
+            return "A Meta não encontrou este número com este token. Confira a identificação do número (Phone Number ID) e a conta (WABA ID).";
         if (codigo == 10 || codigo == 200)
             return "O token não tem permissão de WhatsApp. Ele precisa de whatsapp_business_messaging e whatsapp_business_management.";
         // O numero de TESTE da Meta so envia para ate 5 telefones cadastrados no app. "Tente de novo"
@@ -682,7 +682,7 @@ public class ClienteCloudApi(HttpClient http, ILogger<ClienteCloudApi> log) : IC
             return "O número de teste da Meta só envia para os telefones da lista de destinatários do app. "
                  + "Cadastre este telefone lá (até 5) ou use o número real.";
         if (codigo == 131047)
-            return "A janela de 24h do WhatsApp fechou: pela API oficial, só template aprovado pode ser enviado.";
+            return "O paciente não escreve há mais de 24 horas: só dá para enviar um modelo aprovado pela Meta.";
         if (codigo == 131026)
             return "A Meta não conseguiu entregar: o número pode não ter WhatsApp ou não aceitar mensagens comerciais.";
         if (codigo == 131056)
@@ -692,7 +692,7 @@ public class ClienteCloudApi(HttpClient http, ILogger<ClienteCloudApi> log) : IC
         if (codigo == 131048)
             return "A Meta limitou este número por denúncias de spam. Confira a qualidade dele no painel da Meta.";
         if (codigo == 133010)
-            return "Este número não está registrado na API oficial. Conclua o registro no painel da Meta.";
+            return "Este número não está registrado no WhatsApp oficial. Conclua o registro no painel da Meta.";
         // ===== O REGISTRO DO NUMERO (cadastro incorporado) =====
         // O 133005 e o caso que mais acontece: o numero ja tem verificacao em duas etapas, com um PIN
         // que o CareIn nao conhece. Quem desliga e o dono do numero, no WhatsApp Manager.
@@ -710,13 +710,13 @@ public class ClienteCloudApi(HttpClient http, ILogger<ClienteCloudApi> log) : IC
         if (codigo == 133016)
             return "Este número foi registrado muitas vezes nos últimos dias. A Meta libera de novo em até 72 horas.";
         if (codigo == 132000)
-            return "O número de variáveis não bate com o template aprovado na Meta.";
+            return "O número de variáveis não bate com o modelo aprovado na Meta.";
         if (codigo == 132001)
-            return "A Meta não achou este template aprovado neste idioma. Confira o status dele no menu WhatsApp.";
+            return "A Meta não achou este modelo aprovado neste idioma. Confira o status dele no menu WhatsApp.";
         if (codigo == 132015)
-            return "A Meta pausou este template por baixa qualidade. Ele não pode ser enviado agora.";
+            return "A Meta pausou este modelo por baixa qualidade. Ele não pode ser enviado agora.";
         if (codigo == 132016)
-            return "A Meta desativou este template por baixa qualidade. Crie outro.";
+            return "A Meta desativou este modelo por baixa qualidade. Crie outro.";
         if (codigo == 131049)
             return "A Meta segurou esta mensagem para não cansar o paciente com mensagens de marketing. Tente outro dia.";
         if (codigo == 131050)
@@ -753,7 +753,7 @@ public class ClienteCloudApi(HttpClient http, ILogger<ClienteCloudApi> log) : IC
         }
 
         if (codigo == 100)
-            return "A Meta recusou o template: " + (detalhe ?? mensagem ?? "pedido inválido.");
+            return "A Meta recusou o modelo: " + (detalhe ?? mensagem ?? "pedido inválido.");
         return ErroDaMeta(corpo);
     }
 

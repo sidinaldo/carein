@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
+import { ConexaoServico } from '../../nucleo/servicos/conexao.servico';
 import { PainelServico } from '../../nucleo/servicos/painel.servico';
 import { FilaDoDia, ItemFilaDoDia, MetricasPainel } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
@@ -42,6 +43,9 @@ export function diaPorExtenso(iso: string): string {
 })
 export class Painel implements OnInit {
   auth = inject(AuthServico);
+  /** O menu já leu os números ao entrar: aqui só se mostra o aviso de quem ainda não conectou. */
+  private conexoes = inject(ConexaoServico);
+  avisarWhatsapp = computed(() => this.auth.pode('gerenciar_conexoes') && this.conexoes.semNumero() === true);
   private servico = inject(PainelServico);
   private consultas = inject(ConsultasServico);
   private toast = inject(ToastServico);

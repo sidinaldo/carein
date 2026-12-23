@@ -57,7 +57,7 @@ describe('Lista de espera', () => {
     expect(el.querySelector('.fila')?.textContent).toContain('Pediatria (qualquer profissional)');
     expect(el.querySelector('.fila')?.textContent).toContain('Qualquer dia e horário');
     expect(el.querySelector('.ligar')?.textContent).toContain('Ivo Neto');
-    expect(el.querySelector('.vaga')?.textContent).toContain('qui 24/12 09:00');
+    expect(el.querySelector('.vaga')?.textContent).toMatch(/Qui, 24\/12(\/2026)? às 09:00/);
   });
 
   it('a preferência é lida como se fala', () => {
@@ -69,17 +69,17 @@ describe('Lista de espera', () => {
     expect(preferenciaLegivel([], 'manha')).toBe('Qualquer dia, de manhã');
   });
 
-  it('cada linha tem ligar, WhatsApp e oferecer a vaga aberta direto', async () => {
+  it('a linha tem ligar e WhatsApp; a vaga é oferecida só pela própria vaga', async () => {
     const livre = { ...lista().vagas[0], ofertas: [] };
     const f = await abrir(lista({ vagas: [livre] }));
     const el: HTMLElement = f.nativeElement;
     const linha = el.querySelector('.entrada')!;
     expect(linha.querySelector('a[href^="tel:"]')?.getAttribute('href')).toBe('tel:+5584988886666');
     expect(linha.querySelector('a[href*="/conversas"]')?.getAttribute('href')).toContain('busca=');
-    (linha.querySelector('.acoes-entrada .btn:not(.btn-neutro)') as HTMLButtonElement).click();
+    expect(linha.textContent).not.toContain('Oferecer vaga');
+    f.componentInstance.escolher(7, 1);
     f.detectChanges();
-    expect(f.componentInstance.vagaEscolhida()).toBe(7); // a única vaga livre já vem escolhida
-    f.componentInstance.oferecerA(f.componentInstance.naFila()[0]);
+    (el.querySelector('.vaga .oferecer .btn') as HTMLButtonElement).click();
     const o = http.expectOne(`${API}/lista-espera/vagas/7/ofertar`);
     expect(o.request.body).toEqual({ entradaId: 1 });
     o.flush(livre);

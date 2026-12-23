@@ -76,3 +76,5 @@
   li.tem-acao .acoes-linha { flex-wrap: nowrap; justify-content: space-between; }
   li.tem-acao .acoes-linha > .btn-texto { display: none; }
 }
+
+.aviso-whatsapp { margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--cor-aviso-borda); border-radius: 10px; background: var(--cor-aviso-area); }

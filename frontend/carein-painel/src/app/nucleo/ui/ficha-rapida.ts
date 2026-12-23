@@ -5,11 +5,10 @@ import { ConsultaDoPaciente, PacienteDetalhe } from '../modelos';
 import { erroAo } from '../erros';
 import { Situacao } from './situacao';
 import { FecharComEscape } from './fechar-com-escape';
-import { linkTel, plural, telefoneBr } from './texto';
+import { linkTel, plural, quandoBr, telefoneBr } from './texto';
 
 const dois = (n: number) => String(n).padStart(2, '0');
 const agoraLocal = () => { const d = new Date(); return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}T${dois(d.getHours())}:${dois(d.getMinutes())}`; };
-const SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 /**
  * Ficha rápida do paciente num painel lateral, sem sair da tela: contato, próxima consulta, últimas
@@ -134,12 +133,11 @@ export class FichaRapida {
     return n > mostradas ? `${base}. As ${mostradas} mais recentes:` : `${base}.`;
   });
 
-  /** "Seg 15/12/2026 às 09:30" (hoje: "Hoje às 09:30"). */
+  /** "Seg, 15/12 às 09:30" (hoje: "Hoje às 09:30"). */
   quando(c: ConsultaDoPaciente) {
     const [d, h] = c.inicio.split('T');
     if (d === agoraLocal().slice(0, 10)) return `Hoje às ${h.slice(0, 5)}`;
-    const [a, m, dd] = d.split('-').map(Number);
-    return `${SEMANA[new Date(a, m - 1, dd).getDay()]} ${dois(dd)}/${dois(m)}/${a} às ${h.slice(0, 5)}`;
+    return quandoBr(c.inicio);
   }
   fone(t: string | null) { return telefoneBr(t); }
   tel(t: string | null) { return linkTel(t); }

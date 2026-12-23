@@ -4,7 +4,7 @@
       <h1>Pacientes</h1>
       <p class="sub fraco">Busque por nome (com ou sem acento), por um pedaço do telefone ou pelo CPF.</p>
     </div>
-    @if (podeEditar()) { <div class="acoes"><button type="button" class="btn" (click)="pedirNovo()">+ Novo paciente</button></div> }
+    @if (podeEditar()) { <div class="acoes"><button type="button" class="btn" (click)="pedirNovo()">Novo paciente</button></div> }
   </header>
 
   <div class="duas-colunas" [class.com-detalhe]="temDetalhe()" [class.editando]="!!form()">
@@ -16,11 +16,11 @@
         <div class="segmentado filtros-pac" role="group" aria-label="Mostrar">
           <button type="button" [attr.aria-pressed]="filtro() === null" (click)="mudarFiltro(null)">Todos</button>
           <button type="button" [attr.aria-pressed]="filtro() === 'hoje'" (click)="mudarFiltro('hoje')">Vêm hoje</button>
-          <button type="button" [attr.aria-pressed]="filtro() === 'faltosos'" (click)="mudarFiltro('faltosos')">Faltosos</button>
+          <button type="button" [attr.aria-pressed]="filtro() === 'faltosos'" (click)="mudarFiltro('faltosos')">Com faltas</button>
         </div>
         <div class="lista-linha">
           <label class="marca"><input type="checkbox" [ngModel]="inativos()" (ngModelChange)="mudarInativos($event)" /> Mostrar desativados</label>
-          @if (buscou() && !erroBusca()) { <span class="fraco pequeno" role="status">{{ plural(resultados().length, 'paciente', 'pacientes') }}</span> }
+          @if (buscou() && !erroBusca()) { <span class="fraco pequeno" role="status">{{ contagem() }}</span> }
         </div>
       </div>
       @if (erroBusca()) {
@@ -44,7 +44,7 @@
             <span>Quando alguém faltar, aparece aqui, com quem mais faltou primeiro.</span>
           } @else {
             <strong>Nenhum paciente cadastrado ainda.</strong>
-            @if (podeEditar()) { <button type="button" class="btn" (click)="pedirNovo()">+ Novo paciente</button> }
+            @if (podeEditar()) { <button type="button" class="btn" (click)="pedirNovo()">Novo paciente</button> }
           }
         </div>
       }
@@ -112,7 +112,7 @@
               <div class="campo inteiro"><label for="pobs">Observação da recepção</label>
                 <input id="pobs" name="obs" maxlength="500" placeholder="Ex.: prefere manhã" [ngModel]="f.observacao" (ngModelChange)="campo('observacao', $event)" /></div>
             </div>
-            <p class="fraco pequeno">O telefone é o mesmo da conversa do WhatsApp: com ele cadastrado, a conversa mostra este paciente. Nada clínico mora aqui.</p>
+            <p class="fraco pequeno">O telefone é o mesmo da conversa do WhatsApp: com ele cadastrado, a conversa mostra este paciente. Não escreva informação de saúde aqui.</p>
           </div>
           <app-acoes-formulario [sujo]="sujo()" [salvando]="salvando()" textoFechar="Cancelar"
             [textoSalvar]="f.id === null ? 'Cadastrar paciente' : 'Salvar'" (descartar)="cancelarForm()" (fechar)="cancelarForm()" />
@@ -127,7 +127,7 @@
             </div>
             <div class="acoes-ficha">
               @if (podeAgendar() && d.paciente.ativo) {
-                <a class="btn" routerLink="/agenda" [queryParams]="{ marcar: 1, paciente: d.paciente.id }">+ Marcar consulta</a>
+                <a class="btn" routerLink="/agenda" [queryParams]="{ marcar: 1, paciente: d.paciente.id }">Marcar consulta</a>
               }
               @if (auth.pode('ler_prontuario')) {
                 <a class="btn" [class.btn-neutro]="podeAgendar() && d.paciente.ativo" [routerLink]="['/pacientes', d.paciente.id, 'prontuario']">Prontuário</a>

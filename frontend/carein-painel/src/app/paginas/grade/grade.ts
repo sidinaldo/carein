@@ -9,6 +9,7 @@ import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { Bloqueio, ConsultaAfetada, DisponibilidadeDoDia, ExcecaoGrade, Feriado, Horario, NovoBloqueio, OfertaDeHorarios, Profissional, QuemAtendeHoje, TipoConsulta, TurnoSemanal } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, horaAgora, mudou } from '../../nucleo/ui/formulario';
+import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 
 type Aba = 'semana' | 'excecoes' | 'bloqueios' | 'feriados';
@@ -20,7 +21,7 @@ interface TurnoEditavel { inicio: string; fim: string; especialidadeId: number |
  *  servidor; a tela mostra a frase dele. */
 @Component({
   selector: 'app-grade',
-  imports: [FormsModule, KeyValuePipe, RouterLink, CampoData, CampoHora, AcoesFormulario],
+  imports: [FormsModule, KeyValuePipe, RouterLink, CampoData, CampoHora, AcoesFormulario, TrazerParaVista],
   templateUrl: './grade.html',
   styleUrl: './grade.css'
 })

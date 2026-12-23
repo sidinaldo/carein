@@ -153,10 +153,10 @@ public static class SituacaoNaMeta
         var anterior = QualidadeDe(aviso.Anterior);
 
         var quem = string.IsNullOrWhiteSpace(aviso.Nome)
-            ? "de um template"
+            ? "de um modelo"
             : string.IsNullOrWhiteSpace(aviso.Idioma)
-                ? $"do template {aviso.Nome.Trim()}"
-                : $"do template {aviso.Nome.Trim()} ({aviso.Idioma.Trim()})";
+                ? $"do modelo {aviso.Nome.Trim()}"
+                : $"do modelo {aviso.Nome.Trim()} ({aviso.Idioma.Trim()})";
 
         var titulo = (Posicao(anterior), Posicao(nova)) switch
         {
@@ -167,9 +167,9 @@ public static class SituacaoNaMeta
 
         string? detalhe = nova switch
         {
-            QualidadeMeta.Vermelho => "Template com qualidade baixa pode ser pausado pela Meta. Reveja o texto "
+            QualidadeMeta.Vermelho => "Modelo com qualidade baixa pode ser pausado pela Meta. Reveja o texto "
                                     + "e para quem ele está saindo.",
-            QualidadeMeta.Amarelo => "Se piorar, a Meta pode pausar o template.",
+            QualidadeMeta.Amarelo => "Se piorar, a Meta pode pausar o modelo.",
             _ => null
         };
 

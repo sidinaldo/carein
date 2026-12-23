@@ -4,7 +4,7 @@
     <div>
       <h1>Prontuário@if (dados(); as d) { <span class="nome"> · {{ d.paciente }}</span> }</h1>
       @if (dados(); as d) {
-        <p class="sub fraco">@if (d.nascimento) { Nascimento {{ br(d.nascimento) }} · } Toda abertura fica registrada na trilha da clínica.</p>
+        <p class="sub fraco">@if (d.nascimento) { Nascimento {{ br(d.nascimento) }} · } Cada acesso a este prontuário fica registrado.</p>
       }
     </div>
     @if (dados()) {
@@ -225,7 +225,7 @@
                     <span>Depois de assinado, não muda mais: correção só por adendo.</span>
                     <div class="linha">
                       <button type="button" class="btn" (click)="assinar(r)">Confirmar assinatura</button>
-                      <button type="button" class="btn btn-neutro" (click)="assinando.set(null)">Cancelar</button>
+                      <button type="button" class="btn btn-neutro" (click)="assinando.set(null)">Voltar</button>
                     </div>
                   </div>
                 } @else if (descartando() === r.id) {
@@ -233,13 +233,13 @@
                     <span><strong>Descartar este rascunho?</strong> O texto se perde.</span>
                     <div class="linha">
                       <button type="button" class="btn btn-perigo" (click)="descartar(r)">Sim, descartar</button>
-                      <button type="button" class="btn btn-neutro" (click)="descartando.set(null)">Cancelar</button>
+                      <button type="button" class="btn btn-neutro" (click)="descartando.set(null)">Voltar</button>
                     </div>
                   </div>
                 } @else if (adendando() === r.id) {
                   <div class="campo"><label [for]="'ad-' + r.id">Adendo</label>
                     <textarea [id]="'ad-' + r.id" name="adendo" rows="3" [(ngModel)]="textoAdendo"></textarea>
-                    <span class="fraco pequeno">O adendo nasce assinado e fica sob o original.</span></div>
+                    <span class="fraco pequeno">O adendo é assinado ao salvar e aparece abaixo do registro original.</span></div>
                   @if (confirmandoAdendo() === r.id) {
                     <div class="confirmar" role="group" aria-label="Confirmar adendo" (keydown.escape)="confirmandoAdendo.set(null)">
                       <span><strong>Assinar este adendo?</strong> Depois de assinado, não muda nem se apaga: fica sob o registro original.</span>
@@ -315,10 +315,10 @@
                   <label for="darq" class="btn btn-neutro">Escolher arquivo</label>
                   <span class="nome-arquivo" [class.fraco]="!arquivo">{{ arquivo?.name ?? 'Nenhum arquivo escolhido' }}</span>
                 </div>
-                <span class="fraco pequeno">PDF, JPG ou PNG, até 16 MB. Fica cifrado e não se apaga.</span></div>
+                <span class="fraco pequeno">PDF, JPG ou PNG, até 16 MB. O arquivo fica protegido e não pode ser apagado.</span></div>
               @if (confirmandoAnexo() && arquivo) {
                 <div class="confirmar" role="group" aria-label="Confirmar anexo" (keydown.escape)="confirmandoAnexo.set(false)">
-                  <span><strong>Anexar {{ arquivo.name }}?</strong> Documento anexado não se apaga.</span>
+                  <span><strong>Anexar {{ arquivo.name }}?</strong> Depois de anexado, ele não pode ser apagado.</span>
                   <div class="linha">
                     <button type="button" class="btn" (click)="anexar()">Anexar</button>
                     <button type="button" class="btn btn-neutro" id="anexo-voltar" (click)="confirmandoAnexo.set(false)">Voltar</button>

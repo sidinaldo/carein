@@ -490,11 +490,11 @@ public sealed class ServicoListaEspera(
         if (a.ModeloId is { } mid)
         {
             var modelo = await db.ModelosMensagem.AsNoTracking().FirstOrDefaultAsync(m => m.Id == mid, ct)
-                         ?? throw new NaoEncontradoException("Template não encontrado.");
+                         ?? throw new NaoEncontradoException("Modelo não encontrado.");
             if (conexao is null || modelo.WabaId != conexao.WabaId)
-                throw new RegraDeNegocioException("O template tem de ser da conta da Meta do número escolhido.");
+                throw new RegraDeNegocioException("O modelo tem de ser da conta da Meta do número escolhido.");
             if (modelo.Categoria != CategoriaModelo.Utility)
-                throw new RegraDeNegocioException("O template tem de ser de utilidade.");
+                throw new RegraDeNegocioException("O modelo tem de ser de utilidade.");
         }
 
         var cfg = await db.ConfiguracoesListaEspera.FirstOrDefaultAsync(ct);
@@ -537,9 +537,9 @@ public sealed class ServicoListaEspera(
                 if (!await direitos.LiberadoAsync(contexto.ClinicaId, ct)) avisos.Add(OficialForaDoPlano.Motivo);
                 var modelo = modelos.FirstOrDefault(m => m.Id == cfg.ModeloId);
                 if (modelo is null)
-                    avisos.Add("Sem template: no número oficial a oferta só sai para quem escreveu nas últimas 24 horas. Para os outros, a recepção vê quem ligar.");
+                    avisos.Add("Sem modelo: no número oficial a oferta só sai para quem escreveu nas últimas 24 horas. Para os outros, a recepção vê quem ligar.");
                 else if (modelo.Status != StatusModelo.Aprovado)
-                    avisos.Add("O template da oferta ainda não foi aprovado pela Meta: até lá, só sai com a janela de 24 horas aberta.");
+                    avisos.Add("O modelo da oferta ainda não foi aprovado pela Meta: até lá, só sai com a janela de 24 horas aberta.");
             }
         }
         return new ConfiguracaoListaEsperaDto(cfg.Ativo, cfg.PrazoMinutos, cfg.ConexaoId, cfg.ModeloId,

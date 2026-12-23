@@ -8,6 +8,7 @@ import { MembroEquipe, PapelExplicado, PermissoesDoMembro } from '../../nucleo/m
 import { erroAo } from '../../nucleo/erros';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 import { Situacao } from '../../nucleo/ui/situacao';
+import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 
 /** A EQUIPE DA CLÍNICA (Fase 2, bloco 1). Só o dono abre.
@@ -17,7 +18,7 @@ import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
  *  não deixa (dono, gesto do dono) nem aparece como opção. */
 @Component({
   selector: 'app-equipe',
-  imports: [FormsModule, DatePipe, Situacao, FecharComEscape],
+  imports: [FormsModule, DatePipe, Situacao, FecharComEscape, TrazerParaVista],
   templateUrl: './equipe.html',
   styleUrl: './equipe.css'
 })

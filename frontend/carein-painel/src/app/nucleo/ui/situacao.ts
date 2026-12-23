@@ -3,9 +3,9 @@ import { Component, computed, input } from '@angular/core';
 /** O nome de cada situação da consulta, como a recepção lê. */
 export const ROTULOS_SITUACAO: Record<string, string> = {
   agendada: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', remarcada: 'Remarcada', faltou: 'Faltou',
-  atendida: 'Atendida', solicitada: 'Pedido do portal', aguardando: 'Na sala de espera', em_atendimento: 'Em atendimento',
+  atendida: 'Atendida', solicitada: 'Pedido online', aguardando: 'Na sala de espera', em_atendimento: 'Em atendimento',
   // situações da fila do dia (o servidor decide; aqui só o nome)
-  nao_respondeu: 'Não respondeu', sem_lembrete: 'Sem lembrete', aguardando_aprovacao: 'Pedido do portal',
+  nao_respondeu: 'Não respondeu', sem_lembrete: 'Sem lembrete', aguardando_aprovacao: 'Pedido online',
   aguardando_lembrete: 'Lembrete ainda vai sair', confirmou: 'Confirmou', cancelou: 'Cancelou', remarcou: 'Remarcou',
   chegou: 'Na sala de espera', atrasado: 'Atrasado', espera_longa: 'Espera longa',
   // prontuário e cadastro
@@ -22,7 +22,7 @@ export function rotuloSituacao(estado: string) { return ROTULOS_SITUACAO[estado]
 /** Plural do nome para contagens ("5 atendidas", "2 faltas"); o que não muda fica igual. */
 const PLURAIS_SITUACAO: Record<string, string> = {
   agendada: 'Agendadas', confirmada: 'Confirmadas', cancelada: 'Canceladas', remarcada: 'Remarcadas', faltou: 'Faltas',
-  atendida: 'Atendidas', solicitada: 'Pedidos do portal', aguardando_aprovacao: 'Pedidos do portal', atrasado: 'Atrasados',
+  atendida: 'Atendidas', solicitada: 'Pedidos online', aguardando_aprovacao: 'Pedidos online', atrasado: 'Atrasados',
   confirmou: 'Confirmaram', cancelou: 'Cancelaram', remarcou: 'Remarcaram', nao_respondeu: 'Não responderam'
 };
 /** "1 Atendida", "5 Atendidas": a contagem com o nome no número certo. */

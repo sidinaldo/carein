@@ -31,25 +31,25 @@
           <label for="ljfim">e</label>
           <app-campo-hora idCampo="ljfim" name="janelaFim" [ngModel]="c.janelaFim" (ngModelChange)="campo('janelaFim', $event)" />
         </div>
-        <div class="dica">Fora desse horário o lembrete é adiantado ou atrasado para dentro dele.</div>
+        <div class="dica">Nenhum lembrete sai fora desse horário. O CareIn ajusta o envio.</div>
       </fieldset>
 
       <fieldset class="campo portal" [disabled]="!c.ativo">
         <legend>Por qual número</legend>
         <select id="lnum" name="conexao" aria-label="Número que manda os lembretes" [ngModel]="c.conexaoId ?? ''" (ngModelChange)="numero($event)">
-          <option value="">O único número conectado</option>
+          <option value="">Número conectado da clínica</option>
           @for (x of c.conexoes; track x.id) {
             <option [value]="x.id">{{ x.nome }} ({{ x.canal === 'cloud_api' ? 'oficial' : 'QR' }}{{ x.conectada ? '' : ', desconectado' }})</option>
           }
         </select>
         @if (oficial()) {
-          <div class="dica">No número oficial, fora das 24 horas depois da última mensagem do paciente, só sai template de utilidade aprovado pela Meta.</div>
-          <label for="lmv">Template da véspera</label>
+          <div class="dica">Se o paciente não escreve há mais de 24 horas, o lembrete só sai com um modelo aprovado pela Meta.</div>
+          <label for="lmv">Modelo do lembrete da véspera</label>
           <select id="lmv" name="modeloVespera" [ngModel]="c.modeloVesperaId ?? ''" (ngModelChange)="modelo('modeloVesperaId', $event)">
             <option value="">Nenhum</option>
             @for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.nome }} ({{ status(m.status) }})</option> }
           </select>
-          <label for="lmh">Template de 2 horas antes</label>
+          <label for="lmh">Modelo do lembrete de 2 horas antes</label>
           <select id="lmh" name="modeloDuasHoras" [ngModel]="c.modeloDuasHorasId ?? ''" (ngModelChange)="modelo('modeloDuasHorasId', $event)">
             <option value="">Nenhum</option>
             @for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.nome }} ({{ status(m.status) }})</option> }

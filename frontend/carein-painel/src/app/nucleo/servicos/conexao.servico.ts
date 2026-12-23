@@ -15,15 +15,22 @@ export class ConexaoServico {
   /** Se o item "Templates" do menu aparece. Vem da última lista que o servidor mandou; antes dela,
    *  não aparece (item que surge depois não pisca). */
   readonly templatesVisiveis = signal(false);
+  /** Nenhum número conectado na última leitura: o Início avisa. Nulo enquanto não leu. */
+  readonly semNumero = signal<boolean | null>(null);
+
+  private guardar(r: Conexoes) {
+    this.templatesVisiveis.set(r.templatesVisiveis);
+    this.semNumero.set(!(r.itens ?? []).some(c => c.status === 'conectado'));
+  }
 
   listar(): Observable<Conexoes> {
-    return this.http.get<Conexoes>(this.base).pipe(tap(r => this.templatesVisiveis.set(r.templatesVisiveis)));
+    return this.http.get<Conexoes>(this.base).pipe(tap(r => this.guardar(r)));
   }
 
   /** A mesma lista, depois de o servidor conferir cada número no provedor. Uma vez, ao abrir. */
   conferir(): Observable<Conexoes> {
     return this.http.post<Conexoes>(`${this.base}/conferir`, {})
-      .pipe(tap(r => this.templatesVisiveis.set(r.templatesVisiveis)));
+      .pipe(tap(r => this.guardar(r)));
   }
 
   criar(nova: NovaConexao): Observable<{ id: number }> {

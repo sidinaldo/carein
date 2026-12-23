@@ -11,6 +11,7 @@ import { Especialidade, MembroEquipe, OpcoesProfissional, Profissional, TipoCons
 import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, PERGUNTA_SAIR, mudou } from '../../nucleo/ui/formulario';
+import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 
 type Aba = 'profissionais' | 'tipos' | 'especialidades';
@@ -26,7 +27,7 @@ interface FormTipo { id: number | null; nome: string; duracao: number; preco: nu
  *  do servidor; a tela só mostra a frase que ele devolve. */
 @Component({
   selector: 'app-cadastros',
-  imports: [PrenderFoco, FormsModule, CurrencyPipe, RouterLink, Situacao, AcoesFormulario, FecharComEscape],
+  imports: [PrenderFoco, FormsModule, CurrencyPipe, RouterLink, Situacao, AcoesFormulario, FecharComEscape, TrazerParaVista],
   templateUrl: './cadastros.html',
   styleUrl: './cadastros.css'
 })

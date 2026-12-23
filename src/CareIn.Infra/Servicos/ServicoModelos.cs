@@ -41,7 +41,7 @@ public class ServicoModelos(
     private static readonly Regex FormatoIdioma = new("^[a-z]{2,3}(_[A-Z]{2})?$", RegexOptions.Compiled);
 
     public const string SemNumeroOficial =
-        "Template é da API oficial. Conecte um número oficial em WhatsApp antes de criar — pelo número "
+        "Modelo só existe no WhatsApp oficial. Conecte um número oficial em WhatsApp antes de criar — pelo número "
       + "do QR Code, texto livre sai a qualquer hora.";
 
     // ==================================================================== listar
@@ -87,7 +87,7 @@ public class ServicoModelos(
         var escolhida = (novo.WabaId ?? "").Trim();
         if (escolhida.Length == 0)
         {
-            if (contas.Count > 1) throw new RegraDeNegocioException("Escolha em qual conta da Meta criar o template.");
+            if (contas.Count > 1) throw new RegraDeNegocioException("Escolha em qual conta da Meta criar o modelo.");
             escolhida = contas[0];
         }
         else if (!contas.Contains(escolhida))
@@ -124,7 +124,7 @@ public class ServicoModelos(
         if (modelo.Status != StatusModelo.Rascunho)
             throw new RegraDeNegocioException(
                 "Só o rascunho pode ser editado: depois de enviado, o texto é o que a Meta revisou. "
-              + "Crie outro template.", conflito: true);
+              + "Crie outro modelo.", conflito: true);
         ExigirNumeroNaConta(await NumerosOficiaisAsync(modelo.WabaId, ct));
 
         Preencher(modelo, novo);
@@ -140,7 +140,7 @@ public class ServicoModelos(
 
         var modelo = await ModeloAsync(id, ct);
         if (modelo.Status != StatusModelo.Rascunho)
-            throw new RegraDeNegocioException("Este template já foi enviado à Meta.", conflito: true);
+            throw new RegraDeNegocioException("Este modelo já foi enviado à Meta.", conflito: true);
         var numeros = await NumerosOficiaisAsync(modelo.WabaId, ct);
         ExigirNumeroNaConta(numeros);
 
@@ -192,13 +192,13 @@ public class ServicoModelos(
         var modelo = await ModeloAsync(id, ct);
         if (modelo.Status == StatusModelo.Enviado)
             throw new RegraDeNegocioException(
-                "Este template está em revisão na Meta. Espere a decisão dela para apagar.", conflito: true);
+                "Este modelo está em revisão na Meta. Espere a decisão dela para apagar.", conflito: true);
         if (await db.Mensagens.AnyAsync(m => m.ModeloId == id, ct))
             throw new RegraDeNegocioException(
-                "Este template já foi enviado a pacientes e fica no histórico das conversas.", conflito: true);
+                "Este modelo já foi enviado a pacientes e fica no histórico das conversas.", conflito: true);
         if (await db.ConfiguracoesLembretes.AnyAsync(c => c.ModeloVesperaId == id || c.ModeloDuasHorasId == id, ct))
             throw new RegraDeNegocioException(
-                "Este template é usado pelos lembretes. Troque-o na configuração dos lembretes antes de apagar.", conflito: true);
+                "Este modelo é usado pelos lembretes. Troque-o na configuração dos lembretes antes de apagar.", conflito: true);
 
         if (modelo.IdMeta != null)
             await cloud.ApagarModeloAsync(modelo.WabaId, Token(modelo.Conexao), modelo.Nome, modelo.IdMeta, ct);
@@ -218,14 +218,14 @@ public class ServicoModelos(
         await ExigirOficialLiberadoAsync(ct);
         var modelo = await ModeloAsync(id, ct);
         if (modelo.Status != StatusModelo.Aprovado)
-            throw new RegraDeNegocioException("Só dá para testar template aprovado pela Meta.", conflito: true);
+            throw new RegraDeNegocioException("Só dá para testar modelo aprovado pela Meta.", conflito: true);
         if (!CanonicalizadorTelefone.EhValido(teste.Telefone))
             throw new RegraDeNegocioException("Digite um celular com DDD, ex.: (84) 98888-7777.");
         var numeros = await NumerosOficiaisAsync(modelo.WabaId, ct);
         ExigirNumeroNaConta(numeros);
         var saida = await db.Conexoes.AsNoTracking().Where(c => c.Id == numeros[0].ConexaoId).FirstAsync(ct);
         if (saida.PhoneNumberId is null || saida.AccessTokenCifrado is null)
-            throw new RegraDeNegocioException("O número oficial desta conta ainda não tem as credenciais da Meta. Abra Conexão › Detalhes.", conflito: true);
+            throw new RegraDeNegocioException("O número oficial desta conta ainda não tem as chaves da Meta. Abra Conexão › Detalhes.", conflito: true);
 
         var clinica = await db.Clinicas.AsNoTracking().Where(c => c.Id == contexto.ClinicaId).Select(c => c.Nome).FirstAsync(ct);
         var dados = PreenchedorModelo.DadosDeExemplo(clinica);
@@ -274,7 +274,7 @@ public class ServicoModelos(
     {
         if (numeros.Count > 0) return;
         throw new RegraDeNegocioException(
-            "Nenhum número desta clínica está nesta conta da Meta: o template fica só para consulta.",
+            "Nenhum número desta clínica está nesta conta da Meta: o modelo fica só para consulta.",
             conflito: true);
     }
 
@@ -288,7 +288,7 @@ public class ServicoModelos(
             numeros.Select(n => new NumeroDaContaDto(n.ConexaoId, n.Nome, n.Numero)).ToList(),
             semNumero,
             semNumero
-                ? "Sem número nesta conta: nenhum número da clínica envia estes templates. Eles ficam para "
+                ? "Sem número nesta conta: nenhum número da clínica envia estes modelos. Eles ficam para "
                 + "consulta e para apagar."
                 : null,
             modelos.Where(m => m.WabaId == wabaId).Select(m => Dto(m, !semNumero, usados.Contains(m.Id), clinica)).ToList());
@@ -296,7 +296,7 @@ public class ServicoModelos(
 
     private async Task<ModeloMensagem> ModeloAsync(long id, CancellationToken ct) =>
         await db.ModelosMensagem.Include(m => m.Conexao).FirstOrDefaultAsync(m => m.Id == id, ct)
-        ?? throw new NaoEncontradoException("Template não encontrado.");
+        ?? throw new NaoEncontradoException("Modelo não encontrado.");
 
     private string Token(Conexao conexao) =>
         cifra.Decifrar(conexao.AccessTokenCifrado!, FinalidadeSegredo.AccessToken);
@@ -316,7 +316,7 @@ public class ServicoModelos(
             m.Id != modelo.Id && m.WabaId == modelo.WabaId && m.Nome == modelo.Nome && m.Idioma == modelo.Idioma, ct);
         if (repetido)
             throw new RegraDeNegocioException(
-                $"Já existe um template \"{modelo.Nome}\" em {modelo.Idioma} nesta conta da Meta.", conflito: true);
+                $"Já existe um modelo \"{modelo.Nome}\" em {modelo.Idioma} nesta conta da Meta.", conflito: true);
     }
 
     private static string IdiomaDe(string? idioma)

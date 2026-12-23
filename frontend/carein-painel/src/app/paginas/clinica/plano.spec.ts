@@ -74,7 +74,7 @@ describe('Plano da clínica', () => {
       valorCheioCentavos: 74700, valorPagoCentavos: 63600, cobrarCentavos: 11100, devolverCentavos: 0, usaAte: '2027-03-20', cancelado: false });
     await fixture.whenStable(); fixture.detectChanges();
     expect(el.textContent).toContain('20/03/2027');
-    expect(el.textContent).toMatch(/perde o desconto dos 3 mês\(es\) usados: uma cobrança de R\$\s?111,00/);
+    expect(el.textContent).toMatch(/perde o desconto de 3 meses usados: uma cobrança de R\$\s?111,00/);
     (Array.from(el.querySelectorAll('button')).find(b => b.textContent?.includes('Confirmar cancelamento')) as HTMLButtonElement).click();
     http.expectOne(r => r.method === 'POST' && r.url === `${API}/plano/cancelamento`).flush({ periodicidade: 'anual_12x', mesesUsados: 3,
       valorCheioCentavos: 74700, valorPagoCentavos: 63600, cobrarCentavos: 11100, devolverCentavos: 0, usaAte: '2027-03-20', cancelado: true });
@@ -179,7 +179,7 @@ describe('Plano da clínica', () => {
     expect(el.textContent).toMatch(/Clínica · R\$\s?212,00 por parcela do anual/);
     botao(el, 'Mudar para Clínica').click();
     await fixture.whenStable(); fixture.detectChanges();
-    expect(el.textContent).toMatch(/8 mês\(es\) que faltam.*uma cobrança de R\$\s?680,00/);
+    expect(el.textContent).toMatch(/8 meses que faltam.*uma cobrança de R\$\s?680,00/);
     botao(el, 'Confirmar troca').click();
     const r = http.expectOne(r => r.method === 'PUT' && r.url === `${API}/plano/troca`);
     expect(r.request.body).toEqual({ planoId: 2 });

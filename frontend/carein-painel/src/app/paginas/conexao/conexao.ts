@@ -15,6 +15,7 @@ import { erroAo } from '../../nucleo/erros';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { telefoneBr } from '../../nucleo/ui/texto';
+import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 
 /** OS NÚMEROS DE WHATSAPP DA CLÍNICA (Fase 1, bloco 4).
@@ -33,7 +34,7 @@ import { DialogoServico } from '../../nucleo/ui/dialogo';
  *  que a tela descobre que o pareamento deu certo. */
 @Component({
   selector: 'app-conexao',
-  imports: [PrenderFoco, FormsModule, DatePipe, RouterLink, Situacao, FecharComEscape],
+  imports: [PrenderFoco, FormsModule, DatePipe, RouterLink, Situacao, FecharComEscape, TrazerParaVista],
   templateUrl: './conexao.html',
   styleUrl: './conexao.css'
 })
@@ -332,7 +333,7 @@ export class Conexao implements OnInit, OnDestroy {
     const nova: NovaConexao = { nome, canal: this.fCanal() };
     if (oficial) {
       if (!this.oficialCompleto()) {
-        this.erroNovo.set('Preencha o Phone Number ID, o WABA ID, o token e o app secret, e confirme o aviso.');
+        this.erroNovo.set('Preencha a identificação do número, a conta do WhatsApp Business, o token e a chave secreta, e confirme o aviso.');
         return;
       }
       nova.phoneNumberId = this.fPhoneNumberId().trim();
@@ -349,7 +350,7 @@ export class Conexao implements OnInit, OnDestroy {
         this.fNome.set('');
         this.limparOficial();
         this.toast.sucesso(oficial
-          ? `"${nome}" conectado pela API oficial. Falta cadastrar o webhook no app da Meta.`
+          ? `"${nome}" conectado no WhatsApp oficial. Falta terminar a configuração no app da Meta.`
           : `"${nome}" criado. Agora conecte o celular da clínica.`);
         this.fecharNovo(false);
         this.recarregarEAbrir(r.id);
@@ -471,11 +472,11 @@ export class Conexao implements OnInit, OnDestroy {
       next: () => {
         this.cToken.set('');
         this.cAppSecret.set('');
-        this.toast.sucesso('Credenciais atualizadas.');
+        this.toast.sucesso('Chaves atualizadas.');
         this.testar(c.id);
         this.carregar(true);
       },
-      error: e => this.toast.erro(erroAo(e, 'salvar as credenciais'))
+      error: e => this.toast.erro(erroAo(e, 'salvar as chaves'))
     });
   }
 
@@ -540,12 +541,16 @@ export class Conexao implements OnInit, OnDestroy {
   /** O próximo passo de "Situação não confirmada": abre os Detalhes e leva às Credenciais. */
   irParaCredenciais(c: ConexaoModel) {
     if (this.abertaId() !== c.id) this.abrir(c);
+    this.avancadoPedido.set(c.id);
     setTimeout(() => {
       const alvo = document.getElementById(c.viaMeta ? 'detalhes-conexao' : 'ctoken');
       alvo?.scrollIntoView({ block: 'center' });
       (alvo as HTMLElement | null)?.focus();
     });
   }
+  private avancadoPedido = signal<number | null>(null);
+  /** Os campos técnicos ficam recolhidos; abrem sozinhos quando falta terminar a ligação com a Meta. */
+  avancadoAberto(c: ConexaoModel) { return this.avancadoPedido() === c.id || !c.webhookVerificadoEm || !!c.problema; }
   /** Número por QR que caiu: reconecta com um toque (abre e já gera o QR). */
   reconectaComUmToque(c: ConexaoModel) {
     return !this.ehOficial(c) && this.qrConfigurado() && !c.problema && c.status === 'desconectado';
@@ -553,7 +558,6 @@ export class Conexao implements OnInit, OnDestroy {
   reconectar(c: ConexaoModel) {
     if (this.abertaId() !== c.id) this.abrir(c);
     this.gerarQr(c.id);
-    setTimeout(() => document.getElementById(`conexao-${c.id}`)?.scrollIntoView({ block: 'nearest' }));
   }
 
   // ---------------------------------------------------------------- rótulos

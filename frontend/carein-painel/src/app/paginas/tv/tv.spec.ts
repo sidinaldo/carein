@@ -68,7 +68,7 @@ describe('Tela da TV', () => {
     const f = TestBed.createComponent(TelaTvPagina);
     f.detectChanges();
     const texto = (f.nativeElement as HTMLElement).textContent ?? '';
-    expect(texto).toContain('Falta o link do painel');
+    expect(texto).toContain('Falta o endereço da TV');
     expect(texto).toContain('Clínica › TV da sala');
     expect(texto).not.toContain('Painel desligado');
   });
@@ -76,7 +76,7 @@ describe('Tela da TV', () => {
     history.replaceState(null, '', location.pathname + location.search);
     const f = TestBed.createComponent(TelaTvPagina);
     f.detectChanges();
-    expect((f.nativeElement as HTMLElement).textContent).toContain('Falta o link do painel');
+    expect((f.nativeElement as HTMLElement).textContent).toContain('Falta o endereço da TV');
     history.replaceState(null, '', location.pathname + location.search + '#t=novo1');
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     const req = http.expectOne(`${API}/tv/chamadas`);
@@ -84,7 +84,7 @@ describe('Tela da TV', () => {
     req.flush(tela);
     await f.whenStable(); f.detectChanges();
     const el: HTMLElement = f.nativeElement;
-    expect(el.textContent).not.toContain('Falta o link do painel');
+    expect(el.textContent).not.toContain('Falta o endereço da TV');
     expect(el.querySelector('.paciente')?.textContent).toContain('Maria S.');
     f.componentInstance.ngOnDestroy();
     // Depois de sair da tela, trocar o fragmento não lê mais nada.

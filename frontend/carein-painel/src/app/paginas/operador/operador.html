@@ -91,7 +91,7 @@
         </table>
       </div>
       @if (editando(); as e) {
-        <form class="cartao-corpo form-plano" (ngSubmit)="salvarCatalogo()">
+        <form class="cartao-corpo form-plano" [trazerParaVista]="e.id" (ngSubmit)="salvarCatalogo()">
           <h3 class="titulo-form">{{ e.id === null ? 'Novo plano' : 'Editar plano ' + e.nome }}</h3>
           @if (e.id === null) {
             <label class="campo"><span>Código</span><input name="codigo" [ngModel]="e.codigo" (ngModelChange)="campoPlano('codigo', $event)" placeholder="essencial" /></label>
@@ -122,7 +122,7 @@
     </section>
 
     @if (detalhe(); as d) {
-      <section class="cartao">
+      <section class="cartao" [trazerParaVista]="d.clinica.id">
         <div class="cartao-topo">
           <h2>{{ d.clinica.nome }}</h2>
           <span class="fraco pequeno">criada em {{ br(d.clinica.criadaEm) }} · {{ d.fusoHorario }} · portal {{ d.portalAtivo ? 'ligado' : 'desligado' }}</span>

@@ -1,4 +1,4 @@
-import { DIAS, linkTel, preferenciaLegivel } from '../../nucleo/ui/texto';
+import { DIAS, linkTel, preferenciaLegivel, quandoBr } from '../../nucleo/ui/texto';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -11,6 +11,7 @@ import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { EntradaLista, Especialidade, ListaEspera, PacienteResumo, Profissional, VagaLista } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
+import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { PERGUNTA_DESCARTAR, mudou } from '../../nucleo/ui/formulario';
 
 export { DIAS, preferenciaLegivel } from '../../nucleo/ui/texto';
@@ -33,7 +34,7 @@ interface FormEntrada {
  *  uma vaga aberta a quem escolher. */
 @Component({
   selector: 'app-lista-espera',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, TrazerParaVista],
   templateUrl: './lista-espera.html',
   styleUrl: './lista-espera.css'
 })
@@ -184,38 +185,14 @@ export class ListaEsperaPagina implements OnInit {
   /** A preferência como se fala: "Dias úteis, de manhã", "Seg a qui, à tarde", "Qualquer dia e horário". */
   preferencia(e: EntradaLista) { return preferenciaLegivel(e.dias, e.turno); }
 
-  /** Vagas abertas sem oferta esperando resposta: dá para oferecer agora. */
-  vagasLivres = computed(() => (this.lista()?.vagas ?? []).filter(v => v.estado === 'aberta' && !this.emAberto(v)));
-  /** A linha da fila com "Oferecer vaga" aberto, e a vaga escolhida nela. */
-  oferecendo = signal<number | null>(null);
-  vagaEscolhida = signal<number | null>(null);
-
-  abrirOferta(e: EntradaLista) {
-    this.oferecendo.set(this.oferecendo() === e.id ? null : e.id);
-    const livres = this.vagasLivres();
-    this.vagaEscolhida.set(livres.length === 1 ? livres[0].id : null);
-  }
-
-  oferecerA(e: EntradaLista) {
-    const v = this.vagasLivres().find(x => x.id === Number(this.vagaEscolhida()));
-    if (!v) return;
-    this.escolha.set({ ...this.escolha(), [v.id]: e.id });
-    this.oferecendo.set(null);
-    this.ofertar(v);
-  }
-
   /** Só os dígitos, para o tel: (ligar pelo celular ou pelo softphone). */
   tel(fone: string | null) { return linkTel(fone); }
 
   estadoOferta(s: string) { return ESTADOS_OFERTA[s] ?? s; }
   estadoVaga(s: string) { return ESTADOS_VAGA[s] ?? s; }
 
-  /** "2026-12-24T09:00" → "qui 24/12 09:00". */
-  quando(iso: string) {
-    const [d, h] = iso.split('T');
-    const [a, m, dia] = d.split('-').map(Number);
-    return `${DIAS[new Date(a, m - 1, dia).getDay()]} ${String(dia).padStart(2, '0')}/${String(m).padStart(2, '0')} ${h}`;
-  }
+  /** "2026-12-24T09:00" → "Qui, 24/12 às 09:00". */
+  quando(iso: string) { return quandoBr(iso); }
 
   hora(iso: string) { return iso.split('T')[1]; }
 }

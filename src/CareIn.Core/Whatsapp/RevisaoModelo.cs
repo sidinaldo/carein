@@ -58,12 +58,12 @@ public static class RevisaoModelo
         var s = statusMeta.Trim().ToUpperInvariant();
 
         if (s == "PAUSED")
-            return "A Meta pausou este template por baixa qualidade (pacientes bloquearam ou denunciaram). "
+            return "A Meta pausou este modelo por baixa qualidade (pacientes bloquearam ou denunciaram). "
                  + "Ele volta sozinho se a qualidade melhorar.";
         if (s == "DISABLED")
-            return "A Meta desativou este template por baixa qualidade. Crie outro, com outro texto.";
+            return "A Meta desativou este modelo por baixa qualidade. Crie outro, com outro texto.";
         if (s == "DELETED" || s == "PENDING_DELETION")
-            return "O template foi apagado na conta da Meta.";
+            return "O modelo foi apagado na conta da Meta.";
 
         var r = (razao ?? "").Trim().ToUpperInvariant();
 

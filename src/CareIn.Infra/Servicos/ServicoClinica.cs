@@ -39,7 +39,7 @@ public sealed class ServicoClinica(CareInDbContext db, IContextoClinica contexto
         if (a.PortalDiasAFrente is { } dias)
         {
             if (dias < 1 || dias > Clinica.PortalDiasMaximo)
-                throw new RegraDeNegocioException($"O portal mostra de 1 a {Clinica.PortalDiasMaximo} dias à frente.");
+                throw new RegraDeNegocioException($"A agenda online mostra de 1 a {Clinica.PortalDiasMaximo} dias à frente.");
             clinica.PortalDiasAFrente = dias;
         }
         if (a.TravaChamada is { } trava) clinica.TravaChamada = trava;

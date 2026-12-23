@@ -10,6 +10,7 @@ import { DialogoServico } from '../../nucleo/ui/dialogo';
 import { PERGUNTA_DESCARTAR } from '../../nucleo/ui/formulario';
 import { RouterLink } from '@angular/router';
 import { Situacao } from '../../nucleo/ui/situacao';
+import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { avisoTelefone, mascaraTelefone, telefoneBr } from '../../nucleo/ui/texto';
 
 const CHAVE_NUMERO_TESTE = 'carein.numeroTeste';
@@ -28,7 +29,7 @@ const CHAVE_NUMERO_TESTE = 'carein.numeroTeste';
  *  dados de exemplo e o teste no próprio WhatsApp; não há categoria, porque só se cria utilidade. */
 @Component({
   selector: 'app-modelos',
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, Situacao],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, Situacao, TrazerParaVista],
   templateUrl: './modelos.html',
   styleUrl: './modelos.css'
 })

@@ -7,6 +7,7 @@ import { ESTADOS_PLANO, diaBr, reais } from '../../nucleo/servicos/plano.servico
 import { erroAo } from '../../nucleo/erros';
 import { dataBr, plural } from '../../nucleo/ui/texto';
 import { Situacao } from '../../nucleo/ui/situacao';
+import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { CampoData } from '../../nucleo/ui/campos-data-hora';
 
 const PAPEIS: Record<string, string> = { dono: 'Dono', recepcionista: 'Recepção', medico: 'Profissional' };
@@ -25,7 +26,7 @@ const STATUS: Record<string, string> = {
  *  bloquear com motivo) são do servidor; a tela só mostra e pede. */
 @Component({
   selector: 'app-operador',
-  imports: [FormsModule, Situacao, CampoData],
+  imports: [FormsModule, Situacao, CampoData, TrazerParaVista],
   templateUrl: './operador.html',
   styleUrl: './operador.css'
 })

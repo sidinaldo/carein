@@ -13,14 +13,14 @@
           @for (p of profissionais(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
         </select>
       </label>
-      <button type="button" class="btn btn-neutro" id="botao-tv" [attr.aria-expanded]="tvAberta()" aria-controls="quadro-tv" (click)="alternarTv()">Painel de TV</button>
+      <button type="button" class="btn btn-neutro" id="botao-tv" [attr.aria-expanded]="tvAberta()" aria-controls="quadro-tv" (click)="alternarTv()">TV da sala</button>
     </div>
   </header>
 
   @if (tvAberta()) {
-    <section class="cartao quadro-tv" id="quadro-tv" aria-label="Painel de TV" (keydown.escape)="fecharTv()">
+    <section class="cartao quadro-tv" id="quadro-tv" aria-label="TV da sala" (keydown.escape)="fecharTv()">
       <div class="quadro-tv-topo">
-        <span>Abra no navegador da TV, ou aqui e arraste a janela para ela.</span>
+        <span>Abra este endereço no navegador da TV. Se a TV estiver ligada a este computador, abra aqui e arraste a janela para ela.</span>
         <button type="button" class="btn-texto" (click)="fecharTv()">Fechar</button>
       </div>
       @if (erroTv()) { <p class="erro" role="alert">{{ erroTv() }}</p> }
@@ -28,11 +28,11 @@
         @for (t of tvs() ?? []; track t.id) {
           <div class="linha-tv"><strong>{{ t.nome }}</strong>
             @if (t.token) { <app-link-tv [nome]="t.nome" [token]="t.token" /> }
-            @else { <span class="fraco">Endereço não guardado: aparece aqui depois que a TV abrir de novo.</span> }</div>
+            @else { <span class="fraco">O endereço não foi guardado. Ele aparece aqui quando a TV abrir de novo.</span> }</div>
         }
         @if (!tvs()) { <p class="fraco" role="status">Carregando…</p> }
-        @if (tvs()?.length === 0) { <p>Nenhum painel de TV ligado.@if (!auth.pode('configurar_clinica')) { Quem configura a clínica pode criar um. }</p> }
-        @if (auth.pode('configurar_clinica')) { <a routerLink="/clinica" [queryParams]="{ aba: 'tv' }">Criar ou revogar painéis</a> }
+        @if (tvs()?.length === 0) { <p>Nenhuma TV criada.@if (!auth.pode('configurar_clinica')) { Quem configura a clínica pode criar uma. }</p> }
+        @if (auth.pode('configurar_clinica')) { <a routerLink="/clinica" [queryParams]="{ aba: 'tv' }">Criar ou desligar TVs</a> }
       }
     </section>
   }
@@ -136,7 +136,7 @@
                     @case ('emAtendimento') {
                       <span class="apoio">{{ i.profissional }}@if (i.sala) { · {{ i.sala }} }</span>
                       <span class="tempo">
-                        @if (i.emAtendimentoMinutos != null) { <strong>Há {{ minutos(i.emAtendimentoMinutos) }}</strong> }<span class="fraco">chamado {{ i.chamadoEm }}</span></span>
+                        @if (i.emAtendimentoMinutos != null) { <strong>{{ i.emAtendimentoMinutos < 1 ? 'Agora' : 'Há ' + minutos(i.emAtendimentoMinutos) }}</strong> }<span class="fraco">chamado {{ i.chamadoEm }}</span></span>
                     }
                   }
                 </div>

@@ -100,7 +100,7 @@
                 <input id="kend" name="endereco" placeholder="Ex.: Rua das Flores, 120, sala 3, Petrópolis, Natal/RN" [ngModel]="d.endereco" (ngModelChange)="campo('endereco', $event)" maxlength="300" autocomplete="street-address" />
               </div>
               <fieldset class="campo inteiro opcoes-campo">
-                <legend id="kante-rotulo">Antecedência mínima na agenda online</legend>
+                <legend id="kante-rotulo">Até quando o paciente pode marcar pela internet</legend>
                 <div class="segmentado opcoes-antecedencia" role="radiogroup" aria-labelledby="kante-rotulo" aria-describedby="kante-ajuda">
                   @for (o of antecedencias; track o.minutos) {
                     <button type="button" role="radio" [attr.aria-checked]="+d.antecedenciaMinimaMinutos === o.minutos" (click)="campo('antecedenciaMinimaMinutos', o.minutos)">{{ o.rotulo }}</button>
@@ -109,7 +109,7 @@
                     <button type="button" role="radio" [attr.aria-checked]="+d.antecedenciaMinimaMinutos === m" (click)="campo('antecedenciaMinimaMinutos', m)">{{ minutos(m) }} (atual)</button>
                   }
                 </div>
-                <span class="ajuda" id="kante-ajuda">Vale para a agenda online; a recepção marca na hora. O paciente não vê horário que começa antes disso, contando de agora.</span>
+                <span class="ajuda" id="kante-ajuda">O paciente só vê horários com essa antecedência. A recepção pode marcar a qualquer momento.</span>
               </fieldset>
             </div>
             <app-acoes-formulario [sujo]="sujoDados()" [salvando]="salvando()" [salvoEm]="salvoEm()" (descartar)="pedirDescarte()" />
@@ -119,12 +119,12 @@
       @case ('agenda-online') {
         @if (dados(); as d) {
           <form class="cartao form-secao" (ngSubmit)="salvar()">
-            <div class="cartao-topo"><strong>Agenda online (portal do paciente)</strong></div>
+            <div class="cartao-topo"><strong>Agenda online</strong></div>
             <div class="cartao-corpo">
               <div class="link-portal">
                 <span class="fraco">Link da agenda online</span>
                 <a [href]="linkPortal(d.slug)" target="_blank" rel="noopener">{{ linkPortal(d.slug) }}</a>
-                <span class="ajuda">O endereço muda só pelo suporte do CareIn.</span>
+                <span class="ajuda">Para mudar o endereço, fale com o suporte do CareIn.</span>
               </div>
               <div class="form-grade">
                 <div class="campo inteiro">

@@ -44,11 +44,11 @@ export class ClinicaServico {
 
 /** Os nomes dos gestos e papéis para gente. */
 export const NOMES_GESTOS: Record<string, string> = {
-  configurar_clinica: 'Configurar a clínica', gerenciar_equipe: 'Gerenciar a equipe', ver_trilha: 'Ver a trilha de auditoria',
-  gerenciar_conexoes: 'Gerenciar os números de WhatsApp', gerenciar_modelos: 'Gerenciar templates',
+  configurar_clinica: 'Configurar a clínica', gerenciar_equipe: 'Gerenciar a equipe', ver_trilha: 'Ver o histórico de acessos',
+  gerenciar_conexoes: 'Gerenciar os números de WhatsApp', gerenciar_modelos: 'Gerenciar modelos de mensagem',
   atender_conversas: 'Atender conversas', gerenciar_cadastros: 'Cadastrar profissionais e tipos de consulta',
   gerenciar_grade: 'Montar grade e bloqueios', ver_agenda: 'Ver a agenda', agendar: 'Marcar, remarcar e cancelar',
-  forcar_encaixe: 'Forçar encaixe', ver_pacientes: 'Ver pacientes', gerenciar_pacientes: 'Cadastrar e editar pacientes',
+  forcar_encaixe: 'Marcar encaixe', ver_pacientes: 'Ver pacientes', gerenciar_pacientes: 'Cadastrar e editar pacientes',
   ler_prontuario: 'Ler o prontuário', escrever_prontuario: 'Escrever no prontuário'
 };
 export const NOMES_PAPEIS: Record<string, string> = { dono: 'Dono', recepcionista: 'Recepção', medico: 'Médico' };

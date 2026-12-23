@@ -8,12 +8,16 @@
       <div class="acoes">
         <a routerLink="/agenda" class="btn btn-neutro">Abrir a agenda</a>
         @if (auth.pode('agendar')) {
-          <a routerLink="/agenda" [queryParams]="{ data: dia(), marcar: 1 }" class="btn">+ Marcar<span class="so-desktop"> consulta</span></a>
+          <a routerLink="/agenda" [queryParams]="{ data: dia(), marcar: 1 }" class="btn">Marcar<span class="so-desktop"> consulta</span></a>
         }
       </div>
     }
   </header>
 
+  @if (avisarWhatsapp()) {
+    <p class="aviso-faixa aviso-whatsapp" role="status">Nenhum número de WhatsApp está conectado: lembretes e respostas não saem.
+      <a routerLink="/conexoes">Conectar o WhatsApp</a></p>
+  }
   @if (!auth.pode('ver_agenda')) {
     <div class="cartao"><div class="estado-vazio">
       <strong>Bem-vindo ao CareIn.</strong>
@@ -44,9 +48,9 @@
         @if (f.itens.length === 0) {
           <div class="estado-vazio">
             <strong>Nenhuma consulta {{ ehHoje() ? 'hoje' : 'neste dia' }}.</strong>
-            <span>Quando houver consultas marcadas, quem precisa de você aparece aqui primeiro.</span>
+            <span>Quando houver consultas, as que precisam de alguma ação sua aparecem primeiro.</span>
             @if (auth.pode('agendar')) {
-              <a routerLink="/agenda" [queryParams]="{ data: dia(), marcar: 1 }" class="btn">+ Marcar consulta</a>
+              <a routerLink="/agenda" [queryParams]="{ data: dia(), marcar: 1 }" class="btn">Marcar consulta</a>
             }
           </div>
         } @else {
@@ -145,7 +149,7 @@
 
     <section class="cartao metricas" aria-labelledby="titulo-metricas">
       <div class="cartao-topo">
-        <h2 id="titulo-metricas">Métricas do piloto</h2>
+        <h2 id="titulo-metricas">Resultados da clínica</h2>
         <div class="barra-ferramentas periodo">
           <label class="filtro-nomeado">De <app-campo-data rotulo="Início do período" [ngModel]="de()" (ngModelChange)="mudarDe($event)" /></label>
           <label class="filtro-nomeado">até <app-campo-data rotulo="Fim do período" [ngModel]="ate()" (ngModelChange)="mudarAte($event)" /></label>

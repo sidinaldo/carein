@@ -1,6 +1,14 @@
-import { avisoCpf, avisoDocumento, avisoTelefone } from './texto';
+import { avisoCpf, avisoDocumento, avisoTelefone, quandoBr } from './texto';
 
 /** As frases junto do campo seguem a mesma regra do servidor (CPF/CNPJ com dígito verificador). */
+describe('Dia e hora', () => {
+  it('um formato só, com o ano apenas quando não é o atual', () => {
+    expect(quandoBr('2026-12-24T10:30', 2026)).toBe('Qui, 24/12 às 10:30');
+    expect(quandoBr('2027-01-04 08:00', 2026)).toBe('Seg, 04/01/2027 às 08:00');
+    expect(quandoBr('2026-12-24', 2026)).toBe('Qui, 24/12');
+  });
+});
+
 describe('Avisos de campo', () => {
   it('CPF: vazio e válido não avisam; tamanho e dígito errados avisam', () => {
     expect(avisoCpf('')).toBe('');

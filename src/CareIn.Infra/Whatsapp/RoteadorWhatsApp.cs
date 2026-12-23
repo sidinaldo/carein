@@ -73,7 +73,7 @@ public class RoteadorWhatsApp(
         catch (CryptographicException ex)
         {
             throw new IntegracaoWhatsAppException(
-                "O token da Meta deste número não pode ser lido. Próximo passo: abra Detalhes do número e cole o token de novo em Credenciais.", ex);
+                "O token da Meta deste número não pode ser lido. Próximo passo: abra Detalhes do número e cole o token de novo em Configuração avançada.", ex);
         }
         return new RotaCloud(
             conexao.ClinicaId, conexao.PhoneNumberId!, conexao.WabaId!, token,
@@ -278,7 +278,7 @@ public class RoteadorWhatsApp(
     }
 
     private static RegraDeNegocioException SemQr() =>
-        new("Conexão da API oficial não usa QR Code: o número é conectado na conta da Meta.", conflito: true);
+        new("O WhatsApp oficial não usa QR Code: o número é conectado na conta da Meta.", conflito: true);
 
     /// <summary>A midia recebida pela Cloud API nao passa por aqui: o processador do webhook dela
     /// baixa pelo id que a Meta mandou. Chegar aqui e engano de quem chamou.</summary>

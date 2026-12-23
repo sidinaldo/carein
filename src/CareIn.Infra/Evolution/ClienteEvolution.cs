@@ -316,7 +316,7 @@ public class ClienteEvolution(HttpClient http, ILogger<ClienteEvolution> log) : 
     /// de quem chamou — o servico so oferece template na API oficial.</summary>
     public Task<string> EnviarModeloAsync(
         string instanceName, string telefone, ModeloParaEnvio modelo, CancellationToken ct) =>
-        throw new IntegracaoWhatsAppException("Template só existe na API oficial do WhatsApp.");
+        throw new IntegracaoWhatsAppException("Modelo só existe no WhatsApp oficial.");
 
     /// <summary>Por enquanto, so a API oficial manda os tiques azuis. Aqui nada acontece.</summary>
     public Task MarcarComoLidaAsync(string instanceName, string waMessageId, CancellationToken ct) =>

@@ -79,7 +79,7 @@ describe('Pacientes', () => {
     expect(f.nativeElement.textContent).not.toContain('Novo paciente');
   });
 
-  it('filtros Vêm hoje e Faltosos pedem ao servidor; WhatsApp na linha abre a conversa pelo telefone', () => {
+  it('filtros Vêm hoje e Com faltas pedem ao servidor; WhatsApp na linha abre a conversa pelo telefone', () => {
     configurar({}, ['ver_pacientes', 'atender_conversas']);
     spyOn(window, 'matchMedia').and.returnValue({ matches: false } as MediaQueryList);
     const f = TestBed.createComponent(Pacientes);
@@ -89,7 +89,7 @@ describe('Pacientes', () => {
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
     expect(el.querySelector('.whats-linha')?.getAttribute('href')).toBe('/conversas?busca=84988887777');
-    const faltosos = [...el.querySelectorAll('.filtros-pac button')].find(b => b.textContent?.trim() === 'Faltosos') as HTMLButtonElement;
+    const faltosos = [...el.querySelectorAll('.filtros-pac button')].find(b => b.textContent?.trim() === 'Com faltas') as HTMLButtonElement;
     faltosos.click(); f.detectChanges();
     const req = http.expectOne(r => r.url === `${API}/pacientes`);
     expect(req.request.params.get('filtro')).toBe('faltosos');
@@ -115,7 +115,7 @@ describe('Pacientes', () => {
     http.match(r => r.url.includes('/privacidade')).forEach(r => r.flush({ naoQuerMensagem: false, historico: [], solicitacoes: [], podeAnonimizar: false, motivoNaoAnonimiza: null }));
     const el = f.nativeElement as HTMLElement;
     expect([...el.querySelectorAll('.grupo-lista')].map(g => g.textContent?.trim())).toEqual(['Vêm hoje', 'Todos os pacientes']);
-    expect(el.querySelector('.proxima.hoje')?.textContent).toContain('Hoje 15:00 · Dra. Lia');
+    expect(el.querySelector('.proxima.hoje')?.textContent).toContain('Hoje às 15:00 · Dra. Lia');
     expect(el.querySelector('.faltas')?.textContent).toContain('2 faltas');
     expect(el.textContent).not.toContain('Escolha um paciente na lista');
   });

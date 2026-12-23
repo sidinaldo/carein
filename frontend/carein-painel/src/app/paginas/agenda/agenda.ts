@@ -20,11 +20,12 @@ import { erroAo } from '../../nucleo/erros';
 import { Situacao, rotuloSituacao } from '../../nucleo/ui/situacao';
 import { CampoData, CampoHora } from '../../nucleo/ui/campos-data-hora';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
-import { linkTel, preferenciaLegivel, telefoneBr } from '../../nucleo/ui/texto';
+import { linkTel, preferenciaLegivel, quandoBr, telefoneBr } from '../../nucleo/ui/texto';
 import { teclaDeAtalho } from '../../nucleo/ui/atalhos';
 import { PrenderFoco } from '../../nucleo/ui/prender-foco';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 import { PERGUNTA_DESCARTAR } from '../../nucleo/ui/formulario';
+import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { FichaRapida } from '../../nucleo/ui/ficha-rapida';
 
 type Visao = 'dia' | 'semana';
@@ -85,7 +86,7 @@ const ESTADOS_LEMBRETE: Record<string, string> = {
 @Component({
   selector: 'app-agenda',
   host: { '(document:keydown)': 'atalho($event)', '(document:click)': 'cliqueFora($event)' },
-  imports: [FormsModule, RouterLink, NgTemplateOutlet, Situacao, CampoData, CampoHora, FecharComEscape, PrenderFoco, FichaRapida],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, Situacao, CampoData, CampoHora, FecharComEscape, PrenderFoco, FichaRapida, TrazerParaVista],
   templateUrl: './agenda.html',
   styleUrl: './agenda.css'
 })
@@ -446,7 +447,7 @@ export class Agenda implements OnInit, OnDestroy {
   estadoLembrete(e: string) { return ESTADOS_LEMBRETE[e] ?? e; }
   hora(texto: string) { return texto.slice(11, 16); }
   br(d: string) { return br(d); }
-  brHora(t: string) { return `${br(t.slice(0, 10))} ${t.slice(11, 16)}`; }
+  brHora(t: string) { return quandoBr(t); }
   fone(t: string) { return telefoneBr(t); }
   tel(t: string | null | undefined) { return linkTel(t); }
   deMin(m: number) { return deMin(m); }
@@ -509,7 +510,7 @@ export class Agenda implements OnInit, OnDestroy {
     const hoje = this.hojeIso();
     if (data === hoje) return 'Hoje';
     if (data === somarDias(hoje, 1)) return 'Amanhã';
-    return `${DIAS[diaDaSemana(data)]} ${data.slice(8, 10)}/${data.slice(5, 7)}`;
+    return quandoBr(data);
   }
   /** A hora de término: a do horário livre escolhido, ou a hora + a duração que o servidor usa. */
   terminoDaMarcacao(m: Marcacao): string | null {

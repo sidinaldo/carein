@@ -40,15 +40,14 @@ public class ServicoConversas(
     public const int TetoTexto = 4096;
 
     public const string JanelaFechada =
-        "A janela de 24h do WhatsApp fechou: o paciente não escreve há mais de 24 horas. Pela API oficial, "
-      + "só sai um template aprovado pela Meta até ele escrever de novo.";
+        "O paciente não escreve há mais de 24 horas. Até ele responder, só dá para enviar "
+      + "um modelo aprovado pela Meta.";
 
     public const string AnexoForaDaJanela =
-        "A janela de 24h do WhatsApp fechou: pela API oficial não sai anexo até o paciente escrever de novo. "
-      + "Mande um template aprovado e espere a resposta.";
+        "Não dá para enviar anexos até o paciente responder.";
 
     public const string ModeloComHorario =
-        "Este template usa {{data}} ou {{hora}} da consulta, que a conversa ainda não tem. Ele sai pelas "
+        "Este modelo usa {{data}} ou {{hora}} da consulta, que a conversa ainda não tem. Ele sai pelas "
       + "automações da agenda.";
 
     // ==================================================================== listar
@@ -332,16 +331,16 @@ public class ServicoConversas(
         var c = await ConversaAsync(id, ct);
         if (c.Canal != CanalWhatsapp.CloudApi)
             throw new RegraDeNegocioException(
-                "Template é da API oficial. Por este número (QR Code), mande texto livre.", conflito: true);
+                "Modelo só existe no WhatsApp oficial. Por este número (QR Code), mande texto livre.", conflito: true);
         await ExigirOficialLiberadoAsync(ct);
 
         var modelo = await db.ModelosMensagem.AsNoTracking().FirstOrDefaultAsync(m => m.Id == nova.ModeloId, ct)
-            ?? throw new NaoEncontradoException("Template não encontrado.");
+            ?? throw new NaoEncontradoException("Modelo não encontrado.");
         if (modelo.Status != StatusModelo.Aprovado)
-            throw new RegraDeNegocioException("Este template ainda não foi aprovado pela Meta.", conflito: true);
+            throw new RegraDeNegocioException("Este modelo ainda não foi aprovado pela Meta.", conflito: true);
         if (modelo.WabaId != c.WabaId)
             throw new RegraDeNegocioException(
-                "Este template é de outra conta da Meta: não sai por este número.", conflito: true);
+                "Este modelo é de outra conta da Meta: não sai por este número.", conflito: true);
         // Só sai com todas as variáveis preenchidas; a conversa guarda o texto final que o paciente lê.
         var dados = await DadosAsync(c, ct);
         if (PreenchedorModelo.Faltando(modelo.Variaveis, dados).Count > 0)
@@ -380,7 +379,7 @@ public class ServicoConversas(
         if (tipo.Tipo == TipoMidia.Imagem && c.Canal == CanalWhatsapp.CloudApi
             && bytes.LongLength > ValidadorMidia.LimiteFotoOficialBytes)
             throw new RegraDeNegocioException(
-                $"A foto tem {ValidadorMidia.Megas(bytes.LongLength)} MB. Pela API oficial, foto vai até "
+                $"A foto tem {ValidadorMidia.Megas(bytes.LongLength)} MB. No WhatsApp oficial, foto vai até "
                 + $"{ValidadorMidia.Megas(ValidadorMidia.LimiteFotoOficialBytes)} MB: diminua a foto ou mande como PDF.");
 
         var legenda = (anexo.Legenda ?? "").Trim();

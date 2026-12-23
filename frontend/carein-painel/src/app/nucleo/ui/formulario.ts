@@ -42,7 +42,7 @@ export const guardaAlteracoes: CanDeactivateFn<ComAlteracoes> = c =>
 /** O rodapé fixo de toda seção com formulário: o estado e o Salvar (submit do form em volta). */
 @Component({
   selector: 'app-acoes-formulario',
-  host: { class: 'acoes-formulario' },
+  host: { class: 'acoes-formulario', '[class.sujo]': 'sujo()' },
   template: `
     <span class="estado-form" role="status" aria-live="polite">
       @if (sujo()) {

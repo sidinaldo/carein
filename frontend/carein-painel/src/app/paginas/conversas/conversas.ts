@@ -13,7 +13,7 @@ import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { AgendaNaConversa, ConsultaDoPaciente, ConversaAberta, ConversaResumo, MensagemDaConversa, PacienteDetalhe, ProximaConsulta } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
-import { plural } from '../../nucleo/ui/texto';
+import { plural, quandoBr } from '../../nucleo/ui/texto';
 
 export type FiltroConversas = 'todas' | 'nao_lidas' | 'aguardando';
 const dia = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -482,16 +482,13 @@ export class Conversas implements OnInit, OnDestroy {
   }
 
   // ---------------------------------------------------------------- a consulta ao lado da conversa
-  /** "Hoje às 10:00", "Amanhã às 10:00", "Seg 22/12 às 10:00" (hora local da clínica, vinda da API). */
+  /** "Hoje às 10:00", "Amanhã às 10:00", "Seg, 22/12 às 10:00" (hora local da clínica, vinda da API). */
   quandoConsulta(c: ProximaConsulta) {
     const [d, h] = c.inicio.split('T');
     const [a, m, dd] = d.split('-').map(Number);
-    const data = new Date(a, m - 1, dd);
     const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
-    const dif = Math.round((data.getTime() - hoje.getTime()) / 86_400_000);
-    const dia = dif === 0 ? 'Hoje' : dif === 1 ? 'Amanhã'
-      : `${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][data.getDay()]} ${String(dd).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
-    return `${dia} às ${h}`;
+    const dif = Math.round((new Date(a, m - 1, dd).getTime() - hoje.getTime()) / 86_400_000);
+    return dif === 0 ? `Hoje às ${h}` : dif === 1 ? `Amanhã às ${h}` : quandoBr(c.inicio);
   }
 
   /** Remarcar abre a consulta na agenda, no dia dela, com o painel aberto. */
@@ -536,12 +533,8 @@ export class Conversas implements OnInit, OnDestroy {
     if (voltar?.isConnected) setTimeout(() => voltar.focus());
   }
 
-  /** "Seg 15/12/2026 às 09:30" para a lista da ficha. */
-  quandoPassada(c: ConsultaDoPaciente) {
-    const [d, h] = c.inicio.split('T');
-    const [a, m, dd] = d.split('-').map(Number);
-    return `${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][new Date(a, m - 1, dd).getDay()]} ${String(dd).padStart(2, '0')}/${String(m).padStart(2, '0')}/${a} às ${h}`;
-  }
+  /** "Seg, 15/12 às 09:30" para a lista da ficha. */
+  quandoPassada(c: ConsultaDoPaciente) { return quandoBr(c.inicio); }
 
   /** Volta à lista (no celular a conversa ocupa a tela). */
   voltar() { this.aberta.set(null); }

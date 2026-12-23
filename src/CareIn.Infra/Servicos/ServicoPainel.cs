@@ -130,7 +130,7 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
         var canal = ultimo is null ? "" : ultimo.Canal switch
         {
             CanalEvento.Whatsapp => "pelo WhatsApp",
-            CanalEvento.Portal => "pelo portal",
+            CanalEvento.Portal => "pela agenda online",
             _ => "pela recepção"
         };
         string? Quando() => ultimo is null ? null : $"{canal}, {Curta(ultimo.Quando, fuso)}";
@@ -141,7 +141,7 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
             case EstadoConsulta.Cancelada: return ("cancelou", Quando());
             case EstadoConsulta.Remarcada:
                 return ("remarcou", remarcadaPara is { } p ? $"para {Curta(p, fuso)}, {canal}" : Quando());
-            case EstadoConsulta.Solicitada: return ("aguardando_aprovacao", "Pedido pelo portal esperando a recepção aprovar.");
+            case EstadoConsulta.Solicitada: return ("aguardando_aprovacao", "Pedido pela agenda online, esperando a recepção aprovar.");
             case EstadoConsulta.Aguardando:
                 return ("chegou", c.ChegouEm is { } ch ? $"Na sala de espera desde {HorarioDaClinica.ParaLocal(ch, fuso):HH:mm}." : null);
             case EstadoConsulta.EmAtendimento:
@@ -163,7 +163,7 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
         var vaiSair = lembretes.Where(l => l.Estado is EstadoLembrete.Pendente or EstadoLembrete.Enviando)
             .OrderBy(l => l.ProximaTentativaEm).FirstOrDefault();
         if (vaiSair is not null) return ("aguardando_lembrete", $"Lembrete sai {Curta(vaiSair.ProximaTentativaEm, fuso)}.");
-        return ("sem_lembrete", "Nenhum lembrete para esta consulta.");
+        return ("sem_lembrete", null);
     }
 
     public async Task<MetricasDto> MetricasAsync(string? de, string? ate, CancellationToken ct)

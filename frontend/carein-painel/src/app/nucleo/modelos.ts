@@ -376,7 +376,7 @@ export interface Consulta {
   pacienteId: number; pacienteNome: string; pacienteTelefone: string | null;
   tipoConsultaId: number | null; tipoConsultaNome: string | null;
   inicio: string; fim: string; estado: EstadoConsulta | string; encaixe: boolean; observacao: string | null;
-  origemId: number | null; remarcadaParaId: number | null; retornoDeId: number | null; retornoAte: string | null;
+  origemId: number | null; origemInicio?: string | null; remarcadaParaId: number | null; retornoDeId: number | null; retornoAte: string | null;
   canal?: 'recepcao' | 'portal' | string;
 }
 export interface EventoConsulta { de: string | null; para: string; motivo: string | null; usuarioNome: string | null; quando: string; canal?: 'recepcao' | 'portal' | 'whatsapp'; }

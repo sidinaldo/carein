@@ -15,6 +15,16 @@ export function telefoneBr(numero: string | null | undefined): string {
 /** Data da API ("aaaa-mm-dd" ou "aaaa-mm-dd hh:mm") em pt-BR ("dd/mm/aaaa", com a hora quando vier). */
 export function dataBr(s: string): string { const [d, h] = s.split(' '); const [a, m, dd] = d.split('-'); return `${dd}/${m}/${a}${h ? ' ' + h : ''}`; }
 
+const DIAS_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+/** O dia e a hora de uma consulta, vaga ou aviso: "Qui, 24/12 às 10:30". O ano só aparece quando não é o atual;
+ *  sem hora, só o dia. Aceita "aaaa-mm-ddThh:mm" e "aaaa-mm-dd hh:mm". */
+export function quandoBr(iso: string, anoAtual = new Date().getFullYear()): string {
+  const [d, h] = iso.split(/[T ]/);
+  const [a, m, dia] = d.split('-').map(Number);
+  const dois = (n: number) => String(n).padStart(2, '0');
+  return `${DIAS_CURTOS[new Date(a, m - 1, dia).getDay()]}, ${dois(dia)}/${dois(m)}${a === anoAtual ? '' : '/' + a}${h ? ' às ' + h.slice(0, 5) : ''}`;
+}
+
 /** Link tel: com DDI (ligar pelo celular ou pelo softphone); sem número, null. */
 export function linkTel(fone: string | null | undefined): string | null {
   const d = (fone ?? '').replace(/\D/g, '');

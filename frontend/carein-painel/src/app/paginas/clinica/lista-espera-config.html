@@ -28,18 +28,18 @@
       <fieldset class="campo portal" [disabled]="!c.ativo">
         <legend>Por qual número</legend>
         <select id="lenum" name="conexao" aria-label="Número que oferece as vagas" [ngModel]="c.conexaoId ?? ''" (ngModelChange)="numero($event)">
-          <option value="">O único número conectado</option>
+          <option value="">Número conectado da clínica</option>
           @for (x of c.conexoes; track x.id) {
             <option [value]="x.id">{{ x.nome }} ({{ x.canal === 'cloud_api' ? 'oficial' : 'QR' }}{{ x.conectada ? '' : ', desconectado' }})</option>
           }
         </select>
         @if (oficial()) {
-          <label for="lemod">Template da oferta</label>
+          <label for="lemod">Modelo da oferta de vaga</label>
           <select id="lemod" name="modelo" [ngModel]="c.modeloId ?? ''" (ngModelChange)="modelo($event)">
             <option value="">Nenhum</option>
             @for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.nome }} ({{ status(m.status) }})</option> }
           </select>
-          <div class="dica">Fora das 24 horas depois da última mensagem do paciente, só sai o template aprovado. Ele deve dizer "Responda 1 para ficar com o horário, 2 para recusar ou 3 para sair da lista".</div>
+          <div class="dica">Se o paciente não escreve há mais de 24 horas, a oferta só sai com um modelo aprovado pela Meta. Ele deve dizer "Responda 1 para ficar com o horário, 2 para recusar ou 3 para sair da lista".</div>
         }
       </fieldset>
     </div>

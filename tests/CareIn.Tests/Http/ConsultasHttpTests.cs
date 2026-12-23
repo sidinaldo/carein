@@ -16,7 +16,7 @@ public sealed class ConsultasHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTest
     private sealed record Conflito(string Motivo, string Descricao);
     private sealed record Recusa(string Erro, List<Conflito>? Conflitos);
     private sealed record Consulta(long Id, long ProfissionalId, long PacienteId, string PacienteNome, string? PacienteTelefone,
-        string Inicio, string Fim, string Estado, bool Encaixe, long? OrigemId, long? RemarcadaParaId, long? RetornoDeId, string? RetornoAte);
+        string Inicio, string Fim, string Estado, bool Encaixe, long? OrigemId, long? RemarcadaParaId, long? RetornoDeId, string? RetornoAte, string? OrigemInicio = null);
     private sealed record Evento(string? De, string Para, string? Motivo, string? UsuarioNome);
     private sealed record Detalhe(Consulta Consulta, List<Evento> Historico);
     private sealed record Afetada(long Id, string PacienteNome, string Inicio, string Motivo);
@@ -194,6 +194,7 @@ public sealed class ConsultasHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTest
         var nova = await Ler<Consulta>(await dono.PostAsJsonAsync($"/api/consultas/{antiga.Id}/remarcar",
             new { inicio = $"{Segunda}T08:15", motivo = "pediu mais tarde" }), HttpStatusCode.Created);
         Assert.Equal(antiga.Id, nova.OrigemId);
+        Assert.Equal(antiga.Inicio, nova.OrigemInicio);
         Assert.Equal(paciente, nova.PacienteId);
         Assert.Equal("agendada", nova.Estado);
 

@@ -28,7 +28,7 @@
   }
 
   @if (link(); as l) {
-    <div class="cartao bloco aviso-link">
+    <div class="cartao bloco aviso-link" [trazerParaVista]="l">
       <div class="cartao-corpo">
         <strong>Link do convite de {{ l.nome }}</strong>
         <p class="fraco pequeno">Mande este link para a pessoa (WhatsApp, por exemplo). Ela escolhe a própria senha. Vale até {{ l.expiraEm | date:'dd/MM HH:mm' }} e só pode ser usado uma vez. Ele não aparece de novo: se perder, gere outro.</p>
@@ -115,7 +115,7 @@
                     <span>Desativar {{ m.nome }}? A pessoa perde o acesso na hora. Dá para reativar depois.</span>
                     <div class="linha-acoes">
                       <button type="button" class="btn btn-perigo btn-pequeno" (click)="desativando.set(null); alternarAtivo(m)">Desativar</button>
-                      <button type="button" class="btn btn-neutro btn-pequeno" (click)="desativando.set(null)">Cancelar</button>
+                      <button type="button" class="btn btn-neutro btn-pequeno" (click)="desativando.set(null)">Voltar</button>
                     </div>
                   </div>
                 </td>

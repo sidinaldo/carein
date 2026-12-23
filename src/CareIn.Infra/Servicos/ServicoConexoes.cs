@@ -152,16 +152,16 @@ public class ServicoConexoes(
     /// ==============================================================================</summary>
     private async Task<long> CriarCloudAsync(string nome, NovaConexao nova, CancellationToken ct)
     {
-        var phoneNumberId = SoDigitos(nova.PhoneNumberId, "o Phone Number ID");
-        var wabaId = SoDigitos(nova.WabaId, "o WABA ID");
+        var phoneNumberId = SoDigitos(nova.PhoneNumberId, "a identificação do número");
+        var wabaId = SoDigitos(nova.WabaId, "a conta do WhatsApp Business");
         var token = Exigir(nova.AccessToken, "o token de acesso");
-        var appSecret = Exigir(nova.AppSecret, "o app secret");
+        var appSecret = Exigir(nova.AppSecret, "a chave secreta do app");
 
         await ExigirNumeroLivreAsync(phoneNumberId, ct);
 
         var numero = await cloud.LerNumeroAsync(phoneNumberId, token, ct);
         if (!await cloud.NumeroEstaNaWabaAsync(wabaId, phoneNumberId, token, ct))
-            throw new RegraDeNegocioException("Este número não pertence a esta conta do WhatsApp Business. Confira o WABA ID.");
+            throw new RegraDeNegocioException("Este número não pertence a esta conta do WhatsApp Business. Confira a conta (WABA ID).");
         await cloud.AssinarWebhooksAsync(wabaId, token, ct);
 
         var agora = relogio.GetUtcNow().UtcDateTime;
@@ -292,7 +292,7 @@ public class ServicoConexoes(
         var conexao = await MinhaConexaoAsync(conexaoId, ct);
         if (!conexao.ViaMeta)
             throw new RegraDeNegocioException(
-                "Esta conexão foi ligada pelo modo avançado: para trocar o token, use Credenciais.", conflito: true);
+                "Esta conexão foi ligada pelo modo avançado: para trocar o token, abra Configuração avançada.", conflito: true);
 
         ExigirLiberacaoDoApp(conexao.Coexistencia);
         var codigo = AutorizacaoDaMeta(dados.Codigo);
@@ -426,7 +426,7 @@ public class ServicoConexoes(
         meta is { Disponivel: true } app
             ? app
             : throw new RegraDeNegocioException(
-                "O botão da Meta ainda não está ligado neste servidor. Use o modo avançado.", conflito: true);
+                "A conexão pelo botão da Meta ainda não está disponível. Use o modo avançado.", conflito: true);
 
     private static string AutorizacaoDaMeta(string? codigo)
     {
@@ -537,10 +537,10 @@ public class ServicoConexoes(
     private static string? MotivoParaNaoRemover(int conversas, bool temMensagem)
     {
         if (conversas > 0)
-            return $"Este número tem {conversas} {(conversas == 1 ? "conversa" : "conversas")} com pacientes. "
-                 + "Apagar perderia o histórico do atendimento — desconecte em vez de apagar.";
+            return $"Este número não pode ser apagado porque tem {conversas} {(conversas == 1 ? "conversa" : "conversas")}. "
+                 + "Você pode desconectá-lo.";
         if (temMensagem)
-            return "Este número tem mensagens no histórico. Apagar perderia o atendimento — desconecte em vez de apagar.";
+            return "Este número não pode ser apagado porque tem mensagens no histórico. Você pode desconectá-lo.";
         return null;
     }
 
@@ -647,7 +647,7 @@ public class ServicoConexoes(
     {
         var conexao = await MinhaConexaoAsync(conexaoId, ct);
         if (conexao.Canal != CanalWhatsapp.CloudApi)
-            throw new RegraDeNegocioException("Só conexões da API oficial têm token e app secret.", conflito: true);
+            throw new RegraDeNegocioException("Só números do WhatsApp oficial têm chaves de acesso.", conflito: true);
         if (conexao.ViaMeta)
             throw new RegraDeNegocioException(
                 "Esta conexão foi ligada pelo botão da Meta: para renovar o acesso, clique em Reconectar com a Meta.", conflito: true);
@@ -723,8 +723,8 @@ public class ServicoConexoes(
 
         var webhookVerificado = conexao.ViaMeta || conexao.WebhookVerificadoEm != null;
         if (!webhookVerificado)
-            faltas.Add("A Meta ainda não confirmou o webhook: as mensagens recebidas não chegam. "
-                     + "Cadastre a URL e o verify token no app da Meta.");
+            faltas.Add("A Meta ainda não confirmou a configuração: as mensagens dos pacientes não chegam. "
+                     + "Cadastre o endereço de retorno e o código de verificação no app da Meta.");
 
         if (numero != null)
         {
@@ -825,7 +825,7 @@ public class ServicoConexoes(
     {
         if (conexao.Canal == CanalWhatsapp.CloudApi)
             throw new RegraDeNegocioException(
-                "Conexão da API oficial não usa QR Code: o número é conectado na conta da Meta.", conflito: true);
+                "O WhatsApp oficial não usa QR Code: o número é conectado na conta da Meta.", conflito: true);
     }
 
     /// <summary>Nulo = não informado; desconhecido = erro, para um erro de digitação não virar QR em silêncio.</summary>

@@ -17,6 +17,7 @@ import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { plural } from '../../nucleo/ui/texto';
 import { FichaRapida } from '../../nucleo/ui/ficha-rapida';
+import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { teclaDeAtalho } from '../../nucleo/ui/atalhos';
 
 export type ColunaSala = 'aChegar' | 'naSala' | 'emAtendimento';
@@ -37,7 +38,7 @@ const CHAVE_ESQUECIDOS_VISTOS = 'carein.sala.esquecidosVistos';
 @Component({
   selector: 'app-sala-de-espera',
   host: { '(document:keydown)': 'atalho($event)' },
-  imports: [FormsModule, RouterLink, Situacao, FichaRapida, LinkTvCampo],
+  imports: [FormsModule, RouterLink, Situacao, FichaRapida, LinkTvCampo, TrazerParaVista],
   templateUrl: './sala-de-espera.html',
   styleUrl: './sala-de-espera.css'
 })
@@ -208,7 +209,7 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
   desfazer(i: ItemSalaDeEspera) { this.agir(i, this.consultas.desfazerCheckIn(i.consultaId), 'Chegada desfeita.', 'desfazer a chegada'); }
   chamar(i: ItemSalaDeEspera) { this.agir(i, this.consultas.chamar(i.consultaId), `Chamando ${i.paciente}.`, 'chamar o paciente'); }
   encerrarEChamar(i: ItemSalaDeEspera) {
-    this.agir(i, this.consultas.encerrarEChamar(i.consultaId), `Encerrado: ${i.encerraAntes}. Chamando ${i.paciente}.`, 'encerrar e chamar');
+    this.agir(i, this.consultas.encerrarEChamar(i.consultaId), `Atendimento de ${i.encerraAntes} encerrado. Chamando ${i.paciente}.`, 'encerrar e chamar');
   }
   finalizarEsquecido(e: ItemSalaDeEsperaEsquecido) {
     this.agir({ consultaId: e.consultaId } as ItemSalaDeEspera, this.consultas.finalizar(e.consultaId), `Atendimento de ${e.paciente} encerrado.`, 'encerrar o atendimento');

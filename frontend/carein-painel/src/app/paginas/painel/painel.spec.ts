@@ -6,6 +6,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Painel } from './painel';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { FilaDoDia, MetricasPainel } from '../../nucleo/modelos';
+import { ConexaoServico } from '../../nucleo/servicos/conexao.servico';
 import { API } from '../../nucleo/api-base';
 
 /** O painel: quem precisa da recepção primeiro; a situação e as métricas vêm do servidor. */
@@ -58,6 +59,17 @@ describe('Painel da recepção', () => {
     expect(el.querySelector('.resumo')?.textContent).toContain('1 Confirmou');
     expect(el.querySelector('.destaque')?.textContent).toContain('3');
     expect(el.querySelector('.numeros')?.textContent).toContain('75%');
+  });
+
+  it('sem número de WhatsApp conectado, avisa só quem pode conectar', async () => {
+    TestBed.inject(ConexaoServico).semNumero.set(true);
+    const avisos: boolean[] = [];
+    for (const gestos of [['gerenciar_conexoes'], ['gerenciar_cadastros']]) {
+      const f = await abrir(gestos);
+      await f.whenStable(); f.detectChanges();
+      avisos.push(!!(f.nativeElement as HTMLElement).querySelector('.aviso-whatsapp a[href="/conexoes"]'));
+    }
+    expect(avisos).toEqual([true, false]);
   });
 
   it('muda o dia da fila pelo servidor', async () => {

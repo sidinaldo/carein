@@ -177,7 +177,7 @@ public sealed class ServicoPrivacidade(CareInDbContext db, IContextoClinica cont
         var s = await db.SolicitacoesTitular.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NaoEncontradoException();
         if (s.Estado != EstadoSolicitacaoTitular.Aberta) throw new RegraDeNegocioException("Este pedido já foi concluído.", conflito: true);
         var resposta = Opcional(conclusao.Resposta, SolicitacaoTitular.MaxTexto, "A resposta");
-        if (!conclusao.Atendida && resposta is null) throw new RegraDeNegocioException("Ao recusar, escreva o motivo dado ao titular.");
+        if (!conclusao.Atendida && resposta is null) throw new RegraDeNegocioException("Ao recusar, escreva o motivo dado ao paciente.");
         s.Estado = conclusao.Atendida ? EstadoSolicitacaoTitular.Atendida : EstadoSolicitacaoTitular.Recusada;
         s.Resposta = resposta;
         s.ConcluidaEm = relogio.GetUtcNow().UtcDateTime;
