@@ -164,6 +164,8 @@ describe('OperadorPagina', () => {
     const linhas = () => [...el.querySelectorAll('.nome-clinica')].map(x => x.textContent);
     expect(el.textContent).toContain('há 10 dias');
     expect(el.textContent).toContain('1ª mensagem em 2 dias');
+    expect(el.textContent).toContain('Já enviou');
+    expect(el.textContent).not.toContain('Enviando');
     expect(el.querySelectorAll('.filtro').length).toBe(1);
     await clicar('Nunca conectou o WhatsApp');
     expect(linhas()).toEqual(['Ótica São José']);

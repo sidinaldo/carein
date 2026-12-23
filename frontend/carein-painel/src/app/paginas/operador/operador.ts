@@ -23,7 +23,7 @@ const ATENCOES: { id: AtencaoDaClinica; nome: string }[] = [
   { id: 'mensagem', nome: 'Sem nenhuma mensagem enviada' }, { id: 'piloto_terminando', nome: 'Piloto terminando' },
   { id: 'piloto_encerrado', nome: 'Piloto encerrado' }
 ];
-const ETAPAS = { convite: 'Ninguém entrou', whatsapp: 'Falta conectar o WhatsApp', mensagem: 'Falta a primeira mensagem', ativa: 'Enviando' };
+const ETAPAS = { convite: 'Ninguém entrou', whatsapp: 'Falta conectar o WhatsApp', mensagem: 'Falta a primeira mensagem', ativa: 'Já enviou' };
 type Aba = (typeof ABAS)[number]['id'];
 
 /** Tela do operador SoftIO (Fase 4, bloco 6). Fora do shell da clínica: quem entra aqui não é usuário
