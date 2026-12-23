@@ -134,7 +134,8 @@ describe('Sala de espera', () => {
     await f.whenStable(); f.detectChanges();
     const el: HTMLElement = f.nativeElement;
     const faixa = el.querySelector('.faixa-atencao')!;
-    expect(faixa.textContent).toContain('1 atendimento de outro dia sem encerrar');
+    expect(faixa.textContent).toContain('1 atendimento de dia anterior sem encerrar');
+    expect(faixa.querySelector('h2')!.textContent).toContain('de 17/12 · não entra nas colunas de hoje');
     expect(faixa.textContent).toContain('Lia Souza');
     expect(faixa.textContent).toContain('17/12/2026 às 16:00');
     (faixa.querySelector('li button') as HTMLButtonElement).click();
@@ -267,6 +268,45 @@ describe('Sala de espera', () => {
     f.componentInstance.ngOnDestroy();
   });
 
+  const esquecido = (id: number, data = '2026-12-17') => ({ consultaId: id, data, inicio: '16:00', profissional: 'Dra. Ana',
+    paciente: 'P' + id, estado: 'em_atendimento', podeFinalizar: true });
+
+  it('leitura antiga que volta depois da nova não recoloca esquecido já encerrado', async () => {
+    const f = await com({ ...sala, esquecidos: [esquecido(9), esquecido(10)] });
+    f.componentInstance.carregar();
+    f.componentInstance.carregar();
+    const [velha, nova] = http.match(r => r.url === `${API}/sala-de-espera`);
+    nova.flush({ ...sala, esquecidos: [esquecido(10)] });
+    velha.flush({ ...sala, esquecidos: [esquecido(9), esquecido(10)] });
+    await f.whenStable(); f.detectChanges();
+    expect((f.nativeElement as HTMLElement).querySelector('#tit-esquecidos')!.textContent).toContain('1 atendimento de dia anterior');
+    f.componentInstance.ngOnDestroy();
+  });
+
+  it('trocar o profissional descarta a leitura do filtro anterior, mesmo que volte antes', async () => {
+    const f = await com(sala);
+    f.componentInstance.carregar();
+    f.componentInstance.filtrar(1);
+    const [antes, depois] = http.match(r => r.url === `${API}/sala-de-espera`);
+    antes.flush({ ...sala, esquecidos: [esquecido(9)] });
+    expect(f.componentInstance.sala()!.esquecidos).toBeUndefined();
+    depois.flush({ ...sala, esquecidos: [esquecido(10)] });
+    expect(f.componentInstance.sala()!.esquecidos![0].consultaId).toBe(10);
+    f.componentInstance.ngOnDestroy();
+  });
+
+  it('o número da faixa é o total, mesmo com a lista cortada; e diz de que dias são', async () => {
+    const f = await com({ ...sala, totalEsquecidos: 24, esquecidos: [esquecido(9), esquecido(10)] });
+    const el: HTMLElement = f.nativeElement;
+    expect(el.querySelector('#tit-esquecidos')!.textContent).toContain('24 atendimentos de dias anteriores');
+    expect(el.querySelector('.esquecidos details')!.textContent).toContain('Mostrando os 2 mais recentes');
+    const p = f.componentInstance;
+    expect(p.diasEsquecidos(p.sala()!)).toBe('');
+    expect(p.diasEsquecidos({ ...sala, esquecidos: [esquecido(1, '2026-12-17'), esquecido(2, '2026-12-16')] })).toBe('de 16/12 e 17/12');
+    expect(p.diasEsquecidos({ ...sala, esquecidos: [esquecido(1), esquecido(2, '2026-12-16'), esquecido(3, '2026-11-30')] })).toBe('de 30/11 a 17/12');
+    p.ngOnDestroy();
+  });
+
   it('aviso de esquecidos já visto fica em uma linha, e "Entendi" compacta na hora', async () => {
     const esquecidos = [{ consultaId: 9, data: '2026-12-17', inicio: '16:00', profissional: 'Dra. Ana', paciente: 'Lia Souza',
       estado: 'em_atendimento', podeFinalizar: true }];
@@ -292,7 +332,7 @@ describe('Sala de espera', () => {
     const f = await com({ ...sala, esquecidos: [esq(9), esq(10), { ...esq(11), podeFinalizar: false }] });
     const el: HTMLElement = f.nativeElement;
     (el.querySelector('#encerrar-todos') as HTMLButtonElement).click(); f.detectChanges();
-    expect(el.querySelector('.esquecidos .confirmar')!.textContent).toContain('Encerrar 2 atendimentos de outros dias');
+    expect(el.querySelector('.esquecidos .confirmar')!.textContent).toContain('Encerrar 2 atendimentos de dias anteriores');
     (el.querySelector('#encerrar-todos-sim') as HTMLButtonElement).click();
     http.expectOne(`${API}/consultas/9/finalizar`).flush({ id: 9, estado: 'atendida' });
     http.expectOne(`${API}/consultas/10/finalizar`).flush({ id: 10, estado: 'atendida' });

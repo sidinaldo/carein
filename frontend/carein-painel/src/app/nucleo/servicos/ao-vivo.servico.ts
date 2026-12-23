@@ -33,7 +33,12 @@ export class AoVivoServico {
     c.on('conversas', () => this.conversas$.next());
     c.onreconnecting(() => this.conectado.set(false));
     c.onreconnected(() => { this.conectado.set(true); this.reconectou$.next(); });
-    c.onclose(() => this.conectado.set(false));
+    c.onclose(() => {
+      this.conectado.set(false);
+      // O automático desiste depois da última espera (API fora por uns 2 min): recomeça do zero, senão
+      // a tela ficaria sem aviso nenhum até alguém recarregar. `parar()` zera a conexão antes de fechar.
+      if (this.conexao === c) setTimeout(() => { if (this.conexao === c) this.conectar(c); }, 5000);
+    });
     this.conexao = c;
     this.conectar(c);
   }

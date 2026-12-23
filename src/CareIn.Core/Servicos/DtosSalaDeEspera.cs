@@ -25,7 +25,7 @@ public sealed record ItemSalaDeEspera(long ConsultaId, string Inicio, string Fim
 /// só como contagem.</summary>
 public sealed record SalaDeEsperaDto(string Data, string Agora, IReadOnlyList<ItemSalaDeEspera> AChegar,
     IReadOnlyList<ItemSalaDeEspera> NaSala, IReadOnlyList<ItemSalaDeEspera> EmAtendimento, int Atendidas, int Faltas,
-    IReadOnlyList<ItemSalaDeEsperaEsquecido>? Esquecidos = null);
+    IReadOnlyList<ItemSalaDeEsperaEsquecido>? Esquecidos = null, int TotalEsquecidos = 0);
 
 /// <summary>Atendimento de dia anterior que ficou aberto (chegou ou foi chamado e ninguém encerrou).
 /// Nada se encerra sozinho: a recepção vê e encerra.</summary>

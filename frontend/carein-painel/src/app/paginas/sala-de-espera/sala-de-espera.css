@@ -15,6 +15,7 @@
 .vazio-coluna strong { color: var(--cor-texto); font-weight: 500; }
 .rodape { margin: 12px 2px 0; font-size: 13px; }
 .ao-vivo { color: color-mix(in srgb, var(--cor-sucesso) 70%, var(--cor-texto)); }
+.ao-vivo.caiu { color: var(--cor-aviso); }
 
 /* ===== o cartão do paciente: compacto, ação principal SEMPRE no canto de cima à direita =====
    faixa | hora | quem       | principal
@@ -73,6 +74,7 @@
 /* atendimentos esquecidos de outros dias: depois de vista, a faixa fica em uma linha */
 .esquecidos-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .esquecidos h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 0; }
+.esquecidos-dias { font-weight: 400; font-size: 13.5px; margin-left: 6px; }
 .esquecidos .esquecidos-topo .btn-texto { min-height: 36px; }
 .esquecidos p { margin: 4px 0 4px; font-size: 13.5px; }
 .esquecidos ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

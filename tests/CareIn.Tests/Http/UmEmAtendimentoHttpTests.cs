@@ -21,7 +21,7 @@ public sealed class UmEmAtendimentoHttpTests(ApiDeTeste api) : IClassFixture<Api
     private sealed record Consulta(long Id, string Estado);
     private sealed record Item(long ConsultaId, string Paciente, string Estado, bool PodeChamar, string? EncerraAntes, bool ChamadaTravada);
     private sealed record Esquecido(long ConsultaId, string Data, string Paciente, string Estado, bool PodeFinalizar);
-    private sealed record Sala(List<Item> NaSala, List<Item> EmAtendimento, List<Esquecido> Esquecidos);
+    private sealed record Sala(List<Item> NaSala, List<Item> EmAtendimento, List<Esquecido> Esquecidos, int TotalEsquecidos = 0);
     private sealed record Recusa(string Erro);
     private sealed record Cenario(Semente.ClinicaSemeada Clinica, HttpClient Dono, long Prof, string Hoje);
 
@@ -236,6 +236,34 @@ public sealed class UmEmAtendimentoHttpTests(ApiDeTeste api) : IClassFixture<Api
         (await c.Dono.PostAsync($"/api/consultas/{ontem}/finalizar", null)).EnsureSuccessStatusCode();
         Assert.Equal("atendida", await EstadoAsync(c, ontem));
         Assert.Empty((await c.Dono.GetFromJsonAsync<Sala>("/api/sala-de-espera"))!.Esquecidos);
+    }
+
+    [Fact]
+    public async Task ESQUECIDOS_ALEM_DO_TETO_DA_LISTA_CONTAM_NO_TOTAL_E_ELE_CAI_A_CADA_ENCERRADO()
+    {
+        var c = await PreparaAsync("UmAtendTeto");
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Clinica.Id }))
+        {
+            var pac = new Paciente { ClinicaId = c.Clinica.Id, Nome = "Muitos Dias", Telefone = "5584988887766", CriadoEm = DateTime.UtcNow, AtualizadoEm = DateTime.UtcNow };
+            db.Pacientes.Add(pac);
+            await db.SaveChangesAsync();
+            for (var d = 1; d <= 22; d++)
+            {
+                var inicio = DateTime.UtcNow.AddDays(-d);
+                db.Consultas.Add(new CareIn.Core.Entidades.Consulta
+                {
+                    ClinicaId = c.Clinica.Id, ProfissionalId = c.Prof, PacienteId = pac.Id, Inicio = inicio, Fim = inicio.AddMinutes(30),
+                    Estado = EstadoConsulta.EmAtendimento, ChegouEm = inicio, ChamadoEm = inicio, CriadoEm = inicio, AtualizadoEm = inicio
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+
+        var sala = (await c.Dono.GetFromJsonAsync<Sala>("/api/sala-de-espera"))!;
+        Assert.Equal(20, sala.Esquecidos.Count);
+        Assert.Equal(22, sala.TotalEsquecidos);
+        (await c.Dono.PostAsync($"/api/consultas/{sala.Esquecidos[0].ConsultaId}/finalizar", null)).EnsureSuccessStatusCode();
+        Assert.Equal(21, (await c.Dono.GetFromJsonAsync<Sala>("/api/sala-de-espera"))!.TotalEsquecidos);
     }
 
     [Fact]

@@ -119,6 +119,12 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
   confirmandoFalta = signal<number | null>(null);
   nomeProfissional = computed(() => this.profissionais().find(p => p.id === this.profissionalId())?.nome ?? null);
 
+  /** Leituras saem juntas (aviso ao vivo + a própria ação) e podem voltar fora de ordem: só vale a
+   *  resposta mais nova que a já aplicada, senão uma leitura velha recoloca número que já mudou. */
+  private pedida = 0;
+  private aplicada = 0;
+  aoVivoLigado = computed(() => this.aoVivo.conectado());
+
   private inscricao?: Subscription;
   private relogio?: ReturnType<typeof setInterval>;
 
@@ -131,16 +137,19 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
   ngOnDestroy() { this.inscricao?.unsubscribe(); if (this.relogio) clearInterval(this.relogio); }
 
   carregar() {
+    const n = ++this.pedida;
     this.servico.obter(this.profissionalId()).subscribe({
       next: s => {
+        if (n < this.aplicada) return;
+        this.aplicada = n;
         this.sala.set(s); this.erro.set(''); this.atualizadaAs.set(horaAgora());
         this.notarEsquecidos(s);
         if (!this.abaEscolhida) this.aba.set(s.naSala.length ? 'naSala' : s.aChegar.length || !s.emAtendimento.length ? 'aChegar' : 'emAtendimento');
       },
-      error: e => this.erro.set(erroAo(e, 'carregar a sala de espera'))
+      error: e => { if (n >= this.aplicada) this.erro.set(erroAo(e, 'carregar a sala de espera')); }
     });
   }
-  filtrar(id: number | null) { this.profissionalId.set(id); this.carregar(); }
+  filtrar(id: number | null) { this.profissionalId.set(id); this.aplicada = this.pedida + 1; this.carregar(); }
   escolherAba(c: ColunaSala) { this.aba.set(c); this.abaEscolhida = true; }
   itens(s: SalaDeEspera, c: ColunaSala) { return s[c]; }
   esperaLonga(i: ItemSalaDeEspera) {
@@ -170,6 +179,16 @@ export class SalaDeEsperaPagina implements OnInit, OnDestroy {
     let visto = false;
     try { visto = localStorage.getItem(CHAVE_ESQUECIDOS_VISTOS) === chave; localStorage.setItem(CHAVE_ESQUECIDOS_VISTOS, chave); } catch { }
     this.esquecidosCompactos.set(visto);
+  }
+  totalEsquecidos(s: SalaDeEspera) { return Math.max(s.totalEsquecidos ?? 0, s.esquecidos?.length ?? 0); }
+  /** De que dias são: "de 20/12", "de 20/12 e 21/12", "de 05/12 a 21/12". Com a lista cortada, as datas
+   *  mais antigas não vieram: não diz. */
+  diasEsquecidos(s: SalaDeEspera) {
+    const lista = s.esquecidos ?? [];
+    if (this.totalEsquecidos(s) > lista.length) return '';
+    const dias = [...new Set(lista.map(e => e.data))].sort().map(d => this.dataBr(d).slice(0, 5));
+    if (dias.length <= 2) return `de ${dias.join(' e ')}`;
+    return `de ${dias[0]} a ${dias[dias.length - 1]}`;
   }
   compactarEsquecidos() { this.esquecidosCompactos.set(true); }
 

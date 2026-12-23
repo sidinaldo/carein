@@ -511,7 +511,9 @@ export interface ItemSalaDeEsperaEsquecido {
 }
 export interface SalaDeEspera {
   data: string; agora: string; aChegar: ItemSalaDeEspera[]; naSala: ItemSalaDeEspera[]; emAtendimento: ItemSalaDeEspera[];
-  atendidas: number; faltas: number; esquecidos?: ItemSalaDeEsperaEsquecido[];
+  atendidas: number; faltas: number;
+  /** Os mais recentes (a lista tem teto); `totalEsquecidos` conta todos. */
+  esquecidos?: ItemSalaDeEsperaEsquecido[]; totalEsquecidos?: number;
 }
 
 // ===================== PAINEL DE TV (FASE 4, BLOCO 2) =====================
