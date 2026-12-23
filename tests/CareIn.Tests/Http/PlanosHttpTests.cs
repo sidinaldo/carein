@@ -943,6 +943,115 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         return plano;
     }
 
+    private sealed record Desc(int Percentual, int Total, int Restantes, string Motivo, string Texto);
+    private sealed record DetalheDesc(Desc? Desconto);
+    private sealed record CobDesc(long Id, int ValorCentavos, string Situacao, int DescontoCentavos);
+    private sealed record TelaDesc(string? Desconto, List<CobDesc> Cobrancas, int CreditoCentavos);
+    private sealed record PreviaDesc(List<string> Linhas);
+
+    private Task<HttpResponseMessage> DarDescontoAsync(long clinica, int percentual, int cobrancas, string? motivo = "Fundador", string fim = "") =>
+        Operador(HttpMethod.Post, $"/api/admin/operador/clinicas/{clinica}/desconto{fim}", new { percentual, cobrancas, motivo });
+    private async Task<Desc?> DescontoAsync(long clinica) =>
+        (await (await Operador(HttpMethod.Get, $"/api/admin/operador/clinicas/{clinica}")).Content.ReadFromJsonAsync<DetalheDesc>())!.Desconto;
+
+    [Fact]
+    public async Task DESCONTO_DO_OPERADOR_VALE_NAS_COBRANCAS_COMBINADAS_E_DEPOIS_VOLTA_AO_CHEIO()
+    {
+        var plano = await PlanoAnualAsync(incluidos: 1);
+        var (dono, clinica) = await ClinicaComProfissionaisAsync("PlDesc", plano, 1);
+        var gw = api.Services.GetRequiredService<GatewayDeTeste>();
+        (await dono.PostAsJsonAsync("/api/plano/assinatura", new { periodicidade = "mensal" })).EnsureSuccessStatusCode();
+        var sub = (await AssinaturaAsync(clinica)).AssinaturaNoGateway!;
+
+        // Recusas: sem motivo, fora da faixa, clínica inexistente, sem chave.
+        Assert.Equal(HttpStatusCode.BadRequest, (await DarDescontoAsync(clinica, 20, 2, " ")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await DarDescontoAsync(clinica, 91, 2)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await DarDescontoAsync(clinica, 20, 25)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await DarDescontoAsync(999999, 20, 2)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await dono.PostAsJsonAsync($"/api/admin/operador/clinicas/{clinica}/desconto", new { percentual = 20, cobrancas = 2, motivo = "eu mesmo" })).StatusCode);
+
+        // A prévia diz os valores e não grava.
+        var previa = (await (await DarDescontoAsync(clinica, 20, 2, fim: "/previa")).Content.ReadFromJsonAsync<PreviaDesc>())!;
+        Assert.Contains("199,20", previa.Linhas[0]);
+        Assert.Contains(previa.Linhas, l => l.Contains("já passa a") && l.Contains("199,20"));
+        Assert.Null(await DescontoAsync(clinica));
+
+        // A cobrança em aberto já é a primeira das duas.
+        (await DarDescontoAsync(clinica, 20, 2)).EnsureSuccessStatusCode();
+        Assert.Contains(($"pay_{sub}_1", 19920), gw.ValoresDePagamento);
+        Assert.Equal((20, 2, 1), ((await DescontoAsync(clinica))!.Percentual, (await DescontoAsync(clinica))!.Total, (await DescontoAsync(clinica))!.Restantes));
+        Assert.Equal(HttpStatusCode.Conflict, (await DarDescontoAsync(clinica, 50, 1)).StatusCode);   // um de cada vez
+        var tela = (await dono.GetFromJsonAsync<TelaDesc>("/api/plano"))!;
+        Assert.Contains("na próxima cobrança", tela.Desconto);
+        Assert.DoesNotContain("Fundador", await dono.GetStringAsync("/api/plano"));                     // o motivo é do operador
+        Assert.Equal((19920, 4980), (tela.Cobrancas[0].ValorCentavos, tela.Cobrancas[0].DescontoCentavos));
+
+        // O valor cheio não libera; o da cobrança, sim.
+        await Webhook("PAYMENT_RECEIVED", $"pay_{sub}_1", sub, 249m);
+        Assert.Null((await AssinaturaAsync(clinica)).PagoAte);
+        await Webhook("PAYMENT_RECEIVED", $"pay_{sub}_1", sub, 199.20m);
+        Assert.NotNull((await AssinaturaAsync(clinica)).PagoAte);
+
+        // A segunda nasce cheia no gateway e recebe o desconto (o aviso repetido não gasta outro).
+        await Webhook("PAYMENT_CREATED", $"pay_{sub}_2", sub, 249m);
+        await Webhook("PAYMENT_CREATED", $"pay_{sub}_2", sub, 249m);
+        Assert.Contains(($"pay_{sub}_2", 19920), gw.ValoresDePagamento);
+        Assert.Null(await DescontoAsync(clinica));
+
+        // Entrou um profissional adicional: a cobrança em aberto sobe e o desconto acompanha (278 − 20%).
+        (await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Dra. Desconto" })).EnsureSuccessStatusCode();
+        Assert.Contains(($"pay_{sub}_2", 22240), gw.ValoresDePagamento);
+        var pago = (await AssinaturaAsync(clinica)).PagoAte;
+        await Webhook("PAYMENT_RECEIVED", $"pay_{sub}_2", sub, 222.40m);
+        Assert.True((await AssinaturaAsync(clinica)).PagoAte > pago);
+
+        // Acabou: a terceira é cheia, e o operador pode dar outro.
+        await Webhook("PAYMENT_CREATED", $"pay_{sub}_3", sub, 278m);
+        Assert.DoesNotContain(gw.ValoresDePagamento, v => v.IdPagamento == $"pay_{sub}_3");
+        pago = (await AssinaturaAsync(clinica)).PagoAte;
+        await Webhook("PAYMENT_RECEIVED", $"pay_{sub}_3", sub, 278m);
+        Assert.True((await AssinaturaAsync(clinica)).PagoAte > pago);
+        (await DarDescontoAsync(clinica, 10, 5)).EnsureSuccessStatusCode();
+        Assert.Equal(5, (await DescontoAsync(clinica))!.Restantes);
+
+        // Encerrar: a próxima já é cheia.
+        Assert.Equal(HttpStatusCode.NoContent, (await Operador(HttpMethod.Delete, $"/api/admin/operador/clinicas/{clinica}/desconto")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Operador(HttpMethod.Delete, $"/api/admin/operador/clinicas/{clinica}/desconto")).StatusCode);
+        await Webhook("PAYMENT_CREATED", $"pay_{sub}_4", sub, 278m);
+        Assert.DoesNotContain(gw.ValoresDePagamento, v => v.IdPagamento == $"pay_{sub}_4");
+    }
+
+    [Fact]
+    public async Task DESCONTO_DE_POUCAS_COBRANCAS_NAO_VIRA_UM_ANO_INTEIRO_NO_A_VISTA_E_VOLTA_SE_A_COBRANCA_SAI()
+    {
+        var plano = await PlanoAnualAsync(incluidos: 1);
+        var (dono, clinica) = await ClinicaComProfissionaisAsync("PlDescAno", plano, 1);
+        var gw = api.Services.GetRequiredService<GatewayDeTeste>();
+        // Dado antes de assinar: fica guardado e entra na primeira cobrança.
+        (await DarDescontoAsync(clinica, 50, 4)).EnsureSuccessStatusCode();
+        Assert.Contains("nas 4 primeiras cobranças", (await dono.GetFromJsonAsync<TelaDesc>("/api/plano"))!.Desconto);
+        var primeira = (await (await dono.PostAsJsonAsync("/api/plano/assinatura", new { periodicidade = "mensal" })).Content.ReadFromJsonAsync<CobDesc>())!;
+        Assert.Equal((12450, 12450), (primeira.ValorCentavos, primeira.DescontoCentavos));
+        var sub = (await AssinaturaAsync(clinica)).AssinaturaNoGateway!;
+        await Webhook("PAYMENT_RECEIVED", $"pay_{sub}_1", sub, 124.50m);
+        var pagoAte = (await AssinaturaAsync(clinica)).PagoAte!.Value;
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+            await db.AssinaturasClinica.IgnoreQueryFilters().Where(a => a.ClinicaId == clinica).ExecuteUpdateAsync(s => s.SetProperty(a => a.CreditoCentavos, 1000));
+        await Webhook("PAYMENT_CREATED", $"pay_{sub}_2", sub, 249m, vencimento: DiaUtc(pagoAte));
+        Assert.Contains(($"pay_{sub}_2", 11450), gw.ValoresDePagamento);   // primeiro o desconto, depois o crédito
+        Assert.Equal(2, (await DescontoAsync(clinica))!.Restantes);
+
+        // Passa para o anual à vista: a mensalidade em aberto sai e devolve o desconto e o crédito. Restam 3
+        // cobranças, que cobrem 3 dos 12 meses: 2.544 − 50% de 636 − 10 de crédito.
+        (await dono.PutAsJsonAsync("/api/plano/periodicidade", new { periodicidade = "anual_a_vista" })).EnsureSuccessStatusCode();
+        var proxima = (await AssinaturaAsync(clinica)).ProximaAssinaturaNoGateway!;
+        Assert.Contains(($"pay_{proxima}_1", 254400 - 31800 - 1000), gw.ValoresDePagamento);
+        Assert.Null(await DescontoAsync(clinica));
+        Assert.Equal(0, (await AssinaturaAsync(clinica)).CreditoCentavos);
+        await Webhook("PAYMENT_RECEIVED", $"pay_{proxima}_1", proxima, 2216m);
+        Assert.Equal((1, Periodicidade.AnualAVista), ((await AssinaturaAsync(clinica)).Ciclo, (await AssinaturaAsync(clinica)).Periodicidade));
+    }
+
     /// <summary>Leva o início do ciclo para trás, como se o ano tivesse começado há tanto tempo.</summary>
     private static async Task VoltarCicloAsync(long clinicaId, DateTime inicio)
     {

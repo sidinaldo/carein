@@ -145,6 +145,36 @@ public sealed class OperadorPlanosController(
         return await planos.DefinirPlanoDaClinicaAsync(id, definicao, RateLimitingConfig.Ip(HttpContext), ct);
     }
 
+    /// <summary>Quanto a clínica passa a pagar com este desconto. Não grava nada.</summary>
+    [HttpPost("clinicas/{id:long}/desconto/previa")]
+    [EnableRateLimiting(RateLimitingConfig.PolAdminLeitura)]
+    public async Task<ActionResult<PreviaDeDesconto>> PreviaDoDesconto(
+        long id, NovoDesconto novo, [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave, CancellationToken ct)
+    {
+        if (Barrar(chave) is { } barrado) return barrado;
+        return await planos.PreviaDoDescontoAsync(id, novo, ct);
+    }
+
+    /// <summary>Dá um desconto a esta clínica. Só o operador: o dono não tem rota para isto.</summary>
+    [HttpPost("clinicas/{id:long}/desconto")]
+    [EnableRateLimiting(RateLimitingConfig.PolAdmin)]
+    public async Task<ActionResult<DescontoDoOperadorDto>> ConcederDesconto(
+        long id, NovoDesconto novo, [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave, CancellationToken ct)
+    {
+        if (Barrar(chave) is { } barrado) return barrado;
+        return await planos.ConcederDescontoAsync(id, novo, RateLimitingConfig.Ip(HttpContext), ct);
+    }
+
+    [HttpDelete("clinicas/{id:long}/desconto")]
+    [EnableRateLimiting(RateLimitingConfig.PolAdmin)]
+    public async Task<IActionResult> EncerrarDesconto(
+        long id, [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave, CancellationToken ct)
+    {
+        if (Barrar(chave) is { } barrado) return barrado;
+        await planos.EncerrarDescontoAsync(id, RateLimitingConfig.Ip(HttpContext), ct);
+        return NoContent();
+    }
+
     /// <summary>Os pedidos dos donos. Atender = pôr a clínica no plano pedido (`PUT clinicas/{id}/plano`).</summary>
     [HttpGet("pedidos")]
     [EnableRateLimiting(RateLimitingConfig.PolAdminLeitura)]

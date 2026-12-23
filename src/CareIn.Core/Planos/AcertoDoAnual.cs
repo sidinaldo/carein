@@ -7,7 +7,7 @@ namespace CareIn.Core.Planos;
 /// (mensal) desses meses (`BaseMensal` + `Adicionais` × `AdicionalMensal`) e o que de fato entrou.
 /// Crédito de profissional que saiu entra com `Adicionais` negativo e nada pago.</summary>
 public sealed record PagoNoCiclo(TipoCobranca Tipo, int MesDoCiclo, int Meses, int Adicionais, int ValorLiquidoCentavos,
-    int BaseMensalCentavos = 0, int AdicionalMensalCentavos = 0);
+    int BaseMensalCentavos = 0, int AdicionalMensalCentavos = 0, int DescontoCentavos = 0, int DescontoMeses = 0);
 
 /// <summary>O resultado do cancelamento: quanto os meses usados custariam no preço mensal, quanto foi
 /// pago, e o que sobra para cobrar (perdeu o desconto) ou devolver (pagou o ano à vista).</summary>
@@ -39,6 +39,9 @@ public static class AcertoDoAnual
             : pagos.Any(p => p.Tipo == TipoCobranca.Anuidade) ? Math.Clamp(mesAtualDoCiclo, 1, 12) : 0;
         if (usados == 0) return new Acerto(0, 0, 0, 0, 0);
         var cheio = pagos.Sum(p => Sobreposicao(p.MesDoCiclo, p.Meses, usados) * (p.BaseMensalCentavos + p.Adicionais * p.AdicionalMensalCentavos));
+        // O desconto que o CareIn deu nos meses usados fica com a clínica: não é o desconto do anual.
+        cheio = Math.Max(0, cheio - pagos.Where(p => p.DescontoMeses > 0)
+            .Sum(p => p.DescontoCentavos * Sobreposicao(p.MesDoCiclo, p.DescontoMeses, usados) / p.DescontoMeses));
         var pago = pagos.Sum(p => p.ValorLiquidoCentavos);
         return periodicidade == Periodicidade.AnualParcelado
             ? new Acerto(usados, cheio, pago, Math.Max(0, cheio - pago), 0)        // 12x: perde o desconto dos meses usados

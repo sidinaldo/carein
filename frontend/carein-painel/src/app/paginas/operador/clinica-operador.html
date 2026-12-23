@@ -63,6 +63,9 @@
           mensagens automáticas {{ p.enviaAutomatico ? 'saindo' : 'paradas' }}. No fim do piloto só o automático para; nada é apagado.</p>
       }
 
+      <h3>Desconto</h3>
+      <app-desconto-operador [clinicaId]="d.clinica.id" [desconto]="d.desconto ?? null" (mudou)="atualizar()" />
+
       <h3>Piloto: últimos 30 dias ({{ br(d.metricas.de) }} a {{ br(d.metricas.ate) }})</h3>
       <div class="numeros">
         <div><strong>{{ d.metricas.consultas }}</strong><span>consultas</span></div>

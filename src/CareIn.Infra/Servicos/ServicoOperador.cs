@@ -34,7 +34,8 @@ public sealed class ServicoOperador(
         AcoesTrilha.ClinicaCriada, AcoesTrilha.ClinicaBloqueada, AcoesTrilha.ClinicaDesbloqueada,
         AcoesTrilha.ConviteReenviadoPeloOperador, AcoesTrilha.WhatsappOficialAlterado, AcoesTrilha.LimiteConexoesAlterado,
         AcoesTrilha.PlanoDaClinicaAlterado, AcoesTrilha.CobrancaPaga, AcoesTrilha.CobrancaRecusada,
-        AcoesTrilha.PedidoDePlanoRecusado, AcoesTrilha.DemonstracaoAlterada
+        AcoesTrilha.PedidoDePlanoRecusado, AcoesTrilha.DemonstracaoAlterada,
+        AcoesTrilha.DescontoConcedido, AcoesTrilha.DescontoEncerrado
     ];
 
     private DateTime Agora => relogio.GetUtcNow().UtcDateTime;
@@ -78,7 +79,8 @@ public sealed class ServicoOperador(
             metricas = await escopo.ServiceProvider.GetRequiredService<IServicoPainel>().MetricasAsync(null, null, ct);
         }
 
-        return new DetalheClinicaOperador(linha, cli.FusoHorario, cli.PortalAtivo, usuarios, conexoes, metricas, eventos);
+        return new DetalheClinicaOperador(linha, cli.FusoHorario, cli.PortalAtivo, usuarios, conexoes, metricas, eventos,
+            await planos.DescontoDaClinicaAsync(clinicaId, ct));
     }
 
     // ==================================================================== bloquear

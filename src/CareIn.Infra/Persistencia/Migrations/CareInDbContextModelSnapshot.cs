@@ -649,6 +649,22 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criada_em");
 
+                    b.Property<int>("DescontoCentavos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("desconto_centavos");
+
+                    b.Property<long?>("DescontoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("desconto_id");
+
+                    b.Property<int>("DescontoMeses")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("desconto_meses");
+
                     b.Property<int>("EstornadoCentavos")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -722,6 +738,8 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     b.ToTable("cobrancas", null, t =>
                         {
+                            t.HasCheckConstraint("ck_cobrancas_desconto", "(desconto_id is null and desconto_centavos = 0 and desconto_meses = 0) or (desconto_id is not null and desconto_centavos >= 0 and desconto_meses between 1 and 12)");
+
                             t.HasCheckConstraint("ck_cobrancas_estorno", "estornado_centavos between 0 and valor_centavos");
 
                             t.HasCheckConstraint("ck_cobrancas_mes", "mes_do_ciclo is null or mes_do_ciclo between 1 and 12");
@@ -1375,6 +1393,62 @@ namespace CareIn.Infra.Persistencia.Migrations
                             t.HasCheckConstraint("ck_conversas_nao_lidas", "nao_lidas >= 0");
 
                             t.HasCheckConstraint("ck_conversas_ultima_direcao", "ultima_mensagem_direcao IN ('entrada', 'saida')");
+                        });
+                });
+
+            modelBuilder.Entity("CareIn.Core.Entidades.DescontoDaClinica", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ClinicaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<DateTime?>("EncerradoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("encerrado_em");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("motivo");
+
+                    b.Property<int>("Percentual")
+                        .HasColumnType("integer")
+                        .HasColumnName("percentual");
+
+                    b.Property<int>("Restantes")
+                        .HasColumnType("integer")
+                        .HasColumnName("restantes");
+
+                    b.Property<int>("Total")
+                        .HasColumnType("integer")
+                        .HasColumnName("total");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicaId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_descontos_da_clinica_em_vigor")
+                        .HasFilter("encerrado_em is null");
+
+                    b.ToTable("descontos_da_clinica", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_descontos_da_clinica_percentual", "percentual between 1 and 90");
+
+                            t.HasCheckConstraint("ck_descontos_da_clinica_restantes", "restantes between 0 and total");
+
+                            t.HasCheckConstraint("ck_descontos_da_clinica_total", "total between 1 and 24");
                         });
                 });
 
@@ -3680,6 +3754,13 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_cobrancas_assinatura");
+
+                    b.HasOne("CareIn.Core.Entidades.DescontoDaClinica", null)
+                        .WithMany()
+                        .HasForeignKey("DescontoId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cobrancas_desconto");
                 });
 
             modelBuilder.Entity("CareIn.Core.Entidades.Conexao", b =>
@@ -3817,6 +3898,16 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_conversas_conexao");
+                });
+
+            modelBuilder.Entity("CareIn.Core.Entidades.DescontoDaClinica", b =>
+                {
+                    b.HasOne("CareIn.Core.Entidades.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_descontos_da_clinica_clinica");
                 });
 
             modelBuilder.Entity("CareIn.Core.Entidades.DocumentoClinico", b =>

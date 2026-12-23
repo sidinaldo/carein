@@ -114,6 +114,9 @@ public static class AcoesTrilha
     public const string CreditoAplicado = "credito_aplicado";
     public const string PlanoAgendado = "plano_agendado";
     public const string PlanoAgendadoDesfeito = "plano_agendado_desfeito";
+    public const string DescontoConcedido = "desconto_concedido";
+    public const string DescontoEncerrado = "desconto_encerrado";
+    public const string DescontoAplicado = "desconto_aplicado";
     public const string DemonstracaoAlterada = "demonstracao_alterada";
     public const string PlanoPedido = "plano_pedido";
     public const string PedidoDePlanoCancelado = "pedido_plano_cancelado";

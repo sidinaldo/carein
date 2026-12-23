@@ -251,6 +251,32 @@ public class Cobranca : IPertenceAClinica
     /// <summary>Crédito da clínica abatido nesta cobrança. Na anuidade é de um ano ANTERIOR e conta como
     /// pago neste ano. Se a cobrança for cancelada sem pagamento, ele volta para a clínica.</summary>
     public int CreditoAplicadoCentavos { get; set; }
+
+    /// <summary>O desconto da clínica usado nesta cobrança (já fora de `ValorCentavos`) e quantos meses dela
+    /// ele cobre: 1 na mensalidade e na parcela, até 12 na anuidade.</summary>
+    public long? DescontoId { get; set; }
+    public int DescontoCentavos { get; set; }
+    public int DescontoMeses { get; set; }
+}
+
+/// <summary>Desconto que o OPERADOR deu a uma clínica: um percentual, por um número de cobranças, com
+/// motivo (que só o operador lê). Um em vigor por clínica (índice único parcial). `Restantes` cai a cada
+/// cobrança que usa o desconto; em zero, a próxima já nasce cheia.</summary>
+public class DescontoDaClinica : IPertenceAClinica
+{
+    public const int MaxPercentual = 90;
+    public const int MaxCobrancas = 24;
+    public const int MaxMotivo = 300;
+
+    public long Id { get; set; }
+    public long ClinicaId { get; set; }
+    public int Percentual { get; set; }
+    public int Total { get; set; }
+    public int Restantes { get; set; }
+    public string Motivo { get; set; } = null!;
+    public DateTime CriadoEm { get; set; }
+    /// <summary>O operador encerrou, ou deu outro depois de este acabar.</summary>
+    public DateTime? EncerradoEm { get; set; }
 }
 
 public enum SituacaoPedidoPlano { Pendente, Atendido, Recusado, Cancelado }

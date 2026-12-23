@@ -79,6 +79,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<Plano> Planos => Set<Plano>();
     public DbSet<AssinaturaClinica> AssinaturasClinica => Set<AssinaturaClinica>();
     public DbSet<Cobranca> Cobrancas => Set<Cobranca>();
+    public DbSet<DescontoDaClinica> DescontosDaClinica => Set<DescontoDaClinica>();
     public DbSet<PedidoDePlano> PedidosDePlano => Set<PedidoDePlano>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder cfg)
@@ -1277,6 +1278,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 t.HasCheckConstraint("ck_cobrancas_paga", "(situacao = 'paga') = (paga_em is not null)");
                 t.HasCheckConstraint("ck_cobrancas_tipo", TextosPlanos.TipoCobranca.Check("tipo"));
                 t.HasCheckConstraint("ck_cobrancas_estorno", "estornado_centavos between 0 and valor_centavos");
+                t.HasCheckConstraint("ck_cobrancas_desconto",
+                    "(desconto_id is null and desconto_centavos = 0 and desconto_meses = 0) or (desconto_id is not null and desconto_centavos >= 0 and desconto_meses between 1 and 12)");
                 t.HasCheckConstraint("ck_cobrancas_mes", "mes_do_ciclo is null or mes_do_ciclo between 1 and 12");
             });
             e.HasKey(x => x.Id);
@@ -1303,6 +1306,12 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.BaseMensalCentavos).HasColumnName("base_mensal_centavos").HasDefaultValue(0);
             e.Property(x => x.AdicionalMensalCentavos).HasColumnName("adicional_mensal_centavos").HasDefaultValue(0);
             e.Property(x => x.CreditoAplicadoCentavos).HasColumnName("credito_aplicado_centavos").HasDefaultValue(0);
+            e.Property(x => x.DescontoId).HasColumnName("desconto_id");
+            e.Property(x => x.DescontoCentavos).HasColumnName("desconto_centavos").HasDefaultValue(0);
+            e.Property(x => x.DescontoMeses).HasColumnName("desconto_meses").HasDefaultValue(0);
+            e.HasOne<DescontoDaClinica>().WithMany().HasForeignKey(x => new { x.DescontoId, x.ClinicaId })
+                .HasPrincipalKey(d => new { d.Id, d.ClinicaId })
+                .HasConstraintName("fk_cobrancas_desconto").OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => x.Referencia).IsUnique().HasDatabaseName("uq_cobrancas_referencia");
             e.HasIndex(x => new { x.ClinicaId, x.CriadaEm }).HasDatabaseName("ix_cobrancas_clinica");
             e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
@@ -1312,6 +1321,27 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 .HasConstraintName("fk_cobrancas_assinatura").OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Plano>().WithMany().HasForeignKey(x => x.PlanoId)
                 .HasConstraintName("fk_cobrancas_plano").OnDelete(DeleteBehavior.Restrict);
+        });
+        mb.Entity<DescontoDaClinica>(e =>
+        {
+            e.ToTable("descontos_da_clinica", t =>
+            {
+                t.HasCheckConstraint("ck_descontos_da_clinica_percentual", $"percentual between 1 and {DescontoDaClinica.MaxPercentual}");
+                t.HasCheckConstraint("ck_descontos_da_clinica_total", $"total between 1 and {DescontoDaClinica.MaxCobrancas}");
+                t.HasCheckConstraint("ck_descontos_da_clinica_restantes", "restantes between 0 and total");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.Percentual).HasColumnName("percentual");
+            e.Property(x => x.Total).HasColumnName("total");
+            e.Property(x => x.Restantes).HasColumnName("restantes");
+            e.Property(x => x.Motivo).HasColumnName("motivo").IsRequired().HasMaxLength(DescontoDaClinica.MaxMotivo);
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em");
+            e.Property(x => x.EncerradoEm).HasColumnName("encerrado_em");
+            e.HasIndex(x => x.ClinicaId).IsUnique().HasFilter("encerrado_em is null").HasDatabaseName("uq_descontos_da_clinica_em_vigor");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_descontos_da_clinica_clinica").OnDelete(DeleteBehavior.Restrict);
         });
         mb.Entity<PedidoDePlano>(e =>
         {

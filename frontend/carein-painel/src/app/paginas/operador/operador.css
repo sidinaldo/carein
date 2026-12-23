@@ -35,6 +35,8 @@ h3 { font-size: 14.5px; margin: 22px 0 10px; }
 .form-secao > *, .leitura > * { max-width: 860px; }
 .cartao > .tabela-rolagem + .form-secao, .leitura { border-top: 1px solid var(--cor-borda); }
 .form-grade .opcao-marcavel { align-self: center; }
+.desconto-campos { display: grid; grid-template-columns: 140px 180px 1fr; gap: 12px; align-items: end; }
+@media (max-width: 700px) { .desconto-campos { grid-template-columns: 1fr; } }
 .filtros-clinicas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 20px; border-bottom: 1px solid var(--cor-borda); }
 .filtros-clinicas input { flex: 0 1 280px; min-width: 220px; min-height: 44px; }
 .filtros-atencao { display: flex; flex-wrap: wrap; gap: 8px; }

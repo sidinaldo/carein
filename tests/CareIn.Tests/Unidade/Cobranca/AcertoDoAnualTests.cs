@@ -21,6 +21,21 @@ public class AcertoDoAnualTests
     }
 
     [Fact]
+    public void DESCONTO_DADO_PELO_CAREIN_NAO_E_COBRADO_DE_VOLTA_NO_CANCELAMENTO()
+    {
+        // 12x: 3 parcelas de R$ 127, as duas primeiras com 50%. O acerto é o mesmo de quem não teve desconto.
+        var comDesconto = (int mes) => Parcela(mes, 0, 6350) with { DescontoCentavos = 6350, DescontoMeses = 1 };
+        var x = AcertoDoAnual.Calcular(Periodicidade.AnualParcelado, [comDesconto(1), comDesconto(2), Parcela(3, 0, 12700)], 3);
+        Assert.Equal(3 * (14900 - 12700), x.CobrarCentavos);
+
+        // À vista, R$ 2.544 com 50% nos 3 primeiros meses (R$ 318). No mês 2, fica o desconto de 2 meses.
+        var ano = new PagoNoCiclo(TipoCobranca.Anuidade, 1, 12, 0, 254400 - 31800, 24900, 2900, 31800, 3);
+        Assert.Equal(254400 - 31800 - (2 * 24900 - 21200), AcertoDoAnual.Calcular(Periodicidade.AnualAVista, [ano], 2).DevolverCentavos);
+        // Depois do mês 3 o desconto já foi todo usado; nunca devolve mais do que entrou.
+        Assert.Equal(254400 - 31800 - (6 * 24900 - 31800), AcertoDoAnual.Calcular(Periodicidade.AnualAVista, [ano], 6).DevolverCentavos);
+    }
+
+    [Fact]
     public void ANUAL_EM_12X_COM_ADICIONAL_RECALCULA_O_ADICIONAL_NO_PRECO_MENSAL()
     {
         // Clínica: R$ 249 / R$ 212; adicional R$ 29 / R$ 25. Mês 2 com 1 adicional.

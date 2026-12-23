@@ -181,6 +181,32 @@ describe('OperadorPagina', () => {
     r.flush({ ...clinica, demonstracao: true }); listas(); http.expectOne(`${API}/admin/operador/clinicas/7`).flush(detalhe);
   });
 
+  it('desconto: mostra quanto fica antes de dar, e encerra com confirmação', async () => {
+    const { f, el, clicar, abrir } = await entrar();
+    await abrir();
+    await clicar('Dar desconto…');
+    const por = (id: string, v: string) => { const i = el.querySelector<HTMLInputElement>('#' + id)!; i.value = v; i.dispatchEvent(new Event('input')); };
+    por('desc-pct', '20'); por('desc-n', '3'); por('desc-motivo', 'Fundador'); await f.whenStable();
+    await clicar('Ver quanto fica');
+    http.expectOne(`${API}/admin/operador/clinicas/7/desconto/previa`).flush({ linhas: ['Desconto de 20% nas próximas 3 cobranças.'] });
+    await f.whenStable();
+    expect(el.textContent).toContain('Desconto de 20% nas próximas 3 cobranças.');
+    await clicar('Dar desconto');
+    const r = http.expectOne(`${API}/admin/operador/clinicas/7/desconto`);
+    expect(r.request.body).toEqual({ percentual: 20, cobrancas: 3, motivo: 'Fundador' });
+    const desconto = { percentual: 20, total: 3, restantes: 2, motivo: 'Fundador', criadoEm: '2026-12-23 10:00', texto: 'Texto pronto.' };
+    r.flush(desconto); listas(); http.expectOne(`${API}/admin/operador/clinicas/7`).flush({ ...detalhe, desconto });
+    await f.whenStable();
+    expect(el.textContent).toContain('faltam 2 cobranças de 3');
+    await clicar('Encerrar desconto…');
+    await clicar('Encerrar desconto');
+    const e = http.expectOne(`${API}/admin/operador/clinicas/7/desconto`);
+    expect(e.request.method).toBe('DELETE');
+    e.flush(null); listas(); http.expectOne(`${API}/admin/operador/clinicas/7`).flush(detalhe);
+    await f.whenStable();
+    expect(el.textContent).toContain('Sem desconto.');
+  });
+
   it('o limite próprio pede motivo e pode voltar ao do plano', async () => {
     const { f, el, botao, clicar, abrir } = await entrar();
     await abrir();

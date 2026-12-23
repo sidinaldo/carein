@@ -35,7 +35,7 @@ public sealed record PlanoDaClinicaResumo(
 public sealed record DefinicaoPlanoDaClinica(long PlanoId, string? PilotoAte, bool ConfirmarExcedente = false);
 
 public sealed record CobrancaDto(long Id, int ValorCentavos, string Situacao, string CriadaEm, string? PagaEm, string? UrlPagamento,
-    string? VenceEm = null);
+    string? VenceEm = null, int DescontoCentavos = 0);
 
 /// <summary>A tela "Plano" da clínica (só o dono).</summary>
 public sealed record PlanoDaClinicaDto(
@@ -48,7 +48,7 @@ public sealed record PlanoDaClinicaDto(
     bool RenovacaoCancelada = false, string? TrocaParaMensalEm = null, int CreditoCentavos = 0,
     string? ProximaPeriodicidade = null, string? TrocaDePeriodicidadeEm = null, int? ProximoValorCentavos = null,
     string? PlanoAgendado = null, string? PlanoAgendadoEm = null, int? PlanoAgendadoValorCentavos = null,
-    UsoDoPlanoDto? Uso = null);
+    UsoDoPlanoDto? Uso = null, string? Desconto = null);
 
 /// <summary>Os cards de uso da tela Plano (Muse, 19/12). `Lembretes`: "saindo" (plano em vigor e lembretes
 /// ligados na clínica), "desligados" (o plano permite, a clínica não ligou) ou "parados" (o plano não
@@ -101,6 +101,12 @@ public sealed record PedidoDoOperadorDto(long Id, long ClinicaId, string Clinica
     string CriadoEm, string? ResolvidoEm, string? Resposta);
 public sealed record RecusaDePedido(string? Motivo);
 
+/// <summary>O operador dá um desconto a UMA clínica: percentual, em quantas cobranças e por quê.</summary>
+public sealed record NovoDesconto(int Percentual, int Cobrancas, string? Motivo);
+public sealed record PreviaDeDesconto(IReadOnlyList<string> Linhas);
+/// <summary>O desconto em vigor, para o operador. O motivo não aparece para a clínica; `Texto` sim.</summary>
+public sealed record DescontoDoOperadorDto(int Percentual, int Total, int Restantes, string Motivo, string CriadoEm, string Texto);
+
 public interface IServicoPlanos
 {
     // ---- operador (sem clínica no contexto)
@@ -115,6 +121,11 @@ public interface IServicoPlanos
     /// <summary>Os pendentes (mais antigo primeiro) e os 20 últimos resolvidos.</summary>
     Task<IReadOnlyList<PedidoDoOperadorDto>> PedidosAsync(CancellationToken ct);
     Task RecusarPedidoAsync(long pedidoId, string? motivo, string? ip, CancellationToken ct);
+
+    Task<PreviaDeDesconto> PreviaDoDescontoAsync(long clinicaId, NovoDesconto novo, CancellationToken ct);
+    Task<DescontoDoOperadorDto> ConcederDescontoAsync(long clinicaId, NovoDesconto novo, string? ip, CancellationToken ct);
+    Task EncerrarDescontoAsync(long clinicaId, string? ip, CancellationToken ct);
+    Task<DescontoDoOperadorDto?> DescontoDaClinicaAsync(long clinicaId, CancellationToken ct);
 
     // ---- clínica (dono)
     Task<VendaDePlanosDto> VendaAsync(CancellationToken ct);

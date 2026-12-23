@@ -38,7 +38,7 @@ public sealed record EventoDoOperador(string Quando, string Acao, string? Alvo);
 public sealed record DetalheClinicaOperador(
     ClinicaDoOperador Clinica, string FusoHorario, bool PortalAtivo,
     IReadOnlyList<UsuarioDoOperador> Usuarios, IReadOnlyList<ConexaoDoOperador> Conexoes,
-    MetricasDto Metricas, IReadOnlyList<EventoDoOperador> UltimosEventosDoOperador);
+    MetricasDto Metricas, IReadOnlyList<EventoDoOperador> UltimosEventosDoOperador, DescontoDoOperadorDto? Desconto = null);
 
 public sealed record BloqueioDeClinica(string? Motivo);
 public sealed record MarcaDeDemonstracao(bool Demonstracao);

@@ -95,6 +95,8 @@ public sealed partial class ServicoPlanos
             avisos.Add($"O que já foi pago continua valendo até {UltimoDia(pago, clinica.FusoHorario)}.");
         if (trocou && a is { CreditoCentavos: > 0 })
             avisos.Add($"O crédito de {Valor(a.CreditoCentavos)} continua com a clínica e abate a próxima cobrança.");
+        if (trocou && await DescontoVigenteAsync(clinicaId, ct) is { Restantes: > 0 } desconto)
+            avisos.Add($"O desconto de {desconto.Percentual}% continua com a clínica e vale nas cobranças do plano novo ({(desconto.Restantes == 1 ? "falta 1 cobrança" : $"faltam {desconto.Restantes} cobranças")}).");
         if (enviava && !envia)
             avisos.Add("Lembretes, ofertas da lista de espera e respostas automáticas param na hora. Agenda, conversas e prontuário continuam.");
         if (!novo.Gratuito && !novo.Cobravel)

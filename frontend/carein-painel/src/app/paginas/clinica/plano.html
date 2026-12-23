@@ -16,8 +16,8 @@
                aria-labelledby="vence-titulo">
         <div class="vence-data">
           <span class="rotulo-uso" id="vence-titulo">{{ p.resumo.estado === 'piloto' || p.resumo.estado === 'piloto_vencido' ? (p.resumo.venceEm ? 'Piloto até' : 'Piloto') : (p.resumo.gratuito ? 'Vale até' : 'Pago até') }}</span>
-          <strong>{{ p.resumo.venceEm ? dia(p.resumo.venceEm) : 'Sem data de fim' }}</strong>
-          @if (ruim(p.resumo.estado)) {
+          <strong>{{ p.resumo.venceEm ? dia(p.resumo.venceEm) : p.resumo.estado === 'vencido' ? 'Nenhum pagamento ainda' : 'Sem data de fim' }}</strong>
+          @if (ruim(p.resumo.estado) && (p.resumo.venceEm || p.resumo.estado === 'cancelado')) {
             <span class="faltam">{{ p.resumo.estado === 'cancelado' ? 'cancelado' : 'venceu' }}</span>
           } @else if (faltam(p.resumo.venceEm); as n) {
             <span class="faltam">{{ n === 1 ? 'falta 1 dia' : 'faltam ' + n + ' dias' }}</span>
@@ -213,16 +213,17 @@
           <button type="button" class="btn btn-neutro btn-pequeno" (click)="simularCancelamento()">Cancelar assinatura</button>
         }
       }
+      @if (p.desconto) { <p class="credito"><strong>{{ p.desconto }}</strong></p> }
       @if (!p.assinado) { <app-quero-contratar [profissionais]="p.profissionaisAtivos" [piloto]="p.resumo.gratuito" /> }
       @if (p.cobrancas.length) {
-        <table class="tabela">
+        <table class="tabela tabela-cartoes">
           <thead><tr><th>Vencimento</th><th>Valor</th><th>Situação</th><th></th></tr></thead>
           <tbody>
             @for (c of p.cobrancas; track c.id) {
               <tr>
-                <td>{{ c.venceEm ? dia(c.venceEm) : quando(c.criadaEm) }}</td><td>{{ valor(c.valorCentavos) }}</td>
-                <td>{{ c.situacao === 'paga' ? 'Paga em ' + quando(c.pagaEm) : c.situacao === 'pendente' ? 'Aguardando pagamento' : 'Cancelada' }}</td>
-                <td>@if (c.urlPagamento) { <a [href]="c.urlPagamento" target="_blank" rel="noopener">Pagar</a> }</td>
+                <td data-rotulo="Vencimento">{{ c.venceEm ? dia(c.venceEm) : quando(c.criadaEm) }}</td><td data-rotulo="Valor">{{ valor(c.valorCentavos) }}@if (c.descontoCentavos) { <div class="fraco">com desconto de {{ valor(c.descontoCentavos) }}</div> }</td>
+                <td data-rotulo="Situação">{{ c.situacao === 'paga' ? 'Paga em ' + quando(c.pagaEm) : c.situacao === 'pendente' ? 'Aguardando pagamento' : 'Cancelada' }}</td>
+                <td class="acoes">@if (c.urlPagamento) { <a [href]="c.urlPagamento" target="_blank" rel="noopener">Pagar</a> }</td>
               </tr>
             }
           </tbody>

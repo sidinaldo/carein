@@ -3,7 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API } from '../api-base';
 import { erroAo } from '../erros';
-import {
+import { DescontoDoOperador, NovoDesconto,
   AlertasWhatsapp, AlteracaoLimite, ClinicaCriada, ClinicaDoOperador, ConviteDoOperador, DadosPlano, DetalheClinicaOperador, DocumentoLegal,
   DocumentoPublicado, NovaClinica, PedidoDePlano, PlanoCatalogo, PlanoDaClinicaResumo, PreviaDePlano
 } from '../modelos';
@@ -57,6 +57,14 @@ export class OperadorServico {
   previaDaClinica(clinicaId: number, planoId: number, pilotoAte: string | null): Observable<PreviaDePlano> {
     return this.http.post<PreviaDePlano>(`${this.base}/${clinicaId}/plano/previa`, { planoId, pilotoAte }, this.opcoes);
   }
+
+  previaDoDesconto(clinicaId: number, d: NovoDesconto): Observable<{ linhas: string[] }> {
+    return this.http.post<{ linhas: string[] }>(`${this.base}/${clinicaId}/desconto/previa`, d, this.opcoes);
+  }
+  darDesconto(clinicaId: number, d: NovoDesconto): Observable<DescontoDoOperador> {
+    return this.http.post<DescontoDoOperador>(`${this.base}/${clinicaId}/desconto`, d, this.opcoes);
+  }
+  encerrarDesconto(clinicaId: number): Observable<void> { return this.http.delete<void>(`${this.base}/${clinicaId}/desconto`, this.opcoes); }
 
   pedidos(): Observable<PedidoDePlano[]> { return this.http.get<PedidoDePlano[]>(`${API}/admin/operador/pedidos`, this.opcoes); }
   recusarPedido(id: number, motivo: string): Observable<void> {

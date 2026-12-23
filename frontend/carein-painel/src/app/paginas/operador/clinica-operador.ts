@@ -9,6 +9,7 @@ import { dataBr } from '../../nucleo/ui/texto';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { CampoData } from '../../nucleo/ui/campos-data-hora';
+import { DescontoOperador } from './desconto-operador';
 import { PreviaPlano } from './previa-plano';
 
 const PAPEIS: Record<string, string> = { dono: 'Dono', recepcionista: 'Recepção', medico: 'Profissional' };
@@ -16,6 +17,7 @@ const ACOES: Record<string, string> = {
   clinica_criada: 'Clínica criada', clinica_bloqueada: 'Bloqueada', clinica_desbloqueada: 'Desbloqueada',
   convite_reenviado_operador: 'Convite reenviado', whatsapp_oficial_alterado: 'WhatsApp oficial alterado',
   limite_conexoes_alterado: 'Limite de números alterado', plano_alterado: 'Plano alterado',
+  desconto_concedido: 'Desconto dado', desconto_encerrado: 'Desconto encerrado',
   demonstracao_alterada: 'Selo de demonstração',
   plano_pedido: 'Pediu um plano', pedido_plano_cancelado: 'Cancelou o pedido de plano', pedido_plano_recusado: 'Pedido de plano recusado',
   cobranca_paga: 'Mensalidade paga', cobranca_recusada: 'Pagamento recusado (valor não confere)'
@@ -33,7 +35,7 @@ export function linkDoConvite(nome: string, token: string, expiraEm: string): Li
 /** O detalhe de uma clínica para o operador: plano, equipe, WhatsApp e o que o operador já fez nela. */
 @Component({
   selector: 'app-clinica-operador',
-  imports: [FormsModule, Situacao, CampoData, TrazerParaVista, PreviaPlano],
+  imports: [FormsModule, Situacao, CampoData, TrazerParaVista, PreviaPlano, DescontoOperador],
   templateUrl: './clinica-operador.html',
   styleUrl: './operador.css'
 })
@@ -165,7 +167,7 @@ export class ClinicaOperador {
     });
   }
   private pronto(frase: string) { this.toast.sucesso(frase); this.atualizar(); }
-  private atualizar() { this.mudou.emit(); this.abrir(); }
+  atualizar() { this.mudou.emit(); this.abrir(); }
   private falhou(e: unknown, acao: string) {
     const frase = this.servico.falha(e, acao);
     if (this.servico.temChave()) this.toast.erro(frase);

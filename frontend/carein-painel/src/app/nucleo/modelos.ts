@@ -567,7 +567,10 @@ export interface DetalheClinicaOperador {
   clinica: ClinicaDoOperador; fusoHorario: string; portalAtivo: boolean;
   usuarios: UsuarioDoOperador[]; conexoes: ConexaoDoOperador[]; metricas: MetricasPainel;
   ultimosEventosDoOperador: { quando: string; acao: string; alvo: string | null }[];
+  desconto?: DescontoDoOperador | null;
 }
+export interface DescontoDoOperador { percentual: number; total: number; restantes: number; motivo: string; criadoEm: string; texto: string; }
+export interface NovoDesconto { percentual: number; cobrancas: number; motivo: string; }
 export interface NovaClinica { nome: string; slug: string; fusoHorario: string; nomeDono: string; emailDono: string; }
 export interface ClinicaCriada { clinicaId: number; slug: string; donoId: number; conviteToken: string | null; conviteExpiraEm: string | null; }
 export interface AlteracaoLimite { limite?: number; motivo?: string; voltarAoPlano?: boolean; }
@@ -627,13 +630,15 @@ export interface DadosPlano {
   profissionaisIncluidos: number | null; precoProfissionalAdicionalCentavos: number | null; precoAnualParcelaCentavos: number | null;
   precoAnualProfissionalAdicionalCentavos: number | null; visivelNaVenda: boolean; confirmarExcedente?: boolean;
 }
-export interface CobrancaPlano { id: number; valorCentavos: number; situacao: 'pendente' | 'paga' | 'cancelada'; criadaEm: string; pagaEm: string | null; urlPagamento: string | null; venceEm: string | null; }
+export interface CobrancaPlano { id: number; valorCentavos: number; situacao: 'pendente' | 'paga' | 'cancelada'; criadaEm: string; pagaEm: string | null; urlPagamento: string | null; venceEm: string | null; descontoCentavos?: number; }
 /** Cards de uso da tela Plano: os textos vêm prontos do servidor. */
 export interface UsoDoPlano {
   numeros: number; limiteNumeros: number; numerosOficiais: number; oficialLiberado: boolean; oficialTexto: string;
   lembretes: 'saindo' | 'desligados' | 'parados'; lembretesTexto: string; aoAcabar: string | null;
 }
 export interface PlanoDaClinica {
+  /** O desconto que o CareIn deu, em uma frase pronta do servidor. */
+  desconto?: string | null;
   uso?: UsoDoPlano | null;
   resumo: PlanoDaClinicaResumo; descricao: string | null; precoMensalCentavos: number | null; whatsappOficial: boolean; limiteConexoes: number;
   podePagar: boolean; aviso: string | null; cobrancas: CobrancaPlano[];
