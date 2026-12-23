@@ -17,6 +17,7 @@
       <div class="linha-campos">
         <label class="chave"><span>Mandar lembrete das consultas
             @if (!ligadoSalvo()) { <small>Hoje nenhum lembrete sai. Ligue e salve para começar.</small> }</span>
+          <span class="chave-estado" aria-hidden="true">{{ c.ativo ? 'Ligados' : 'Desligados' }}</span>
           <input type="checkbox" role="switch" name="ativo" [ngModel]="c.ativo" (ngModelChange)="campo('ativo', $event)" /></label>
       </div>
     </section>
@@ -24,48 +25,57 @@
     <section class="linha-config" [class.desligada]="!c.ativo" aria-labelledby="sec-quando">
       <div class="linha-texto"><h3 id="sec-quando">Quando</h3><p>Nenhum lembrete sai fora do horário escolhido. O CareIn ajusta o envio.</p></div>
       <div class="linha-campos">
+        @if (!c.ativo) { <p class="motivo-desabilitado motivo-secao">Para escolher quando os lembretes saem, ligue antes “Mandar lembrete das consultas”.</p> }
         <label class="chave"><span>Na véspera, na mesma hora da consulta</span>
+          <span class="chave-estado" aria-hidden="true">{{ c.vesperaAtivo ? 'Ligado' : 'Desligado' }}</span>
           <input type="checkbox" role="switch" name="vespera" [ngModel]="c.vesperaAtivo" (ngModelChange)="campo('vesperaAtivo', $event)" [disabled]="!c.ativo" /></label>
         <label class="chave"><span>2 horas antes</span>
+          <span class="chave-estado" aria-hidden="true">{{ c.duasHorasAtivo ? 'Ligado' : 'Desligado' }}</span>
           <input type="checkbox" role="switch" name="duasHoras" [ngModel]="c.duasHorasAtivo" (ngModelChange)="campo('duasHorasAtivo', $event)" [disabled]="!c.ativo" /></label>
         <fieldset class="horario" [disabled]="!c.ativo">
           <label for="ljini">Só entre</label>
-          <app-campo-hora idCampo="ljini" name="janelaInicio" [ngModel]="c.janelaInicio" (ngModelChange)="campo('janelaInicio', $event)" />
+          <app-campo-hora idCampo="ljini" name="janelaInicio" [valida]="v" campo="inicio" [ngModel]="c.janelaInicio" (ngModelChange)="campo('janelaInicio', $event)" />
           <label for="ljfim">e</label>
-          <app-campo-hora idCampo="ljfim" name="janelaFim" [ngModel]="c.janelaFim" (ngModelChange)="campo('janelaFim', $event)" />
+          <app-campo-hora idCampo="ljfim" name="janelaFim" [valida]="v" campo="fim" [ngModel]="c.janelaFim" (ngModelChange)="campo('janelaFim', $event)" />
         </fieldset>
+        <app-erro-campo [de]="v" campo="inicio" />
+        <app-erro-campo [de]="v" campo="fim" />
       </div>
     </section>
 
     <section class="linha-config" [class.desligada]="!c.ativo" aria-labelledby="sec-numero">
       <div class="linha-texto"><h3 id="sec-numero">Por qual número</h3>
-        @if (oficial()) { <p>Se o paciente não escreve há mais de 24 horas, o lembrete só sai com um modelo aprovado pela Meta.</p> }
+        @if (oficial()) { <p>A Meta só deixa responder livre até 24h depois da última mensagem do paciente. Passou disso, o lembrete só sai com um modelo aprovado.</p> }
         @else { <p>Pelo número do QR o lembrete sai como mensagem comum, só com nome, profissional, data e hora.</p> }</div>
       <div class="linha-campos form-grade">
-        <div class="campo inteiro">
+        @if (!c.ativo) { <p class="motivo-desabilitado motivo-secao inteiro">Para trocar o número ou o modelo, ligue antes “Mandar lembrete das consultas”.</p> }
+        <div class="campo">
           <label for="lnum">Número do WhatsApp</label>
           <select id="lnum" name="conexao" [ngModel]="c.conexaoId ?? ''" (ngModelChange)="numero($event)" [disabled]="!c.ativo">
-            <option value="">Número conectado da clínica</option>
+            <option value="">Automático: o conectado</option>
             @for (x of c.conexoes; track x.id) {
-              <option [value]="x.id">{{ x.nome }} ({{ x.canal === 'cloud_api' ? 'oficial' : 'QR' }}{{ x.conectada ? '' : ', desconectado' }})</option>
+              <option [value]="x.id">{{ x.nome }} ({{ x.canal === 'cloud_api' ? 'oficial' : 'QR' }})</option>
             }
           </select>
+          @if (numeroEscolhido()?.situacao; as st) { <div class="estado-modelo"><app-situacao [estado]="'tom_' + st.tom" [texto]="st.texto" /></div> }
         </div>
         @if (oficial()) {
           <div class="campo"><label for="lmv">Modelo do lembrete da véspera</label>
-            <select id="lmv" name="modeloVespera" [ngModel]="c.modeloVesperaId ?? ''" (ngModelChange)="modelo('modeloVesperaId', $event)" [disabled]="!c.ativo">
+            <select id="lmv" name="modeloVespera" [ngModel]="c.modeloVesperaId ?? ''" (ngModelChange)="modelo('modeloVesperaId', $event)" [disabled]="!c.ativo" aria-describedby="lmv-estado">
               <option value="">Nenhum</option>
-              @for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.nome }} ({{ status(m.status) }})</option> }
-            </select></div>
+              @for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.titulo || m.nome }}</option> }
+            </select>
+            <app-estado-modelo id="lmv-estado" [modelo]="escolhido(c.modeloVesperaId)" /></div>
           <div class="campo"><label for="lmh">Modelo do lembrete de 2 horas antes</label>
-            <select id="lmh" name="modeloDuasHoras" [ngModel]="c.modeloDuasHorasId ?? ''" (ngModelChange)="modelo('modeloDuasHorasId', $event)" [disabled]="!c.ativo">
+            <select id="lmh" name="modeloDuasHoras" [ngModel]="c.modeloDuasHorasId ?? ''" (ngModelChange)="modelo('modeloDuasHorasId', $event)" [disabled]="!c.ativo" aria-describedby="lmh-estado">
               <option value="">Nenhum</option>
-              @for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.nome }} ({{ status(m.status) }})</option> }
-            </select></div>
+              @for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.titulo || m.nome }}</option> }
+            </select>
+            <app-estado-modelo id="lmh-estado" [modelo]="escolhido(c.modeloDuasHorasId)" /></div>
         }
       </div>
     </section>
-    <app-acoes-formulario [sujo]="sujo()" [salvando]="salvando()" [salvoEm]="salvoEm()" textoSalvar="Salvar lembretes" (descartar)="descartar()" />
+    <app-acoes-formulario [sujo]="sujo()" [impedimento]="v.impedimento()" [salvando]="salvando()" [salvoEm]="salvoEm()" textoSalvar="Salvar lembretes" (descartar)="descartar()" />
   </form>
   <aside class="cartao lado" aria-labelledby="lado-lembretes">
     <h3 id="lado-lembretes">Quem recebe</h3>

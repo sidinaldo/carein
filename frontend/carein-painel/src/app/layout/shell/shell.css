@@ -7,15 +7,22 @@
   display: flex; flex-direction: column; box-sizing: border-box;
   background: var(--cor-lateral); color: var(--cor-sobre-lateral);
 }
-.lateral { width: 232px; flex-shrink: 0; position: sticky; top: 0; height: 100vh; padding: 18px 12px 12px; }
+.lateral { width: 232px; flex-shrink: 0; position: sticky; top: 0; height: 100%; padding: 18px 12px 12px; }
 .marca { display: flex; flex-direction: column; gap: 2px; padding: 0 10px 14px; }
 .marca strong { font-size: 20px; letter-spacing: -.02em; }
 .marca small { padding-right: 40px; opacity: .8; font-size: 12px; overflow-wrap: anywhere; }
-/* o menu rola sozinho quando a tela é baixa; marca e "Sair" ficam no lugar */
-.grupos { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding-bottom: 28px; scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--cor-sobre-lateral) 35%, transparent) transparent;
-  /* tela baixa: o fim esmaecido mostra que o menu continua; no fim da rolagem o respiro deixa o último item limpo */
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+/* o menu rola sozinho quando a tela é baixa; marca e "Sair" ficam no lugar, fora da área que rola */
+.grupos { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--cor-sobre-lateral) 35%, transparent) transparent; }
+.grupos > * { flex: none; }
+/* o esmaecido só aparece do lado em que há item escondido: com o menu inteiro na tela, nada fica apagado */
+.grupos.tem-abaixo { mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent); }
+.grupos.tem-acima { mask-image: linear-gradient(to bottom, transparent, #000 20px); }
+.grupos.tem-acima.tem-abaixo { mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 20px), transparent); }
+.mais-menu { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 28px; margin: 2px 0 4px; border: 0; border-radius: 8px; cursor: pointer;
+  background: color-mix(in srgb, var(--cor-sobre-lateral) 12%, transparent); color: var(--cor-sobre-lateral); font: inherit; font-size: 12.5px; }
+.mais-menu:hover { background: color-mix(in srgb, var(--cor-sobre-lateral) 20%, transparent); }
+@media (pointer: coarse) { .mais-menu { min-height: 44px; } }
 .grupo-nome { margin: 0; padding: 0 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--cor-sobre-lateral); opacity: .72; }
 .grupo ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
 .grupo a {
@@ -27,7 +34,7 @@
 .grupo a:focus-visible { outline: 2px solid var(--cor-destaque-lateral); outline-offset: -2px; }
 .grupo a.ativo { background: color-mix(in srgb, var(--cor-sobre-lateral) 16%, transparent); font-weight: 600; box-shadow: inset 3px 0 0 var(--cor-destaque-lateral); }
 .grupo a.ativo svg { opacity: 1; color: var(--cor-destaque-lateral); }
-.rodape { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 10px 0; border-top: 1px solid color-mix(in srgb, var(--cor-sobre-lateral) 16%, transparent); font-size: 13px; }
+.rodape { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 10px 0; border-top: 1px solid color-mix(in srgb, var(--cor-sobre-lateral) 16%, transparent); font-size: 13px; }
 .rodape .quem { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .9; }
 .sair {
   flex: none; min-height: 44px; padding: 0 10px; border-radius: 8px; background: none; border: 0; cursor: pointer;

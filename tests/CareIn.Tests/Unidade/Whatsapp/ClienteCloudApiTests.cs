@@ -59,7 +59,7 @@ public class ClienteCloudApiTests
 
     /// <summary>O erro da Meta chega em portugues e com a causa — e o que o formulario mostra.</summary>
     [Theory]
-    [InlineData("""{"error":{"message":"Invalid OAuth access token.","code":190}}""", "token")]
+    [InlineData("""{"error":{"message":"Invalid OAuth access token.","code":190}}""", "Reconecte o número")]
     [InlineData("""{"error":{"message":"Unsupported get request.","code":100}}""", "Phone Number ID")]
     // Código desconhecido sai com o NÚMERO, e não com o `message` em inglês (BUG-XX).
     [InlineData("""{"error":{"message":"Algo novo","code":999}}""", "A Meta recusou o envio (código 999)")]

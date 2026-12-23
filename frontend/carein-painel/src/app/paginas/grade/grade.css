@@ -12,7 +12,11 @@
 .turno-extra { display: flex; gap: 6px; flex-wrap: wrap; }
 .turno-extra select, .turno-extra .sala { min-height: 36px; padding: 6px 8px; font-size: 13px; width: auto; }
 .turno-extra select { max-width: 200px; }
-.turno-extra .sala { width: 150px; }
+.turno-extra .sala { width: 130px; }
+.sala-turno { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 400; }
+.sala-vazia { font-size: 12px; max-width: 290px; }
+.sem-margem { margin: 0; align-self: center; }
+.no-canto { margin-left: auto; }
 .explica-turno { margin: 0 0 6px; }
 .turno app-campo-hora { width: 76px; }
 .turno app-campo-hora ::ng-deep input { min-height: 36px; padding: 6px 8px; text-align: center; }
@@ -77,7 +81,6 @@ td strong + .pequeno { margin-left: 8px; }
 .previa-grade p { margin: 0 0 4px; }
 .previa-grade ul { margin: 4px 0 0; padding-left: 18px; }
 .previa-grade .ok { color: var(--cor-sucesso, #166534); }
-.campo-invalido ::ng-deep input, ::ng-deep .campo-invalido input { border-color: var(--cor-erro, #b42318) !important; box-shadow: 0 0 0 1px var(--cor-erro, #b42318); }
 
 /* A barra de salvar é fixa embaixo: o que entra na vista para acima dela. */
 .traz-para-vista { scroll-margin-bottom: 88px; }

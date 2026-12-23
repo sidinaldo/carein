@@ -6,6 +6,8 @@ import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { MembroEquipe, PapelExplicado, PermissoesDoMembro } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
+import { VALIDACAO, Validacao } from '../../nucleo/ui/validacao';
+import { avisoEmail } from '../../nucleo/ui/texto';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
@@ -19,7 +21,7 @@ import { PrenderFoco } from '../../nucleo/ui/prender-foco';
  *  não deixa (dono, gesto do dono) nem aparece como opção. */
 @Component({
   selector: 'app-equipe',
-  imports: [FormsModule, DatePipe, Situacao, FecharComEscape, PrenderFoco, TrazerParaVista],
+  imports: [FormsModule, DatePipe, Situacao, FecharComEscape, PrenderFoco, TrazerParaVista, VALIDACAO],
   templateUrl: './equipe.html',
   styleUrl: './equipe.css'
 })
@@ -44,6 +46,12 @@ export class Equipe implements OnInit {
   email = signal('');
   papel = signal('recepcionista');
   enviando = signal(false);
+  v = new Validacao<'nome' | 'email'>(() => ({
+    nome: this.nome().trim() ? '' : 'Informe o nome da pessoa.',
+    email: this.email().trim() ? avisoEmail(this.email()) : 'Informe o e-mail: é o login da pessoa.'
+  }));
+  abrirConvite() { this.v.limpar(); this.convidando.set(true); setTimeout(() => document.getElementById('cnome')?.focus()); }
+  fecharConvite() { this.convidando.set(false); this.nome.set(''); this.email.set(''); }
   /** O link do último convite gerado: aparece uma vez, para copiar. */
   link = signal<{ nome: string; url: string; expiraEm: string } | null>(null);
 
@@ -85,15 +93,20 @@ export class Equipe implements OnInit {
   }
 
   convidar() {
+    if (this.enviando() || !this.v.conferir()) return;
     this.enviando.set(true);
-    const nome = this.nome();
-    this.servico.convidar(nome, this.email(), this.papel()).subscribe({
+    const nome = this.nome().trim();
+    this.servico.convidar(nome, this.email().trim(), this.papel()).subscribe({
       next: c => {
         this.mostrarLink(nome, c.token, c.expiraEm);
         this.nome.set(''); this.email.set(''); this.convidando.set(false); this.enviando.set(false);
         this.carregar();
       },
-      error: e => { this.toast.erro(erroAo(e, 'convidar')); this.enviando.set(false); }
+      error: e => {
+        this.enviando.set(false);
+        const msg = erroAo(e, 'convidar');
+        if (/e-mail/i.test(msg)) this.v.recusar('email', msg); else this.toast.erro(msg);
+      }
     });
   }
 

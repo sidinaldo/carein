@@ -44,6 +44,22 @@ describe('Equipe e permissões', () => {
     expect(auth.atende()).toBeFalse();
   });
 
+  it('convite: e-mail inválido mostra o erro no campo e não gera link', async () => {
+    const f = TestBed.createComponent(Equipe);
+    f.detectChanges();
+    http.expectOne(`${API}/equipe/papeis`).flush(PAPEIS);
+    http.expectOne(`${API}/equipe`).flush([membro()]);
+    f.componentInstance.abrirConvite(); await f.whenStable();
+    const el = f.nativeElement as HTMLElement;
+    const por = async (id: string, v: string) => { const c = el.querySelector<HTMLInputElement>('#' + id)!; c.value = v; c.dispatchEvent(new Event('input', { bubbles: true })); c.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); await f.whenStable(); };
+    const gerar = el.querySelector<HTMLButtonElement>('form button[type=submit]')!;
+    await por('cnome', 'Maria'); await por('cemail', 'maria@');
+    expect(el.querySelector('form [role=alert]')!.textContent).toContain('E-mail incompleto');
+    expect(gerar.disabled).toBeTrue();
+    await por('cemail', 'maria@clinica.com');
+    expect(gerar.disabled).toBeFalse();
+  });
+
   it('convite pendente oferece novo link e o link aparece uma vez para copiar', async () => {
     const f = TestBed.createComponent(Equipe);
     f.detectChanges();

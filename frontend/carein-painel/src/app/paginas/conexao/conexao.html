@@ -71,11 +71,13 @@
             @if (editandoId() === c.id) {
               <div class="edicao">
                 <div class="campo cresce">
-                  <input [ngModel]="eNome()" (ngModelChange)="eNome.set($event)" maxlength="40"
-                         [attr.aria-label]="'Nome de ' + c.nome" />
+                  <label [for]="'nome-' + c.id">Nome do número</label>
+                  <input [id]="'nome-' + c.id" [valida]="vNome" campo="nome" [ngModel]="eNome()" (ngModelChange)="eNome.set($event)" maxlength="40" />
+                  <app-erro-campo [de]="vNome" campo="nome" />
+                  @if (vNome.invalido() && !vNome.erro('nome')) { <p class="motivo-desabilitado">Para salvar: {{ vNome.impedimento() }}</p> }
                 </div>
                 <button type="button" class="btn btn-neutro" (click)="cancelarEdicao()">Cancelar</button>
-                <button type="button" class="btn" (click)="salvarEdicao(c)">Salvar</button>
+                <button type="button" class="btn" (click)="salvarEdicao(c)" [disabled]="vNome.invalido()">Salvar</button>
               </div>
             } @else {
               <div class="linha">
@@ -200,6 +202,9 @@
                 </button>
               }
             </div>
+            @if (a.viaMeta && cadastroMeta() && !meta.pronto()) {
+              <p class="motivo-desabilitado">{{ meta.falhou() ? 'A janela da Meta não carregou: um bloqueador de anúncios pode estar impedindo. Libere este site e recarregue a página.' : 'Preparando a janela da Meta para reconectar…' }}</p>
+            }
             @if (cToken().trim() || cAppSecret().trim()) {
               <p class="dica fraco">O teste usa as chaves guardadas. Salve as novas para testar com elas.</p>
             }
@@ -288,6 +293,7 @@
               </div>
               <button type="button" class="btn" (click)="salvarCredenciais(a)"
                       [disabled]="!cToken().trim() && !cAppSecret().trim()">Salvar chaves</button>
+              @if (!cToken().trim() && !cAppSecret().trim()) { <p class="motivo-desabilitado">Para salvar, cole ao menos uma chave nova.</p> }
               <p class="dica fraco">Por segurança, as chaves guardadas não aparecem aqui. Você pode trocar por novas, que são
                 conferidas na Meta antes de valer.</p>
             </div>
@@ -331,10 +337,12 @@
               @if (modoPareamento()) {
                 <div class="campo pareamento">
                   <label for="num">Número com DDD</label>
-                  <input id="num" name="num" placeholder="(84) 99999-0000"
+                  <input id="num" name="num" type="tel" inputmode="tel" autocomplete="off" placeholder="Ex.: (84) 98888-7777" [valida]="vPar" campo="numero"
                          [ngModel]="numeroPareamento()" (ngModelChange)="numeroPareamento.set($event)" />
+                  <app-erro-campo [de]="vPar" campo="numero" />
+                  @if (vPar.invalido() && !vPar.erro('numero')) { <p class="motivo-desabilitado">Para gerar o código, digite o número do celular com DDD.</p> }
                   <button type="button" class="btn btn-pequeno" (click)="parear(a.id)"
-                          [disabled]="gerandoQr() || !numeroPareamento()">Gerar código</button>
+                          [disabled]="gerandoQr() || vPar.invalido()">Gerar código</button>
                 </div>
               }
             }
@@ -395,8 +403,9 @@
         <div class="novo">
           <div class="campo cresce">
             <label for="nome">Nome</label>
-            <input id="nome" [ngModel]="fNome()" (ngModelChange)="fNome.set($event)" maxlength="40"
+            <input id="nome" [valida]="vNovo" campo="nome" [ngModel]="fNome()" (ngModelChange)="fNome.set($event)" maxlength="40"
                    placeholder="Ex.: Recepção, Agendamentos" />
+                <app-erro-campo [de]="vNovo" campo="nome" />
           </div>
         </div>
 
@@ -406,17 +415,21 @@
             <!-- `new-password` nos segredos: com `off` o navegador colava o e-mail salvo no WABA ID. -->
             <div class="oficial-campos">
               <div class="campo"><label for="pnid">Identificação do número <span class="fraco">(Phone Number ID)</span></label>
-                <input id="pnid" class="mono" inputmode="numeric" autocomplete="off"
-                       [ngModel]="fPhoneNumberId()" (ngModelChange)="fPhoneNumberId.set($event)" /></div>
+                <input id="pnid" [valida]="vNovo" campo="pnid" class="mono" inputmode="numeric" autocomplete="off"
+                       [ngModel]="fPhoneNumberId()" (ngModelChange)="fPhoneNumberId.set($event)" />
+                <app-erro-campo [de]="vNovo" campo="pnid" /></div>
               <div class="campo"><label for="waba">Conta do WhatsApp Business <span class="fraco">(WABA ID)</span></label>
-                <input id="waba" class="mono" inputmode="numeric" autocomplete="off"
-                       [ngModel]="fWabaId()" (ngModelChange)="fWabaId.set($event)" /></div>
+                <input id="waba" [valida]="vNovo" campo="waba" class="mono" inputmode="numeric" autocomplete="off"
+                       [ngModel]="fWabaId()" (ngModelChange)="fWabaId.set($event)" />
+                <app-erro-campo [de]="vNovo" campo="waba" /></div>
               <div class="campo"><label for="token">Chave de acesso <span class="fraco">(Access token)</span></label>
-                <input id="token" type="password" autocomplete="new-password"
-                       [ngModel]="fToken()" (ngModelChange)="fToken.set($event)" /></div>
+                <input id="token" [valida]="vNovo" campo="token" type="password" autocomplete="new-password"
+                       [ngModel]="fToken()" (ngModelChange)="fToken.set($event)" />
+                <app-erro-campo [de]="vNovo" campo="token" /></div>
               <div class="campo"><label for="secret">Chave secreta do app <span class="fraco">(App secret)</span></label>
-                <input id="secret" type="password" autocomplete="new-password"
-                       [ngModel]="fAppSecret()" (ngModelChange)="fAppSecret.set($event)" /></div>
+                <input id="secret" [valida]="vNovo" campo="segredo" type="password" autocomplete="new-password"
+                       [ngModel]="fAppSecret()" (ngModelChange)="fAppSecret.set($event)" />
+                <app-erro-campo [de]="vNovo" campo="segredo" /></div>
             </div>
           }
 
@@ -432,7 +445,8 @@
                        [disabled]="cadastroMeta()?.coexistencia !== true" (change)="escolherModoMeta(true)" />
                 <span><strong>Conectar o WhatsApp Business atual da clínica
                     @if (cadastroMeta()?.coexistencia !== true) { <span class="selo">Em breve</span> }</strong>
-                  <small class="fraco">Continue usando o app no celular e atenda também pelo CareIn.</small></span>
+                  <small class="fraco">Continue usando o app no celular e atenda também pelo CareIn.</small>
+                  @if (cadastroMeta()?.coexistencia !== true) { <small class="motivo-desabilitado">Ainda não está disponível. Por enquanto, use um número novo.</small> }</span>
               </label>
             </div>
           }
@@ -485,14 +499,15 @@
         }
       </div>
       <div class="painel-lateral-rodape">
+        @if (podeAdicionar() && !criando() && vNovo.invalido()) { <p class="motivo-desabilitado motivo-rodape" id="novo-motivo">Para continuar: {{ vNovo.impedimento() }}</p> }
         <button type="button" class="btn btn-neutro" (click)="fecharNovo()">Cancelar</button>
         @if (podeAdicionar()) {
           @if (fCanal() === 'evolution') {
-            <button type="button" class="btn" (click)="criar()" [disabled]="criando()">{{ criando() ? 'Criando…' : 'Criar' }}</button>
+            <button type="button" class="btn" (click)="criar()" [disabled]="criando() || vNovo.invalido()">{{ criando() ? 'Criando…' : 'Criar' }}</button>
           } @else if (cadastroMeta() !== null && !modoAvancado()) {
-            <button type="button" class="btn" (click)="conectarPelaMeta()" [disabled]="criando() || !podeConectarMeta()">{{ criando() ? 'Conectando…' : 'Conectar com a Meta' }}</button>
+            <button type="button" class="btn" (click)="conectarPelaMeta()" [disabled]="criando() || vNovo.invalido()">{{ criando() ? 'Conectando…' : 'Conectar com a Meta' }}</button>
           } @else {
-            <button type="button" class="btn" (click)="criar()" [disabled]="criando() || !oficialCompleto()">{{ criando() ? 'Conferindo na Meta…' : 'Criar conexão oficial' }}</button>
+            <button type="button" class="btn" (click)="criar()" [disabled]="criando() || vNovo.invalido()">{{ criando() ? 'Conferindo na Meta…' : 'Criar conexão oficial' }}</button>
           }
         }
       </div>

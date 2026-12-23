@@ -2,7 +2,7 @@
   <header class="cabecalho-pagina">
     <div class="texto-topo">
       <h1>Modelos de mensagem</h1>
-      <p class="sub fraco">Se o paciente não escreve há mais de 24 horas, só dá para enviar um modelo aprovado pela Meta. A aprovação leva até um dia.</p>
+      <p class="sub fraco">A Meta só deixa responder livre até 24h depois da última mensagem do paciente. Passou disso, só dá para enviar um modelo aprovado por ela, o que leva até um dia.</p>
     </div>
     @if (podeCriar() && editando() !== 'novo') {
       <div class="acoes"><button type="button" class="btn" data-foco="novo" [disabled]="ocupado()" (click)="novo()">Novo modelo</button></div>
@@ -92,13 +92,14 @@
                       <label [for]="'teste-' + m.id">Celular que recebe o teste</label>
                       <div class="linha-teste">
                         <input [id]="'teste-' + m.id" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ex.: (84) 98888-7777" maxlength="20"
-                          [ngModel]="numeroTeste()" (ngModelChange)="digitarNumeroTeste($event)" [ngModelOptions]="{ standalone: true }"
+                          [ngModel]="numeroTeste()" (ngModelChange)="digitarNumeroTeste($event)" [ngModelOptions]="{ standalone: true }" (blur)="conferirNumeroTeste()"
                           [attr.aria-invalid]="erroTeste() ? true : null" [attr.aria-describedby]="erroTeste() ? 'teste-erro-' + m.id : 'teste-ajuda-' + m.id" />
                         <button type="button" class="btn btn-neutro btn-pequeno" (click)="fecharTeste()">Cancelar</button>
-                        <button type="submit" class="btn btn-pequeno" [disabled]="enviandoTeste()">{{ enviandoTeste() ? 'Enviando…' : 'Enviar teste' }}</button>
+                        <button type="submit" class="btn btn-pequeno" [disabled]="enviandoTeste() || !!avisoNumeroTeste()">{{ enviandoTeste() ? 'Enviando…' : 'Enviar teste' }}</button>
                       </div>
-                      @if (erroTeste()) { <span class="erro-campo" [id]="'teste-erro-' + m.id">{{ erroTeste() }}</span> }
-                      @else { <span class="fraco pequeno" [id]="'teste-ajuda-' + m.id">Chega com os dados do exemplo acima, pelo número oficial. Não vira conversa de paciente.</span> }
+                      @if (erroTeste()) { <span class="erro-campo" role="alert" [id]="'teste-erro-' + m.id">{{ erroTeste() }}</span> }
+                      @if (!erroTeste() && avisoNumeroTeste()) { <span class="motivo-desabilitado" [id]="'teste-ajuda-' + m.id">Para enviar, digite o celular com DDD. O teste chega com os dados do exemplo acima e não vira conversa de paciente.</span> }
+                      @else if (!erroTeste()) { <span class="fraco pequeno" [id]="'teste-ajuda-' + m.id">Chega com os dados do exemplo acima, pelo número oficial. Não vira conversa de paciente.</span> }
                     </form>
                   } @else if (m.podeSubmeter || m.podeEditar || m.podeAtualizar || m.podeExcluir || podeTestar(m, conta)) {
                     <!-- aria-label com o nome: sem ele o leitor de tela anuncia "Apagar" várias vezes, sem dizer de qual. -->
@@ -119,6 +120,7 @@
                         <button type="button" class="apagar" [attr.data-foco]="'apagar-' + m.id" [disabled]="parado(m)" (click)="pedirExclusao(m)" [attr.aria-label]="'Apagar o modelo ' + titulo">Apagar</button>
                       }
                     </div>
+                    @if (ocupado()) { <p class="motivo-desabilitado">Para usar estes botões, salve ou cancele o que está aberto nesta tela.</p> }
                   }
                 }
               </li>
@@ -140,19 +142,22 @@
     @if (editando() === 'novo' && escolherConta()) {
       <div class="campo">
         <label for="tconta">Conta da Meta</label>
-        <select id="tconta" name="conta" [ngModel]="wabaId()" (ngModelChange)="wabaId.set($event)">
+        <select id="tconta" name="conta" [valida]="v" campo="conta" [ngModel]="wabaId()" (ngModelChange)="wabaId.set($event)">
           <option [ngValue]="null">Escolha a conta</option>
           @for (c of contasComNumero(); track c.wabaId) { <option [ngValue]="c.wabaId">{{ c.rotulo }} ({{ nomesDosNumeros(c) }})</option> }
         </select>
+        <app-erro-campo [de]="v" campo="conta" />
       </div>
     }
     <div class="campo">
       <label for="tnome">Nome</label>
-      <input id="tnome" name="nome" maxlength="200" autocomplete="off" placeholder="Ex.: lembrete da consulta" [ngModel]="nome()" (ngModelChange)="nome.set($event)" />
+      <input id="tnome" name="nome" [valida]="v" campo="nome" maxlength="200" autocomplete="off" placeholder="Ex.: lembrete da consulta" [ngModel]="nome()" (ngModelChange)="nome.set($event)" />
+      <app-erro-campo [de]="v" campo="nome" />
     </div>
     <div class="campo">
       <label for="tcorpo">Texto</label>
-      <textarea id="tcorpo" #campoCorpo name="corpo" rows="4" maxlength="1024" aria-describedby="dica-modelo" [ngModel]="corpo()" (ngModelChange)="corpo.set($event)"></textarea>
+      <textarea id="tcorpo" #campoCorpo name="corpo" [valida]="v" campo="corpo" rows="4" maxlength="1024" aria-describedby="dica-modelo" [ngModel]="corpo()" (ngModelChange)="corpo.set($event)"></textarea>
+      <app-erro-campo [de]="v" campo="corpo" />
       <div class="variaveis" role="group" aria-label="Inserir variável no texto">
         <span class="fraco">Inserir:</span>
         @for (v of variaveis(); track v) { <button type="button" class="btn btn-neutro btn-pequeno" (click)="inserir(v, campoCorpo)">{{ marcador(v) }}</button> }
@@ -166,9 +171,10 @@
       </div>
     }
     @if (erroForm()) { <div class="erro-campo" role="alert">{{ erroForm() }}</div> }
-    <div class="linha-acoes">
+    <div class="linha-acoes rodape-direita">
+      @if (v.invalido()) { <p class="motivo-desabilitado" id="modelo-motivo">Para salvar: {{ v.impedimento() }}</p> }
       <button type="button" class="btn btn-neutro" [disabled]="salvando()" (click)="cancelar()">Cancelar</button>
-      <button type="submit" class="btn" [disabled]="salvando()">{{ salvando() ? 'Salvando…' : 'Salvar rascunho' }}</button>
+      <button type="submit" class="btn" [disabled]="salvando() || v.invalido()" [attr.aria-describedby]="v.invalido() ? 'modelo-motivo' : null">{{ salvando() ? 'Salvando…' : 'Salvar rascunho' }}</button>
     </div>
   </form>
 </ng-template>

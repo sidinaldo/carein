@@ -9,23 +9,24 @@ import { DescontoDoOperador, NovoDesconto, PreviaDeDesconto,
 } from '../modelos';
 
 /** A área do operador SoftIO. A chave (X-Chave-Admin) é digitada ao abrir a tela e fica SÓ nesta
- *  instância, na memória da aba (decisão do Muse): nada de localStorage, sessionStorage, cookie ou URL.
- *  Recarregou ou fechou a aba, digita de novo. */
+ *  instância, na memória da aba: nada de localStorage, sessionStorage, cookie ou URL. Ela abre TODAS as
+ *  clínicas, e o sessionStorage fica ao alcance de qualquer script da página (uma falha de XSS a levaria).
+ *  Recarregou, digita de novo; a tela guarda só a aba e a clínica aberta, para voltar ao mesmo lugar. */
 @Injectable({ providedIn: 'root' })
 export class OperadorServico {
   private http = inject(HttpClient);
   private chave = signal<string | null>(null);
   readonly temChave = () => this.chave() !== null;
 
-  /** Por que a chave deixou de valer: aparece junto do pedido da chave. */
-  readonly erroChave = signal('');
+  /** O servidor não aceitou a chave: a tela volta ao pedido e diz isso, venha a recusa de onde vier. */
+  readonly recusada = signal(false);
 
-  usar(chave: string) { this.chave.set(chave.trim() || null); this.erroChave.set(''); }
+  usar(chave: string) { this.recusada.set(false); this.chave.set(chave.trim() || null); }
   esquecer() { this.chave.set(null); }
 
   /** A frase da falha. 401 = chave errada: esquece a chave, e a tela volta ao pedido. */
   falha(e: unknown, acao: string): string {
-    if ((e as { status?: number })?.status === 401) { this.esquecer(); this.erroChave.set('Chave inválida.'); }
+    if ((e as { status?: number })?.status === 401) { this.esquecer(); this.recusada.set(true); }
     return erroAo(e, acao);
   }
 

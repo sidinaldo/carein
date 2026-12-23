@@ -1,6 +1,5 @@
 .bloco { margin-bottom: 16px; }
 .pequeno { font-size: 12.5px; }
-.formulario .campo > input, .formulario .campo > select { max-width: 420px; }
 .linha-link { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .linha-link input { flex: 1 1 240px; min-width: 0; }
 .aviso-link { border-color: var(--cor-primaria); }

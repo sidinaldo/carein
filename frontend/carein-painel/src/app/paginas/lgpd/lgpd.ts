@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LgpdServico } from '../../nucleo/servicos/lgpd.servico';
@@ -6,7 +6,8 @@ import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { AceiteLegal, Encarregado, PrazoSolicitacao, SolicitacaoTitular } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
-import { avisoTelefone, dataBr, mascaraTelefone } from '../../nucleo/ui/texto';
+import { VALIDACAO, Validacao } from '../../nucleo/ui/validacao';
+import { avisoEmail, avisoTelefone, dataBr, mascaraTelefone } from '../../nucleo/ui/texto';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 import { PrenderFoco } from '../../nucleo/ui/prender-foco';
@@ -25,11 +26,9 @@ export function diaDoPrazo(s: string): string {
   const dia = DIAS_SEMANA[new Date(a, m - 1, d).getDay()];
   return `${dia} ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${a}`;
 }
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Canal = 'whatsapp' | 'email' | null;
 interface NovoPedido { pacienteId: number | null; nome: string; canal: Canal; contato: string; tipo: string; detalhe: string; }
-type ErrosPedido = Partial<Record<'nome' | 'contato' | 'geral', string>>;
 
 const VAZIOS: Record<string, string> = { aberta: 'Nenhum pedido aberto.', atendida: 'Nenhum pedido atendido ainda.', recusada: 'Nenhum pedido recusado.', '': 'Nenhum pedido registrado ainda.' };
 
@@ -37,7 +36,7 @@ const VAZIOS: Record<string, string> = { aberta: 'Nenhum pedido aberto.', atendi
  *  clínica e, para o dono, quem aceitou quais termos. A recepção registra; o dono conclui. */
 @Component({
   selector: 'app-lgpd',
-  imports: [FormsModule, RouterLink, Situacao, FecharComEscape, PrenderFoco],
+  imports: [FormsModule, RouterLink, Situacao, FecharComEscape, PrenderFoco, VALIDACAO],
   templateUrl: './lgpd.html',
   styleUrl: './lgpd.css'
 })
@@ -53,10 +52,25 @@ export class LgpdPagina implements OnInit {
   aceites = signal<AceiteLegal[]>([]);
   /** O modal "Registrar pedido" (aberto = não nulo). */
   novo = signal<NovoPedido | null>(null);
-  errosNovo = signal<ErrosPedido>({});
+  /** A recusa do servidor que não é de um campo: fica no rodapé do modal. */
+  erroGeral = signal('');
+  v = new Validacao<'nome' | 'contato'>(() => { const n = this.novo(); return n ? this.conferirNovo(n) : {}; });
   prazoNovo = signal<PrazoSolicitacao | null>(null);
   enviando = signal(false);
-  errosEncarregado = signal<Partial<Record<'nome' | 'contato', string>>>({});
+  /** Os dois juntos ou nenhum (regra do servidor): o erro aparece no campo que falta. */
+  vEnc = new Validacao<'nome' | 'contato'>(() => {
+    const nome = this.encarregado().nome?.trim() ?? '', contato = this.encarregado().contato?.trim() ?? '';
+    return {
+      nome: contato && !nome ? 'Informe o nome do responsável.' : '',
+      contato: nome && !contato ? 'Informe o contato do responsável (e-mail ou telefone).' : contato.includes('@') ? avisoEmail(contato) : avisoTelefone(contato)
+    };
+  });
+  impedimentoEncarregado = computed(() => {
+    const e = this.encarregado(), s = this.encarregadoSalvo();
+    if (this.vEnc.invalido()) return `Para salvar: ${this.vEnc.impedimento()}`;
+    if ((e.nome ?? '') !== (s.nome ?? '') || (e.contato ?? '') !== (s.contato ?? '')) return '';
+    return s.nome ? 'Nada alterado.' : 'Preencha o nome e o contato para salvar.';
+  });
   /** O encarregado como está salvo (o aviso de falta olha o salvo, não o que está sendo digitado). */
   encarregadoSalvo = signal<Encarregado>({ nome: null, contato: null });
   private botaoNovo = viewChild<ElementRef<HTMLButtonElement>>('botaoNovo');
@@ -86,14 +100,14 @@ export class LgpdPagina implements OnInit {
 
   abrirNovo(pacienteId: number | null = null, nome = '') {
     this.novo.set({ pacienteId, nome, canal: 'whatsapp', contato: '', tipo: 'acesso', detalhe: '' });
-    this.errosNovo.set({});
+    this.v.limpar(); this.erroGeral.set('');
     this.prazoNovo.set(null);
     this.servico.prazo().subscribe({ next: p => this.prazoNovo.set(p), error: () => { } });
     setTimeout(() => document.getElementById(nome ? 'p-contato' : 'p-nome')?.focus());
   }
   fecharNovo() {
     this.novo.set(null);
-    this.errosNovo.set({});
+    this.v.limpar(); this.erroGeral.set('');
     setTimeout(() => this.botaoNovo()?.nativeElement.focus());
   }
   campo(k: 'nome' | 'contato' | 'tipo' | 'detalhe', v: string) {
@@ -101,31 +115,29 @@ export class LgpdPagina implements OnInit {
     if (!n) return;
     if (k === 'contato' && n.canal === 'whatsapp') v = mascaraTelefone(v);
     this.novo.set({ ...n, [k]: v });
-    if (k === 'nome' || k === 'contato') this.errosNovo.update(e => ({ ...e, [k]: undefined, geral: undefined }));
+    this.erroGeral.set('');
   }
   canal(c: Canal) {
     const n = this.novo();
     if (!n || n.canal === c) return;
     this.novo.set({ ...n, canal: c, contato: '' });
-    this.errosNovo.update(e => ({ ...e, contato: undefined }));
+    this.v.digitar('contato');
     if (c) setTimeout(() => document.getElementById('p-contato')?.focus());
   }
   /** O erro que o campo mostra antes de enviar ('' = ok). O servidor confere de novo. */
-  private conferirNovo(n: NovoPedido): ErrosPedido {
-    const e: ErrosPedido = {};
+  private conferirNovo(n: NovoPedido): Partial<Record<'nome' | 'contato', string>> {
+    const e: Partial<Record<'nome' | 'contato', string>> = {};
     if (!n.nome.trim() && !n.pacienteId) e.nome = 'Informe o nome de quem pediu.';
     const c = n.contato.trim();
     if (n.canal === 'whatsapp') e.contato = !c ? 'Informe o WhatsApp para a resposta.' : avisoTelefone(c) || undefined;
-    if (n.canal === 'email') e.contato = !c ? 'Informe o e-mail para a resposta.' : EMAIL.test(c) ? undefined : 'E-mail incompleto. Ex.: nome@exemplo.com.';
-    return Object.fromEntries(Object.entries(e).filter(([, v]) => v)) as ErrosPedido;
+    if (n.canal === 'email') e.contato = !c ? 'Informe o e-mail para a resposta.' : avisoEmail(c);
+    return e;
   }
   registrar() {
     const n = this.novo();
     if (!n || this.enviando()) return;
-    const erros = this.conferirNovo(n);
-    this.errosNovo.set(erros);
-    if (erros.nome || erros.contato) {
-      setTimeout(() => document.getElementById(erros.nome ? 'p-nome' : 'p-contato')?.focus());
+    if (!this.v.conferir()) {
+      setTimeout(() => document.getElementById(this.v.erro('nome') ? 'p-nome' : 'p-contato')?.focus());
       return;
     }
     this.enviando.set(true);
@@ -143,8 +155,9 @@ export class LgpdPagina implements OnInit {
         this.enviando.set(false);
         const msg = erroAo(e, 'registrar o pedido');
         // O erro vai para o campo de que fala; o resto fica no rodapé do modal.
-        const alvo: keyof ErrosPedido = /whatsapp|e-mail|contato/i.test(msg) ? 'contato' : /nome/i.test(msg) ? 'nome' : 'geral';
-        this.errosNovo.set({ [alvo]: msg });
+        if (/whatsapp|e-mail|contato/i.test(msg)) this.v.recusar('contato', msg);
+        else if (/nome/i.test(msg)) this.v.recusar('nome', msg);
+        else this.erroGeral.set(msg);
       }
     });
   }
@@ -160,14 +173,11 @@ export class LgpdPagina implements OnInit {
 
   campoEncarregado(k: 'nome' | 'contato', v: string) {
     this.encarregado.set({ ...this.encarregado(), [k]: v || null });
-    this.errosEncarregado.update(e => ({ ...e, [k]: undefined }));
   }
   salvarEncarregado() {
-    const e = this.encarregado(), nome = e.nome?.trim(), contato = e.contato?.trim();
-    // Os dois juntos ou nenhum (regra do servidor): o erro aparece no campo que falta.
-    if (!!nome !== !!contato) {
-      this.errosEncarregado.set(nome ? { contato: 'Informe o contato do responsável (e-mail ou telefone).' } : { nome: 'Informe o nome do responsável.' });
-      setTimeout(() => document.getElementById(nome ? 'e-contato' : 'e-nome')?.focus());
+    const e = this.encarregado();
+    if (!this.vEnc.conferir()) {
+      setTimeout(() => document.getElementById(this.vEnc.erro('nome') ? 'e-nome' : 'e-contato')?.focus());
       return;
     }
     this.servico.alterarEncarregado(e).subscribe({

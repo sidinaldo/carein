@@ -9,17 +9,15 @@
 .cab { display: flex; gap: 8px 10px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
 .concluir { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .resposta { flex: 1; min-width: 240px; }
-.encarregado { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 0 12px; align-items: end; }
-.encarregado .btn { margin-bottom: 14px; }
 .pequeno { font-size: 12.5px; }
-@media (max-width: 800px) { .grade, .encarregado { grid-template-columns: 1fr; } .encarregado .btn { justify-self: start; } }
+@media (max-width: 800px) { .grade { grid-template-columns: 1fr; } }
 .prazo-novo { margin: 4px 0 0; font-size: 14px; }
 .prazo { color: var(--cor-texto); font-weight: 600; }
 .vencido .prazo { color: color-mix(in srgb, var(--cor-erro) 85%, var(--cor-texto)); }
-.dica { margin: 12px 0 4px; }
+.dica { margin: 12px 0; }
 fieldset.contato { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
 fieldset.contato legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--cor-texto-suave); }
-fieldset.contato .segmentado { margin-bottom: 8px; }
+fieldset.contato .segmentado { display: flex; width: fit-content; max-width: 100%; margin-bottom: 8px; }
 fieldset.contato input.curto { max-width: 220px; }
 .erro-geral { flex-basis: 100%; margin: 0 0 4px; }
 .aviso-falta { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; margin-bottom: 14px; border-radius: 10px;

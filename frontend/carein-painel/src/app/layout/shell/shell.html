@@ -4,7 +4,7 @@
     <small>{{ auth.usuario()?.clinica?.nome }}</small>
     @if (!gaveta) { <button type="button" class="atalhos-botao" (click)="ajudaAtalhos.set(true)" aria-label="Atalhos de teclado" title="Atalhos de teclado (?)">⌨</button> }
   </div>
-  <div class="grupos">
+  <div class="grupos" indicaRolagem #rolagem="indicaRolagem">
     @for (g of grupos(); track g.nome) {
       <div class="grupo" role="group" [attr.aria-labelledby]="(gaveta ? 'gv-' : 'gm-') + g.nome">
         <h2 class="grupo-nome" [id]="(gaveta ? 'gv-' : 'gm-') + g.nome">{{ g.nome }}</h2>
@@ -19,6 +19,11 @@
       </div>
     }
   </div>
+  @if (rolagem.abaixo()) {
+    <!-- só para o mouse e o toque: pelo teclado, o Tab já percorre e rola os itens -->
+    <button type="button" class="mais-menu" tabindex="-1" aria-hidden="true" (click)="rolagem.descer()">Mais opções
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></button>
+  }
   <div class="rodape">
     <span class="quem">{{ auth.usuario()?.nome }}</span>
     <button type="button" class="sair" (click)="auth.sair()">Sair</button>

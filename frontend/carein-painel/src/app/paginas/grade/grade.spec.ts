@@ -34,6 +34,16 @@ describe('Grade', () => {
     return f.componentInstance;
   }
 
+  it('turno sobreposto desabilita o Salvar grade, com o motivo no rodapé', () => {
+    const c = abrir();
+    c.adicionarTurno(1); c.mudarTurno(1, 1, 'inicio', '11:00'); c.mudarTurno(1, 1, 'fim', '15:00');
+    TestBed.tick();
+    expect(document.querySelector<HTMLButtonElement>('app-acoes-formulario button[type=submit]')!.disabled).toBeTrue();
+    expect(document.querySelector('app-acoes-formulario .motivo-desabilitado')!.textContent).toContain('Para salvar grade: Corrija Segunda, turno 1.');
+    c.salvarSemana();
+    http.expectNone(`${API}/profissionais/3/grade`);
+  });
+
   it('monta a semana a partir do servidor e salva tudo de uma vez', () => {
     const c = abrir();
     expect(c.semana()[1]).toEqual([{ inicio: '08:00', fim: '12:00', especialidadeId: null, sala: '' }]);
@@ -55,7 +65,8 @@ describe('Grade', () => {
     expect(selects.length).toBe(2);
     expect(selects[1].options[0].textContent).toContain('Todas as especialidades');
     const sala = document.querySelector<HTMLInputElement>('.turno-extra .sala')!;
-    expect(sala.placeholder).toContain('Sala 2');
+    expect(sala.placeholder).toBe('');
+    expect(document.querySelector('.sala-vazia')!.textContent).toBe('Usa a sala do profissional (Sala 2)');
 
     c.mudarTurno(1, 1, 'especialidadeId', 8);
     c.mudarTurno(1, 1, 'sala', ' Sala 5 ');

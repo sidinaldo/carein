@@ -16,6 +16,7 @@
       <div class="linha-texto"><h3 id="sec-oferta">Oferta de vagas</h3><p>Vale para consultas canceladas ou remarcadas a mais de 1 hora do horário.</p></div>
       <div class="linha-campos">
         <label class="chave"><span>Oferecer pelo WhatsApp as vagas que abrirem</span>
+          <span class="chave-estado" aria-hidden="true">{{ c.ativo ? 'Ligada' : 'Desligada' }}</span>
           <input type="checkbox" role="switch" name="ativo" [ngModel]="c.ativo" (ngModelChange)="campo('ativo', $event)" /></label>
       </div>
     </section>
@@ -23,38 +24,43 @@
     <section class="linha-config" [class.desligada]="!c.ativo" aria-labelledby="sec-prazo">
       <div class="linha-texto"><h3 id="sec-prazo">Prazo para responder</h3><p>Sem resposta no prazo, a vaga passa ao próximo da fila.</p></div>
       <div class="linha-campos">
-        <div class="campo com-sufixo">
-          <input id="lprazo" name="prazo" type="number" min="10" max="1440" [ngModel]="c.prazoMinutos" (ngModelChange)="campo('prazoMinutos', $event)" [disabled]="!c.ativo" aria-labelledby="sec-prazo lprazo-un" />
+        <div class="com-sufixo">
+          <input id="lprazo" name="prazo" type="number" inputmode="numeric" [valida]="v" campo="prazo" aria-describedby="lprazo-ajuda" min="10" max="1440" [ngModel]="c.prazoMinutos" (ngModelChange)="campo('prazoMinutos', $event)" [disabled]="!c.ativo" aria-labelledby="sec-prazo lprazo-un" />
           <span id="lprazo-un">minutos</span>
         </div>
+        <app-erro-campo [de]="v" campo="prazo" />
+        <p class="motivo-desabilitado" id="lprazo-ajuda">{{ c.ativo ? 'De 10 a 1440 minutos (24 horas).' : 'Para mudar o prazo, ligue antes “Oferecer pelo WhatsApp as vagas que abrirem”.' }}</p>
       </div>
     </section>
 
     <section class="linha-config" [class.desligada]="!c.ativo" aria-labelledby="sec-numero">
       <div class="linha-texto"><h3 id="sec-numero">Por qual número</h3>
-        @if (oficial()) { <p>Se o paciente não escreve há mais de 24 horas, a oferta só sai com um modelo aprovado pela Meta.</p> }
+        @if (oficial()) { <p>A Meta só deixa responder livre até 24h depois da última mensagem do paciente. Passou disso, a oferta só sai com um modelo aprovado.</p> }
         @else { <p>O número que oferece as vagas.</p> }</div>
       <div class="linha-campos form-grade">
-        <div class="campo inteiro">
+        @if (!c.ativo) { <p class="motivo-desabilitado motivo-secao inteiro">Para trocar o número ou o modelo, ligue antes “Oferecer pelo WhatsApp as vagas que abrirem”.</p> }
+        <div class="campo">
           <label for="lenum">Número do WhatsApp</label>
           <select id="lenum" name="conexao" [ngModel]="c.conexaoId ?? ''" (ngModelChange)="numero($event)" [disabled]="!c.ativo">
-            <option value="">Número conectado da clínica</option>
+            <option value="">Automático: o conectado</option>
             @for (x of c.conexoes; track x.id) {
-              <option [value]="x.id">{{ x.nome }} ({{ x.canal === 'cloud_api' ? 'oficial' : 'QR' }}{{ x.conectada ? '' : ', desconectado' }})</option>
+              <option [value]="x.id">{{ x.nome }} ({{ x.canal === 'cloud_api' ? 'oficial' : 'QR' }})</option>
             }
           </select>
+          @if (numeroEscolhido()?.situacao; as st) { <div class="estado-modelo"><app-situacao [estado]="'tom_' + st.tom" [texto]="st.texto" /></div> }
         </div>
         @if (oficial()) {
-          <div class="campo inteiro"><label for="lemod">Modelo da oferta de vaga</label>
-            <select id="lemod" name="modelo" [ngModel]="c.modeloId ?? ''" (ngModelChange)="modelo($event)" [disabled]="!c.ativo">
+          <div class="campo"><label for="lemod">Modelo da oferta de vaga</label>
+            <select id="lemod" name="modelo" [ngModel]="c.modeloId ?? ''" (ngModelChange)="modelo($event)" [disabled]="!c.ativo" aria-describedby="lemod-estado">
               <option value="">Nenhum</option>
-              @for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.nome }} ({{ status(m.status) }})</option> }
+              @for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.titulo || m.nome }}</option> }
             </select>
+            <app-estado-modelo id="lemod-estado" [modelo]="escolhido(c.modeloId)" />
             <span class="ajuda">Ele deve dizer "Responda 1 para ficar com o horário, 2 para recusar ou 3 para sair da lista".</span></div>
         }
       </div>
     </section>
-    <app-acoes-formulario [sujo]="sujo()" [salvando]="salvando()" [salvoEm]="salvoEm()" textoSalvar="Salvar lista de espera" (descartar)="descartar()" />
+    <app-acoes-formulario [sujo]="sujo()" [impedimento]="v.impedimento()" [salvando]="salvando()" [salvoEm]="salvoEm()" textoSalvar="Salvar lista de espera" (descartar)="descartar()" />
   </form>
   <aside class="cartao lado" aria-labelledby="lado-lista">
     <h3 id="lado-lista">Como a vaga é oferecida</h3>

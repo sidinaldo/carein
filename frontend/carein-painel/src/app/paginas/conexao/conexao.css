@@ -68,6 +68,9 @@
 
 /* ---------------------------------------------------------------- edição e criação */
 .edicao, .novo { display: flex; gap: 10px; align-items: flex-end; }
+.edicao { align-items: flex-start; }
+.edicao > .btn { margin-top: 26px; }
+.motivo-rodape { flex: 1 1 100%; margin: 0; }
 .edicao .campo, .novo .campo { margin-bottom: 0; }
 .edicao .cresce, .novo .cresce { flex: 1; }
 

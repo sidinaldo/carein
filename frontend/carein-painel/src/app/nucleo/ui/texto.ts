@@ -74,6 +74,28 @@ export function avisoTelefone(v: string | null | undefined): string {
   return local.length === 10 || local.length === 11 ? '' : 'Falta número: use DDD + telefone, 10 ou 11 números. Ex.: (84) 3222-4455.';
 }
 
+/** O telefone que o paciente vê (tela Clínica): DDD + fixo de 8 dígitos, ou + celular de 9 que começa com 9.
+ *  Mesma regra do servidor; '' = vazio ou certo. */
+export function avisoTelefoneDaClinica(v: string | null | undefined): string {
+  let d = (v ?? '').replace(/\D/g, '');
+  if (!d || /^0[358]00\d{7}$/.test(d)) return '';
+  if (d.length > 11 && d.startsWith('55')) d = d.slice(2);
+  return /^[1-9][1-9](\d{8}|9\d{8})$/.test(d) ? ''
+    : 'Use DDD + número: fixo com 8 dígitos, como (84) 3222-4455, ou celular com 9 começando em 9, como (84) 98888-7777.';
+}
+
+/** E-mail incompleto ('' = vazio ou completo). */
+export function avisoEmail(v: string | null | undefined): string {
+  const e = (v ?? '').trim();
+  return !e || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) ? '' : 'E-mail incompleto. Escreva como nome@exemplo.com.';
+}
+
+/** Número inteiro dentro da faixa ('' = certo): a frase diz a faixa. */
+export function avisoFaixa(v: unknown, min: number, max: number, unidade: string): string {
+  const n = v === null || v === undefined || v === '' ? NaN : Number(v);
+  return Number.isInteger(n) && n >= min && n <= max ? '' : `Informe um número de ${min} a ${max} ${unidade}.`;
+}
+
 /** Dígito verificador de CPF/CNPJ (a mesma conta do servidor). */
 function dv(d: string, n: number, peso: (i: number) => number) {
   let soma = 0;

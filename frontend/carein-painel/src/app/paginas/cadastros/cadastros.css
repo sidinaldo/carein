@@ -9,8 +9,9 @@
 .marcas .opcao-marcavel { white-space: nowrap; }
 .cor-prof { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
 .etiqueta { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--cor-fundo); border: 1px solid var(--cor-borda); margin: 0 4px 2px 0; }
-.nova-esp { display: flex; flex-wrap: wrap; gap: 8px; }
-.nova-esp input { flex: 1 1 220px; max-width: 360px; }
+/* Campos curtos lado a lado também no painel lateral, que é mais estreito que a grade de duas colunas. */
+.dupla { display: grid; gap: 0 14px; align-items: start; }
+@container (min-width: 380px) { .dupla { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nome-registro { grid-template-columns: 3fr 2fr; } }
 .inativo td { background: var(--cor-fundo); }
 input[type=color] { width: 64px; height: 44px; padding: 3px; cursor: pointer; }
 .linha-acoes { margin-top: 14px; }

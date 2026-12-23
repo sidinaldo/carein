@@ -1,4 +1,4 @@
-import { avisoTelefone, mascaraTelefone } from '../../nucleo/ui/texto';
+import { avisoEmail, avisoFaixa, avisoTelefoneDaClinica, mascaraTelefone } from '../../nucleo/ui/texto';
 import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -18,6 +18,7 @@ import { ResumoSecao, resumoDoEnvio } from './resumo-secao';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, PERGUNTA_SAIR, horaAgora } from '../../nucleo/ui/formulario';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
+import { VALIDACAO, Validacao } from '../../nucleo/ui/validacao';
 
 export type AbaClinica = 'dados' | 'agenda-online' | 'lembretes' | 'lista-espera' | 'sala-espera' | 'tv';
 export const ABAS_CLINICA: { id: AbaClinica; rotulo: string }[] = [
@@ -76,7 +77,7 @@ const ACOES_PASSO: Record<string, { rotulo: string; rota?: string; query?: Recor
  *  própria (/plano, em Conta). Os passos vêm do servidor, derivados do estado real. */
 @Component({
   selector: 'app-clinica',
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, LembretesClinica, ListaEsperaClinica, PaineisTvClinica, Situacao, AcoesFormulario],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, LembretesClinica, ListaEsperaClinica, PaineisTvClinica, Situacao, AcoesFormulario, VALIDACAO],
   templateUrl: './clinica.html',
   styleUrl: './clinica.css'
 })
@@ -140,13 +141,18 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
   /** Primeiros passos numa linha; a lista do que falta abre sob demanda. */
   verPassos = signal(false);
 
-  /** Telefone: máscara ao digitar; aviso no campo ao sair dele ou quando o servidor recusa. */
-  telefoneTocado = signal(false);
-  erroTelefoneServidor = signal('');
-  avisoTel = computed(() => this.erroTelefoneServidor() || (this.telefoneTocado() ? avisoTelefone(this.dados()?.telefone) : ''));
+  vDados = new Validacao<'nome' | 'telefone' | 'email'>(() => ({
+    nome: this.dados()?.nome?.trim() ? '' : 'Informe o nome da clínica: é o que o paciente lê na agenda online.',
+    telefone: avisoTelefoneDaClinica(this.dados()?.telefone),
+    email: avisoEmail(this.dados()?.emailContato)
+  }));
+  vAgenda = new Validacao<'dias'>(() => ({
+    dias: this.dados()?.portalAtivo ? avisoFaixa(this.dados()?.portalDiasAFrente, 1, 120, 'dias') : ''
+  }));
+
   digitarTelefone(v: string, el?: HTMLInputElement) {
     const tel = mascaraTelefone(v);
-    this.erroTelefoneServidor.set(''); this.campo('telefone', tel);
+    this.campo('telefone', tel);
     // Dígito a mais é cortado e o valor fica igual: o ngModel não reescreve o campo, e a tela mostraria o que não vale.
     if (el && el.value !== tel) el.value = tel;
   }
@@ -219,7 +225,7 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
     (document.getElementById(`aba-${this.abas[alvo].id}`) as HTMLElement | null)?.focus();
   }
 
-  private descartarDados() { const o = this.original(); if (o) this.dados.set(o); }
+  private descartarDados() { const o = this.original(); if (o) this.dados.set(o); this.vDados.limpar(); this.vAgenda.limpar(); }
   async pedirDescarte() {
     if (await this.dialogo.confirmar(PERGUNTA_DESCARTAR)) {
       this.descartarDados();
@@ -256,6 +262,7 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
   salvar() {
     const d = this.dados();
     if (!d || this.salvando()) return;
+    if (this.aba() === 'dados' && !this.vDados.conferir() || this.aba() === 'agenda-online' && !this.vAgenda.conferir()) return;
     this.salvando.set(true);
     this.servico.alterar({ nome: d.nome, fusoHorario: d.fusoHorario, telefone: d.telefone, emailContato: d.emailContato, endereco: d.endereco,
       antecedenciaMinimaMinutos: Number(d.antecedenciaMinimaMinutos) || 0,
@@ -271,7 +278,7 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
           this.salvando.set(false);
           const msg = erroAo(e, 'salvar os dados da clínica');
           if (/telefone/i.test(msg) && this.aba() === 'dados') {
-            this.erroTelefoneServidor.set(msg);
+            this.vDados.recusar('telefone', msg);
             (document.getElementById('ktel') as HTMLElement | null)?.focus();
           } else this.toast.erro(msg);
         }

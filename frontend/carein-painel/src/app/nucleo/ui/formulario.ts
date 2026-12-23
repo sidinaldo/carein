@@ -1,4 +1,4 @@
-import { Component, HostListener, inject, input, output } from '@angular/core';
+import { Component, HostListener, computed, inject, input, output } from '@angular/core';
 import { CanDeactivateFn } from '@angular/router';
 import { DialogoServico } from './dialogo';
 
@@ -39,6 +39,8 @@ export const PERGUNTA_DESCARTAR = {
 export const guardaAlteracoes: CanDeactivateFn<ComAlteracoes> = c =>
   !c?.temAlteracoes?.() || inject(DialogoServico).confirmar(PERGUNTA_SAIR);
 
+let totalDeRodapes = 0;
+
 /** O rodapé fixo de toda seção com formulário: o estado e o Salvar (submit do form em volta). */
 @Component({
   selector: 'app-acoes-formulario',
@@ -54,13 +56,14 @@ export const guardaAlteracoes: CanDeactivateFn<ComAlteracoes> = c =>
         <span class="fraco">{{ semMudanca() }}</span>
       }
     </span>
+    @if (impedimento()) { <p class="motivo-desabilitado" [id]="idMotivo">Para {{ acao() }}: {{ impedimento() }}</p> }
     <span class="acoes-form-botoes">
       @if (sujo() && podeDescartar()) {
         <button type="button" class="btn-texto" [disabled]="salvando()" (click)="descartar.emit()">{{ textoDescartar() }}</button>
       } @else if (!sujo() && textoFechar()) {
         <button type="button" class="btn btn-neutro" (click)="fechar.emit()">{{ textoFechar() }}</button>
       }
-      <button type="submit" class="btn" [disabled]="!sujo() || salvando()">{{ salvando() ? 'Salvando…' : textoSalvar() }}</button>
+      <button type="submit" class="btn" [disabled]="!sujo() || salvando() || !!impedimento()" [attr.aria-describedby]="impedimento() ? idMotivo : null">{{ salvando() ? 'Salvando…' : textoSalvar() }}</button>
     </span>
   `
 })
@@ -75,6 +78,10 @@ export class AcoesFormulario {
   textoFechar = input('');
   semMudanca = input('Nada alterado');
   podeDescartar = input(true);
+  /** O que falta para poder salvar (o `impedimento()` da validação): desabilita o botão e fica escrito. */
+  impedimento = input('');
+  protected acao = computed(() => this.textoSalvar().charAt(0).toLowerCase() + this.textoSalvar().slice(1));
+  protected readonly idMotivo = `motivo-salvar-${++totalDeRodapes}`;
   descartar = output<void>();
   fechar = output<void>();
 

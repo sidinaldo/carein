@@ -11,6 +11,7 @@ import { PERGUNTA_DESCARTAR } from '../../nucleo/ui/formulario';
 import { RouterLink } from '@angular/router';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
+import { VALIDACAO, Validacao } from '../../nucleo/ui/validacao';
 import { avisoTelefone, mascaraTelefone, telefoneBr } from '../../nucleo/ui/texto';
 
 const CHAVE_NUMERO_TESTE = 'carein.numeroTeste';
@@ -29,7 +30,7 @@ const CHAVE_NUMERO_TESTE = 'carein.numeroTeste';
  *  dados de exemplo e o teste no próprio WhatsApp; não há categoria, porque só se cria utilidade. */
 @Component({
   selector: 'app-modelos',
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, Situacao, TrazerParaVista],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, Situacao, TrazerParaVista, VALIDACAO],
   templateUrl: './modelos.html',
   styleUrl: './modelos.css'
 })
@@ -63,6 +64,11 @@ export class Modelos implements OnInit {
   nome = signal('');
   corpo = signal('');
   wabaId = signal<string | null>(null);
+  v = new Validacao<'conta' | 'nome' | 'corpo'>(() => ({
+    conta: this.editando() === 'novo' && !this.wabaId() ? 'Escolha em qual conta da Meta criar.' : '',
+    nome: this.nome().trim() ? '' : 'Dê um nome ao modelo. Ex.: lembrete da consulta.',
+    corpo: this.corpo().trim() ? '' : 'Escreva o texto do modelo.'
+  }));
   salvando = signal(false);
   ocupadoId = signal<number | null>(null);
   confirmarExclusaoId = signal<number | null>(null);
@@ -130,6 +136,7 @@ export class Modelos implements OnInit {
     this.corpo.set(corpo);
     this.inicial = { nome, corpo };
     this.erroForm.set('');
+    this.v.limpar();
     this.editando.set(alvo);
     this.focar('#tnome');
   }
@@ -155,6 +162,7 @@ export class Modelos implements OnInit {
     const novo = texto.slice(0, inicio) + this.marcador(variavel) + texto.slice(fim);
     if (novo.length > campo.maxLength) { this.erroForm.set(`O texto vai até ${campo.maxLength} letras.`); return; }
     this.corpo.set(novo);
+    this.v.digitar('corpo');
     const posicao = inicio + this.marcador(variavel).length;
     // O ngModel escreve no campo depois da renderização; o cursor só pode ser posto em seguida.
     afterNextRender(() => setTimeout(() => { campo.focus(); campo.setSelectionRange(posicao, posicao); }), { injector: this.injetor });
@@ -163,9 +171,7 @@ export class Modelos implements OnInit {
   salvar() {
     const alvo = this.editando();
     if (alvo === null || this.salvando()) return;
-    if (alvo === 'novo' && !this.wabaId()) { this.erroForm.set('Escolha em qual conta da Meta criar.'); this.focar('#tconta'); return; }
-    if (!this.nome().trim()) { this.erroForm.set('Dê um nome ao modelo.'); this.focar('#tnome'); return; }
-    if (!this.corpo().trim()) { this.erroForm.set('Escreva o texto do modelo.'); this.focar('#tcorpo'); return; }
+    if (!this.v.conferir()) { this.focar(this.v.erro('conta') ? '#tconta' : this.v.erro('nome') ? '#tnome' : '#tcorpo'); return; }
     const dados = { nome: this.nome(), corpo: this.corpo(), wabaId: this.wabaId() };
     this.salvando.set(true);
     this.erroForm.set('');
@@ -214,8 +220,10 @@ export class Modelos implements OnInit {
   }
   fecharTeste() { this.testandoId.set(null); this.devolverFoco(); }
   digitarNumeroTeste(v: string) { this.erroTeste.set(''); this.numeroTeste.set(mascaraTelefone(v)); }
+  avisoNumeroTeste = computed(() => avisoTelefone(this.numeroTeste()) || (this.numeroTeste() ? '' : 'Digite o celular que vai receber o teste.'));
+  conferirNumeroTeste() { this.erroTeste.set(this.avisoNumeroTeste()); }
   enviarTeste(m: ModeloMensagem) {
-    const aviso = avisoTelefone(this.numeroTeste()) || (this.numeroTeste() ? '' : 'Digite o celular que vai receber o teste.');
+    const aviso = this.avisoNumeroTeste();
     if (aviso) { this.erroTeste.set(aviso); this.focar(`#teste-${m.id}`); return; }
     this.enviandoTeste.set(true);
     this.servico.testar(m.id, this.numeroTeste()).subscribe({

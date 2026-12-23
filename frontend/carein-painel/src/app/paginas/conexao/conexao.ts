@@ -11,10 +11,11 @@ import {
   CadastroMeta, CanalWhatsapp, Conexao as ConexaoModel, Conexoes, EventoConexao, NovaConexao, QrCode,
   TesteConexao
 } from '../../nucleo/modelos';
+import { VALIDACAO, Validacao } from '../../nucleo/ui/validacao';
 import { erroAo } from '../../nucleo/erros';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 import { Situacao } from '../../nucleo/ui/situacao';
-import { telefoneBr } from '../../nucleo/ui/texto';
+import { avisoTelefone, telefoneBr } from '../../nucleo/ui/texto';
 import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 
@@ -34,7 +35,7 @@ import { DialogoServico } from '../../nucleo/ui/dialogo';
  *  que a tela descobre que o pareamento deu certo. */
 @Component({
   selector: 'app-conexao',
-  imports: [PrenderFoco, FormsModule, DatePipe, RouterLink, Situacao, FecharComEscape, TrazerParaVista],
+  imports: [PrenderFoco, FormsModule, DatePipe, RouterLink, Situacao, FecharComEscape, TrazerParaVista, VALIDACAO],
   templateUrl: './conexao.html',
   styleUrl: './conexao.css'
 })
@@ -92,19 +93,23 @@ export class Conexao implements OnInit, OnDestroy {
   erroNovo = signal('');
   modoAvancado = signal(false);
 
-  oficialCompleto = computed(() =>
-    this.fNome().trim().length >= 2
-    && this.fPhoneNumberId().trim() !== ''
-    && this.fWabaId().trim() !== ''
-    && this.fToken().trim() !== ''
-    && this.fAppSecret().trim() !== ''
-    && this.fCiente());
-
-  podeConectarMeta = computed(() =>
-    this.cadastroMeta()?.podeConectar === true
-    && this.fNome().trim().length >= 2
-    && this.fCiente()
-    && this.meta.pronto());
+  /** O que falta no "Novo número", na ordem da tela. Cada jeito de conectar pede coisas diferentes. */
+  vNovo = new Validacao<'nome' | 'pnid' | 'waba' | 'token' | 'segredo' | 'ciente' | 'meta'>(() => {
+    const oficial = this.fCanal() === 'cloud_api', pelaMeta = oficial && this.cadastroMeta() !== null && !this.modoAvancado(), chaves = oficial && !pelaMeta;
+    const id = (v: string, falta: string) => !chaves ? '' : !v.trim() ? falta : /^\d+$/.test(v.trim()) ? '' : 'Use só os números, como aparecem no painel da Meta.';
+    return {
+      nome: this.fNome().trim().length >= 2 ? '' : 'Dê um nome ao número, com pelo menos 2 letras. Ex.: Recepção.',
+      pnid: id(this.fPhoneNumberId(), 'Informe a identificação do número (Phone Number ID).'),
+      waba: id(this.fWabaId(), 'Informe a conta do WhatsApp Business (WABA ID).'),
+      token: chaves && !this.fToken().trim() ? 'Cole a chave de acesso do app da Meta.' : '',
+      segredo: chaves && !this.fAppSecret().trim() ? 'Cole a chave secreta do app da Meta.' : '',
+      ciente: oficial && !this.fCiente() ? 'Marque que entendeu o aviso acima.' : '',
+      meta: !pelaMeta ? '' : this.cadastroMeta()?.podeConectar !== true ? 'A conexão pela Meta ainda não está disponível.'
+        : this.meta.pronto() ? '' : this.meta.falhou() ? 'A janela da Meta não carregou. Libere este site no bloqueador de anúncios.' : 'Aguarde a janela da Meta carregar.'
+    };
+  });
+  vNome = new Validacao<'nome'>(() => ({ nome: this.eNome().trim().length >= 2 ? '' : 'Dê um nome com pelo menos 2 letras. Ex.: Recepção.' }));
+  vPar = new Validacao<'numero'>(() => ({ numero: this.numeroPareamento().trim() ? avisoTelefone(this.numeroPareamento()) : 'Digite o número do celular com DDD.' }));
 
   // ---- oficial aberto
   teste = signal<TesteConexao | null>(null);
@@ -232,6 +237,7 @@ export class Conexao implements OnInit, OnDestroy {
   }
 
   parear(id: number) {
+    if (!this.vPar.conferir()) return;
     this.gerandoQr.set(true);
     this.erro.set('');
     this.servico.parear(id, this.numeroPareamento()).subscribe({
@@ -318,16 +324,12 @@ export class Conexao implements OnInit, OnDestroy {
   }
 
   criar() {
+    if (this.criando() || !this.vNovo.conferir()) return;
     const nome = this.fNome().trim();
-    if (nome.length < 2) { this.erroNovo.set('Dê um nome ao número.'); return; }
 
     const oficial = this.fCanal() === 'cloud_api';
     const nova: NovaConexao = { nome, canal: this.fCanal() };
     if (oficial) {
-      if (!this.oficialCompleto()) {
-        this.erroNovo.set('Preencha a identificação do número, a conta do WhatsApp Business, a chave de acesso e a chave secreta, e confirme o aviso.');
-        return;
-      }
       nova.phoneNumberId = this.fPhoneNumberId().trim();
       nova.wabaId = this.fWabaId().trim();
       nova.accessToken = this.fToken().trim();
@@ -375,8 +377,7 @@ export class Conexao implements OnInit, OnDestroy {
     const cfg = this.cadastroMeta();
     const nome = this.fNome().trim();
     if (!cfg || this.criando()) return Promise.resolve();
-    if (nome.length < 2) { this.erroNovo.set('Dê um nome ao número.'); return Promise.resolve(); }
-    if (!this.fCiente()) { this.erroNovo.set('Confirme que entendeu o aviso.'); return Promise.resolve(); }
+    if (!this.vNovo.conferir()) return Promise.resolve();
 
     this.erroNovo.set('');
     return this.meta.conectar(cfg.configId, { coexistencia: this.fCoexistencia() }).then(r => {
@@ -480,10 +481,11 @@ export class Conexao implements OnInit, OnDestroy {
   }
 
   // ---------------------------------------------------------------- renomear / apagar
-  editar(c: ConexaoModel) { this.editandoId.set(c.id); this.eNome.set(c.nome); }
+  editar(c: ConexaoModel) { this.vNome.limpar(); this.editandoId.set(c.id); this.eNome.set(c.nome); }
   cancelarEdicao() { this.editandoId.set(null); }
 
   salvarEdicao(c: ConexaoModel) {
+    if (!this.vNome.conferir()) return;
     this.servico.renomear(c.id, this.eNome().trim()).subscribe({
       next: () => {
         this.editandoId.set(null);
@@ -603,6 +605,7 @@ export class Conexao implements OnInit, OnDestroy {
   irParaNovo() {
     this.origemNovo = document.activeElement as HTMLElement | null;
     this.erroNovo.set('');
+    this.vNovo.limpar();
     this.novoAberto.set(true);
     setTimeout(() => (document.getElementById('nome') as HTMLInputElement | null)?.focus());
   }

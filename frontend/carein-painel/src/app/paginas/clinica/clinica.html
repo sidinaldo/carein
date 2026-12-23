@@ -75,11 +75,19 @@
                 <form class="cartao form-secao" (ngSubmit)="salvar()">
                   <div class="cartao-topo"><h2>Dados da clínica</h2></div>
                   <section class="linha-config" aria-labelledby="sec-nome">
-                    <div class="linha-texto"><h3 id="sec-nome">Identificação</h3><p>O nome que aparece na agenda online.</p></div>
+                    <div class="linha-texto"><h3 id="sec-nome">Identificação</h3><p>O nome que o paciente lê na agenda online e o fuso em que a agenda mostra todo horário.</p></div>
                     <div class="linha-campos form-grade">
-                      <div class="campo inteiro">
-                        <label for="knome">Nome</label>
-                        <input id="knome" name="nome" [ngModel]="d.nome" (ngModelChange)="campo('nome', $event)" maxlength="120" required autocomplete="organization" />
+                      <div class="campo">
+                        <label for="knome">Nome da clínica</label>
+                        <input id="knome" name="nome" [valida]="vDados" campo="nome" [ngModel]="d.nome" (ngModelChange)="campo('nome', $event)" maxlength="120" required autocomplete="organization" />
+                        <app-erro-campo [de]="vDados" campo="nome" />
+                      </div>
+                      <div class="campo">
+                        <label for="kfuso">Fuso horário (cidade de referência)</label>
+                        <select id="kfuso" name="fuso" [ngModel]="d.fusoHorario" (ngModelChange)="campo('fusoHorario', $event)">
+                          @if (!rotuloFusoConhecido(d.fusoHorario)) { <option [value]="d.fusoHorario">{{ d.fusoHorario }}</option> }
+                          @for (f of fusos; track f.id) { <option [value]="f.id">{{ f.rotulo }}</option> }
+                        </select>
                       </div>
                     </div>
                   </section>
@@ -88,14 +96,15 @@
                     <div class="linha-campos form-grade">
                       <div class="campo">
                         <label for="ktel">Telefone</label>
-                        <input #tel id="ktel" name="telefone" type="tel" inputmode="tel" placeholder="Ex.: (84) 3222-4455" [ngModel]="d.telefone" (ngModelChange)="digitarTelefone($event, tel)"
-                          (blur)="telefoneTocado.set(true)" maxlength="20" autocomplete="tel"
-                          [attr.aria-invalid]="avisoTel() ? true : null" [attr.aria-describedby]="avisoTel() ? 'ktel-erro' : null" />
-                        @if (avisoTel()) { <span class="erro-campo" id="ktel-erro">{{ avisoTel() }}</span> }
+                        <input #tel id="ktel" name="telefone" [valida]="vDados" campo="telefone" type="tel" inputmode="tel" placeholder="Ex.: (84) 3222-4455" [ngModel]="d.telefone" (ngModelChange)="digitarTelefone($event, tel)"
+                          maxlength="20" autocomplete="tel" aria-describedby="ktel-ajuda" />
+                        <app-erro-campo [de]="vDados" campo="telefone" />
+                        <span class="ajuda" id="ktel-ajuda">Com DDD: fixo de 8 ou celular de 9 dígitos.</span>
                       </div>
                       <div class="campo">
                         <label for="kemail">E-mail de contato</label>
-                        <input id="kemail" name="email" type="email" placeholder="Ex.: contato@clinica.com" [ngModel]="d.emailContato" (ngModelChange)="campo('emailContato', $event)" maxlength="200" autocomplete="email" />
+                        <input id="kemail" name="email" type="email" [valida]="vDados" campo="email" placeholder="Ex.: contato@clinica.com" [ngModel]="d.emailContato" (ngModelChange)="campo('emailContato', $event)" maxlength="200" autocomplete="email" />
+                        <app-erro-campo [de]="vDados" campo="email" />
                       </div>
                       <div class="campo inteiro">
                         <label for="kend">Endereço</label>
@@ -103,19 +112,7 @@
                       </div>
                     </div>
                   </section>
-                  <section class="linha-config" aria-labelledby="sec-fuso">
-                    <div class="linha-texto"><h3 id="sec-fuso">Fuso horário</h3><p id="kfuso-ajuda">Todo horário da agenda é mostrado neste fuso.</p></div>
-                    <div class="linha-campos form-grade">
-                      <div class="campo">
-                        <label for="kfuso">Cidade de referência</label>
-                        <select id="kfuso" name="fuso" [ngModel]="d.fusoHorario" (ngModelChange)="campo('fusoHorario', $event)" aria-describedby="kfuso-ajuda">
-                          @if (!rotuloFusoConhecido(d.fusoHorario)) { <option [value]="d.fusoHorario">{{ d.fusoHorario }}</option> }
-                          @for (f of fusos; track f.id) { <option [value]="f.id">{{ f.rotulo }}</option> }
-                        </select>
-                      </div>
-                    </div>
-                  </section>
-                  <app-acoes-formulario [sujo]="sujoDados()" [salvando]="salvando()" [salvoEm]="salvoEm()" (descartar)="pedirDescarte()" />
+                  <app-acoes-formulario [sujo]="sujoDados()" [impedimento]="vDados.impedimento()" [salvando]="salvando()" [salvoEm]="salvoEm()" (descartar)="pedirDescarte()" />
                 </form>
                 <ng-container [ngTemplateOutlet]="previa" />
               </div>
@@ -123,7 +120,8 @@
           }
           @case ('agenda-online') {
             @if (dados(); as d) {
-              <div class="aba-corpo">
+              <div class="aba-corpo com-guia">
+                <ng-container [ngTemplateOutlet]="guia" />
                 <form class="cartao form-secao" (ngSubmit)="salvar()">
                   <div class="cartao-topo"><h2>Agenda online</h2>
                     <app-situacao [estado]="agendaLigada() ? 'tom_ok' : 'tom_neutro'" modo="texto" [texto]="agendaLigada() ? 'Ligada' : 'Desligada'" /></div>
@@ -139,10 +137,13 @@
                     <div class="linha-texto"><h3 id="sec-marcacao">Marcação pelo paciente</h3><p>Se ele marca sozinho e se a recepção aprova antes.</p></div>
                     <div class="linha-campos">
                       <label class="chave"><span>Paciente pode marcar sozinho pelo link
-                          @if (!d.portalAtivo) { <small>Desligada: quem abrir o link vê que a clínica não marca pela internet.</small> }</span>
+                          <small>{{ d.portalAtivo ? 'Desligar não apaga o link: ele passa a avisar que a agenda online está indisponível.' : 'O link continua o mesmo, mas quem abrir vê “Agenda online indisponível” e a orientação de falar com a clínica.' }}</small></span>
+                        <span class="chave-estado" aria-hidden="true">{{ d.portalAtivo ? 'Ligada' : 'Desligada' }}</span>
                         <input type="checkbox" role="switch" name="portalAtivo" [ngModel]="d.portalAtivo" (ngModelChange)="campo('portalAtivo', $event)" /></label>
                       <label class="chave" [class.desligada]="!d.portalAtivo"><span>A recepção aprova cada marcação online antes de valer
-                          <small>O pedido segura o horário até alguém aprovar ou recusar na agenda.</small></span>
+                          <small>O pedido segura o horário até alguém aprovar ou recusar na agenda.</small>
+                          @if (!d.portalAtivo) { <small class="motivo-desabilitado">Para mudar, ligue antes “Paciente pode marcar sozinho pelo link”.</small> }</span>
+                        <span class="chave-estado" aria-hidden="true">{{ d.portalExigeAprovacao ? 'Ligada' : 'Desligada' }}</span>
                         <input type="checkbox" role="switch" name="portalExigeAprovacao" [ngModel]="d.portalExigeAprovacao" (ngModelChange)="campo('portalExigeAprovacao', $event)" [disabled]="!d.portalAtivo" /></label>
                     </div>
                   </section>
@@ -163,14 +164,15 @@
                       </fieldset>
                       <div class="campo">
                         <label for="kdias">Mostrar horários até</label>
-                        <div class="com-sufixo"><input id="kdias" name="portalDias" type="number" min="1" max="120" [ngModel]="d.portalDiasAFrente" (ngModelChange)="campo('portalDiasAFrente', $event)" [disabled]="!d.portalAtivo" />
+                        <div class="com-sufixo"><input id="kdias" name="portalDias" type="number" inputmode="numeric" min="1" max="120" [valida]="vAgenda" campo="dias" aria-describedby="kdias-ajuda" [ngModel]="d.portalDiasAFrente" (ngModelChange)="campo('portalDiasAFrente', $event)" [disabled]="!d.portalAtivo" />
                           <span>dias à frente</span></div>
+                        <app-erro-campo [de]="vAgenda" campo="dias" />
+                        <span class="ajuda" id="kdias-ajuda">{{ d.portalAtivo ? 'De 1 a 120 dias.' : 'Para mudar, ligue antes “Paciente pode marcar sozinho pelo link”.' }}</span>
                       </div>
                     </div>
                   </section>
-                  <app-acoes-formulario [sujo]="sujoAgenda()" [salvando]="salvando()" [salvoEm]="salvoEm()" (descartar)="pedirDescarte()" />
+                  <app-acoes-formulario [sujo]="sujoAgenda()" [impedimento]="vAgenda.impedimento()" [salvando]="salvando()" [salvoEm]="salvoEm()" (descartar)="pedirDescarte()" />
                 </form>
-                <ng-container [ngTemplateOutlet]="previa" />
               </div>
             }
           }
@@ -186,6 +188,7 @@
                     <div class="linha-campos">
                       <label class="chave"><span>Só chamar o próximo depois de encerrar o atendimento anterior
                           <small>{{ d.travaChamada ? '“Chamar” fica bloqueado enquanto o profissional estiver com um paciente.' : 'Desligada: dá para chamar o próximo mesmo com o profissional ainda em atendimento.' }}</small></span>
+                        <span class="chave-estado" aria-hidden="true">{{ d.travaChamada ? 'Ligada' : 'Desligada' }}</span>
                         <input type="checkbox" role="switch" name="travaChamada" [ngModel]="d.travaChamada" (ngModelChange)="campo('travaChamada', $event)" /></label>
                     </div>
                   </section>
@@ -226,7 +229,34 @@
       } @else {
         <p>A agenda online está desligada: por enquanto o paciente não vê esta página.</p>
       }
-      @if (aba() === 'dados') { <button type="button" class="btn btn-neutro" (click)="trocarAba('agenda-online')">Configurar a agenda online</button> }
+      <button type="button" class="btn btn-neutro" (click)="trocarAba('agenda-online')">Configurar a agenda online</button>
+    </aside>
+  }
+</ng-template>
+
+<!-- O caminho real do paciente no link, com o que está marcado agora na tela, e o que protege a agenda. -->
+<ng-template #guia>
+  @if (dados(); as d) {
+    <aside class="cartao lado guia" aria-labelledby="lado-guia">
+      <h3 id="lado-guia">O que o paciente vê e o que protege você</h3>
+      @if (!d.portalAtivo) {
+        <p class="guia-desligada"><app-situacao estado="tom_neutro" modo="so-icone" /> Com a agenda desligada, o link mostra “Agenda online indisponível”. O caminho abaixo só vale quando você ligar.</p>
+      }
+      <ol class="fluxo" [class.apagado]="!d.portalAtivo" aria-label="O caminho do paciente">
+        <li><strong>Profissional</strong><span>Escolhe com quem quer a consulta.</span></li>
+        <li><strong>Horário</strong><span>Só os livres da grade, com a antecedência que você definiu.</span></li>
+        <li><strong>Dados</strong><span>Nome completo e WhatsApp.</span></li>
+        @if (d.portalExigeAprovacao) { <li class="fim"><strong>Pedido enviado</strong><span>Aguarda a aprovação da recepção.</span></li> }
+        @else { <li class="fim"><strong>Consulta marcada</strong><span>Vale na hora, sem aprovação.</span></li> }
+      </ol>
+      <ul class="protecao">
+        @if (d.portalExigeAprovacao) {
+          <li><app-situacao estado="tom_ok" modo="so-icone" /><span><strong>A aprovação é a sua barreira.</strong> O pedido segura o horário, e a consulta só vale quando a recepção aprova.</span></li>
+        } @else {
+          <li><app-situacao estado="tom_atencao" modo="so-icone" /><span><strong>Sem aprovação não há barreira.</strong> O que chegar pelo link já entra na agenda como consulta marcada.</span></li>
+        }
+        <li><app-situacao estado="tom_atencao" modo="so-icone" /><span><strong>Não há captcha</strong> nem código para confirmar o telefone: quem tem o link pode preencher qualquer nome e número. O limite é de 3 horários em aberto por WhatsApp.</span></li>
+      </ul>
     </aside>
   }
 </ng-template>

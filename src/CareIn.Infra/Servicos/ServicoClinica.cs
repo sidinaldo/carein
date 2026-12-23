@@ -5,13 +5,14 @@ using CareIn.Core.Servicos;
 using CareIn.Core.Tempo;
 using CareIn.Infra.Persistencia;
 using Microsoft.EntityFrameworkCore;
+using System.Text.RegularExpressions;
 
 namespace CareIn.Infra.Servicos;
 
 /// <summary>Os dados da PRÓPRIA clínica (o filtro global só deixa ver a do token) e o checklist de
 /// primeiros passos. O slug não se edita aqui: é o endereço do portal público, e muda só pelo
 /// operador.</summary>
-public sealed class ServicoClinica(CareInDbContext db, IContextoClinica contexto, TimeProvider relogio) : IServicoClinica
+public sealed partial class ServicoClinica(CareInDbContext db, IContextoClinica contexto, TimeProvider relogio) : IServicoClinica
 {
     public async Task<DadosClinica> ObterAsync(CancellationToken ct) =>
         Dto(await db.Clinicas.AsNoTracking().FirstOrDefaultAsync(ct) ?? throw new NaoEncontradoException());
@@ -82,10 +83,17 @@ public sealed class ServicoClinica(CareInDbContext db, IContextoClinica contexto
         var digitos = new string(limpo.Where(char.IsDigit).ToArray());
         if (digitos.Length == 11 && (digitos.StartsWith("0800") || digitos.StartsWith("0300") || digitos.StartsWith("0500")))
             return $"{digitos[..4]} {digitos[4..7]} {digitos[7..]}";
-        if (!CanonicalizadorTelefone.EhValido(limpo))
-            throw new RegraDeNegocioException("Telefone com DDD, 10 ou 11 números. Ex.: (84) 3222-4455 ou (84) 98888-7777.");
+        // Mais estrito que o canonicalizador, que aceita qualquer DDI: este é o número que o paciente vai discar.
+        var local = digitos.Length > 11 && digitos.StartsWith("55") ? digitos[2..] : digitos;
+        if (!TelefoneLocal().IsMatch(local))
+            throw new RegraDeNegocioException(
+                "Telefone fora do formato. Use DDD + número: fixo com 8 dígitos, como (84) 3222-4455, ou celular com 9 começando em 9, como (84) 98888-7777.");
         return CanonicalizadorTelefone.Formatar(limpo);
     }
+
+    /// <summary>DDD sem zero + fixo de 8 dígitos, ou + celular de 9 que começa com 9.</summary>
+    [GeneratedRegex("^[1-9][1-9]([0-9]{8}|9[0-9]{8})$")]
+    private static partial Regex TelefoneLocal();
 
     private static string? Opcional(string? valor, int max, string campo)
     {

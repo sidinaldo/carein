@@ -8,7 +8,7 @@ namespace CareIn.Core.Servicos;
 public sealed record ConexaoParaLembrete(long Id, string Nome, string Canal, bool Conectada, SituacaoNumeroDto? Situacao = null);
 /// <summary>`Situacao` e `Tom`: o selo do modelo, igual ao da tela Modelos.</summary>
 public sealed record ModeloParaLembrete(long Id, long ConexaoId, string Nome, string Status, string Corpo,
-    string? Situacao = null, string? Tom = null);
+    string? Situacao = null, string? Tom = null, string? Titulo = null);
 
 /// <summary>A configuração e o que falta para ela funcionar (`Avisos`): o servidor diz, a tela mostra.
 /// Janela em "HH:mm", hora local da clínica.</summary>

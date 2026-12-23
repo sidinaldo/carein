@@ -4,7 +4,17 @@
 .cartao { margin-bottom: 18px; }
 .cartao-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cartao-topo h2 { margin: 0; }
-.chave { max-width: 460px; }
+.entrada { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 24px 48px; align-items: center; max-width: 880px; margin: 8vh auto 0; }
+.entrada .sub { margin: 8px 0 0; font-size: 15px; line-height: 1.5; }
+.entrada-lista { margin: 16px 0 0; padding-left: 18px; color: var(--cor-texto-suave); line-height: 1.5; }
+.entrada-lista li + li { margin-top: 6px; }
+@media (max-width: 760px) { .entrada { grid-template-columns: minmax(0, 1fr); margin-top: 0; } .entrada-lista { display: none; } }
+.com-olho { position: relative; }
+.com-olho input { width: 100%; padding-right: 50px; }
+.olho { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 44px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; cursor: pointer; color: var(--cor-texto-suave); }
+.olho:hover { color: var(--cor-primaria); }
+.olho:focus-visible { outline: 2px solid var(--cor-primaria); outline-offset: -2px; }
+.volta-para { margin: 0 0 12px; font-size: 13.5px; }
 .chave .largo { width: 100%; justify-content: center; }
 .pequeno { font-size: 12.5px; }
 .clinicas tbody tr { cursor: pointer; }

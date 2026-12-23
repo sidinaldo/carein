@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { OperadorPagina } from './operador';
 import { OperadorServico } from '../../nucleo/servicos/operador.servico';
@@ -27,7 +27,7 @@ describe('OperadorPagina', () => {
   it('manda a chave só no cabeçalho, nunca o token da clínica, e não guarda a chave no navegador', async () => {
     spyOnProperty(TestBed.inject(AuthServico), 'token', 'get').and.returnValue('token-da-clinica');
     const f = TestBed.createComponent(OperadorPagina);
-    f.componentInstance.chaveDigitada = 'chave-secreta-do-operador';
+    f.componentInstance.chaveDigitada.set('chave-secreta-do-operador');
     f.componentInstance.entrar();
     const r = http.expectOne(`${API}/admin/operador/clinicas`);
     expect(r.request.headers.get('X-Chave-Admin')).toBe('chave-secreta-do-operador');
@@ -40,20 +40,50 @@ describe('OperadorPagina', () => {
     http.expectOne(`${API}/admin/operador/pedidos`).flush([]);
     expect(JSON.stringify({ ...localStorage })).not.toContain('chave-secreta');
     expect(JSON.stringify({ ...sessionStorage })).not.toContain('chave-secreta');
-    expect(f.componentInstance.chaveDigitada).toBe('');
+    expect(f.componentInstance.chaveDigitada()).toBe('');
   });
 
   it('chave errada esquece a chave e volta ao pedido, sem mandar para o login da clínica', async () => {
     const f = TestBed.createComponent(OperadorPagina);
-    f.componentInstance.chaveDigitada = 'errada';
+    f.componentInstance.chaveDigitada.set('errada');
     f.componentInstance.entrar();
     http.expectOne(`${API}/admin/operador/clinicas`).flush({ erro: 'Chave inválida.' }, { status: 401, statusText: 'Unauthorized' });
     http.match(`${API}/admin/operador/planos`).forEach(r => r.flush({ erro: 'Chave inválida.' }, { status: 401, statusText: 'Unauthorized' }));
     http.match(`${API}/admin/operador/pedidos`).forEach(r => r.flush({ erro: 'Chave inválida.' }, { status: 401, statusText: 'Unauthorized' }));
     expect(TestBed.inject(OperadorServico).temChave()).toBeFalse();
-    expect(f.componentInstance.erroChave()).toBe('Chave inválida.');
     await f.whenStable();
-    expect((f.nativeElement as HTMLElement).querySelector('[role=alert]')!.textContent).toContain('cole só o valor, sem o nome');
+    expect((f.nativeElement as HTMLElement).querySelector('[role=alert]')!.textContent).toBe('Chave não aceita. Confira e digite de novo.');
+  });
+
+  it('Entrar com a chave vazia mostra o erro no campo, e digitar o apaga', async () => {
+    const f = TestBed.createComponent(OperadorPagina);
+    await f.whenStable();
+    const el = f.nativeElement as HTMLElement, campo = el.querySelector<HTMLInputElement>('#chave')!;
+    el.querySelector<HTMLButtonElement>('button[type=submit]')!.click(); await f.whenStable();
+    const erro = el.querySelector('[role=alert]')!;
+    expect(erro.textContent).toContain('Digite a chave do operador');
+    expect(campo.getAttribute('aria-invalid')).toBe('true');
+    expect(campo.getAttribute('aria-describedby')).toBe(`${erro.id} chave-dica`);
+    campo.value = 'x'; campo.dispatchEvent(new Event('input')); await f.whenStable();
+    expect(el.querySelector('[role=alert]')).toBeNull();
+    const olho = el.querySelector<HTMLButtonElement>('[aria-label="Mostrar a chave"]')!;
+    olho.click(); await f.whenStable();
+    expect(campo.type).toBe('text');
+    expect(olho.getAttribute('aria-label')).toBe('Ocultar a chave');
+  });
+
+  it('recarregar pede a chave de novo e devolve à mesma aba; a chave nunca vai na URL', async () => {
+    const { clicar } = await entrar();
+    await clicar('Planos');
+    const router = TestBed.inject(Router);
+    expect(router.url).toBe('/?aba=planos');
+    TestBed.inject(OperadorServico).esquecer();
+    TestBed.inject(ActivatedRoute).snapshot = { queryParamMap: convertToParamMap({ aba: 'planos' }) } as never;
+    const g = TestBed.createComponent(OperadorPagina);
+    await g.whenStable();
+    expect((g.nativeElement as HTMLElement).textContent).toContain('você volta para a aba Planos');
+    g.componentInstance.chaveDigitada.set('chave'); g.componentInstance.entrar(); listas(); await g.whenStable();
+    expect(g.componentInstance.aba()).toBe('planos');
   });
 
   // ---- com a chave aceita
@@ -81,7 +111,7 @@ describe('OperadorPagina', () => {
   }
   async function entrar() {
     const f = TestBed.createComponent(OperadorPagina);
-    f.componentInstance.chaveDigitada = 'chave';
+    f.componentInstance.chaveDigitada.set('chave');
     f.componentInstance.entrar();
     listas();
     await f.whenStable();

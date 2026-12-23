@@ -10,12 +10,14 @@ import { Situacao } from '../../nucleo/ui/situacao';
 import { EstadoEnvio } from '../../nucleo/ui/estado-envio';
 import { ResumoSecao, resumoDoEnvio } from './resumo-secao';
 import { CampoHora } from '../../nucleo/ui/campos-data-hora';
+import { VALIDACAO, Validacao } from '../../nucleo/ui/validacao';
+import { EstadoModelo } from './estado-modelo';
 
 /** OS LEMBRETES D-1 E H-2 (Fase 3, bloco 2), na tela da clínica. Desligados até a clínica ligar.
  *  Os avisos (sem número, template faltando ou não aprovado) vêm prontos do servidor. */
 @Component({
   selector: 'app-lembretes-clinica',
-  imports: [FormsModule, CampoHora, AcoesFormulario, Situacao, EstadoEnvio],
+  imports: [FormsModule, CampoHora, AcoesFormulario, Situacao, EstadoEnvio, EstadoModelo, VALIDACAO],
   templateUrl: './lembretes.html',
   styleUrl: './clinica.css'
 })
@@ -41,10 +43,21 @@ export class LembretesClinica implements OnInit {
   ligadoSalvo = computed(() => !!this.original()?.ativo);
   situacaoSalva = computed(() => this.original()?.situacao ?? null);
   sujo = computed(() => mudou(this.editavel(this.cfg()), this.editavel(this.original())));
+  v = new Validacao<'inicio' | 'fim'>(() => {
+    const c = this.cfg();
+    if (!c) return {};
+    return {
+      inicio: c.janelaInicio ? '' : 'Informe a hora em que os lembretes podem começar a sair.',
+      fim: !c.janelaFim ? 'Informe até que hora os lembretes podem sair.'
+        : c.janelaInicio && c.janelaFim <= c.janelaInicio ? `O fim (${c.janelaFim}) tem de ser depois do início (${c.janelaInicio}). Mude um dos dois.` : ''
+    };
+  });
   async descartar() {
-    if (await this.dialogo.confirmar(PERGUNTA_DESCARTAR)) this.cfg.set(this.original());
+    if (await this.dialogo.confirmar(PERGUNTA_DESCARTAR)) { this.cfg.set(this.original()); this.v.limpar(); }
   }
 
+  /** O número escolhido na tela, para mostrar a situação dele fora do select (onde sairia cortada). */
+  numeroEscolhido = computed(() => { const c = this.cfg(); return c?.conexoes.find(x => x.id === c.conexaoId) ?? null; });
   /** O número escolhido (ou o único conectado) é oficial? Só então os templates aparecem. */
   oficial = computed(() => {
     const c = this.cfg();
@@ -66,18 +79,22 @@ export class LembretesClinica implements OnInit {
   }
 
   campo<K extends keyof AlteracaoLembretes>(k: K, v: AlteracaoLembretes[K]) {
-    const c = this.cfg();
-    if (c) this.cfg.set({ ...c, [k]: v });
+    const c = this.cfg(), o = this.original();
+    if (!c) return;
+    // Mexer num lado do horário confere o par de novo ao sair: o erro mora no fim.
+    if (k === 'janelaInicio') this.v.digitar('fim');
+    // Desligar com o horário inválido deixaria o erro num campo que não se edita: volta ao salvo.
+    const volta = k === 'ativo' && !v && this.v.invalido() && o ? { janelaInicio: o.janelaInicio, janelaFim: o.janelaFim } : {};
+    this.cfg.set({ ...c, ...volta, [k]: v });
   }
+  escolhido(id: number | null) { return this.modelos().find(m => m.id === id) ?? null; }
 
   numero(v: string | number | null) { this.campo('conexaoId', v ? Number(v) : null); }
   modelo(k: 'modeloVesperaId' | 'modeloDuasHorasId', v: string | number | null) { this.campo(k, v ? Number(v) : null); }
 
-  status(s: string) { return s === 'aprovado' ? 'aprovado' : s === 'enviado' ? 'em revisão na Meta' : s; }
-
   salvar() {
     const c = this.cfg();
-    if (!c || this.salvando()) return;
+    if (!c || this.salvando() || !this.v.conferir()) return;
     this.salvando.set(true);
     this.servico.alterar({
       ativo: c.ativo, vesperaAtivo: c.vesperaAtivo, duasHorasAtivo: c.duasHorasAtivo, conexaoId: c.conexaoId,

@@ -183,7 +183,7 @@ public sealed class ServicoLembretes(CareInDbContext db, IContextoClinica contex
     internal static ModeloParaLembrete ParaTela(ModeloMensagem m)
     {
         var (rotulo, tom) = RevisaoModelo.Rotulo(m.Status);
-        return new ModeloParaLembrete(m.Id, m.ConexaoId, m.Nome, TextosWhatsapp.StatusModelo.Texto(m.Status), m.Corpo, rotulo, tom);
+        return new ModeloParaLembrete(m.Id, m.ConexaoId, m.Nome, TextosWhatsapp.StatusModelo.Texto(m.Status), m.Corpo, rotulo, tom, PreenchedorModelo.NomeLegivel(m.Nome));
     }
 
     /// <summary>Por que o modelo ainda não vale, para completar "O modelo … ".</summary>

@@ -267,6 +267,14 @@ public sealed class EquipeHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         var ruim = await dono.PutAsJsonAsync("/api/clinica", corpo with { telefone = "3333-44" });
         Assert.Equal(HttpStatusCode.BadRequest, ruim.StatusCode);
         Assert.Contains("DDD", await ruim.Content.ReadAsStringAsync());
+        // Celular sem o 9 na frente e DDD com zero: fora do formato, e a frase diz qual é o certo.
+        foreach (var fora in new[] { "(84) 88888-7777", "(04) 3222-4455", "+1 415 555 0100 22" })
+        {
+            var r = await dono.PutAsJsonAsync("/api/clinica", corpo with { telefone = fora });
+            Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+            Assert.Contains("fixo com 8 dígitos", await r.Content.ReadAsStringAsync());
+        }
+        Assert.Contains("(84) 98888-7777", await (await dono.PutAsJsonAsync("/api/clinica", corpo with { telefone = "+55 84 98888-7777" })).Content.ReadAsStringAsync());
         Assert.Contains("0800 123 4567", await (await dono.PutAsJsonAsync("/api/clinica", corpo with { telefone = "0800-123-4567" })).Content.ReadAsStringAsync());
 
         var passos = await dono.GetStringAsync("/api/clinica/primeiros-passos");

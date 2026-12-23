@@ -1,5 +1,6 @@
-import { Component, ElementRef, forwardRef, input, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, booleanAttribute, forwardRef, inject, input, signal, viewChild } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { Valida } from './validacao';
 
 /** ===================== DATA E HORA SEMPRE EM pt-BR =====================
  *  `<input type="date">` e `type="time"` seguem o idioma do NAVEGADOR, não o `lang` da página: num
@@ -28,7 +29,7 @@ function mascara(digitos: string, partes: number[], sep: string) {
   template: `<span class="campo-data" [class.so-botao]="soBotao()">
     <input type="text" inputmode="numeric" autocomplete="off" placeholder="dd/mm/aaaa" maxlength="10"
       [id]="idCampo()" [attr.aria-label]="rotulo() || null" [value]="texto()" [disabled]="desligado()"
-      [attr.aria-invalid]="invalido() || null" (input)="digitou($event)" (blur)="tocado()" />
+      [attr.aria-invalid]="invalido() || !!erroId() || valida?.temErro() || null" [attr.aria-describedby]="erroId() ?? valida?.descricao() ?? null" (input)="digitou($event)" (blur)="tocado()" />
     <button type="button" class="abrir" [disabled]="desligado()" [attr.aria-label]="(rotulo() || 'Data') + ': abrir calendário'" (click)="abrir()">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" /></svg>
@@ -39,6 +40,16 @@ function mascara(digitos: string, partes: number[], sep: string) {
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => CampoData), multi: true }]
 })
 export class CampoData implements ControlValueAccessor {
+  /** O erro que a tela atribui a este campo (ex.: fim antes do início). */
+  protected valida = inject(Valida, { optional: true, self: true });
+  /** Id da frase de erro que a tela mostra para este campo (quando não usa `[valida]`). */
+  erroId = input<string | null>(null);
+  /** Sair com o campo vazio ou incompleto avisa a tela (nulo), em vez de manter calado o valor anterior. */
+  podeEsvaziar = input(false, { transform: booleanAttribute });
+  private esvaziou() {
+    if (!(this.valida || this.podeEsvaziar()) || this.valor() === null) return;
+    this.valor.set(null); this.mudou(null);
+  }
   idCampo = input<string | null>(null);
   rotulo = input('');
   /** Só o botão com a data curta (barra do celular). */
@@ -64,7 +75,12 @@ export class CampoData implements ControlValueAccessor {
     this.invalido.set(t.length === 10 && !iso);
     if (iso && iso !== this.valor()) { this.valor.set(iso); this.mudou(iso); }
   }
-  tocado() { this.tocou(); if (this.texto() && !deBr(this.texto())) this.invalido.set(true); }
+  tocado() {
+    this.tocou();
+    if (deBr(this.texto())) return;
+    if (this.texto()) this.invalido.set(true);
+    this.esvaziou();
+  }
   abrir() { const n = this.nativo().nativeElement; try { n.showPicker(); } catch { n.focus(); n.click(); } }
   escolheu(ev: Event) {
     const iso = (ev.target as HTMLInputElement).value;
@@ -77,10 +93,20 @@ export class CampoData implements ControlValueAccessor {
   selector: 'app-campo-hora',
   template: `<input type="text" class="campo-hora" inputmode="numeric" autocomplete="off" placeholder="hh:mm" maxlength="5"
     [id]="idCampo()" [attr.aria-label]="rotulo() || null" [value]="texto()" [disabled]="desligado()"
-    [attr.aria-invalid]="invalido() || null" (input)="digitou($event)" (blur)="tocado()" />`,
+    [attr.aria-invalid]="invalido() || !!erroId() || valida?.temErro() || null" [attr.aria-describedby]="erroId() ?? valida?.descricao() ?? null" (input)="digitou($event)" (blur)="tocado()" />`,
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => CampoHora), multi: true }]
 })
 export class CampoHora implements ControlValueAccessor {
+  /** O erro que a tela atribui a este campo (ex.: fim antes do início). */
+  protected valida = inject(Valida, { optional: true, self: true });
+  /** Id da frase de erro que a tela mostra para este campo (quando não usa `[valida]`). */
+  erroId = input<string | null>(null);
+  /** Sair com o campo vazio ou incompleto avisa a tela (nulo), em vez de manter calado o valor anterior. */
+  podeEsvaziar = input(false, { transform: booleanAttribute });
+  private esvaziou() {
+    if (!(this.valida || this.podeEsvaziar()) || this.valor() === null) return;
+    this.valor.set(null); this.mudou(null);
+  }
   idCampo = input<string | null>(null);
   rotulo = input('');
   valor = signal<string | null>(null);
@@ -111,6 +137,8 @@ export class CampoHora implements ControlValueAccessor {
       const t = d.length <= 2 ? `${d.padStart(2, '0')}:00` : `${d.slice(0, d.length - 2).padStart(2, '0')}:${d.slice(-2)}`;
       if (+t.slice(0, 2) < 24 && +t.slice(3) < 60) { this.texto.set(t); this.valor.set(t); this.mudou(t); this.invalido.set(false); return; }
     }
-    if (this.texto() && this.texto().length !== 5) this.invalido.set(true);
+    if (this.texto().length === 5 && !this.invalido()) return;
+    if (this.texto()) this.invalido.set(true);
+    this.esvaziou();
   }
 }

@@ -12,6 +12,7 @@ import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
 import { ToastPilha } from '../../nucleo/toast/toast';
 import { PlanoServico } from '../../nucleo/servicos/plano.servico';
 import { LISTA_DE_ATALHOS, teclaDeAtalho } from '../../nucleo/ui/atalhos';
+import { IndicaRolagem } from '../../nucleo/ui/indica-rolagem';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 
 /** Um item do menu. `curto` é o nome na barra de baixo do celular (cabe numa linha). */
@@ -44,7 +45,7 @@ const I = {
 @Component({
   selector: 'app-shell',
   host: { '(document:keydown)': 'atalho($event)' },
-  imports: [PrenderFoco, RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, ToastPilha, FecharComEscape, Dialogo],
+  imports: [PrenderFoco, RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, ToastPilha, FecharComEscape, Dialogo, IndicaRolagem],
   templateUrl: './shell.html',
   styleUrl: './shell.css'
 })

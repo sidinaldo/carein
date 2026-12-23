@@ -27,9 +27,8 @@
           <p class="fraco dica">Registre o pedido que chegou por telefone, balcão ou WhatsApp.</p>
           <div class="form-grade">
             <div class="campo"><label for="p-nome">Nome de quem pediu</label>
-              <input id="p-nome" name="nome" [ngModel]="n.nome" (ngModelChange)="campo('nome', $event)" maxlength="120" autocomplete="off"
-                [attr.aria-invalid]="errosNovo().nome ? 'true' : null" [attr.aria-describedby]="errosNovo().nome ? 'p-nome-erro' : null" />
-              @if (errosNovo().nome) { <p class="erro-campo" id="p-nome-erro">{{ errosNovo().nome }}</p> }
+              <input id="p-nome" name="nome" [valida]="v" campo="nome" [ngModel]="n.nome" (ngModelChange)="campo('nome', $event)" maxlength="120" autocomplete="off" />
+              <app-erro-campo [de]="v" campo="nome" />
               @if (n.pacienteId) { <p class="fraco pequeno">Ligado ao cadastro do paciente.</p> }</div>
             <div class="campo"><label for="p-tipo">O que a pessoa pediu</label>
               <select id="p-tipo" name="tipo" [ngModel]="n.tipo" (ngModelChange)="campo('tipo', $event)">
@@ -43,27 +42,26 @@
               </div>
               @if (n.canal === 'whatsapp') {
                 <label for="p-contato" class="so-leitor">WhatsApp com DDD</label>
-                <input id="p-contato" name="contato" class="curto" type="tel" inputmode="tel" autocomplete="off" placeholder="(84) 98888-7777"
-                  [ngModel]="n.contato" (ngModelChange)="campo('contato', $event)" maxlength="16"
-                  [attr.aria-invalid]="errosNovo().contato ? 'true' : null" [attr.aria-describedby]="errosNovo().contato ? 'p-contato-erro' : null" />
+                <input id="p-contato" name="contato" [valida]="v" campo="contato" class="curto" type="tel" inputmode="tel" autocomplete="off" placeholder="Ex.: (84) 98888-7777"
+                  [ngModel]="n.contato" (ngModelChange)="campo('contato', $event)" maxlength="16" />
               } @else if (n.canal === 'email') {
                 <label for="p-contato" class="so-leitor">E-mail</label>
-                <input id="p-contato" name="contato" type="email" inputmode="email" autocomplete="off" placeholder="nome@exemplo.com"
-                  [ngModel]="n.contato" (ngModelChange)="campo('contato', $event)" maxlength="200"
-                  [attr.aria-invalid]="errosNovo().contato ? 'true' : null" [attr.aria-describedby]="errosNovo().contato ? 'p-contato-erro' : null" />
+                <input id="p-contato" name="contato" [valida]="v" campo="contato" type="email" inputmode="email" autocomplete="off" placeholder="Ex.: nome@exemplo.com"
+                  [ngModel]="n.contato" (ngModelChange)="campo('contato', $event)" maxlength="200" />
               } @else {
                 <p class="fraco pequeno">Sem contato: a resposta é dada quando a pessoa voltar à clínica.</p>
               }
-              @if (errosNovo().contato) { <p class="erro-campo" id="p-contato-erro">{{ errosNovo().contato }}</p> }
+              <app-erro-campo [de]="v" campo="contato" />
             </fieldset>
             <div class="campo inteiro"><label for="p-detalhe">Detalhe (opcional)</label>
               <textarea id="p-detalhe" name="detalhe" rows="3" maxlength="1000" [ngModel]="n.detalhe" (ngModelChange)="campo('detalhe', $event)"></textarea></div>
           </div>
         </div>
         <div class="painel-lateral-rodape">
-          @if (errosNovo().geral) { <p class="erro-campo erro-geral" role="alert">{{ errosNovo().geral }}</p> }
+          @if (erroGeral()) { <p class="erro-campo erro-geral" role="alert">{{ erroGeral() }}</p> }
+          @if (v.invalido()) { <p class="motivo-desabilitado erro-geral" id="p-motivo">Para registrar: {{ v.impedimento() }}</p> }
           <button type="button" class="btn btn-neutro" (click)="fecharNovo()">Cancelar</button>
-          <button type="submit" class="btn" [disabled]="enviando()">{{ enviando() ? 'Registrando…' : 'Registrar pedido' }}</button>
+          <button type="submit" class="btn" [disabled]="enviando() || v.invalido()" [attr.aria-describedby]="v.invalido() ? 'p-motivo' : null">{{ enviando() ? 'Registrando…' : 'Registrar pedido' }}</button>
         </div>
       </form>
     </aside>
@@ -133,16 +131,19 @@
         </div>
       }
       @if (auth.pode('configurar_clinica')) {
-        <form class="encarregado" (ngSubmit)="salvarEncarregado()" novalidate>
+        <form class="form-secao" (ngSubmit)="salvarEncarregado()" novalidate>
+          <div class="form-grade">
           <div class="campo"><label for="e-nome">Nome</label>
-            <input id="e-nome" name="enome" maxlength="120" [ngModel]="encarregado().nome ?? ''" (ngModelChange)="campoEncarregado('nome', $event)"
-              [attr.aria-invalid]="errosEncarregado().nome ? 'true' : null" />
-            @if (errosEncarregado().nome) { <p class="erro-campo">{{ errosEncarregado().nome }}</p> }</div>
-          <div class="campo"><label for="e-contato">Contato</label>
-            <input id="e-contato" name="econtato" placeholder="E-mail ou telefone" maxlength="200" [ngModel]="encarregado().contato ?? ''" (ngModelChange)="campoEncarregado('contato', $event)"
-              [attr.aria-invalid]="errosEncarregado().contato ? 'true' : null" />
-            @if (errosEncarregado().contato) { <p class="erro-campo">{{ errosEncarregado().contato }}</p> }</div>
-          <button type="submit" class="btn btn-neutro">Salvar responsável</button>
+            <input id="e-nome" name="enome" [valida]="vEnc" campo="nome" maxlength="120" placeholder="Ex.: Ana Souza" [ngModel]="encarregado().nome ?? ''" (ngModelChange)="campoEncarregado('nome', $event)" />
+            <app-erro-campo [de]="vEnc" campo="nome" /></div>
+          <div class="campo"><label for="e-contato">Contato (e-mail ou telefone)</label>
+            <input id="e-contato" name="econtato" [valida]="vEnc" campo="contato" placeholder="Ex.: privacidade@clinica.com" maxlength="200" [ngModel]="encarregado().contato ?? ''" (ngModelChange)="campoEncarregado('contato', $event)" />
+            <app-erro-campo [de]="vEnc" campo="contato" /></div>
+          </div>
+          <div class="rodape-direita">
+            @if (impedimentoEncarregado(); as m) { <p class="motivo-desabilitado" id="e-motivo">{{ m }}</p> }
+            <button type="submit" class="btn" [disabled]="!!impedimentoEncarregado()" [attr.aria-describedby]="impedimentoEncarregado() ? 'e-motivo' : null">Salvar responsável</button>
+          </div>
         </form>
       } @else if (encarregadoSalvo().nome) {
         <p>{{ encarregadoSalvo().nome }} · {{ encarregadoSalvo().contato }}</p>

@@ -4,25 +4,42 @@
   @if (servico.temChave()) { <button type="button" class="btn btn-neutro" (click)="sair()">Sair</button> }
 </header>
 <main class="operador">
+  @if (!servico.temChave() || entrando()) {
+    <div class="entrada">
+      <div class="entrada-texto">
+        <h1>Operador CareIn</h1>
+        <p class="sub fraco">Clínicas como cliente: equipe, WhatsApp, plano e números do piloto. Nenhum dado de paciente aparece aqui.</p>
+        <ul class="entrada-lista">
+          <li>Ver quem ainda não entrou ou não conectou o WhatsApp.</li>
+          <li>Trocar plano, responder pedidos e dar desconto.</li>
+          <li>Criar, bloquear e desbloquear clínicas.</li>
+        </ul>
+      </div>
+      <form class="cartao cartao-corpo chave" (ngSubmit)="entrar()" novalidate>
+        <div class="campo">
+          <label for="chave">Chave do operador</label>
+          <div class="com-olho">
+            <input id="chave" [type]="mostrar() ? 'text' : 'password'" name="chave" autocomplete="current-password" autocapitalize="off" spellcheck="false" [valida]="v" campo="chave"
+              [ngModel]="chaveDigitada()" (ngModelChange)="chaveDigitada.set($event)" required aria-describedby="chave-dica" />
+            <button type="button" class="olho" [attr.aria-label]="mostrar() ? 'Ocultar a chave' : 'Mostrar a chave'" [attr.aria-pressed]="mostrar()" (click)="mostrar.set(!mostrar())">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />@if (mostrar()) { <path d="M4 4l16 16" /> }</svg></button>
+          </div>
+          <app-erro-campo [de]="v" campo="chave" />
+          <p id="chave-dica" class="dica">Por segurança, a chave fica só na memória desta aba: ela abre todas as clínicas. Se recarregar, digite de novo e você volta para onde estava.</p>
+        </div>
+        @if (voltaPara(); as onde) { <p class="volta-para" role="status">Depois de entrar, você volta para {{ onde }}.</p> }
+        <button type="submit" class="btn largo" [disabled]="entrando()">{{ entrando() ? 'Entrando…' : 'Entrar' }}</button>
+      </form>
+    </div>
+  } @else {
   <header class="cabecalho-pagina">
     <div>
       <h1>Operador CareIn</h1>
       <p class="sub fraco">Clínicas como cliente: equipe, WhatsApp, plano e números do piloto. Nenhum dado de paciente aparece aqui.</p>
     </div>
-    @if (servico.temChave() && !entrando()) { <div class="acoes"><button type="button" class="btn btn-neutro" (click)="atualizar()">Atualizar</button></div> }
+    <div class="acoes"><button type="button" class="btn btn-neutro" (click)="atualizar()">Atualizar</button></div>
   </header>
-
-  @if (!servico.temChave() || entrando()) {
-    <form class="cartao cartao-corpo chave" (ngSubmit)="entrar()">
-      <div class="campo">
-        <label for="chave">Chave do operador</label>
-        <input id="chave" type="password" name="chave" autocomplete="off" [(ngModel)]="chaveDigitada" required aria-describedby="chave-dica" />
-        <p id="chave-dica" class="dica">A chave fica só na memória desta aba. Recarregou ou fechou, digite de novo.</p>
-      </div>
-      @if (erroChave()) { <p class="erro" role="alert">{{ erroChave() }} {{ ajudaDaChave }}</p> }
-      <button type="submit" class="btn largo" [disabled]="entrando()">{{ entrando() ? 'Entrando…' : 'Entrar' }}</button>
-    </form>
-  } @else {
     <div class="abas" role="tablist" aria-label="Seções do operador">
       @for (a of abas; track a.id) {
         <button type="button" role="tab" [id]="'aba-' + a.id" [attr.aria-selected]="aba() === a.id" [attr.aria-controls]="'secao-' + a.id" (click)="irPara(a.id)">{{ a.nome }}

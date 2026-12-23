@@ -10,6 +10,7 @@ import { Bloqueio, ConsultaAfetada, DisponibilidadeDoDia, ExcecaoGrade, Feriado,
 import { erroAo } from '../../nucleo/erros';
 import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, horaAgora, mudou } from '../../nucleo/ui/formulario';
 import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
+import { VALIDACAO, Validacao } from '../../nucleo/ui/validacao';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 
 type Aba = 'semana' | 'excecoes' | 'bloqueios' | 'feriados';
@@ -21,7 +22,7 @@ interface TurnoEditavel { inicio: string; fim: string; especialidadeId: number |
  *  servidor; a tela mostra a frase dele. */
 @Component({
   selector: 'app-grade',
-  imports: [FormsModule, KeyValuePipe, RouterLink, CampoData, CampoHora, AcoesFormulario, TrazerParaVista],
+  imports: [FormsModule, KeyValuePipe, RouterLink, CampoData, CampoHora, AcoesFormulario, TrazerParaVista, VALIDACAO],
   templateUrl: './grade.html',
   styleUrl: './grade.css'
 })
@@ -138,9 +139,36 @@ export class GradePagina implements OnInit, OnDestroy, ComAlteracoes {
     if (t.fim <= t.inicio) return 'O turno termina antes de começar.';
     return 'Este turno se sobrepõe a outro do mesmo dia.';
   }
-  /** Algum turno da exceção não fecha ou se sobrepõe a outro (o servidor recusaria ao salvar). */
-  excTurnoInvalido = computed(() => this.excTurnos().some((t, i, d) =>
-    !t.inicio || !t.fim || t.fim <= t.inicio || d.some((o, j) => j !== i && o.inicio < t.fim && t.inicio < o.fim)));
+  /** Por que a grade não pode ser salva como está: o primeiro turno com problema, ou a recusa do servidor. */
+  impedimentoSemana = computed(() => {
+    for (const [dia, turnos] of this.semana().entries())
+      for (let i = 0; i < turnos.length; i++)
+        if (this.turnoInvalido(dia, i)) return `Corrija ${this.dias[dia]}, turno ${i + 1}. ${this.motivoTurnoInvalido(dia, i)}`;
+    return this.previa()?.erro ?? '';
+  });
+  /** O problema do turno da exceção ('' = certo); o servidor recusaria ao salvar. */
+  erroTurnoExcecao(i: number): string {
+    const d = this.excTurnos(), t = d[i];
+    if (!t.inicio || !t.fim) return 'Preencha o início e o fim do turno.';
+    if (t.fim <= t.inicio) return 'O turno termina antes de começar.';
+    return d.some((o, j) => j !== i && o.inicio < t.fim && t.inicio < o.fim) ? 'Este turno se sobrepõe a outro do mesmo dia.' : '';
+  }
+  vExc = new Validacao<'data' | 'turnos'>(() => ({
+    data: this.excData() ? '' : 'Escolha o dia da exceção.',
+    turnos: this.excTurnos().some((_, i) => this.erroTurnoExcecao(i)) ? 'Corrija o turno marcado em vermelho.' : ''
+  }));
+  vBloq = new Validacao<'inicio' | 'fim' | 'ate'>(() => {
+    const b = this.novoBloq();
+    return {
+      inicio: b.inicio ? '' : 'Escolha o dia em que o bloqueio começa.',
+      fim: !b.fim ? 'Escolha o dia em que o bloqueio termina.' : b.inicio && b.fim <= b.inicio ? 'O bloqueio termina antes de começar. Mude o fim.' : '',
+      ate: b.recorrencia !== 'nenhuma' && b.recorrenteAte && b.inicio && b.recorrenteAte < b.inicio.slice(0, 10) ? 'A repetição termina antes de o bloqueio começar.' : ''
+    };
+  });
+  vFer = new Validacao<'data' | 'nome'>(() => ({
+    data: this.ferData() ? '' : 'Escolha o dia do feriado.',
+    nome: this.ferNome().trim() ? '' : 'Escreva o nome do feriado.'
+  }));
 
   /** Marca no campo o turno que não fecha (fim antes do início) ou que encosta em outro do mesmo dia. */
   turnoInvalido(dia: number, i: number): boolean {
@@ -220,7 +248,7 @@ export class GradePagina implements OnInit, OnDestroy, ComAlteracoes {
   }
   salvarSemana() {
     const prof = this.profissionalId();
-    if (prof === null) return;
+    if (prof === null || this.salvando() || this.impedimentoSemana()) return;
     const turnos = this.turnosParaEnviar();
     this.salvando.set(true);
     this.servico.salvarGrade(prof, turnos).subscribe({
@@ -318,7 +346,7 @@ export class GradePagina implements OnInit, OnDestroy, ComAlteracoes {
   confirmandoExcSemTurno = signal(false);
   nomeDoProf = computed(() => this.profissionais().find(p => p.id === this.profissionalId())?.nome ?? 'O profissional');
   pedirSalvarExcecao() {
-    if (!this.excData()) return;
+    if (!this.vExc.conferir()) return;
     if (this.excTurnos().length) { this.salvarExcecao(); return; }
     this.confirmandoExcSemTurno.set(true);
     setTimeout(() => document.getElementById('exc-sem-turno-voltar')?.focus());
@@ -332,7 +360,7 @@ export class GradePagina implements OnInit, OnDestroy, ComAlteracoes {
       next: x => {
         this.toast.sucesso('Exceção salva.');
         this.avisar(x.consultasAfetadas);
-        this.excData.set(''); this.excMotivo.set(''); this.excTurnos.set([]);
+        this.excData.set(''); this.excMotivo.set(''); this.excTurnos.set([]); this.vExc.limpar();
         this.carregarExcecoes();
       },
       error: e => this.toast.erro(erroAo(e, 'salvar a exceção'))
@@ -360,13 +388,14 @@ export class GradePagina implements OnInit, OnDestroy, ComAlteracoes {
     });
   }
   criarBloqueio() {
+    if (!this.vBloq.conferir()) return;
     const b = this.novoBloq();
     const pedido: NovoBloqueio = {
       ...b, profissionalId: b.profissionalId === null ? null : Number(b.profissionalId),
       motivo: b.motivo || null, recorrenteAte: b.recorrencia === 'nenhuma' ? null : (b.recorrenteAte || null)
     };
     this.servico.criarBloqueio(pedido).subscribe({
-      next: b => { this.toast.sucesso('Bloqueio criado.'); this.avisar(b.consultasAfetadas); this.novoBloq.set(this.bloqueioVazio()); this.carregarBloqueios(); },
+      next: b => { this.toast.sucesso('Bloqueio criado.'); this.avisar(b.consultasAfetadas); this.novoBloq.set(this.bloqueioVazio()); this.vBloq.limpar(); this.carregarBloqueios(); },
       error: e => this.toast.erro(erroAo(e, 'criar o bloqueio'))
     });
   }
@@ -393,8 +422,9 @@ export class GradePagina implements OnInit, OnDestroy, ComAlteracoes {
     });
   }
   criarFeriado() {
+    if (!this.vFer.conferir()) return;
     this.servico.criarFeriado(this.ferData(), this.ferNome()).subscribe({
-      next: f => { this.avisar(f.consultasAfetadas); this.ferData.set(''); this.ferNome.set(''); this.carregarFeriados(); },
+      next: f => { this.avisar(f.consultasAfetadas); this.ferData.set(''); this.ferNome.set(''); this.vFer.limpar(); this.carregarFeriados(); },
       error: e => this.toast.erro(erroAo(e, 'criar o feriado'))
     });
   }

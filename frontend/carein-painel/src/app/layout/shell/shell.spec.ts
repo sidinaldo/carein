@@ -84,4 +84,25 @@ describe('Casca do painel', () => {
     f.detectChanges();
     expect(el.querySelector('.gaveta')).toBeNull();
   });
+
+  it('menu mais alto que a tela: avisa que continua, some no fim e deixa o rodapé fora da rolagem', async () => {
+    const f = await abrir(['ver_agenda', 'agendar', 'ver_pacientes', 'gerenciar_cadastros', 'gerenciar_grade', 'gerenciar_equipe', 'configurar_clinica', 'gerenciar_conexoes']);
+    const el: HTMLElement = f.nativeElement, lista = el.querySelector<HTMLElement>('.lateral .grupos')!;
+    document.body.appendChild(el);
+    const lateral = el.querySelector<HTMLElement>('.lateral')!;
+    const medir = async (altura: string) => {
+      lateral.style.cssText = `display:flex;height:${altura}`;
+      lista.dispatchEvent(new Event('scroll')); await f.whenStable(); f.detectChanges();
+    };
+    await medir('320px');
+    expect(lista.classList).toContain('tem-abaixo');
+    expect(el.querySelector('.lateral .mais-menu')).not.toBeNull();
+    expect(lista.getBoundingClientRect().bottom).toBeLessThanOrEqual(el.querySelector('.lateral .rodape')!.getBoundingClientRect().top);
+    lista.scrollTop = lista.scrollHeight;
+    await medir('320px');
+    expect(el.querySelector('.lateral .mais-menu')).toBeNull();
+    await medir('1200px');
+    expect(lista.classList).not.toContain('tem-abaixo');
+    el.remove(); f.componentInstance.ngOnDestroy();
+  });
 });

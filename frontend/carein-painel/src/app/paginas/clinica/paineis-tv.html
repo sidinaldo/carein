@@ -5,9 +5,16 @@
   <div class="cartao-topo"><h2>TV da sala</h2></div>
   <section class="linha-config" aria-labelledby="sec-tv-nova">
     <div class="linha-texto"><h3 id="sec-tv-nova">Nova TV</h3><p>Cada TV tem o próprio endereço.</p></div>
-    <form class="linha-campos campo-link" (ngSubmit)="criar()">
-      <input name="nome" aria-label="Nome da TV" maxlength="60" [ngModel]="nome()" (ngModelChange)="nome.set($event)" />
-      <button type="submit" class="btn">Criar TV</button>
+    <form class="linha-campos nova-tv" (ngSubmit)="criar()">
+      <div class="campo">
+        <label for="tv-nome">Nome da TV</label>
+        <input id="tv-nome" name="nome" maxlength="60" autocomplete="off" placeholder="Ex.: TV da recepção" required [valida]="v" campo="nome" [ngModel]="nome()" (ngModelChange)="nome.set($event)" />
+        <app-erro-campo [de]="v" campo="nome" />
+      </div>
+      <div class="rodape-direita">
+        @if (v.invalido()) { <p class="motivo-desabilitado" id="tv-motivo">Para criar: escreva o nome da TV.</p> }
+        <button type="submit" class="btn" [disabled]="v.invalido() || criando()" [attr.aria-describedby]="v.invalido() ? 'tv-motivo' : null">{{ criando() ? 'Criando…' : 'Criar TV' }}</button>
+      </div>
     </form>
   </section>
   <section class="linha-config" aria-labelledby="sec-tvs">

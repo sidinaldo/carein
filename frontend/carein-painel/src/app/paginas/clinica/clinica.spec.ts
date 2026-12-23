@@ -124,7 +124,7 @@ describe('Clínica em abas', () => {
     for (const id of ['ktel', 'kemail', 'kend']) {
       const campo = el.querySelector('#' + id) as HTMLInputElement;
       const digitar = async (v: string) => { campo.value = v; campo.dispatchEvent(new Event('input')); await f.whenStable(); f.detectChanges(); };
-      await digitar('8432224455');
+      await digitar(id === 'kemail' ? 'contato@clinica.com' : '8432224455');
       expect(salvar.disabled).withContext(id).toBeFalse();
       await digitar('');
       expect(salvar.disabled).withContext(id + ' vazio de novo').toBeTrue();
@@ -146,12 +146,34 @@ describe('Clínica em abas', () => {
     const c = f.componentInstance;
     c.digitarTelefone('84988887777'); await f.whenStable(); f.detectChanges();
     expect(c.dados()!.telefone).toBe('(84) 98888-7777');
-    c.digitarTelefone('843222'); c.telefoneTocado.set(true); await f.whenStable(); f.detectChanges();
+    c.digitarTelefone('843222'); c.vDados.tocar('telefone'); await f.whenStable(); f.detectChanges();
     expect(c.dados()!.telefone).toBe('(84) 3222');
     const tel = el.querySelector('#ktel')!;
     expect(tel.getAttribute('aria-invalid')).toBe('true');
-    expect(el.querySelector('#ktel-erro')!.textContent).toContain('10 ou 11 números');
+    expect(el.querySelector('[role=alert]')!.textContent).toContain('fixo com 8 dígitos');
+    expect(el.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBeTrue();
     c.digitarTelefone('8432224455'); await f.whenStable(); f.detectChanges();
-    expect(el.querySelector('#ktel-erro')).toBeNull();
+    expect(el.querySelector('[role=alert]')).toBeNull();
+    expect(el.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBeFalse();
+  });
+
+  it('dias à frente vazio ou fora da faixa não salva, e a guia acompanha a aprovação e o liga/desliga', async () => {
+    const f = await abrir();
+    const el = f.nativeElement as HTMLElement, c = f.componentInstance;
+    await c.trocarAba('agenda-online'); await f.whenStable();
+    const salvar = el.querySelector<HTMLButtonElement>('app-acoes-formulario button[type=submit]')!, guia = () => el.querySelector('.guia')!.textContent!;
+    for (const v of ['', '0', '121']) {
+      c.campo('portalDiasAFrente', v as never); await f.whenStable();
+      expect(salvar.disabled).withContext(v).toBeTrue();
+      expect(el.querySelector('.motivo-desabilitado')!.textContent).toContain('de 1 a 120 dias');
+    }
+    expect(guia()).toContain('Vale na hora, sem aprovação');
+    expect(guia()).toContain('Não há captcha');
+    c.campo('portalExigeAprovacao', true); await f.whenStable();
+    expect(guia()).toContain('Aguarda a aprovação da recepção');
+    c.campo('portalAtivo', false); await f.whenStable();
+    expect(guia()).toContain('Agenda online indisponível');
+    expect(salvar.disabled).toBeFalse();
+    expect([...el.querySelectorAll('.chave-estado')].map(x => x.textContent)).toEqual(['Desligada', 'Ligada']);
   });
 });

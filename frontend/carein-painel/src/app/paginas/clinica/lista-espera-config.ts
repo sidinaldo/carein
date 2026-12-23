@@ -9,13 +9,16 @@ import { AcoesFormulario, PERGUNTA_DESCARTAR, horaAgora, mudou } from '../../nuc
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { EstadoEnvio } from '../../nucleo/ui/estado-envio';
+import { avisoFaixa } from '../../nucleo/ui/texto';
+import { VALIDACAO, Validacao } from '../../nucleo/ui/validacao';
+import { EstadoModelo } from './estado-modelo';
 import { ResumoSecao, resumoDoEnvio } from './resumo-secao';
 
 /** A LISTA DE ESPERA na tela da clínica (Fase 3, bloco 4): ligar, prazo para responder, número e
  *  template do número oficial. Desligada até a clínica ligar; os avisos vêm do servidor. */
 @Component({
   selector: 'app-lista-espera-clinica',
-  imports: [FormsModule, RouterLink, AcoesFormulario, Situacao, EstadoEnvio],
+  imports: [FormsModule, RouterLink, AcoesFormulario, Situacao, EstadoEnvio, EstadoModelo, VALIDACAO],
   templateUrl: './lista-espera-config.html',
   styleUrl: './clinica.css'
 })
@@ -35,16 +38,20 @@ export class ListaEsperaClinica implements OnInit {
   private editavel(c: ConfiguracaoListaEspera | null) {
     if (!c) return null;
     const { ativo, prazoMinutos, conexaoId, modeloId } = c;
-    return { ativo, prazoMinutos: Number(prazoMinutos), conexaoId, modeloId };
+    return { ativo, prazoMinutos: `${prazoMinutos ?? ''}`, conexaoId, modeloId };
   }
   /** Ligado no que está SALVO (não no que se marcou agora). */
   ligadoSalvo = computed(() => !!this.original()?.ativo);
   situacaoSalva = computed(() => this.original()?.situacao ?? null);
   sujo = computed(() => mudou(this.editavel(this.cfg()), this.editavel(this.original())));
+  v = new Validacao<'prazo'>(() => ({ prazo: this.cfg() ? avisoFaixa(this.cfg()!.prazoMinutos, 10, 1440, 'minutos') : '' }));
+  escolhido(id: number | null) { return this.modelos().find(m => m.id === id) ?? null; }
   async descartar() {
-    if (await this.dialogo.confirmar(PERGUNTA_DESCARTAR)) this.cfg.set(this.original());
+    if (await this.dialogo.confirmar(PERGUNTA_DESCARTAR)) { this.cfg.set(this.original()); this.v.limpar(); }
   }
 
+  /** O número escolhido na tela, para mostrar a situação dele fora do select (onde sairia cortada). */
+  numeroEscolhido = computed(() => { const c = this.cfg(); return c?.conexoes.find(x => x.id === c.conexaoId) ?? null; });
   oficial = computed(() => {
     const c = this.cfg();
     if (!c) return false;
@@ -64,17 +71,19 @@ export class ListaEsperaClinica implements OnInit {
   }
 
   campo<K extends keyof AlteracaoListaEspera>(k: K, v: AlteracaoListaEspera[K]) {
-    const c = this.cfg();
-    if (c) this.cfg.set({ ...c, [k]: v });
+    const c = this.cfg(), o = this.original();
+    if (!c) return;
+    // Desligar com o prazo inválido deixaria o erro num campo que não se edita: volta ao salvo.
+    const volta = k === 'ativo' && !v && this.v.invalido() && o ? { prazoMinutos: o.prazoMinutos } : {};
+    this.cfg.set({ ...c, ...volta, [k]: v });
   }
 
   numero(v: string | number | null) { this.campo('conexaoId', v ? Number(v) : null); }
   modelo(v: string | number | null) { this.campo('modeloId', v ? Number(v) : null); }
-  status(s: string) { return s === 'aprovado' ? 'aprovado' : s === 'enviado' ? 'em revisão na Meta' : s; }
 
   salvar() {
     const c = this.cfg();
-    if (!c || this.salvando()) return;
+    if (!c || this.salvando() || !this.v.conferir()) return;
     this.salvando.set(true);
     this.servico.configurar({
       ativo: c.ativo, prazoMinutos: Number(c.prazoMinutos), conexaoId: c.conexaoId, modeloId: this.oficial() ? c.modeloId : null

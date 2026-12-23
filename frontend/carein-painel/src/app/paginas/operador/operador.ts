@@ -1,10 +1,12 @@
-import { Component, computed, inject, isDevMode, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { OperadorServico } from '../../nucleo/servicos/operador.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { AtencaoDaClinica, ClinicaCriada, ClinicaDoOperador, PedidoDePlano, PlanoCatalogo } from '../../nucleo/modelos';
 import { ESTADOS_PLANO, diaBr } from '../../nucleo/servicos/plano.servico';
 import { dataBr, plural } from '../../nucleo/ui/texto';
+import { VALIDACAO, Validacao } from '../../nucleo/ui/validacao';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { ClinicaOperador, LinkDeConvite, linkDoConvite } from './clinica-operador';
 import { PlanosOperador } from './planos-operador';
@@ -33,7 +35,7 @@ type Aba = (typeof ABAS)[number]['id'];
  *  As abas escondem, não destroem: um formulário pela metade continua lá ao voltar. */
 @Component({
   selector: 'app-operador',
-  imports: [FormsModule, Situacao, ClinicaOperador, PlanosOperador, NovaClinicaOperador, PedidosOperador, AlertasOperador, DocumentosOperador],
+  imports: [FormsModule, Situacao, ClinicaOperador, PlanosOperador, NovaClinicaOperador, PedidosOperador, AlertasOperador, DocumentosOperador, VALIDACAO],
   templateUrl: './operador.html',
   styleUrl: './operador.css'
 })
@@ -41,23 +43,25 @@ export class OperadorPagina {
   protected servico = inject(OperadorServico);
   private toast = inject(ToastServico);
 
-  chaveDigitada = '';
-  /** No PC de desenvolvimento a chave está nos user-secrets da API, que só os lê ao iniciar. */
-  readonly ajudaDaChave = isDevMode()
-    ? 'Neste ambiente ela é o valor de Cadastro:ChaveAdministracao nos user-secrets da API: cole só o valor, sem o nome. Se a chave mudou, reinicie a API.'
-    : 'Confira a chave de administração configurada no servidor e digite de novo.';
-  erroChave = this.servico.erroChave;
+  private rota = inject(ActivatedRoute);
+  private router = inject(Router);
+
+  chaveDigitada = signal('');
+  mostrar = signal(false);
+  /** Vazio e errado são erros diferentes; o errado não diz por quê. O clique em Entrar com o campo vazio
+   *  mostra o erro e põe o foco nele. */
+  v = new Validacao<'chave'>(() => ({ chave: this.chaveDigitada().trim() ? '' : 'Digite a chave do operador para entrar.' }));
   entrando = signal(false);
   clinicas = signal<ClinicaDoOperador[] | null>(null);
   planos = signal<PlanoCatalogo[]>([]);
   pedidos = signal<PedidoDePlano[] | null>(null);
 
   readonly abas = ABAS;
-  aba = signal<Aba>('clinicas');
+  aba = signal<Aba>(this.abaDaRota());
   /** As abas já abertas: alertas e documentos só buscam no servidor quando alguém os abre. */
   vistas = signal<ReadonlySet<Aba>>(new Set());
   criando = signal(false);
-  aberta = signal<number | null>(null);
+  aberta = signal<number | null>(Number(this.rota.snapshot.queryParamMap.get('clinica')) || null);
   link = signal<LinkDeConvite | null>(null);
   busca = signal('');
   filtro = signal<AtencaoDaClinica | null>(null);
@@ -74,20 +78,49 @@ export class OperadorPagina {
   totalAlertas = computed(() => (this.clinicas() ?? []).reduce((n, c) => n + c.whatsapp.alertasCriticos, 0));
 
   entrar() {
-    if (!this.chaveDigitada.trim()) return;
-    this.servico.usar(this.chaveDigitada);
-    this.chaveDigitada = '';
+    if (this.entrando()) return;
+    if (!this.v.conferir()) { this.focarChave(); return; }
+    this.servico.usar(this.chaveDigitada());
+    this.chaveDigitada.set(''); this.mostrar.set(false); this.v.limpar();
     this.entrando.set(true);
-    this.aba.set('clinicas'); this.vistas.set(new Set());
+    this.vistas.set(new Set([this.aba()]));
     this.carregar();
   }
+  private focarChave() { setTimeout(() => document.getElementById('chave')?.focus()); }
 
+  /** Chave recusada, aqui ou dentro de uma aba: volta ao pedido, sem nenhum dado da tela anterior; o lugar fica guardado. */
+  private aoRecusar = effect(() => {
+    if (!this.servico.recusada()) return;
+    untracked(() => {
+      this.entrando.set(false);
+      this.esquecerTudo();
+      this.v.recusar('chave', 'Chave não aceita. Confira e digite de novo.');
+      this.focarChave();
+    });
+  });
+
+  // ---- onde o operador estava: só a aba e o número da clínica vão na URL, nunca a chave. Recarregar pede a
+  //      chave de novo e devolve ao mesmo lugar.
+  private abaDaRota(): Aba {
+    const a = this.rota.snapshot.queryParamMap.get('aba');
+    return ABAS.find(x => x.id === a)?.id ?? 'clinicas';
+  }
+  private lembrarLugar() {
+    void this.router.navigate([], { relativeTo: this.rota, replaceUrl: true, queryParams: { aba: this.aba() === 'clinicas' ? null : this.aba(), clinica: this.aberta() } });
+  }
+  voltaPara = computed(() => this.entrando() ? '' : this.aba() !== 'clinicas' ? `a aba ${ABAS.find(a => a.id === this.aba())!.nome}` : this.aberta() ? 'a clínica que estava aberta' : '');
+
+  /** O botão Sair: esquece a chave e também o lugar. */
   sair() {
+    this.esquecerTudo();
+    this.aba.set('clinicas'); this.aberta.set(null);
+    this.lembrarLugar();
+  }
+  private esquecerTudo() {
     this.servico.esquecer();
     this.clinicas.set(null);
     this.planos.set([]);
     this.pedidos.set(null);
-    this.aberta.set(null);
     this.criando.set(false);
     this.link.set(null);
     this.limparFiltros();
@@ -118,12 +151,13 @@ export class OperadorPagina {
   /** "Atualizar" do topo vale para a aba aberta também: a lista de clínicas e, se já vistos, os alertas. */
   atualizar() { this.carregar(); this.alertas()?.carregar(); }
 
-  irPara(a: Aba) { this.aba.set(a); this.vistas.update(v => new Set(v).add(a)); }
+  irPara(a: Aba) { this.aba.set(a); this.vistas.update(v => new Set(v).add(a)); this.lembrarLugar(); }
 
   abrir(id: number) {
     this.link.set(null);
     this.aba.set('clinicas');
     this.aberta.set(id);
+    this.lembrarLugar();
   }
 
   clinicaCriada(c: { clinica: ClinicaCriada; dono: string }) {
@@ -146,11 +180,10 @@ export class OperadorPagina {
   }
   br(s: string | null) { return s ? dataBr(s) : '—'; }
 
-  /** Chave errada: volta ao pedido da chave, sem nada da tela anterior. */
   private falhou(e: unknown, acao: string): string {
     this.entrando.set(false);
     const frase = this.servico.falha(e, acao);
-    if (!this.servico.temChave()) this.sair(); else this.toast.erro(frase);
+    if (this.servico.temChave()) this.toast.erro(frase);
     return frase;
   }
 }

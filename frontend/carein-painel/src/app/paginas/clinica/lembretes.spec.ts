@@ -22,7 +22,7 @@ describe('Lembretes da clínica', () => {
       ativo: true, vesperaAtivo: true, duasHorasAtivo: true, conexaoId: null, modeloVesperaId: null, modeloDuasHorasId: null,
       janelaInicio: '08:00', janelaFim: '20:00',
       conexoes: [{ id: 1, nome: 'Recepção', canal: 'evolution', conectada: true }, { id: 2, nome: 'Oficial', canal: 'cloud_api', conectada: false }],
-      modelos: [{ id: 9, conexaoId: 2, nome: 'lembrete_consulta', status: 'aprovado', corpo: 'Olá {{nome}}' }],
+      modelos: [{ id: 9, conexaoId: 2, nome: 'lembrete_consulta', status: 'aprovado', corpo: 'Olá {{nome}}', titulo: 'Lembrete consulta', situacao: 'Aprovado', tom: 'ok' }],
       avisos: [], ...p
     };
   }
@@ -52,15 +52,29 @@ describe('Lembretes da clínica', () => {
   it('no número oficial oferece os templates dele e salva a escolha', async () => {
     const f = await abrir(cfg({ conexaoId: 2 }));
     const el: HTMLElement = f.nativeElement;
-    expect(el.querySelector('#lmv')?.textContent).toContain('lembrete_consulta (aprovado)');
+    expect(el.querySelector('#lmv')?.textContent).toContain('Lembrete consulta');
+    expect(el.querySelector('#lmv')?.textContent).not.toContain('aprovado');
 
-    f.componentInstance.modelo('modeloVesperaId', '9');
+    f.componentInstance.modelo('modeloVesperaId', '9'); await f.whenStable();
+    expect(el.querySelector('#lmv-estado')?.textContent).toContain('Aprovado');
     f.componentInstance.salvar();
     const req = http.expectOne(`${API}/lembretes/configuracao`);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body.modeloVesperaId).toBe(9);
     expect(req.request.body.conexaoId).toBe(2);
     req.flush(cfg({ conexaoId: 2, modeloVesperaId: 9 }));
+  });
+
+  it('janela que termina antes de começar não salva; desligar volta à janela salva', async () => {
+    const f = await abrir(cfg());
+    const el: HTMLElement = f.nativeElement, c = f.componentInstance;
+    c.campo('janelaInicio', '21:00'); c.v.tocar('fim'); await f.whenStable();
+    expect(el.querySelector('[role=alert]')!.textContent).toContain('tem de ser depois do início (21:00)');
+    expect(el.querySelector('#ljfim')!.getAttribute('aria-invalid')).toBe('true');
+    expect(el.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBeTrue();
+    c.campo('ativo', false); await f.whenStable();
+    expect(c.cfg()!.janelaInicio).toBe('08:00');
+    expect(el.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBeFalse();
   });
 
   it('trocando para o QR, os templates não vão no pedido', async () => {

@@ -12,6 +12,7 @@ import { erroAo } from '../../nucleo/erros';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, PERGUNTA_SAIR, mudou } from '../../nucleo/ui/formulario';
 import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
+import { VALIDACAO, Validacao } from '../../nucleo/ui/validacao';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 
 type Aba = 'profissionais' | 'tipos' | 'especialidades';
@@ -27,7 +28,7 @@ interface FormTipo { id: number | null; nome: string; duracao: number; preco: nu
  *  do servidor; a tela só mostra a frase que ele devolve. */
 @Component({
   selector: 'app-cadastros',
-  imports: [PrenderFoco, FormsModule, CurrencyPipe, RouterLink, Situacao, AcoesFormulario, FecharComEscape, TrazerParaVista],
+  imports: [PrenderFoco, FormsModule, CurrencyPipe, RouterLink, Situacao, AcoesFormulario, FecharComEscape, TrazerParaVista, VALIDACAO],
   templateUrl: './cadastros.html',
   styleUrl: './cadastros.css'
 })
@@ -54,13 +55,29 @@ export class Cadastros implements OnInit, ComAlteracoes {
   private origTipo = signal<FormTipo | null>(null);
   sujoProf = computed(() => mudou(this.formProf(), this.origProf()));
   sujoTipo = computed(() => mudou(this.formTipo(), this.origTipo()));
-  temAlteracoes() { return this.sujoProf() || this.sujoTipo(); }
+  novaEspecialidade = signal('');
+  criandoEsp = signal(false);
+  sujoEsp = computed(() => this.criandoEsp() && !!this.novaEspecialidade().trim());
+  temAlteracoes() { return this.sujoProf() || this.sujoTipo() || this.sujoEsp(); }
+
+  vProf = new Validacao<'nome'>(() => ({ nome: this.formProf()?.nome.trim() ? '' : 'Informe o nome do profissional: é como ele aparece na agenda.' }));
+  vTipo = new Validacao<'nome' | 'duracao' | 'preco'>(() => {
+    const f = this.formTipo(), min = Number(f?.duracao), preco = f?.preco as unknown;
+    return {
+      nome: f?.nome.trim() ? '' : 'Informe o nome do tipo. Ex.: Primeira vez.',
+      duracao: Number.isInteger(min) && min >= 5 && min <= 480 && min % 5 === 0 ? '' : 'Informe a duração de 5 a 480 minutos, de 5 em 5.',
+      preco: preco === null || preco === '' || Number(preco) >= 0 ? '' : 'O preço não pode ser negativo. Deixe em branco se não quiser informar.'
+    };
+  });
+  vEsp = new Validacao<'nome'>(() => ({ nome: this.novaEspecialidade().trim() ? '' : 'Escreva o nome da especialidade.' }));
 
   /** Troca o que está aberto só depois de perguntar, se houver o que perder. */
   async pedir(acao: () => void, descartar = false) {
     if (this.temAlteracoes() && !await this.dialogo.confirmar(descartar ? PERGUNTA_DESCARTAR : PERGUNTA_SAIR)) return;
     this.formProf.set(null); this.origProf.set(null);
     this.formTipo.set(null); this.origTipo.set(null);
+    this.criandoEsp.set(false); this.novaEspecialidade.set('');
+    this.vProf.limpar(); this.vTipo.limpar(); this.vEsp.limpar();
     acao.call(this);
   }
   trocarAba(a: Aba) { if (a !== this.aba()) this.pedir(() => this.aba.set(a)); }
@@ -69,11 +86,12 @@ export class Cadastros implements OnInit, ComAlteracoes {
     this.pedir(() => { if (volta?.isConnected) setTimeout(() => volta.focus()); else this.focar('#novo-profissional'); }, true);
   }
   fecharTipo() { this.pedir(() => this.focar('#novo-tipo'), true); }
+  fecharEsp() { this.pedir(() => this.focar('#nova-especialidade'), true); }
+  abrirEspecialidade() { this.criandoEsp.set(true); this.focar('#nova-esp'); }
   /** Fechar o formulário devolve o foco à página, nunca ao menu. */
   private focar(seletor: string) {
     setTimeout(() => (document.querySelector(seletor) as HTMLElement | null)?.focus());
   }
-  novaEspecialidade = signal('');
 
   /** Paleta fechada, durações comuns e salas já usadas: vêm do servidor. */
   opcoes = signal<OpcoesProfissional>({ cores: [], duracoes: [15, 20, 30, 40, 60], salas: [] });
@@ -201,7 +219,7 @@ export class Cadastros implements OnInit, ComAlteracoes {
 
   salvarProfissional() {
     const f = this.formProf();
-    if (!f) return;
+    if (!f || this.salvando() || !this.vProf.conferir()) return;
     this.salvando.set(true);
     const dados = {
       nome: f.nome, registro: f.registro || null, duracaoPadraoMinutos: Number(f.duracao),
@@ -235,7 +253,7 @@ export class Cadastros implements OnInit, ComAlteracoes {
 
   salvarTipo() {
     const f = this.formTipo();
-    if (!f) return;
+    if (!f || this.salvando() || !this.vTipo.conferir()) return;
     this.salvando.set(true);
     const preco = f.preco === null || (f.preco as unknown) === '' ? null : Number(f.preco);
     const dados = { nome: f.nome, duracaoMinutos: Number(f.duracao), precoReferencia: preco };
@@ -248,9 +266,10 @@ export class Cadastros implements OnInit, ComAlteracoes {
 
   // ==================================================================== especialidades
   criarEspecialidade() {
+    if (this.salvando() || !this.vEsp.conferir()) return;
     this.salvando.set(true);
     this.servico.criarEspecialidade(this.novaEspecialidade()).subscribe({
-      next: () => { this.novaEspecialidade.set(''); this.salvando.set(false); this.carregar(); },
+      next: () => { this.novaEspecialidade.set(''); this.criandoEsp.set(false); this.salvando.set(false); this.focar('#nova-especialidade'); this.carregar(); },
       error: e => { this.toast.erro(erroAo(e, 'criar a especialidade')); this.salvando.set(false); }
     });
   }

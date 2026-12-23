@@ -406,7 +406,7 @@ export type TipoLembrete = 'd1' | 'h2';
 export type EstadoLembrete = 'pendente' | 'enviando' | 'enviado' | 'descartado' | 'falhou' | 'incerto';
 export interface LembreteConsulta { tipo: TipoLembrete; agendadoPara: string; estado: EstadoLembrete; motivo: string | null; tentativas: number; }
 export interface ConexaoParaLembrete { id: number; nome: string; canal: string; conectada: boolean; situacao?: SituacaoNumero | null; }
-export interface ModeloParaLembrete { id: number; conexaoId: number; nome: string; status: string; corpo: string; situacao?: string | null; tom?: string | null; }
+export interface ModeloParaLembrete { id: number; conexaoId: number; nome: string; status: string; corpo: string; situacao?: string | null; tom?: string | null; titulo?: string | null; }
 export interface AlteracaoLembretes {
   ativo: boolean; vesperaAtivo: boolean; duasHorasAtivo: boolean; conexaoId: number | null;
   modeloVesperaId: number | null; modeloDuasHorasId: number | null; janelaInicio: string; janelaFim: string;

@@ -80,10 +80,10 @@ describe('LgpdPagina', () => {
     f.detectChanges(); await f.whenStable(); f.detectChanges();
     expect(f.componentInstance.novo()!.contato).toBe('(84) 9888-8');
 
-    (modal.querySelector('button[type=submit]') as HTMLButtonElement).click();
-    f.detectChanges();
-    expect(modal.querySelector('#p-nome-erro')?.textContent).toContain('Informe o nome');
-    expect(modal.querySelector('#p-contato-erro')?.textContent).toContain('DDD');
+    expect((modal.querySelector('button[type=submit]') as HTMLButtonElement).disabled).toBeTrue();
+    expect(modal.querySelector('.motivo-desabilitado')?.textContent).toContain('Informe o nome');
+    contato.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); await f.whenStable(); f.detectChanges();
+    expect(modal.querySelector('[role=alert]')?.textContent).toContain('DDD');
     http.expectNone(`${API}/lgpd/solicitacoes`);
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
