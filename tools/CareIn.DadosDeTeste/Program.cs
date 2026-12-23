@@ -58,6 +58,7 @@ using (var escopo = raiz.CreateScope())
     var db = escopo.ServiceProvider.GetRequiredService<CareInDbContext>();
     Console.WriteLine($"Banco {banco}: aplicando migrations pendentes...");
     await db.Database.MigrateAsync();
+    if (opcoes.Rotular is { } demo) return await RotularExemplos.RodarAsync(db, demo, opcoes.Aplicar);
     if (opcoes.DoUsuario is null && await db.Clinicas.IgnoreQueryFilters().AnyAsync(c => c.Slug == opcoes.Slug))
     {
         Console.Error.WriteLine($"Já existe a clínica '{opcoes.Slug}'. Nada foi mudado. Use --slug outro-endereco.");
@@ -79,7 +80,8 @@ return 0;
 
 // ---------------------------------------------------------------------------------------------
 
-sealed record Opcoes(string Conexao, string Slug, string Senha, bool Forcar, int DiasPassados, int DiasFuturos, int Semente, string? DoUsuario)
+sealed record Opcoes(string Conexao, string Slug, string Senha, bool Forcar, int DiasPassados, int DiasFuturos, int Semente, string? DoUsuario,
+    string? Rotular = null, bool Aplicar = false)
 {
     public static Opcoes? Ler(string[] args)
     {
@@ -101,6 +103,8 @@ sealed record Opcoes(string Conexao, string Slug, string Senha, bool Forcar, int
                   --semente 42                      mesma semente = mesmos dados
                   --clinica-do-usuario dona@x.local  em vez de criar clínica, ENCHE a clínica deste dono
                                                     (não apaga nem muda o que já existe)
+                  --rotular-exemplos clinica-demo   aplica as migrations e troca os nomes deixados por testes por nomes
+                                                    de exemplo (só mostra; com --aplicar, troca)
                   --forcar                          aceita banco com nome de produção
                 """);
             return null;
@@ -114,7 +118,8 @@ sealed record Opcoes(string Conexao, string Slug, string Senha, bool Forcar, int
         }
         return new Opcoes(conexao, Valor("--slug") ?? "clinica-demo", Valor("--senha") ?? "demo-carein-123", args.Contains("--forcar"),
             int.Parse(Valor("--dias-passados") ?? "30"), int.Parse(Valor("--dias-futuros") ?? "21"), int.Parse(Valor("--semente") ?? "42"),
-            Valor("--clinica-do-usuario")?.Trim().ToLowerInvariant());
+            Valor("--clinica-do-usuario")?.Trim().ToLowerInvariant(),
+            Valor("--rotular-exemplos"), args.Contains("--aplicar"));
     }
 }
 
