@@ -152,8 +152,8 @@ public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContex
         var salas = await db.Profissionais.AsNoTracking().Where(p => p.Sala != null).Select(p => p.Sala!)
             .Union(db.GradeTurnos.AsNoTracking().Where(g => g.Sala != null).Select(g => g.Sala!))
             .ToListAsync(ct);
-        // "sala 2" e "Sala 2" são a mesma sala: fica a primeira grafia encontrada.
-        var unicas = salas.GroupBy(x => x.Trim().ToLowerInvariant()).Select(g => g.First().Trim())
+        // "sala 2" e "Sala 2" são a mesma sala: fica a grafia com maiúscula (a ordem do banco varia).
+        var unicas = salas.GroupBy(x => x.Trim().ToLowerInvariant()).Select(g => g.Select(x => x.Trim()).Min(StringComparer.Ordinal)!)
             .OrderBy(x => x, StringComparer.Create(new System.Globalization.CultureInfo("pt-BR"), System.Globalization.CompareOptions.IgnoreCase))
             .ToList();
         return new OpcoesProfissionalDto(Paleta, DuracoesComuns, unicas);
