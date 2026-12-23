@@ -63,7 +63,7 @@
         @case ('horario') {
           @if (remarcacao(); as r) {
             <h2 id="titulo-passo">Remarcar sua consulta</h2>
-            <p class="resumo"><span class="fraco">Hoje marcada</span><strong>{{ diaPorExtenso(r.data) }}, {{ r.hora }}</strong><span>{{ r.profissional }}</span></p>
+            <p class="resumo"><span class="fraco">Marcada para</span><strong>{{ diaPorExtenso(r.data) }}, {{ r.hora }}</strong><span>{{ r.profissional }}</span></p>
             <p class="fraco dica">Escolha o novo horário. A consulta atual continua marcada até você confirmar a troca.</p>
           } @else {
             <h2 id="titulo-passo">Escolha o horário</h2>
