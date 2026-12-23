@@ -117,6 +117,29 @@ describe('Clínica em abas', () => {
     expect(f.componentInstance.temAlteracoes()).toBeFalse();
   });
 
+  it('preencher ou apagar um campo que estava vazio habilita o Salvar', async () => {
+    const f = await abrir();
+    const el = f.nativeElement as HTMLElement;
+    const salvar = el.querySelector('app-acoes-formulario button[type=submit]') as HTMLButtonElement;
+    for (const id of ['ktel', 'kemail', 'kend']) {
+      const campo = el.querySelector('#' + id) as HTMLInputElement;
+      const digitar = async (v: string) => { campo.value = v; campo.dispatchEvent(new Event('input')); await f.whenStable(); f.detectChanges(); };
+      await digitar('8432224455');
+      expect(salvar.disabled).withContext(id).toBeFalse();
+      await digitar('');
+      expect(salvar.disabled).withContext(id + ' vazio de novo').toBeTrue();
+    }
+  });
+
+  it('telefone não mostra dígito além do que vale', async () => {
+    const f = await abrir();
+    const campo = (f.nativeElement as HTMLElement).querySelector('#ktel') as HTMLInputElement;
+    for (const v of ['84942819686', '(84) 94281-968666666']) {
+      campo.value = v; campo.dispatchEvent(new Event('input')); await f.whenStable(); f.detectChanges();
+      expect(campo.value).toBe('(84) 94281-9686');
+    }
+  });
+
   it('telefone ganha máscara ao digitar e aviso no campo quando falta número', async () => {
     const f = await abrir();
     const el = f.nativeElement as HTMLElement;

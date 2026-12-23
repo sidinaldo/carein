@@ -15,7 +15,7 @@ import { LembretesClinica } from './lembretes';
 import { ListaEsperaClinica } from './lista-espera-config';
 import { PaineisTvClinica } from './paineis-tv';
 import { Situacao } from '../../nucleo/ui/situacao';
-import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, PERGUNTA_SAIR, horaAgora, mudou } from '../../nucleo/ui/formulario';
+import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, PERGUNTA_SAIR, horaAgora } from '../../nucleo/ui/formulario';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 
 export type AbaClinica = 'dados' | 'agenda-online' | 'lembretes' | 'lista-espera' | 'sala-espera' | 'tv';
@@ -143,7 +143,12 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
   telefoneTocado = signal(false);
   erroTelefoneServidor = signal('');
   avisoTel = computed(() => this.erroTelefoneServidor() || (this.telefoneTocado() ? avisoTelefone(this.dados()?.telefone) : ''));
-  digitarTelefone(v: string) { this.erroTelefoneServidor.set(''); this.campo('telefone', mascaraTelefone(v)); }
+  digitarTelefone(v: string, el?: HTMLInputElement) {
+    const tel = mascaraTelefone(v);
+    this.erroTelefoneServidor.set(''); this.campo('telefone', tel);
+    // Dígito a mais é cortado e o valor fica igual: o ngModel não reescreve o campo, e a tela mostraria o que não vale.
+    if (el && el.value !== tel) el.value = tel;
+  }
 
   ngOnInit() {
     this.rota.queryParamMap.subscribe(q => {
@@ -174,7 +179,8 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
   private mudouEm(campos: readonly (keyof DadosClinica)[]) {
     const d = this.dados(), o = this.original();
     if (!d || !o) return false;
-    return campos.some(c => mudou(this.normal(d[c]), this.normal(o[c])));
+    // Direto, sem `mudou()`: ali nulo quer dizer "ainda não carregou"; aqui é campo vazio, e preenchê-lo é mudança.
+    return campos.some(c => this.normal(d[c]) !== this.normal(o[c]));
   }
   /** "" e nulo são o mesmo vazio; número digitado como texto vale o número. */
   private normal(v: unknown) { return v === '' || v === undefined ? null : typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v; }

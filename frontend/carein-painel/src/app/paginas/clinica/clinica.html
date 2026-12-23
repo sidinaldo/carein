@@ -88,7 +88,7 @@
                     <div class="linha-campos form-grade">
                       <div class="campo">
                         <label for="ktel">Telefone</label>
-                        <input id="ktel" name="telefone" type="tel" inputmode="tel" placeholder="Ex.: (84) 3222-4455" [ngModel]="d.telefone" (ngModelChange)="digitarTelefone($event)"
+                        <input #tel id="ktel" name="telefone" type="tel" inputmode="tel" placeholder="Ex.: (84) 3222-4455" [ngModel]="d.telefone" (ngModelChange)="digitarTelefone($event, tel)"
                           (blur)="telefoneTocado.set(true)" maxlength="20" autocomplete="tel"
                           [attr.aria-invalid]="avisoTel() ? true : null" [attr.aria-describedby]="avisoTel() ? 'ktel-erro' : null" />
                         @if (avisoTel()) { <span class="erro-campo" id="ktel-erro">{{ avisoTel() }}</span> }
