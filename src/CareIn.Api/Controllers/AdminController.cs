@@ -59,7 +59,7 @@ public sealed class AdminController(
         if (string.IsNullOrEmpty(opcoes.ChaveAdministracao)) return NotFound();
         if (!ChaveAdmin.Confere(chave, opcoes.ChaveAdministracao)) return Recusada();
 
-        return await cadastro.AlterarLimiteConexoesAsync(id, alteracao.Limite, RateLimitingConfig.Ip(HttpContext), ct);
+        return await cadastro.AlterarLimiteConexoesAsync(id, alteracao, RateLimitingConfig.Ip(HttpContext), ct);
     }
 
     /// <summary>Os avisos que o operador precisa ver em todas as clínicas: críticos da Meta ainda não lidos

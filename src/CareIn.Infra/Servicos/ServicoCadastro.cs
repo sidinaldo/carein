@@ -87,28 +87,31 @@ public sealed class ServicoCadastro(CareInDbContext db, TimeProvider relogio) : 
     }
 
     public async Task<LimiteConexoesDaClinica> AlterarLimiteConexoesAsync(
-        long clinicaId, int limite, string? ip, CancellationToken ct)
+        long clinicaId, AlteracaoLimiteConexoes alteracao, string? ip, CancellationToken ct)
     {
         var clinica = await db.Clinicas.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.Id == clinicaId, ct)
                       ?? throw new NaoEncontradoException("Clínica não encontrada.");
+        if (alteracao.VoltarAoPlano == alteracao.Limite is not null)
+            throw new RegraDeNegocioException("Informe o limite de números ou volte ao do plano.");
+        var limite = alteracao.Limite ?? await LeituraDoPlano.LimiteDoPlanoAsync(db, clinicaId, ct);
         if (limite < 1 || limite > Clinica.LimiteConexoesMaximo)
             throw new RegraDeNegocioException($"O limite vai de 1 a {Clinica.LimiteConexoesMaximo} números.");
 
         var emUso = await db.Conexoes.IgnoreQueryFilters().CountAsync(c => c.ClinicaId == clinicaId, ct);
         if (limite < emUso)
             throw new RegraDeNegocioException(
-                $"A clínica já tem {emUso} números. Desconecte e apague os que sobram antes de baixar o limite.",
+                $"A clínica já tem {emUso} números e o limite passaria a {limite}. Desconecte e apague os que sobram antes de baixar o limite.",
                 conflito: true);
 
         var antes = await LeituraDoPlano.LimiteConexoesAsync(db, clinicaId, ct);
-        if (clinica.LimiteConexoes != limite)
+        if (clinica.LimiteConexoes != alteracao.Limite)
         {
-            clinica.LimiteConexoes = limite;
+            clinica.LimiteConexoes = alteracao.Limite;
             ServicoTrilha.Registrar(db, relogio, clinica.Id, null, AcoesTrilha.LimiteConexoesAlterado,
-                $"limite_conexoes:{antes}->{limite}", ip);
+                $"limite_conexoes:{antes}->{limite}{(alteracao.VoltarAoPlano ? ";do_plano" : "")}", ip);
             await db.SaveChangesAsync(ct);
         }
 
-        return new LimiteConexoesDaClinica(clinica.Id, limite, emUso);
+        return new LimiteConexoesDaClinica(clinica.Id, limite, emUso, alteracao.VoltarAoPlano);
     }
 }

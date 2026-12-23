@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CareIn.Tests.Infra;
+using Microsoft.EntityFrameworkCore;
 
 namespace CareIn.Tests.Http;
 
@@ -113,5 +114,20 @@ public sealed class ConexoesHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste
         var ok = await api.CreateClient().SendAsync(Pedido(ApiDeTeste.ChaveAdmin));
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
         Assert.Equal(8, (await dono.GetFromJsonAsync<JsonElement>("/api/conexoes")).GetProperty("limite").GetInt32());
+
+        // Voltar ao do plano apaga o ajuste: a clínica segue o plano de novo (piloto: 5).
+        async Task<HttpResponseMessage> Mudar(object corpo)
+        {
+            var p = new HttpRequestMessage(HttpMethod.Put, $"/api/admin/clinicas/{a.Id}/limite-conexoes") { Content = JsonContent.Create(corpo) };
+            p.Headers.Add("X-Chave-Admin", ApiDeTeste.ChaveAdmin);
+            return await api.CreateClient().SendAsync(p);
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await Mudar(new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Mudar(new { limite = 3, voltarAoPlano = true })).StatusCode);
+        var volta = await (await Mudar(new { voltarAoPlano = true })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal((5, true), (volta.GetProperty("limite").GetInt32(), volta.GetProperty("doPlano").GetBoolean()));
+        Assert.Equal(5, (await dono.GetFromJsonAsync<JsonElement>("/api/conexoes")).GetProperty("limite").GetInt32());
+        await using var db = BancoTeste.NovoContexto(new ContextoMutavel());
+        Assert.Null((await db.Clinicas.IgnoreQueryFilters().SingleAsync(c => c.Id == a.Id)).LimiteConexoes);
     }
 }

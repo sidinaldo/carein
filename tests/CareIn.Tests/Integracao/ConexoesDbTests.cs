@@ -386,6 +386,6 @@ public sealed class ConexoesDbTests
     private static async Task<LimiteConexoesDaClinica> AlterarLimiteAsync(long clinicaId, int limite)
     {
         await using var db = BancoTeste.NovoContexto(new ContextoMutavel());
-        return await new ServicoCadastro(db, Relogio).AlterarLimiteConexoesAsync(clinicaId, limite, "127.0.0.1", default);
+        return await new ServicoCadastro(db, Relogio).AlterarLimiteConexoesAsync(clinicaId, new(limite), "127.0.0.1", default);
     }
 }

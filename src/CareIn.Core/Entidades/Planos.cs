@@ -87,6 +87,24 @@ public class Plano
     public DateTime AtualizadoEm { get; set; }
 
     public bool Cobravel => !Gratuito && PrecoMensalCentavos is > 0;
+
+    /// <summary>Este plano com os preços que a clínica CONTRATOU no lugar dos do catálogo (cópia; os
+    /// direitos seguem ao vivo). Sem preço contratado = o próprio catálogo. Contratou sem anual, e o
+    /// catálogo ganhou anual depois: vale o anual do catálogo, porque ela ainda não contratou um.</summary>
+    public Plano ComPrecosDe(AssinaturaClinica a)
+    {
+        if (a.PrecoMensalContratadoCentavos is not { } mensal) return this;
+        var p = (Plano)MemberwiseClone();
+        p.PrecoMensalCentavos = mensal;
+        p.ProfissionaisIncluidos = a.IncluidosContratados;
+        p.PrecoProfissionalAdicionalCentavos = a.AdicionalMensalContratadoCentavos;
+        if (a.ParcelaAnualContratadaCentavos is { } parcela)
+        {
+            p.PrecoAnualParcelaCentavos = parcela;
+            p.PrecoAnualProfissionalAdicionalCentavos = a.AdicionalAnualContratadoCentavos;
+        }
+        return p;
+    }
 }
 
 public enum SituacaoAssinatura { Piloto, Ativa, Cancelada }
@@ -129,6 +147,25 @@ public class AssinaturaClinica : IPertenceAClinica
     /// <summary>O valor mensal CONTRATADO no gateway (cópia do preço do plano no momento de assinar). O
     /// webhook só libera mensalidade deste valor.</summary>
     public int? ValorContratadoCentavos { get; set; }
+
+    /// <summary>Os PREÇOS do plano no momento em que a clínica assinou (ou trocou de plano). Mudar o preço
+    /// no catálogo vale só para quem assina depois: entrada e saída de profissional, troca de forma de
+    /// pagamento e renovação usam estes. Nulos = sem assinatura no gateway (vale o catálogo).</summary>
+    public int? PrecoMensalContratadoCentavos { get; set; }
+    public int? IncluidosContratados { get; set; }
+    public int? AdicionalMensalContratadoCentavos { get; set; }
+    public int? ParcelaAnualContratadaCentavos { get; set; }
+    public int? AdicionalAnualContratadoCentavos { get; set; }
+
+    /// <summary>Guarda os preços de `plano` como contratados; nulo esquece (a assinatura acabou).</summary>
+    public void ContratarPrecos(Plano? plano)
+    {
+        PrecoMensalContratadoCentavos = plano?.PrecoMensalCentavos;
+        IncluidosContratados = plano?.ProfissionaisIncluidos;
+        AdicionalMensalContratadoCentavos = plano?.PrecoProfissionalAdicionalCentavos;
+        ParcelaAnualContratadaCentavos = plano?.PrecoAnualParcelaCentavos;
+        AdicionalAnualContratadoCentavos = plano?.PrecoAnualProfissionalAdicionalCentavos;
+    }
 
     public Periodicidade Periodicidade { get; set; } = Periodicidade.Mensal;
 
@@ -204,7 +241,8 @@ public class Cobranca : IPertenceAClinica
     public int BaseMensalCentavos { get; set; }
     /// <summary>O preço cheio (mensal) de um profissional adicional por mês, para o mesmo acerto.</summary>
     public int AdicionalMensalCentavos { get; set; }
-    /// <summary>Crédito de um ano ANTERIOR abatido nesta cobrança (conta como pago neste ano).</summary>
+    /// <summary>Crédito da clínica abatido nesta cobrança. Na anuidade é de um ano ANTERIOR e conta como
+    /// pago neste ano. Se a cobrança for cancelada sem pagamento, ele volta para a clínica.</summary>
     public int CreditoAplicadoCentavos { get; set; }
 }
 

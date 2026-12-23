@@ -1225,6 +1225,11 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.ClienteNoGateway).HasColumnName("cliente_no_gateway").HasMaxLength(64);
             e.Property(x => x.AssinaturaNoGateway).HasColumnName("assinatura_no_gateway").HasMaxLength(64);
             e.Property(x => x.ValorContratadoCentavos).HasColumnName("valor_contratado_centavos");
+            e.Property(x => x.PrecoMensalContratadoCentavos).HasColumnName("preco_mensal_contratado_centavos");
+            e.Property(x => x.IncluidosContratados).HasColumnName("incluidos_contratados");
+            e.Property(x => x.AdicionalMensalContratadoCentavos).HasColumnName("adicional_mensal_contratado_centavos");
+            e.Property(x => x.ParcelaAnualContratadaCentavos).HasColumnName("parcela_anual_contratada_centavos");
+            e.Property(x => x.AdicionalAnualContratadoCentavos).HasColumnName("adicional_anual_contratado_centavos");
             e.Property(x => x.Periodicidade).HasColumnName("periodicidade").IsRequired().HasMaxLength(20)
                 .HasConversion(Texto(TextosPlanos.Periodicidade)).HasDefaultValue(Periodicidade.Mensal);
             e.Property(x => x.CicloInicio).HasColumnName("ciclo_inicio");

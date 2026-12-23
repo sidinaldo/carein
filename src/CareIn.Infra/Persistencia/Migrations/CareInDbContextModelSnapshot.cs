@@ -190,6 +190,14 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("adicionais_pagos_no_ciclo");
 
+                    b.Property<int?>("AdicionalAnualContratadoCentavos")
+                        .HasColumnType("integer")
+                        .HasColumnName("adicional_anual_contratado_centavos");
+
+                    b.Property<int?>("AdicionalMensalContratadoCentavos")
+                        .HasColumnType("integer")
+                        .HasColumnName("adicional_mensal_contratado_centavos");
+
                     b.Property<string>("AssinaturaNoGateway")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -237,9 +245,17 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("character varying(14)")
                         .HasColumnName("documento_cobranca");
 
+                    b.Property<int?>("IncluidosContratados")
+                        .HasColumnType("integer")
+                        .HasColumnName("incluidos_contratados");
+
                     b.Property<DateTime?>("PagoAte")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pago_ate");
+
+                    b.Property<int?>("ParcelaAnualContratadaCentavos")
+                        .HasColumnType("integer")
+                        .HasColumnName("parcela_anual_contratada_centavos");
 
                     b.Property<string>("Periodicidade")
                         .IsRequired()
@@ -264,6 +280,10 @@ namespace CareIn.Infra.Persistencia.Migrations
                     b.Property<long>("PlanoId")
                         .HasColumnType("bigint")
                         .HasColumnName("plano_id");
+
+                    b.Property<int?>("PrecoMensalContratadoCentavos")
+                        .HasColumnType("integer")
+                        .HasColumnName("preco_mensal_contratado_centavos");
 
                     b.Property<string>("ProximaAssinaturaNoGateway")
                         .HasMaxLength(64)

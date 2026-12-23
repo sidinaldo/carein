@@ -265,6 +265,93 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         Assert.Equal(["cancelada", "pendente"], tela.Cobrancas.Select(x => x.Situacao).Order());
     }
 
+    [Fact]
+    public async Task OPERADOR_TROCA_O_PLANO_E_NADA_DO_ANTIGO_CONTINUA_COBRANDO()
+    {
+        var plano = await PlanoAnualAsync(incluidos: 1);
+        var (dono, clinica) = await ClinicaComProfissionaisAsync("PlTrocaAgendada", plano, 1);
+        (await dono.PostAsJsonAsync("/api/plano/assinatura", new { periodicidade = "anual_a_vista" })).EnsureSuccessStatusCode();
+        var sub = (await AssinaturaAsync(clinica)).AssinaturaNoGateway!;
+        Assert.Equal(HttpStatusCode.OK, (await Webhook("PAYMENT_RECEIVED", $"pay_{sub}_1", sub, 2544m)).StatusCode);
+        (await dono.PutAsJsonAsync("/api/plano/periodicidade", new { periodicidade = "mensal" })).EnsureSuccessStatusCode();
+        // Um adicional do ano à vista em aberto, e crédito parado na clínica.
+        (await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Dr. Avulso" })).EnsureSuccessStatusCode();
+        string avulsa;
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+        {
+            avulsa = await db.Cobrancas.IgnoreQueryFilters().Where(c => c.ClinicaId == clinica && c.Tipo == TipoCobranca.AdicionalAnual)
+                .Select(c => c.IdNoGateway!).SingleAsync();
+            (await db.AssinaturasClinica.IgnoreQueryFilters().SingleAsync(a => a.ClinicaId == clinica)).CreditoCentavos = 7500;
+            await db.SaveChangesAsync();
+        }
+        var antes = await AssinaturaAsync(clinica);
+        var agendada = antes.ProximaAssinaturaNoGateway!;
+
+        var outro = await PlanoPagoAsync(30000);
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{clinica}/plano", new { planoId = outro.Id })).EnsureSuccessStatusCode();
+
+        var gw = api.Services.GetRequiredService<GatewayDeTeste>();
+        Assert.Contains(sub, gw.Canceladas);
+        Assert.Contains(agendada, gw.Canceladas);
+        Assert.Contains(avulsa, gw.PagamentosRemovidos);
+        var a = await AssinaturaAsync(clinica);
+        Assert.Equal((outro.Id, (string?)null, (string?)null, (int?)null, (Periodicidade?)null, (int?)null),
+            (a.PlanoId, a.AssinaturaNoGateway, a.ProximaAssinaturaNoGateway, a.ProximoValorCentavos, a.ProximaPeriodicidade, a.PrecoMensalContratadoCentavos));
+        Assert.Equal(antes.PagoAte, a.PagoAte);   // o que já pagou continua valendo
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+            Assert.False(await db.Cobrancas.IgnoreQueryFilters().AnyAsync(c => c.ClinicaId == clinica && c.Situacao == SituacaoCobranca.Pendente));
+
+        // O crédito não se perde: abate a primeira mensalidade do plano novo.
+        var nova = (await (await dono.PostAsync("/api/plano/assinatura", null)).Content.ReadFromJsonAsync<Cob>())!;
+        Assert.Equal(30000 - 7500, nova.ValorCentavos);
+        Assert.Equal(0, (await AssinaturaAsync(clinica)).CreditoCentavos);
+    }
+
+    [Fact]
+    public async Task PRECO_NOVO_DO_CATALOGO_NAO_MUDA_O_DE_QUEM_JA_ASSINOU()
+    {
+        var plano = await PlanoAnualAsync(incluidos: 1);
+        var (dono, clinica) = await ClinicaComProfissionaisAsync("PlPrecoContratado", plano, 1);
+        (await dono.PostAsJsonAsync("/api/plano/assinatura", new { periodicidade = "mensal" })).EnsureSuccessStatusCode();
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/planos/{plano.Id}", new
+        {
+            codigo = plano.Codigo, nome = plano.Nome, gratuito = false, precoMensalCentavos = 39900, whatsappOficial = true,
+            limiteConexoes = 3, ativo = true, profissionaisIncluidos = 1, precoProfissionalAdicionalCentavos = 5900,
+            precoAnualParcelaCentavos = 35000, precoAnualProfissionalAdicionalCentavos = 5500
+        })).EnsureSuccessStatusCode();
+
+        // Entra um profissional: soma o adicional CONTRATADO ao preço contratado.
+        (await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Dr. Contratado" })).EnsureSuccessStatusCode();
+        Assert.Equal(24900 + 2900, (await AssinaturaAsync(clinica)).ValorContratadoCentavos);
+        Assert.Equal(24900 + 2900, (await dono.GetFromJsonAsync<ValorTela>("/api/plano"))!.ValorMensalCentavos);
+
+        // Quem assina depois paga o preço novo.
+        var (outra, idOutra) = await ClinicaComProfissionaisAsync("PlPrecoNovo", plano, 1);
+        (await outra.PostAsJsonAsync("/api/plano/assinatura", new { periodicidade = "mensal" })).EnsureSuccessStatusCode();
+        Assert.Equal(39900, (await AssinaturaAsync(idOutra)).ValorContratadoCentavos);
+    }
+
+    [Fact]
+    public async Task ANUAL_AGENDADO_ACOMPANHA_OS_PROFISSIONAIS_NO_VALOR_DO_ANUAL()
+    {
+        var plano = await PlanoAnualAsync(incluidos: 1);
+        var (dono, clinica) = await ClinicaComProfissionaisAsync("PlAnualAgendado", plano, 1);
+        (await dono.PostAsJsonAsync("/api/plano/assinatura", new { periodicidade = "mensal" })).EnsureSuccessStatusCode();
+        var sub = (await AssinaturaAsync(clinica)).AssinaturaNoGateway!;
+        Assert.Equal(HttpStatusCode.OK, (await Webhook("PAYMENT_RECEIVED", $"pay_{sub}_1", sub, 249m)).StatusCode);
+        (await dono.PutAsJsonAsync("/api/plano/periodicidade", new { periodicidade = "anual_a_vista" })).EnsureSuccessStatusCode();
+
+        (await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Dr. No Anual" })).EnsureSuccessStatusCode();
+        var esperado = 12 * (21200 + 2500);
+        var a = await AssinaturaAsync(clinica);
+        Assert.Equal((esperado, 24900 + 2900), (a.ProximoValorCentavos, a.ValorContratadoCentavos));
+
+        // A anuidade que já estava em aberto acompanha, e o pagamento dela é aceito.
+        var proxima = a.ProximaAssinaturaNoGateway!;
+        Assert.Equal(HttpStatusCode.OK, (await Webhook("PAYMENT_RECEIVED", $"pay_{proxima}_1", proxima, esperado / 100m)).StatusCode);
+        Assert.Equal((proxima, Periodicidade.AnualAVista), ((await AssinaturaAsync(clinica)) is var d ? (d.AssinaturaNoGateway, d.Periodicidade) : default));
+    }
+
     private sealed record Prof(long Id, string Nome, string Cor, int DuracaoPadraoMinutos, bool Ativo);
     private sealed record Limites(int? LimiteProfissionais, int ProfissionaisAtivos);
 
