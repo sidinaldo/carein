@@ -20,7 +20,7 @@ export class ConexaoServico {
 
   private guardar(r: Conexoes) {
     this.templatesVisiveis.set(r.templatesVisiveis);
-    this.semNumero.set(!(r.itens ?? []).some(c => c.status === 'conectado'));
+    this.semNumero.set(!(r.itens ?? []).some(c => c.status === 'conectado' && !c.problema));
   }
 
   listar(): Observable<Conexoes> {

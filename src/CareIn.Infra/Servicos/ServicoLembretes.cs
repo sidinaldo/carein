@@ -2,6 +2,7 @@ using System.Globalization;
 using CareIn.Core;
 using CareIn.Core.Agenda;
 using CareIn.Core.Entidades;
+using CareIn.Core.Planos;
 using CareIn.Core.Servicos;
 using CareIn.Core.Tempo;
 using CareIn.Core.Whatsapp;
@@ -138,6 +139,8 @@ public sealed class ServicoLembretes(CareInDbContext db, IContextoClinica contex
         var conexoes = await db.Conexoes.AsNoTracking().OrderBy(c => c.Nome).ToListAsync(ct);
         var modelos = await db.ModelosMensagem.AsNoTracking().Where(m => m.Categoria == CategoriaModelo.Utility)
             .OrderBy(m => m.Nome).ToListAsync(ct);
+        var liberado = await direitos.LiberadoAsync(contexto.ClinicaId, ct);
+        var situacao = await SituacaoAsync(db, contexto.ClinicaId, cfg, conexoes, liberado, relogio.GetUtcNow().UtcDateTime, ct);
         var avisos = new List<string>();
         if (cfg.Ativo)
         {
@@ -146,11 +149,11 @@ public sealed class ServicoLembretes(CareInDbContext db, IContextoClinica contex
                 avisos.Add(cfg.ConexaoId is null && conexoes.Count(c => c.Status == StatusConexao.Conectado) > 1
                     ? "Há mais de um número conectado: escolha por qual os lembretes saem."
                     : "Nenhum número de WhatsApp conectado: os lembretes não saem.");
-            else if (conexao.Status != StatusConexao.Conectado)
-                avisos.Add($"O número {conexao.Nome} não está conectado: os lembretes esperam ele voltar.");
+            else if (SituacaoDoNumero.De(conexao, liberado) is { Envio: EnvioDoNumero.Nenhum, Codigo: not "so_recebe" } s)
+                avisos.Add($"O número {conexao.Nome} não está enviando ({s.Causa}): os lembretes esperam ele voltar.");
             if (conexao?.Canal == CanalWhatsapp.CloudApi)
             {
-                if (!await direitos.LiberadoAsync(contexto.ClinicaId, ct))
+                if (!liberado)
                     avisos.Add(OficialForaDoPlano.Motivo);
                 foreach (var (ligado, id, nome) in new[]
                          {
@@ -162,7 +165,7 @@ public sealed class ServicoLembretes(CareInDbContext db, IContextoClinica contex
                     if (modelo is null)
                         avisos.Add($"Sem modelo para o lembrete {nome}: no número oficial ele só sai se o paciente tiver escrito nas últimas 24 horas.");
                     else if (modelo.Status != StatusModelo.Aprovado)
-                        avisos.Add($"O modelo do lembrete {nome} ainda não foi aprovado pela Meta: até lá, ele só sai com a janela de 24 horas aberta.");
+                        avisos.Add($"O modelo do lembrete {nome} {SituacaoDoModelo(modelo)}: por enquanto, ele só sai para quem escreveu nas últimas 24 horas.");
                     else if (modelo.WabaId != conexao.WabaId)
                         avisos.Add($"O modelo do lembrete {nome} é de outra conta da Meta.");
                 }
@@ -171,12 +174,48 @@ public sealed class ServicoLembretes(CareInDbContext db, IContextoClinica contex
         return new ConfiguracaoLembretesDto(cfg.Ativo, cfg.VesperaAtivo, cfg.DuasHorasAtivo, cfg.ConexaoId, cfg.ModeloVesperaId,
             cfg.ModeloDuasHorasId, cfg.JanelaInicio.ToString("HH:mm", CultureInfo.InvariantCulture),
             cfg.JanelaFim.ToString("HH:mm", CultureInfo.InvariantCulture),
-            conexoes.Select(c => new ConexaoParaLembrete(c.Id, c.Nome, TextosWhatsapp.Canal.Texto(c.Canal), c.Status == StatusConexao.Conectado))
+            conexoes.Select(c => new ConexaoParaLembrete(c.Id, c.Nome, TextosWhatsapp.Canal.Texto(c.Canal),
+                    c.Status == StatusConexao.Conectado, SituacaoDoNumero.ParaTela(c, liberado)))
                 .ToList(),
-            modelos.Select(m => new ModeloParaLembrete(m.Id, m.ConexaoId, m.Nome, TextosWhatsapp.StatusModelo.Texto(m.Status), m.Corpo))
-                .ToList(),
-            avisos);
+            modelos.Select(ParaTela).ToList(), avisos, situacao);
     }
+
+    internal static ModeloParaLembrete ParaTela(ModeloMensagem m)
+    {
+        var (rotulo, tom) = RevisaoModelo.Rotulo(m.Status);
+        return new ModeloParaLembrete(m.Id, m.ConexaoId, m.Nome, TextosWhatsapp.StatusModelo.Texto(m.Status), m.Corpo, rotulo, tom);
+    }
+
+    /// <summary>Por que o modelo ainda não vale, para completar "O modelo … ".</summary>
+    internal static string SituacaoDoModelo(ModeloMensagem m) => m.Status switch
+    {
+        StatusModelo.Enviado => "está em análise na Meta",
+        StatusModelo.Rejeitado => "foi reprovado pela Meta",
+        _ => "ainda é um rascunho"
+    };
+
+    /// <summary>O estado efetivo dos lembretes: a mesma resposta aqui, no menu da Clínica e no Plano.</summary>
+    internal static async Task<SituacaoEnvioDto> SituacaoAsync(CareInDbContext db, long clinicaId, ConfiguracaoLembretes cfg,
+        IReadOnlyList<Conexao> conexoes, bool liberado, DateTime agora, CancellationToken ct)
+    {
+        var ids = new[] { cfg.VesperaAtivo ? cfg.ModeloVesperaId : null, cfg.DuasHorasAtivo ? cfg.ModeloDuasHorasId : null };
+        var usados = await db.ModelosMensagem.AsNoTracking().Where(m => ids.Contains(m.Id)).ToListAsync(ct);
+        var modelos = new List<ModeloMensagem?>();
+        if (cfg.VesperaAtivo) modelos.Add(usados.FirstOrDefault(m => m.Id == cfg.ModeloVesperaId));
+        if (cfg.DuasHorasAtivo) modelos.Add(usados.FirstOrDefault(m => m.Id == cfg.ModeloDuasHorasId));
+        return SituacaoDoEnvio.De(SituacaoDoEnvio.Lembretes, cfg.Ativo,
+            await PlanoEnviaAsync(db, clinicaId, agora, ct), Escolhida(cfg, conexoes), PrecisaEscolher(cfg.ConexaoId, conexoes),
+            liberado, modelos);
+    }
+
+    internal static async Task<bool> PlanoEnviaAsync(CareInDbContext db, long clinicaId, DateTime agora, CancellationToken ct)
+    {
+        var (assinatura, _) = await LeituraDoPlano.DaClinicaAsync(db, clinicaId, ct);
+        return VigenciaDoPlano.EnviaAutomatico(VigenciaDoPlano.Estado(assinatura, agora));
+    }
+
+    internal static bool PrecisaEscolher(long? conexaoId, IReadOnlyList<Conexao> conexoes) =>
+        conexaoId is null && conexoes.Count(c => c.Status == StatusConexao.Conectado) > 1;
 
     /// <summary>A escolhida, ou — sem escolha — a única conectada. Mesma regra da rodada.</summary>
     internal static Conexao? Escolhida(ConfiguracaoLembretes cfg, IReadOnlyList<Conexao> conexoes) =>

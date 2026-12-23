@@ -290,19 +290,23 @@ public sealed partial class ServicoPlanos(
     /// clínica, para a tela não dizer "saindo" com os lembretes desligados) e o que acontece no fim do piloto.</summary>
     private async Task<UsoDoPlanoDto> UsoAsync(PlanoDaClinicaResumo resumo, CancellationToken ct)
     {
-        var numeros = await db.Conexoes.AsNoTracking().CountAsync(ct);
-        var oficiais = await db.Conexoes.AsNoTracking().CountAsync(c => c.Canal == CanalWhatsapp.CloudApi, ct);
+        var conexoes = await db.Conexoes.AsNoTracking().OrderBy(c => c.Id).ToListAsync(ct);
+        var numeros = conexoes.Count;
+        var oficiais = conexoes.Count(c => c.Canal == CanalWhatsapp.CloudApi);
         var limite = await LeituraDoPlano.LimiteConexoesAsync(db, contexto.ClinicaId, ct);
         var liberado = await direitoOficial.LiberadoAsync(contexto.ClinicaId, ct);
-        var ligados = await db.ConfiguracoesLembretes.AsNoTracking().AnyAsync(c => c.Ativo, ct);
+        var cfg = await ServicoLembretes.ConfiguracaoAsync(db, ct);
 
-        var oficialTexto = !liberado
-            ? "Desligado: o WhatsApp oficial não faz parte do seu plano. Para usar, escolha um plano que inclua o oficial."
-            : oficiais == 0
-                ? "Liberado. Próximo passo: conectar o número oficial em WhatsApp › Conexão."
-                : oficiais == 1 ? "Ligado: 1 número oficial conectado." : $"Ligado: {oficiais} números oficiais conectados.";
+        // O estado EFETIVO, da mesma fonte da Conexão e dos Lembretes: o cartão não diz "Ligado" quando
+        // o número caiu ou o modelo ainda não vale.
+        var (oficialSituacao, oficialTexto) = Oficial(conexoes, liberado);
+        var envio = await ServicoLembretes.SituacaoAsync(db, contexto.ClinicaId, cfg, conexoes, liberado, relogio.GetUtcNow().UtcDateTime, ct);
         var (lembretes, lembretesTexto) = !resumo.EnviaAutomatico ? ("parados", LembretesParados)
-            : ligados ? ("saindo", LembretesSaindo) : ("desligados", LembretesDesligados);
+            : envio.Codigo == SituacaoDoEnvio.Desligado ? ("desligados", LembretesDesligados)
+            : envio.Codigo == SituacaoDoEnvio.NaoEnvia ? ("nao_enviando", $"Liberados pelo plano e ligados na clínica, mas nada sai agora: {envio.Causa}.")
+            : envio.Codigo == SituacaoDoEnvio.Limitado
+                ? ("limitados", $"Liberados pelo plano e ligados na clínica, mas nem todos saem: {envio.Causa}.")
+                : ("saindo", LembretesSaindo);
         var aoAcabar = resumo.Estado switch
         {
             "piloto" when resumo.VenceEm is not null =>
@@ -311,7 +315,36 @@ public sealed partial class ServicoPlanos(
                 "O piloto ainda não tem data para terminar. Quando terminar, só as mensagens automáticas param; a agenda, as conversas e o prontuário continuam, e nada se apaga.",
             _ => null
         };
-        return new UsoDoPlanoDto(numeros, limite, oficiais, liberado, oficialTexto, lembretes, lembretesTexto, aoAcabar);
+        return new UsoDoPlanoDto(numeros, limite, oficiais, liberado, oficialTexto, lembretes, lembretesTexto, aoAcabar,
+            oficialSituacao, resumo.EnviaAutomatico ? envio : null);
+    }
+
+    /// <summary>O cartão "WhatsApp oficial": o pior dos números oficiais manda, porque é ele que a clínica tem de resolver.</summary>
+    private static (SituacaoEnvioDto Situacao, string Texto) Oficial(IReadOnlyList<Conexao> conexoes, bool liberado)
+    {
+        var oficiais = conexoes.Where(c => c.Canal == CanalWhatsapp.CloudApi)
+            .Select(c => (c.Nome, Leitura: SituacaoDoNumero.De(c, liberado))).ToList();
+        if (!liberado)
+            return (new("desligado", SituacaoNaMeta.TomNeutro, "Desligado", "Desligado", null, null, null),
+                "Desligado: o WhatsApp oficial não faz parte do seu plano. Para usar, escolha um plano que inclua o oficial.");
+        if (oficiais.Count == 0)
+            return (new("liberado", SituacaoDoNumero.TomInfo, "Liberado", "Liberado", null, "Conectar o número oficial", "/conexoes"),
+                "Liberado pelo plano. Nenhum número oficial conectado ainda.");
+
+        var parados = oficiais.Where(o => o.Leitura.Envio == EnvioDoNumero.Nenhum).ToList();
+        var limitados = oficiais.Where(o => o.Leitura.Envio == EnvioDoNumero.Limitado).ToList();
+        if (parados.Count + limitados.Count == 0)
+            return (new(SituacaoDoEnvio.Enviando, SituacaoNaMeta.TomOk, "Ligado", "Ligado", null, null, null),
+                oficiais.Count == 1 ? "1 número oficial conectado." : $"{oficiais.Count} números oficiais conectados.");
+
+        var (nome, pior) = parados.Count > 0 ? parados[0] : limitados[0];
+        var todos = parados.Count == oficiais.Count;
+        var texto = todos ? $"Ligado, mas não enviando: {pior.Causa}"
+            : parados.Count > 0 ? $"Ligado, mas {parados.Count} de {oficiais.Count} números não enviam"
+            : $"Ligado, com envio limitado: {pior.Causa}";
+        return (new(todos ? SituacaoDoEnvio.NaoEnvia : SituacaoDoEnvio.Limitado, todos ? SituacaoNaMeta.TomPerigo : SituacaoNaMeta.TomAtencao,
+                texto, texto, pior.Causa, pior.Codigo is "reconectar" or "desconectado" or "desligado_na_meta" ? "Reconectar o número" : "Ver o número", "/conexoes"),
+            $"{nome}: {pior.Explicacao ?? pior.Causa}");
     }
 
     private static string Valor(int centavos) => (centavos / 100m).ToString("C", CultureInfo.GetCultureInfo("pt-BR"));

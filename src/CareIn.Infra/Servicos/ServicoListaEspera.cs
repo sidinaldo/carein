@@ -522,6 +522,10 @@ public sealed class ServicoListaEspera(
         var conexoes = await db.Conexoes.AsNoTracking().OrderBy(c => c.Nome).ToListAsync(ct);
         var modelos = await db.ModelosMensagem.AsNoTracking().Where(m => m.Categoria == CategoriaModelo.Utility)
             .OrderBy(m => m.Nome).ToListAsync(ct);
+        var liberado = await direitos.LiberadoAsync(contexto.ClinicaId, ct);
+        var situacao = SituacaoDoEnvio.De(SituacaoDoEnvio.ListaDeEspera, cfg.Ativo,
+            await ServicoLembretes.PlanoEnviaAsync(db, contexto.ClinicaId, Agora, ct), ServicoLembretes.Escolhida(cfg.ConexaoId, conexoes),
+            ServicoLembretes.PrecisaEscolher(cfg.ConexaoId, conexoes), liberado, [modelos.FirstOrDefault(m => m.Id == cfg.ModeloId)]);
         var avisos = new List<string>();
         if (cfg.Ativo)
         {
@@ -530,24 +534,23 @@ public sealed class ServicoListaEspera(
                 avisos.Add(cfg.ConexaoId is null && conexoes.Count(c => c.Status == StatusConexao.Conectado) > 1
                     ? "Há mais de um número conectado: escolha por qual as ofertas saem."
                     : "Nenhum número de WhatsApp conectado: as ofertas não saem, e a recepção vê quem ligar.");
-            else if (conexao.Status != StatusConexao.Conectado)
-                avisos.Add($"O número {conexao.Nome} não está conectado: as ofertas não saem até ele voltar.");
+            else if (SituacaoDoNumero.De(conexao, liberado) is { Envio: EnvioDoNumero.Nenhum, Codigo: not "so_recebe" } s)
+                avisos.Add($"O número {conexao.Nome} não está enviando ({s.Causa}): as ofertas não saem até ele voltar.");
             if (conexao?.Canal == CanalWhatsapp.CloudApi)
             {
-                if (!await direitos.LiberadoAsync(contexto.ClinicaId, ct)) avisos.Add(OficialForaDoPlano.Motivo);
+                if (!liberado) avisos.Add(OficialForaDoPlano.Motivo);
                 var modelo = modelos.FirstOrDefault(m => m.Id == cfg.ModeloId);
                 if (modelo is null)
                     avisos.Add("Sem modelo: no número oficial a oferta só sai para quem escreveu nas últimas 24 horas. Para os outros, a recepção vê quem ligar.");
                 else if (modelo.Status != StatusModelo.Aprovado)
-                    avisos.Add("O modelo da oferta ainda não foi aprovado pela Meta: até lá, só sai com a janela de 24 horas aberta.");
+                    avisos.Add($"O modelo da oferta {ServicoLembretes.SituacaoDoModelo(modelo)}: por enquanto, ela só sai para quem escreveu nas últimas 24 horas.");
             }
         }
         return new ConfiguracaoListaEsperaDto(cfg.Ativo, cfg.PrazoMinutos, cfg.ConexaoId, cfg.ModeloId,
-            conexoes.Select(c => new ConexaoParaLembrete(c.Id, c.Nome, TextosWhatsapp.Canal.Texto(c.Canal), c.Status == StatusConexao.Conectado))
+            conexoes.Select(c => new ConexaoParaLembrete(c.Id, c.Nome, TextosWhatsapp.Canal.Texto(c.Canal),
+                    c.Status == StatusConexao.Conectado, SituacaoDoNumero.ParaTela(c, liberado)))
                 .ToList(),
-            modelos.Select(m => new ModeloParaLembrete(m.Id, m.ConexaoId, m.Nome, TextosWhatsapp.StatusModelo.Texto(m.Status), m.Corpo))
-                .ToList(),
-            avisos);
+            modelos.Select(ServicoLembretes.ParaTela).ToList(), avisos, situacao);
     }
 
     // ==================================================================== dtos

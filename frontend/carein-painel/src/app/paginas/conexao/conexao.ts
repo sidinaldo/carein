@@ -139,7 +139,7 @@ export class Conexao implements OnInit, OnDestroy {
     this.servico.listar().subscribe({
       next: r => {
         this.aplicar(r);
-        if (conferir) this.servico.conferir().subscribe({ next: c => this.aplicarEAlinhar(c, true), error: () => { } });
+        if (conferir) this.servico.conferir().subscribe({ next: c => this.aplicarEAlinhar(c), error: () => { } });
       },
       error: e => {
         this.erro.set(erroAo(e, 'carregar os números'));
@@ -148,22 +148,14 @@ export class Conexao implements OnInit, OnDestroy {
     });
   }
 
-  /** O último "não deu para conferir" de cada número. A lista do banco não traz a conferência; sem
-   *  isto, recarregar depois de uma ação voltaria a dizer "Funcionando" com o token ainda ilegível. */
-  private problemas = new Map<number, string>();
-
-  private aplicarEAlinhar(r: Conexoes, conferido = false) {
-    this.aplicar(r, conferido);
+  private aplicarEAlinhar(r: Conexoes) {
+    this.aplicar(r);
     const a = this.aberta();
     if (a && !this.qr()) this.conectado.set(a.status === 'conectado');
   }
 
-  private aplicar(r: Conexoes, conferido = false) {
-    if (conferido) {
-      this.problemas.clear();
-      for (const i of r.itens) if (i.problema) this.problemas.set(i.id, i.problema);
-    }
-    this.lista.set(r.itens.map(i => i.problema || !this.problemas.has(i.id) ? i : { ...i, problema: this.problemas.get(i.id)! }));
+  private aplicar(r: Conexoes) {
+    this.lista.set(r.itens);
     this.oficialLiberado.set(r.oficialLiberado);
     this.templatesVisiveis.set(r.templatesVisiveis);
     this.avisoOficial.set(r.avisoOficial);
@@ -333,7 +325,7 @@ export class Conexao implements OnInit, OnDestroy {
     const nova: NovaConexao = { nome, canal: this.fCanal() };
     if (oficial) {
       if (!this.oficialCompleto()) {
-        this.erroNovo.set('Preencha a identificação do número, a conta do WhatsApp Business, o token e a chave secreta, e confirme o aviso.');
+        this.erroNovo.set('Preencha a identificação do número, a conta do WhatsApp Business, a chave de acesso e a chave secreta, e confirme o aviso.');
         return;
       }
       nova.phoneNumberId = this.fPhoneNumberId().trim();
@@ -520,9 +512,11 @@ export class Conexao implements OnInit, OnDestroy {
   }
 
   // ---------------------------------------------------------------- saúde em uma frase + reconectar
-  /** Uma frase por número, do que vem do servidor: sem conferência válida nada afirma "Funcionando". */
+  /** Uma frase por número, da fonte única do servidor (a mesma do Plano e dos Lembretes). O resto é a
+   *  leitura de uma API que ainda não manda a situação pronta. */
   saude(c: ConexaoModel): { tom: string; texto: string } {
-    if (c.problema) return { tom: 'tom_atencao', texto: 'Situação não confirmada' };
+    if (c.situacao) return { tom: 'tom_' + c.situacao.tom, texto: c.situacao.texto };
+    if (c.problema) return { tom: 'tom_perigo', texto: 'Precisa reconectar' };
     switch (c.status) {
       case 'conectado': {
         if (c.soRecebe) return { tom: 'tom_atencao', texto: 'Funcionando · só recebe' };
@@ -538,7 +532,16 @@ export class Conexao implements OnInit, OnDestroy {
       default: return { tom: 'tom_neutro', texto: this.rotuloDoStatus(c.status) };
     }
   }
-  /** O próximo passo de "Situação não confirmada": abre os Detalhes e leva às Credenciais. */
+  /** O que houve com o número e o que fazer. O número por QR que caiu já tem o "Reconectar" na linha. */
+  avisoDoNumero(c: ConexaoModel): string | null {
+    const s = c.situacao;
+    if (!s) return c.problema ?? null;
+    if (s.envia || s.codigo === 'so_recebe' || (s.codigo === 'desconectado' && !this.ehOficial(c))) return null;
+    return s.explicacao;
+  }
+  /** O aviso se resolve refazendo a conexão (e não esperando ou recorrendo na Meta)? */
+  seReconecta(c: ConexaoModel) { return !c.situacao || ['reconectar', 'desconectado', 'desligado_na_meta'].includes(c.situacao.codigo); }
+  /** "Reconectar número": abre os Detalhes e leva ao lugar onde a conexão é refeita. */
   irParaCredenciais(c: ConexaoModel) {
     if (this.abertaId() !== c.id) this.abrir(c);
     this.avancadoPedido.set(c.id);
@@ -550,7 +553,7 @@ export class Conexao implements OnInit, OnDestroy {
   }
   private avancadoPedido = signal<number | null>(null);
   /** Os campos técnicos ficam recolhidos; abrem sozinhos quando falta terminar a ligação com a Meta. */
-  avancadoAberto(c: ConexaoModel) { return this.avancadoPedido() === c.id || !c.webhookVerificadoEm || !!c.problema; }
+  avancadoAberto(c: ConexaoModel) { return this.avancadoPedido() === c.id || !c.webhookVerificadoEm || !!this.avisoDoNumero(c); }
   /** Número por QR que caiu: reconecta com um toque (abre e já gera o QR). */
   reconectaComUmToque(c: ConexaoModel) {
     return !this.ehOficial(c) && this.qrConfigurado() && !c.problema && c.status === 'desconectado';
@@ -575,18 +578,8 @@ export class Conexao implements OnInit, OnDestroy {
         case 'offline': return 'Serviço de WhatsApp indisponível';
       }
     }
-    if (this.aberta()?.problema) return 'Situação não confirmada';
-    return this.rotuloDoStatus(this.aberta()?.status ?? '');
-  }
-
-  /** O tom de cada estado: só "Conectado" é verde; serviço fora e desconectado pedem atenção. */
-  tomDoStatus(status: string): string {
-    switch (status) {
-      case 'conectado': return 'tom_ok';
-      case 'conectando': return 'tom_info';
-      case 'desconectado': case 'offline': return 'tom_atencao';
-      default: return 'tom_neutro';
-    }
+    const a = this.aberta();
+    return a ? this.saude(a).texto : '';
   }
 
   tomEstado(): string {
@@ -596,8 +589,8 @@ export class Conexao implements OnInit, OnDestroy {
       case 'close': case 'offline': return 'tom_atencao';
       case 'nao_criada': return 'tom_neutro';
     }
-    if (this.aberta()?.problema) return 'tom_atencao';
-    return this.tomDoStatus(this.aberta()?.status ?? '');
+    const a = this.aberta();
+    return a ? this.saude(a).tom : 'tom_neutro';
   }
 
   tel(numero: string | null) { return telefoneBr(numero); }

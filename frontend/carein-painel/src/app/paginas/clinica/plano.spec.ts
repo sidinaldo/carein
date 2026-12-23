@@ -131,6 +131,15 @@ describe('Plano da clínica', () => {
     expect(el.textContent).toContain('Quando o piloto terminar, em 31/03/2027');
   });
 
+  it('número desconectado: nem o oficial nem os lembretes aparecem como "Ligado", e o link leva à Conexão', async () => {
+    const parado = (texto: string) => ({ codigo: 'nao_envia', tom: 'perigo', texto, curto: texto, causa: 'número desconectado', acao: 'Reconectar o número', rota: '/conexoes' });
+    const el = await abrir({ ...base, resumo: { ...base.resumo, estado: 'piloto', enviaAutomatico: true, avisar: false }, aviso: null,
+      uso: { ...base.uso!, numerosOficiais: 1, oficialLiberado: true, lembretes: 'nao_enviando', lembretesTexto: 'Nada sai agora: número desconectado.',
+        oficialSituacao: parado('Ligado, mas não enviando: número desconectado'), lembretesSituacao: parado('Ligados, mas não enviando: número desconectado') } });
+    const estados = Array.from(el.querySelectorAll('app-estado-envio')).map(e => e.querySelector('.pilula-situacao')!.textContent!.trim());
+    expect(estados).toEqual(['Ligado, mas não enviando: número desconectado', 'Ligados, mas não enviando: número desconectado']);
+  });
+
   it('mostra os profissionais ativos contra o limite do plano', async () => {
     const el = await abrir({ ...base, limiteProfissionais: 2, profissionaisAtivos: 3 });
     expect(el.textContent).toContain('3 de 2');

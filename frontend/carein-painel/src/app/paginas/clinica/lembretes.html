@@ -4,7 +4,8 @@
   <form class="cartao form-secao" (ngSubmit)="salvar()">
     <div class="cartao-topo">
       <h2>Lembretes por WhatsApp</h2>
-      <app-situacao [estado]="ligadoSalvo() ? 'tom_ok' : 'tom_neutro'" modo="texto" [texto]="ligadoSalvo() ? 'Ligados' : 'Desligados'" />
+      @if (situacaoSalva(); as s) { <app-estado-envio [de]="s" aqui="/clinica?aba=lembretes" /> }
+      @else { <app-situacao [estado]="ligadoSalvo() ? 'tom_ok' : 'tom_neutro'" modo="texto" [texto]="ligadoSalvo() ? 'Ligados' : 'Desligados'" /> }
     </div>
     @if (c.avisos.length) {
       <ul class="avisos">

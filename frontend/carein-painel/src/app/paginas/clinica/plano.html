@@ -55,15 +55,15 @@
           </li>
           <li class="card-uso">
             <span class="rotulo-uso">WhatsApp oficial</span>
-            <app-situacao [estado]="u.oficialLiberado ? (u.numerosOficiais ? 'tom_ok' : 'tom_info') : 'tom_neutro'" modo="texto"
-              [texto]="u.oficialLiberado ? (u.numerosOficiais ? 'Ligado' : 'Liberado') : 'Desligado'" />
-            <span class="nota-uso">{{ u.oficialTexto }}
-              @if (u.oficialLiberado && !u.numerosOficiais) { <a routerLink="/conexoes">Ir para Conexão</a> }</span>
+            <!-- O estado efetivo vem do servidor, o mesmo da tela Conexão: nunca só "existe um número". -->
+            @if (u.oficialSituacao; as s) { <app-estado-envio [de]="s" /> }
+            <span class="nota-uso">{{ u.oficialTexto }}</span>
           </li>
           <li class="card-uso">
             <span class="rotulo-uso">Lembretes e mensagens automáticas</span>
-            <app-situacao [estado]="u.lembretes === 'saindo' ? 'tom_ok' : u.lembretes === 'parados' ? 'tom_perigo' : 'tom_atencao'" modo="texto"
-              [texto]="u.lembretes === 'saindo' ? 'Ligados' : u.lembretes === 'parados' ? 'Bloqueados pelo plano' : 'Desligados na clínica'" />
+            @if (u.lembretes === 'parados') { <app-situacao estado="tom_perigo" modo="texto" texto="Bloqueados pelo plano" /> }
+            @else if (u.lembretes === 'desligados') { <app-situacao estado="tom_atencao" modo="texto" texto="Desligados na clínica" /> }
+            @else if (u.lembretesSituacao) { <app-estado-envio [de]="u.lembretesSituacao" /> }
             <span class="nota-uso">{{ u.lembretesTexto }}
               @if (u.lembretes === 'desligados') { <a routerLink="/clinica" [queryParams]="{ aba: 'lembretes' }">Ligar os lembretes</a> }</span>
           </li>

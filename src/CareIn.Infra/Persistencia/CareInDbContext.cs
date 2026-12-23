@@ -298,6 +298,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.Status).HasColumnName("status").IsRequired().HasMaxLength(20)
                 .HasConversion(Texto(TextosWhatsapp.Status));
             e.Property(x => x.StatusEm).HasColumnName("status_em");
+            e.Property(x => x.ConferidoEm).HasColumnName("conferido_em");
+            e.Property(x => x.ProblemaConferencia).HasColumnName("problema_conferencia").HasMaxLength(300);
             e.Property(x => x.ConectadoEm).HasColumnName("conectado_em");
             e.Property(x => x.DesconectadoEm).HasColumnName("desconectado_em");
             e.Property(x => x.MensagensSoLid).HasColumnName("mensagens_so_lid").HasDefaultValue(0);

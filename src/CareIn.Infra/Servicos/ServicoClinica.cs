@@ -62,7 +62,7 @@ public sealed class ServicoClinica(CareInDbContext db, IContextoClinica contexto
             new("equipe", "Convidar a equipe",
                 await db.Usuarios.AsNoTracking().AnyAsync(u => u.Papel != PapelUsuario.Dono && u.Ativo, ct)),
             new("whatsapp", "Conectar o WhatsApp da clínica",
-                await db.Conexoes.AsNoTracking().AnyAsync(c => c.Status == StatusConexao.Conectado, ct)),
+                await db.Conexoes.AsNoTracking().AnyAsync(c => c.Status == StatusConexao.Conectado && c.ProblemaConferencia == null, ct)),
             new("profissional", "Cadastrar quem atende",
                 await db.Profissionais.AsNoTracking().AnyAsync(p => p.Ativo, ct)),
             new("grade", "Montar a grade de quem atende",

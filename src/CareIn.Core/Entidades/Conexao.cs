@@ -100,6 +100,14 @@ public class Conexao : IPertenceAClinica
 
     public StatusConexao Status { get; set; } = StatusConexao.NaoCriada;
     public DateTime? StatusEm { get; set; }
+
+    /// <summary>Quando o provedor foi perguntado (ou avisou) pela última vez, qualquer que seja a
+    /// resposta. É a "última verificação" que a tela mostra.</summary>
+    public DateTime? ConferidoEm { get; set; }
+
+    /// <summary>O que a última conferência achou de errado na conexão (ex.: a chave não vale mais), em
+    /// linguagem da clínica. Nulo = nada. Gravado para todas as telas dizerem o mesmo.</summary>
+    public string? ProblemaConferencia { get; set; }
     public DateTime? ConectadoEm { get; set; }
     public DateTime? DesconectadoEm { get; set; }
 

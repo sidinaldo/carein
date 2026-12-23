@@ -104,6 +104,9 @@
                     · {{ c.conversas }} {{ c.conversas === 1 ? 'conversa' : 'conversas' }}
                     @if (c.importacao) { · {{ c.importacao }} }
                   </span>
+                  @if (c.situacao?.verificadaEm; as v) {
+                    <span class="fraco pequeno">Última verificação em {{ v | date:'dd/MM' }} às {{ v | date:'HH:mm' }}</span>
+                  }
                   @if (!c.podeRemover && c.motivoNaoRemove) { <span class="fraco pequeno">{{ c.motivoNaoRemove }}</span> }
                 </div>
 
@@ -145,12 +148,10 @@
                 </div>
               }
 
-              @if (c.problema; as problema) {
+              @if (avisoDoNumero(c); as aviso) {
                 <div class="alerta-meta" role="alert">
-                  <app-situacao estado="tom_atencao" texto="Situação não confirmada" modo="texto" />
-                  <span>{{ problema }}</span>
-                  <button type="button" class="btn btn-neutro btn-pequeno" (click)="irParaCredenciais(c)">
-                    {{ c.viaMeta ? 'Abrir Detalhes' : 'Abrir configuração' }}</button>
+                  <span>{{ aviso }}</span>
+                  @if (seReconecta(c)) { <button type="button" class="btn btn-neutro btn-pequeno" (click)="irParaCredenciais(c)">Reconectar número</button> }
                 </div>
               }
 
@@ -211,15 +212,7 @@
             }
           </div>
 
-          @if (a.problema; as problema) {
-            <div class="cartao-corpo">
-              <div class="alerta-meta" role="alert">
-                <app-situacao estado="tom_atencao" texto="Situação não confirmada" modo="texto" />
-                <span>{{ problema }}</span>
-              </div>
-            </div>
-          }
-          @if (a.meta && !a.problema ? a.meta : null; as s) {
+          @if (a.meta && !avisoDoNumero(a) ? a.meta : null; as s) {
             <div class="cartao-corpo">
               <h3>Situação na Meta</h3>
               <div class="situacao-meta">
@@ -282,9 +275,9 @@
             <div class="cartao-corpo">
               <h3>Chaves de acesso</h3>
               <div class="campo">
-                <label for="ctoken">Token de acesso @if (a.tokenConfigurado) { <span class="selo selo-ok">guardado</span> }</label>
+                <label for="ctoken">Chave de acesso <span class="fraco">(Access token)</span> @if (a.tokenConfigurado) { <span class="selo selo-ok">guardado</span> }</label>
                 <input id="ctoken" type="password" autocomplete="new-password"
-                       [placeholder]="a.tokenConfigurado ? 'Cole um token novo só para substituir' : 'Token de acesso'"
+                       [placeholder]="a.tokenConfigurado ? 'Cole uma chave nova só para substituir' : 'Chave de acesso'"
                        [ngModel]="cToken()" (ngModelChange)="cToken.set($event)" />
               </div>
               <div class="campo">
@@ -418,7 +411,7 @@
               <div class="campo"><label for="waba">Conta do WhatsApp Business <span class="fraco">(WABA ID)</span></label>
                 <input id="waba" class="mono" inputmode="numeric" autocomplete="off"
                        [ngModel]="fWabaId()" (ngModelChange)="fWabaId.set($event)" /></div>
-              <div class="campo"><label for="token">Token de acesso</label>
+              <div class="campo"><label for="token">Chave de acesso <span class="fraco">(Access token)</span></label>
                 <input id="token" type="password" autocomplete="new-password"
                        [ngModel]="fToken()" (ngModelChange)="fToken.set($event)" /></div>
               <div class="campo"><label for="secret">Chave secreta do app <span class="fraco">(App secret)</span></label>

@@ -1,3 +1,4 @@
+using CareIn.Core.Whatsapp;
 using CareIn.Core.Planos;
 
 namespace CareIn.Core.Servicos;
@@ -52,10 +53,12 @@ public sealed record PlanoDaClinicaDto(
 
 /// <summary>Os cards de uso da tela Plano (Muse, 19/12). `Lembretes`: "saindo" (plano em vigor e lembretes
 /// ligados na clínica), "desligados" (o plano permite, a clínica não ligou) ou "parados" (o plano não
-/// deixa sair). Os textos vêm prontos para a tela não contradizer a seção Lembretes.</summary>
+/// deixa sair). Os textos vêm prontos para a tela não contradizer a seção Lembretes. `OficialSituacao` e
+/// `LembretesSituacao` são o estado EFETIVO, da mesma fonte da Conexão e dos Lembretes: é o que a tela mostra.</summary>
 public sealed record UsoDoPlanoDto(
     int Numeros, int LimiteNumeros, int NumerosOficiais, bool OficialLiberado, string OficialTexto,
-    string Lembretes, string LembretesTexto, string? AoAcabar);
+    string Lembretes, string LembretesTexto, string? AoAcabar,
+    SituacaoEnvioDto? OficialSituacao = null, SituacaoEnvioDto? LembretesSituacao = null);
 
 /// <summary>Plano menor para o downgrade: o valor por mês (ou parcela/anuidade, na forma de pagamento que
 /// valerá) a partir de `ValeEm`, e se cabe (profissionais ativos dentro do teto).</summary>

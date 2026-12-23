@@ -314,6 +314,7 @@ public static class SituacaoNaMeta
         if (!desliga || conexao.Status == StatusConexao.Desconectado) return false;
         conexao.Status = StatusConexao.Desconectado;
         conexao.StatusEm = agora;
+        conexao.ConferidoEm = agora;
         conexao.DesconectadoEm = agora;
         return true;
     }

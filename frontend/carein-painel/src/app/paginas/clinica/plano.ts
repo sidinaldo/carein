@@ -10,13 +10,14 @@ import { avisoDocumento, plural } from '../../nucleo/ui/texto';
 import { RouterLink } from '@angular/router';
 import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { Situacao } from '../../nucleo/ui/situacao';
+import { EstadoEnvio } from '../../nucleo/ui/estado-envio';
 import { QueroContratar } from './quero-contratar';
 
 /** O plano da clínica, na tela Clínica (Fase 4, bloco 5). Estado, prazo, aviso e o que dá para
  * pagar vêm do servidor. Assinar = mensalidade no Asaas (Pix, boleto ou cartão, à escolha na página dele). */
 @Component({
   selector: 'app-plano-clinica',
-  imports: [FormsModule, RouterLink, Situacao, TrazerParaVista, QueroContratar],
+  imports: [FormsModule, RouterLink, Situacao, EstadoEnvio, TrazerParaVista, QueroContratar],
   templateUrl: './plano.html',
   styleUrl: './plano.css'
 })

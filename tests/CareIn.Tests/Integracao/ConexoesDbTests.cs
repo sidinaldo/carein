@@ -91,14 +91,19 @@ public sealed class ConexoesDbTests
         var lista = await m.Servico.ConferirAsync(default);
 
         var itemRuim = lista.Itens.Single(i => i.Id == ruim);
-        Assert.Contains("token da Meta", itemRuim.Problema);
+        Assert.Contains("Reconecte o número", itemRuim.Problema);
+        Assert.Equal(("reconectar", false), (itemRuim.Situacao!.Codigo, itemRuim.Situacao.Envia));
+        Assert.NotNull(itemRuim.Situacao.VerificadaEm);
         Assert.Equal("conectado", itemRuim.Status); // fica como estava: não se inventa queda
         var itemBom = lista.Itens.Single(i => i.Id == bom);
         Assert.Null(itemBom.Problema);
         Assert.Equal("conectado", itemBom.Status); // o bom foi conferido e corrigido
         await using var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Id });
         Assert.Equal(StatusConexao.Conectado, (await db.Conexoes.SingleAsync(x => x.Id == bom)).Status);
-        Assert.Null((await m.Servico.ListarAsync(default)).Itens.Single(i => i.Id == ruim).Problema);
+        // A lista do banco diz o MESMO que a conferência: não volta a "Funcionando" sozinha.
+        var relida = (await m.Servico.ListarAsync(default)).Itens;
+        Assert.Equal(itemRuim.Situacao, relida.Single(i => i.Id == ruim).Situacao);
+        Assert.Equal("funcionando", relida.Single(i => i.Id == bom).Situacao!.Codigo);
     }
 
     [Fact]

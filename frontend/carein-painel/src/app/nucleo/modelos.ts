@@ -105,8 +105,15 @@ export interface Conexao {
   meta: SituacaoMeta | null;
   coexistencia: boolean;
   importacao: string | null;
-  /** Só na conferência: o provedor recusou ESTE número (ex.: token ilegível). A frase vai para a linha dele. */
+  /** O provedor recusou ESTE número na última conferência. Fica gravado no servidor. */
   problema?: string | null;
+  situacao?: SituacaoNumero | null;
+}
+/** A situação do número, da fonte única do servidor. `verificadaEm`: a última conferência no provedor. */
+export interface SituacaoNumero { codigo: string; tom: string; texto: string; explicacao: string | null; envia: boolean; verificadaEm: string | null; }
+/** O estado efetivo de um envio automático: a frase, a versão curta do menu, a causa e onde corrige. */
+export interface SituacaoEnvio {
+  codigo: string; tom: string; texto: string; curto: string; causa: string | null; acao: string | null; rota: string | null;
 }
 
 export interface CadastroMeta {
@@ -398,14 +405,14 @@ export interface ConsultaDetalhe {
 export type TipoLembrete = 'd1' | 'h2';
 export type EstadoLembrete = 'pendente' | 'enviando' | 'enviado' | 'descartado' | 'falhou' | 'incerto';
 export interface LembreteConsulta { tipo: TipoLembrete; agendadoPara: string; estado: EstadoLembrete; motivo: string | null; tentativas: number; }
-export interface ConexaoParaLembrete { id: number; nome: string; canal: string; conectada: boolean; }
-export interface ModeloParaLembrete { id: number; conexaoId: number; nome: string; status: string; corpo: string; }
+export interface ConexaoParaLembrete { id: number; nome: string; canal: string; conectada: boolean; situacao?: SituacaoNumero | null; }
+export interface ModeloParaLembrete { id: number; conexaoId: number; nome: string; status: string; corpo: string; situacao?: string | null; tom?: string | null; }
 export interface AlteracaoLembretes {
   ativo: boolean; vesperaAtivo: boolean; duasHorasAtivo: boolean; conexaoId: number | null;
   modeloVesperaId: number | null; modeloDuasHorasId: number | null; janelaInicio: string; janelaFim: string;
 }
 export interface ConfiguracaoLembretes extends AlteracaoLembretes {
-  conexoes: ConexaoParaLembrete[]; modelos: ModeloParaLembrete[]; avisos: string[];
+  conexoes: ConexaoParaLembrete[]; modelos: ModeloParaLembrete[]; avisos: string[]; situacao?: SituacaoEnvio | null;
 }
 export interface NovaConsulta {
   profissionalId: number; pacienteId: number | null; paciente: { nome: string; telefone: string | null } | null;
@@ -458,7 +465,7 @@ export interface NovaEntradaLista {
 }
 export interface AlteracaoListaEspera { ativo: boolean; prazoMinutos: number; conexaoId: number | null; modeloId: number | null; }
 export interface ConfiguracaoListaEspera extends AlteracaoListaEspera {
-  conexoes: ConexaoParaLembrete[]; modelos: ModeloParaLembrete[]; avisos: string[];
+  conexoes: ConexaoParaLembrete[]; modelos: ModeloParaLembrete[]; avisos: string[]; situacao?: SituacaoEnvio | null;
 }
 
 // ===================== PAINEL DA RECEPÇÃO (Fase 3, bloco 5) =====================
@@ -636,7 +643,8 @@ export interface CobrancaPlano { id: number; valorCentavos: number; situacao: 'p
 /** Cards de uso da tela Plano: os textos vêm prontos do servidor. */
 export interface UsoDoPlano {
   numeros: number; limiteNumeros: number; numerosOficiais: number; oficialLiberado: boolean; oficialTexto: string;
-  lembretes: 'saindo' | 'desligados' | 'parados'; lembretesTexto: string; aoAcabar: string | null;
+  lembretes: 'saindo' | 'limitados' | 'nao_enviando' | 'desligados' | 'parados'; lembretesTexto: string; aoAcabar: string | null;
+  oficialSituacao?: SituacaoEnvio | null; lembretesSituacao?: SituacaoEnvio | null;
 }
 export interface PlanoDaClinica {
   /** O desconto que o CareIn deu, em uma frase pronta do servidor. */

@@ -15,8 +15,8 @@
   </header>
 
   @if (avisarWhatsapp()) {
-    <p class="aviso-faixa aviso-whatsapp" role="status">Nenhum número de WhatsApp está conectado: lembretes e respostas não saem.
-      <a routerLink="/conexoes">Conectar o WhatsApp</a></p>
+    <p class="aviso-faixa aviso-whatsapp" role="status">Nenhum número de WhatsApp está enviando: lembretes e respostas não saem.
+      <a routerLink="/conexoes">Ver a conexão do WhatsApp</a></p>
   }
   @if (!auth.pode('ver_agenda')) {
     <div class="cartao"><div class="estado-vazio">

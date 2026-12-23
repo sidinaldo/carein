@@ -122,30 +122,30 @@ describe('Conexao (tela de WhatsApp da clínica)', () => {
   it('número que o provedor recusou mostra o motivo na própria linha, e os outros seguem normais', async () => {
     const el = await abrirCom(lista({
       itens: [
-        numero({ id: 1, nome: 'Ruim', status: 'conectado', meta: { qualidade: 'Alta', qualidadeTom: 'ok', limite: '1.000', conta: 'Ativa', contaTom: 'ok', motivo: null, atualizadaEm: null, alerta: null }, problema: 'O token da Meta deste número não pode ser lido.' }),
+        numero({ id: 1, nome: 'Ruim', status: 'conectado', meta: { qualidade: 'Alta', qualidadeTom: 'ok', limite: '1.000', conta: 'Ativa', contaTom: 'ok', motivo: null, atualizadaEm: null, alerta: null }, problema: 'Ela venceu. Reconecte o número.',
+          situacao: { codigo: 'reconectar', tom: 'perigo', texto: 'Precisa reconectar', explicacao: 'Ela venceu. Reconecte o número.', envia: false, verificadaEm: '2026-12-23T18:05:00' } }),
         numero({ id: 2, nome: 'Bom', status: 'conectado' })
       ]
     }));
     const linhas = el.querySelectorAll('.conexoes li');
-    expect(linhas[0].textContent).toContain('token da Meta');
-    expect(linhas[1].textContent).not.toContain('Situação não confirmada');
+    expect(linhas[0].textContent).not.toContain('token');
+    expect(linhas[1].textContent).not.toContain('Precisa reconectar');
     // Selo da linha e aviso dizem o MESMO estado, com o próximo passo.
-    expect(linhas[0].querySelector('.saude')!.textContent).toContain('Situação não confirmada');
-    expect(linhas[0].querySelector('.alerta-meta')!.textContent).toContain('Situação não confirmada');
-    expect(linhas[0].textContent).toContain('Abrir configuração');
+    expect(linhas[0].querySelector('.saude')!.textContent).toContain('Precisa reconectar');
+    expect(linhas[0].querySelector('.alerta-meta')!.textContent).toContain('Ela venceu. Reconecte o número.');
+    expect(linhas[0].textContent).toContain('Reconectar número');
+    expect(linhas[0].textContent).toContain('Última verificação em 23/12 às 18:05');
     expect(linhas[0].textContent).not.toContain('Funcionando');
     expect(linhas[0].textContent).not.toContain('Conectado');
     expect(linhas[0].textContent).not.toContain('Qualidade');
   });
 
-  it('recarregar a lista depois de uma ação não apaga o "Situação não confirmada" da última conferência', async () => {
-    const ruim = numero({ id: 1, nome: 'Ruim', status: 'conectado', problema: 'O token da Meta deste número não pode ser lido.' });
-    const el = await abrirCom(lista({ itens: [ruim] }));
-    fixture.componentInstance.carregar();
-    http.expectOne(`${API}/conexoes`).flush(lista({ itens: [{ ...ruim, problema: null }] }));
-    await fixture.whenStable(); fixture.detectChanges();
+  it('número oficial que a Meta não aceita mais diz o que houve e leva a refazer a conexão', async () => {
+    const el = await abrirCom(lista({ itens: [numero({ canal: 'cloud_api', status: 'desconectado', situacao: {
+      codigo: 'desconectado', tom: 'perigo', texto: 'Desconectado: mensagens não saem', explicacao: 'A conexão venceu ou foi retirada. Reconecte o número.', envia: false, verificadaEm: null } })] }));
     const linha = el.querySelector('.conexoes li')!;
-    expect(linha.querySelector('.saude')!.textContent).toContain('Situação não confirmada');
+    expect(linha.querySelector('.alerta-meta')!.textContent).toContain('A conexão venceu ou foi retirada');
+    expect(linha.textContent).toContain('Reconectar número');
     expect(linha.textContent).not.toContain('Funcionando');
   });
 

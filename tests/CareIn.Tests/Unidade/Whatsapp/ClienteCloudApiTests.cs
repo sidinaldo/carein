@@ -535,7 +535,7 @@ public class ClienteCloudApiTests
 
         var erro = await Assert.ThrowsAsync<IntegracaoWhatsAppException>(
             () => cliente.MarcarComoLidaAsync("1090000000001", "tok", "wamid.X", default));
-        Assert.Contains("token", erro.Message);
+        Assert.Contains("Reconecte o número", erro.Message);
     }
 
     /// <summary>`hsm_id` JUNTO com `name`: so o nome apagaria o template em todos os idiomas.</summary>

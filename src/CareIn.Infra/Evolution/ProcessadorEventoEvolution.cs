@@ -135,6 +135,8 @@ public class ProcessadorEventoEvolution(
         }
 
         conexao.StatusEm = agora;
+        conexao.ConferidoEm = agora;
+        conexao.ProblemaConferencia = null;
         await db.SaveChangesAsync(ct);
     }
 

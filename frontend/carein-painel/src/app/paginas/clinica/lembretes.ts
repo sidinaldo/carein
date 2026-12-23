@@ -7,13 +7,15 @@ import { erroAo } from '../../nucleo/erros';
 import { AcoesFormulario, PERGUNTA_DESCARTAR, horaAgora, mudou } from '../../nucleo/ui/formulario';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 import { Situacao } from '../../nucleo/ui/situacao';
+import { EstadoEnvio } from '../../nucleo/ui/estado-envio';
+import { ResumoSecao, resumoDoEnvio } from './resumo-secao';
 import { CampoHora } from '../../nucleo/ui/campos-data-hora';
 
 /** OS LEMBRETES D-1 E H-2 (Fase 3, bloco 2), na tela da clínica. Desligados até a clínica ligar.
  *  Os avisos (sem número, template faltando ou não aprovado) vêm prontos do servidor. */
 @Component({
   selector: 'app-lembretes-clinica',
-  imports: [FormsModule, CampoHora, AcoesFormulario, Situacao],
+  imports: [FormsModule, CampoHora, AcoesFormulario, Situacao, EstadoEnvio],
   templateUrl: './lembretes.html',
   styleUrl: './clinica.css'
 })
@@ -24,8 +26,8 @@ export class LembretesClinica implements OnInit {
 
   cfg = signal<ConfiguracaoLembretes | null>(null);
   erro = signal('');
-  /** Ligado no que está salvo: o menu da Clínica mostra. */
-  ligado = output<boolean>();
+  /** O estado do que está salvo: o menu da Clínica mostra. */
+  situacao = output<ResumoSecao>();
   salvando = signal(false);
   salvoEm = signal<string | null>(null);
   private original = signal<ConfiguracaoLembretes | null>(null);
@@ -37,6 +39,7 @@ export class LembretesClinica implements OnInit {
   }
   /** Ligado no que está SALVO (não no que se marcou agora). */
   ligadoSalvo = computed(() => !!this.original()?.ativo);
+  situacaoSalva = computed(() => this.original()?.situacao ?? null);
   sujo = computed(() => mudou(this.editavel(this.cfg()), this.editavel(this.original())));
   async descartar() {
     if (await this.dialogo.confirmar(PERGUNTA_DESCARTAR)) this.cfg.set(this.original());
@@ -59,7 +62,7 @@ export class LembretesClinica implements OnInit {
   });
 
   ngOnInit() {
-    this.servico.obter().subscribe({ next: c => { this.cfg.set(c); this.original.set(c); this.ligado.emit(c.ativo); }, error: e => this.erro.set(erroAo(e, 'carregar os lembretes')) });
+    this.servico.obter().subscribe({ next: c => { this.cfg.set(c); this.original.set(c); this.situacao.emit(resumoDoEnvio(c, 'Ligados', 'Desligados')); }, error: e => this.erro.set(erroAo(e, 'carregar os lembretes')) });
   }
 
   campo<K extends keyof AlteracaoLembretes>(k: K, v: AlteracaoLembretes[K]) {
@@ -81,7 +84,7 @@ export class LembretesClinica implements OnInit {
       modeloVesperaId: this.oficial() ? c.modeloVesperaId : null, modeloDuasHorasId: this.oficial() ? c.modeloDuasHorasId : null,
       janelaInicio: c.janelaInicio, janelaFim: c.janelaFim
     }).subscribe({
-      next: novo => { this.cfg.set(novo); this.original.set(novo); this.ligado.emit(novo.ativo); this.salvoEm.set(horaAgora()); this.salvando.set(false); this.toast.sucesso('Lembretes salvos.'); },
+      next: novo => { this.cfg.set(novo); this.original.set(novo); this.situacao.emit(resumoDoEnvio(novo, 'Ligados', 'Desligados')); this.salvoEm.set(horaAgora()); this.salvando.set(false); this.toast.sucesso('Lembretes salvos.'); },
       error: e => { this.toast.erro(erroAo(e, 'salvar os lembretes')); this.salvando.set(false); }
     });
   }

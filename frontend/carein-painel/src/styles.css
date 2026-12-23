@@ -896,6 +896,9 @@ select, input:where(:not([type=checkbox], [type=radio], [type=range], [type=file
   background: color-mix(in srgb, var(--sit) 10%, var(--cor-superficie)); border: 1px solid color-mix(in srgb, var(--sit) 28%, transparent); }
 .pilula-situacao svg { flex: none; }
 .pilula-situacao.texto { background: none; border: 0; padding: 0; font-size: inherit; }
+/* Frase de estado com o caminho para corrigir: quebra a linha em vez de vazar do cartão. */
+.estado-envio { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; }
+.estado-envio .pilula-situacao { white-space: normal; align-items: flex-start; }
 .pilula-situacao.so-icone { padding: 0; background: none; border: 0; }
 
 /* ---- painel lateral: topo, corpo que rola, rodapé fixo com a ação principal ---- */

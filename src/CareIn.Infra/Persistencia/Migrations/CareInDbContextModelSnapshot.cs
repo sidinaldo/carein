@@ -795,6 +795,10 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("conectado_em");
 
+                    b.Property<DateTime?>("ConferidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("conferido_em");
+
                     b.Property<DateTime>("CriadoEm")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -875,6 +879,11 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("phone_number_id");
+
+                    b.Property<string>("ProblemaConferencia")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("problema_conferencia");
 
                     b.Property<string>("Qualidade")
                         .HasMaxLength(20)

@@ -174,8 +174,8 @@
               </div>
             }
           }
-          @case ('lembretes') { <app-lembretes-clinica (ligado)="lembretesLigados.set($event)" /> }
-          @case ('lista-espera') { <app-lista-espera-clinica (ligado)="listaLigada.set($event)" /> }
+          @case ('lembretes') { <app-lembretes-clinica (situacao)="lembretesResumo.set($event)" /> }
+          @case ('lista-espera') { <app-lista-espera-clinica (situacao)="listaResumo.set($event)" /> }
           @case ('sala-espera') {
             @if (dados(); as d) {
               <div class="aba-corpo">

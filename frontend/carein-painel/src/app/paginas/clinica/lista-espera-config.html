@@ -4,7 +4,8 @@
   <form class="cartao form-secao" (ngSubmit)="salvar()">
     <div class="cartao-topo">
       <h2>Lista de espera</h2>
-      <app-situacao [estado]="ligadoSalvo() ? 'tom_ok' : 'tom_neutro'" modo="texto" [texto]="ligadoSalvo() ? 'Oferecendo vagas' : 'Desligada'" />
+      @if (situacaoSalva(); as s) { <app-estado-envio [de]="s" aqui="/clinica?aba=lista-espera" /> }
+      @else { <app-situacao [estado]="ligadoSalvo() ? 'tom_ok' : 'tom_neutro'" modo="texto" [texto]="ligadoSalvo() ? 'Oferecendo vagas' : 'Desligada'" /> }
     </div>
     @if (c.avisos.length) {
       <ul class="avisos">

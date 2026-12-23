@@ -200,7 +200,7 @@ public sealed class ServicoOperador(
         var conexoes = await db.Conexoes.IgnoreQueryFilters().AsNoTracking()
             .Where(c => ids.Contains(c.ClinicaId))
             .GroupBy(c => c.ClinicaId)
-            .Select(g => new { ClinicaId = g.Key, Total = g.Count(), Conectados = g.Count(c => c.Status == StatusConexao.Conectado), 
+            .Select(g => new { ClinicaId = g.Key, Total = g.Count(), Conectados = g.Count(c => c.Status == StatusConexao.Conectado && c.ProblemaConferencia == null),
                 // O cadastro do número que já conectou, e não ConectadoEm: este é regravado a cada reconexão
                 // e zeraria a contagem justamente de quem vive caindo.
                 Primeira = g.Min(c => c.ConectadoEm != null || c.Status == StatusConexao.Conectado ? c.CriadoEm : (DateTime?)null) })

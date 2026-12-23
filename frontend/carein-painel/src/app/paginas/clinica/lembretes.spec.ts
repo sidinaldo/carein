@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { LembretesClinica } from './lembretes';
@@ -11,7 +12,7 @@ describe('Lembretes da clínica', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => { http?.verify(); http = undefined as never; });
@@ -40,6 +41,12 @@ describe('Lembretes da clínica', () => {
     const el: HTMLElement = f.nativeElement;
     expect(el.querySelector('.avisos')?.textContent).toContain('Nenhum número');
     expect(el.querySelector('#lmv')).toBeNull();
+  });
+
+  it('ligados com o número desconectado: o topo diz que não envia, e não "Ligados"', async () => {
+    const f = await abrir(cfg({ situacao: { codigo: 'nao_envia', tom: 'perigo', texto: 'Ligados, mas não enviando: número desconectado',
+      curto: 'Ligados, mas sem enviar', causa: 'número desconectado', acao: 'Reconectar o número', rota: '/conexoes' } }));
+    expect((f.nativeElement as HTMLElement).querySelector('.cartao-topo')!.textContent).toContain('Ligados, mas não enviando: número desconectado');
   });
 
   it('no número oficial oferece os templates dele e salva a escolha', async () => {

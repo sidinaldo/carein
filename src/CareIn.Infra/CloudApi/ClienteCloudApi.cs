@@ -671,11 +671,11 @@ public class ClienteCloudApi(HttpClient http, ILogger<ClienteCloudApi> log) : IC
     internal static string? PorCodigo(int? codigo)
     {
         if (codigo == 190)
-            return "A Meta recusou o token: ele expirou ou não vale para esta conta.";
+            return "A conexão com a Meta venceu ou não vale mais para esta conta. Reconecte o número.";
         if (codigo == 100)
-            return "A Meta não encontrou este número com este token. Confira a identificação do número (Phone Number ID) e a conta (WABA ID).";
+            return "A Meta não encontrou este número com esta chave de acesso. Confira a identificação do número (Phone Number ID) e a conta (WABA ID).";
         if (codigo == 10 || codigo == 200)
-            return "O token não tem permissão de WhatsApp. Ele precisa de whatsapp_business_messaging e whatsapp_business_management.";
+            return "A chave de acesso não tem permissão de WhatsApp. Ela precisa de whatsapp_business_messaging e whatsapp_business_management.";
         // O numero de TESTE da Meta so envia para ate 5 telefones cadastrados no app. "Tente de novo"
         // nao resolve: o caminho e cadastrar o telefone la, ou usar o numero real.
         if (codigo == 131030)

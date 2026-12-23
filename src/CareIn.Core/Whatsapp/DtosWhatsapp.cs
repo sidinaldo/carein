@@ -18,9 +18,18 @@ public sealed record ConexaoDto(
     string? PhoneNumberId, string? WabaId, bool TokenConfigurado, bool AppSecretConfigurado,
     string? VerifyToken, DateTime? WebhookVerificadoEm, bool ViaMeta,
     bool SoRecebe, SituacaoMetaDto? Meta, bool Coexistencia, string? Importacao,
-    // Só na resposta da conferência: o provedor recusou ESTE número (ex.: token ilegível). A frase vai
-    // para a linha dele na tela; os outros números são conferidos mesmo assim.
-    string? Problema = null);
+    // O provedor recusou ESTE número na última conferência. Fica gravado: a lista e a conferência
+    // dizem a mesma coisa.
+    string? Problema = null,
+    SituacaoNumeroDto? Situacao = null);
+
+/// <summary>A situação do número, pronta para a tela (ver `SituacaoDoNumero`). `VerificadaEm` é a hora
+/// da última conferência no provedor; nula = nunca conferido.</summary>
+public sealed record SituacaoNumeroDto(string Codigo, string Tom, string Texto, string? Explicacao, bool Envia, DateTime? VerificadaEm);
+
+/// <summary>O estado EFETIVO de um envio automático (ver `SituacaoDoEnvio`): a frase, a versão curta do
+/// menu, a causa e onde corrige (`Acao` e `Rota`). `Codigo`: desligado, ok, limitado ou nao_envia.</summary>
+public sealed record SituacaoEnvioDto(string Codigo, string Tom, string Texto, string Curto, string? Causa, string? Acao, string? Rota);
 
 /// <summary>A tela inteira. `OficialLiberado` é a chave do operador: desligada, o oficial não é
 /// oferecido na criação e a tela de templates some (`TemplatesVisiveis`). `CadastroMeta` nulo = o

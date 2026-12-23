@@ -47,9 +47,9 @@ public static class RevisaoModelo
     public static (string Rotulo, string Tom) Rotulo(StatusModelo status) => status switch
     {
         StatusModelo.Rascunho => ("Rascunho", SituacaoNaMeta.TomNeutro),
-        StatusModelo.Enviado => ("Em revisão na Meta", SituacaoNaMeta.TomAtencao),
+        StatusModelo.Enviado => ("Em análise", SituacaoDoNumero.TomInfo),
         StatusModelo.Aprovado => ("Aprovado", SituacaoNaMeta.TomOk),
-        _ => ("Recusado", SituacaoNaMeta.TomPerigo)
+        _ => ("Reprovado", SituacaoNaMeta.TomPerigo)
     };
 
     /// <summary>Por que o template nao pode ser enviado, em portugues e com o que fazer.</summary>

@@ -56,6 +56,13 @@ public class ServicoConexoes(
             .OrderBy(c => c.Id)
             .Select(c => new
             {
+                // Só o que a situação lê: nem cifrado o segredo sai do banco por esta consulta.
+                Linha = new Conexao
+                {
+                    Canal = c.Canal, Status = c.Status, StatusWaba = c.StatusWaba, ParceiroRemovidoEm = c.ParceiroRemovidoEm,
+                    ProblemaConferencia = c.ProblemaConferencia, ConferidoEm = c.ConferidoEm, SinalizadoEm = c.SinalizadoEm,
+                    Qualidade = c.Qualidade, MotivoRestricao = c.MotivoRestricao
+                },
                 c.Id, c.Nome, c.Canal, c.Status, c.Numero, c.NumeroAnterior, c.PerfilNome, c.PerfilFotoUrl,
                 c.ConectadoEm, c.DesconectadoEm, c.PhoneNumberId, c.WabaId, c.VerifyToken, c.WebhookVerificadoEm,
                 c.ViaMeta, c.Coexistencia, c.ImportacaoPedidaEm, c.HistoricoProgresso,
@@ -88,7 +95,8 @@ public class ServicoConexoes(
                 SituacaoNaMeta.ParaTela(c.Canal, c.Qualidade, c.SinalizadoEm, c.LimiteEnvio, c.StatusWaba,
                     c.MotivoRestricao, c.QualidadeAtualizadaEm, c.Alerta),
                 c.Coexistencia,
-                Coexistencia.RotuloDaImportacao(c.Coexistencia, c.ImportacaoPedidaEm, c.HistoricoProgresso));
+                Coexistencia.RotuloDaImportacao(c.Coexistencia, c.ImportacaoPedidaEm, c.HistoricoProgresso),
+                c.Linha.ProblemaConferencia, SituacaoDoNumero.ParaTela(c.Linha, liberado));
         }).ToList();
 
         // A tela de templates só existe com o oficial liberado E um número oficial para usá-la.
@@ -154,7 +162,7 @@ public class ServicoConexoes(
     {
         var phoneNumberId = SoDigitos(nova.PhoneNumberId, "a identificação do número");
         var wabaId = SoDigitos(nova.WabaId, "a conta do WhatsApp Business");
-        var token = Exigir(nova.AccessToken, "o token de acesso");
+        var token = Exigir(nova.AccessToken, "a chave de acesso");
         var appSecret = Exigir(nova.AppSecret, "a chave secreta do app");
 
         await ExigirNumeroLivreAsync(phoneNumberId, ct);
@@ -180,6 +188,7 @@ public class ServicoConexoes(
             PerfilNome = numero.NomeVerificado,
             Status = StatusConexao.Conectado,
             StatusEm = agora,
+            ConferidoEm = agora,
             ConectadoEm = agora
         };
         GuardarQualidade(conexao, numero);
@@ -235,6 +244,7 @@ public class ServicoConexoes(
             PerfilNome = numero.NomeVerificado,
             Status = StatusConexao.Conectado,
             StatusEm = agora,
+            ConferidoEm = agora,
             ConectadoEm = agora,
             Coexistencia = dados.Coexistencia
         };
@@ -292,7 +302,7 @@ public class ServicoConexoes(
         var conexao = await MinhaConexaoAsync(conexaoId, ct);
         if (!conexao.ViaMeta)
             throw new RegraDeNegocioException(
-                "Esta conexão foi ligada pelo modo avançado: para trocar o token, abra Configuração avançada.", conflito: true);
+                "Esta conexão foi ligada pelo modo avançado: para trocar a chave de acesso, abra Configuração avançada.", conflito: true);
 
         ExigirLiberacaoDoApp(conexao.Coexistencia);
         var codigo = AutorizacaoDaMeta(dados.Codigo);
@@ -556,13 +566,12 @@ public class ServicoConexoes(
     /// abrir — não é polling.</summary>
     ///
     /// CADA NÚMERO À PARTE: a recusa esperada de um (token da Meta que não abre, Meta recusando) não
-    /// interrompe a conferência dos outros. O número recusado fica como estava no banco e volta com
-    /// `Problema` — a frase que a tela mostra na linha dele, em vez de um 502 que esconde tudo.
+    /// interrompe a conferência dos outros. O número recusado guarda o `ProblemaConferencia`, que a lista
+    /// e os resumos leem, em vez de um 502 que esconde tudo.
     public async Task<ConexoesDto> ConferirAsync(CancellationToken ct)
     {
         var agora = relogio.GetUtcNow().UtcDateTime;
         var mudou = false;
-        var problemas = new Dictionary<long, string>();
         foreach (var conexao in await db.Conexoes.OrderBy(c => c.Id).ToListAsync(ct))
         {
             try
@@ -572,23 +581,29 @@ public class ServicoConexoes(
             catch (IntegracaoWhatsAppException ex)
             {
                 log.LogWarning(ex, "Conferência do número {ConexaoId} recusada pelo provedor.", conexao.Id);
-                problemas[conexao.Id] = ex.Message;
+                ConferenciaConexao.GuardarProblema(conexao, agora);
+                mudou = true;
             }
         }
         if (mudou) await db.SaveChangesAsync(ct);
-        var lista = await ListarAsync(ct);
-        if (problemas.Count == 0) return lista;
-        return lista with
-        {
-            Itens = lista.Itens.Select(i => problemas.TryGetValue(i.Id, out var p) ? i with { Problema = p } : i).ToList()
-        };
+        return await ListarAsync(ct);
     }
 
     private async Task<string> ConferirUmAsync(Conexao conexao, CancellationToken ct)
     {
-        var (estado, mudou) = await ConferenciaConexao.ConferirAsync(conexao, cliente, relogio.GetUtcNow().UtcDateTime, ct);
-        if (mudou) await db.SaveChangesAsync(ct);
-        return estado;
+        var agora = relogio.GetUtcNow().UtcDateTime;
+        try
+        {
+            var (estado, mudou) = await ConferenciaConexao.ConferirAsync(conexao, cliente, agora, ct);
+            if (mudou) await db.SaveChangesAsync(ct);
+            return estado;
+        }
+        catch (IntegracaoWhatsAppException)
+        {
+            ConferenciaConexao.GuardarProblema(conexao, agora);
+            await db.SaveChangesAsync(ct);
+            throw;
+        }
     }
 
     /// <summary>Cria a instância (se preciso) e devolve o QR para escanear.</summary>
@@ -626,6 +641,7 @@ public class ServicoConexoes(
             var agora = relogio.GetUtcNow().UtcDateTime;
             conexao.Status = StatusConexao.Desconectado;
             conexao.StatusEm = agora;
+            conexao.ConferidoEm = agora;
             conexao.DesconectadoEm = agora;
             await db.SaveChangesAsync(ct);
         }
@@ -662,7 +678,7 @@ public class ServicoConexoes(
         {
             var numero = await cloud.LerNumeroAsync(conexao.PhoneNumberId!, token, ct);
             if (!await cloud.NumeroEstaNaWabaAsync(conexao.WabaId!, conexao.PhoneNumberId!, token, ct))
-                throw new RegraDeNegocioException("Este token não enxerga o número na conta do WhatsApp Business desta conexão.");
+                throw new RegraDeNegocioException("Esta chave de acesso não enxerga o número na conta do WhatsApp Business desta conexão.");
 
             conexao.AccessTokenCifrado = cifra.Cifrar(token, FinalidadeSegredo.AccessToken);
             GuardarQualidade(conexao, numero);
@@ -708,10 +724,18 @@ public class ServicoConexoes(
 
         var faltas = new List<string>();
         NumeroCloud? numero = null;
-        var token = cifra.Decifrar(conexao.AccessTokenCifrado!, FinalidadeSegredo.AccessToken);
 
         try
         {
+            string token;
+            try
+            {
+                token = cifra.Decifrar(conexao.AccessTokenCifrado!, FinalidadeSegredo.AccessToken);
+            }
+            catch (CryptographicException ex)
+            {
+                throw new IntegracaoWhatsAppException(ConferenciaConexao.PrecisaReconectar, ex);
+            }
             numero = await cloud.LerNumeroAsync(conexao.PhoneNumberId!, token, ct);
             if (!await cloud.NumeroEstaNaWabaAsync(conexao.WabaId!, conexao.PhoneNumberId!, token, ct))
                 faltas.Add("O número não aparece mais nesta conta do WhatsApp Business.");

@@ -14,6 +14,7 @@ import { erroAo } from '../../nucleo/erros';
 import { LembretesClinica } from './lembretes';
 import { ListaEsperaClinica } from './lista-espera-config';
 import { PaineisTvClinica } from './paineis-tv';
+import { ResumoSecao, resumoDoEnvio } from './resumo-secao';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { AcoesFormulario, ComAlteracoes, PERGUNTA_DESCARTAR, PERGUNTA_SAIR, horaAgora } from '../../nucleo/ui/formulario';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
@@ -103,22 +104,22 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
   salvoEm = signal<string | null>(null);
 
   /** O que está salvo nas seções com configuração própria; nulo = ainda não se sabe, e nada aparece. */
-  lembretesLigados = signal<boolean | null>(null);
-  listaLigada = signal<boolean | null>(null);
+  lembretesResumo = signal<ResumoSecao | null>(null);
+  listaResumo = signal<ResumoSecao | null>(null);
   tvsLigadas = signal<number | null>(null);
   agendaLigada = computed(() => !!this.original()?.portalAtivo);
 
   /** O estado salvo de cada seção, escrito no menu. */
-  estados = computed<Partial<Record<AbaClinica, { texto: string; falta?: boolean }>>>(() => {
-    const o = this.original(), lembretes = this.lembretesLigados(), lista = this.listaLigada(), tvs = this.tvsLigadas();
+  estados = computed<Partial<Record<AbaClinica, ResumoSecao>>>(() => {
+    const o = this.original(), lembretes = this.lembretesResumo(), lista = this.listaResumo(), tvs = this.tvsLigadas();
     return {
       ...(o ? {
         dados: o.telefone ? { texto: o.telefone } : { texto: 'Falta o telefone', falta: true },
         'agenda-online': { texto: o.portalAtivo ? 'Ligada' : 'Desligada' },
         'sala-espera': { texto: o.travaChamada ? 'Trava ligada' : 'Trava desligada' }
       } : {}),
-      ...(lembretes === null ? {} : { lembretes: { texto: lembretes ? 'Ligados' : 'Desligados' } }),
-      ...(lista === null ? {} : { 'lista-espera': { texto: lista ? 'Oferecendo vagas' : 'Desligada' } }),
+      ...(lembretes === null ? {} : { lembretes }),
+      ...(lista === null ? {} : { 'lista-espera': lista }),
       ...(tvs === null ? {} : { tv: { texto: tvs === 0 ? 'Nenhuma ligada' : tvs === 1 ? '1 ligada' : `${tvs} ligadas` } })
     };
   });
@@ -162,8 +163,8 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
 
   /** Só informa o menu: se falhar, a seção fica sem o estado e o erro aparece ao abri-la. */
   private carregarEstados() {
-    this.lembretesServico.obter().subscribe({ next: c => this.lembretesLigados.set(c.ativo), error: () => { } });
-    this.listaServico.configuracao().subscribe({ next: c => this.listaLigada.set(c.ativo), error: () => { } });
+    this.lembretesServico.obter().subscribe({ next: c => this.lembretesResumo.set(resumoDoEnvio(c, 'Ligados', 'Desligados')), error: () => { } });
+    this.listaServico.configuracao().subscribe({ next: c => this.listaResumo.set(resumoDoEnvio(c, 'Oferecendo vagas', 'Desligada')), error: () => { } });
     this.tvServico.listar().subscribe({ next: t => this.tvsLigadas.set(t.filter(x => x.ativo).length), error: () => { } });
   }
 

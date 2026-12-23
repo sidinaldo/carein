@@ -1,3 +1,5 @@
+using CareIn.Core.Whatsapp;
+
 namespace CareIn.Core.Servicos;
 
 // ===================== LISTA DE ESPERA (FASE 3, BLOCO 4) =====================
@@ -25,6 +27,7 @@ public sealed record NovaEntradaLista(long PacienteId, long? ProfissionalId, lon
 public sealed record OfertaManual(long EntradaId);
 
 public sealed record ConfiguracaoListaEsperaDto(bool Ativo, int PrazoMinutos, long? ConexaoId, long? ModeloId,
-    IReadOnlyList<ConexaoParaLembrete> Conexoes, IReadOnlyList<ModeloParaLembrete> Modelos, IReadOnlyList<string> Avisos);
+    IReadOnlyList<ConexaoParaLembrete> Conexoes, IReadOnlyList<ModeloParaLembrete> Modelos, IReadOnlyList<string> Avisos,
+    SituacaoEnvioDto? Situacao = null);
 
 public sealed record AlteracaoListaEspera(bool Ativo, int PrazoMinutos, long? ConexaoId, long? ModeloId);

@@ -8,12 +8,14 @@ import { erroAo } from '../../nucleo/erros';
 import { AcoesFormulario, PERGUNTA_DESCARTAR, horaAgora, mudou } from '../../nucleo/ui/formulario';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 import { Situacao } from '../../nucleo/ui/situacao';
+import { EstadoEnvio } from '../../nucleo/ui/estado-envio';
+import { ResumoSecao, resumoDoEnvio } from './resumo-secao';
 
 /** A LISTA DE ESPERA na tela da clínica (Fase 3, bloco 4): ligar, prazo para responder, número e
  *  template do número oficial. Desligada até a clínica ligar; os avisos vêm do servidor. */
 @Component({
   selector: 'app-lista-espera-clinica',
-  imports: [FormsModule, RouterLink, AcoesFormulario, Situacao],
+  imports: [FormsModule, RouterLink, AcoesFormulario, Situacao, EstadoEnvio],
   templateUrl: './lista-espera-config.html',
   styleUrl: './clinica.css'
 })
@@ -24,8 +26,8 @@ export class ListaEsperaClinica implements OnInit {
 
   cfg = signal<ConfiguracaoListaEspera | null>(null);
   erro = signal('');
-  /** Ligado no que está salvo: o menu da Clínica mostra. */
-  ligado = output<boolean>();
+  /** O estado do que está salvo: o menu da Clínica mostra. */
+  situacao = output<ResumoSecao>();
   salvando = signal(false);
   salvoEm = signal<string | null>(null);
   private original = signal<ConfiguracaoListaEspera | null>(null);
@@ -37,6 +39,7 @@ export class ListaEsperaClinica implements OnInit {
   }
   /** Ligado no que está SALVO (não no que se marcou agora). */
   ligadoSalvo = computed(() => !!this.original()?.ativo);
+  situacaoSalva = computed(() => this.original()?.situacao ?? null);
   sujo = computed(() => mudou(this.editavel(this.cfg()), this.editavel(this.original())));
   async descartar() {
     if (await this.dialogo.confirmar(PERGUNTA_DESCARTAR)) this.cfg.set(this.original());
@@ -57,7 +60,7 @@ export class ListaEsperaClinica implements OnInit {
   });
 
   ngOnInit() {
-    this.servico.configuracao().subscribe({ next: c => { this.cfg.set(c); this.original.set(c); this.ligado.emit(c.ativo); }, error: e => this.erro.set(erroAo(e, 'carregar a lista de espera')) });
+    this.servico.configuracao().subscribe({ next: c => { this.cfg.set(c); this.original.set(c); this.situacao.emit(resumoDoEnvio(c, 'Oferecendo vagas', 'Desligada')); }, error: e => this.erro.set(erroAo(e, 'carregar a lista de espera')) });
   }
 
   campo<K extends keyof AlteracaoListaEspera>(k: K, v: AlteracaoListaEspera[K]) {
@@ -76,7 +79,7 @@ export class ListaEsperaClinica implements OnInit {
     this.servico.configurar({
       ativo: c.ativo, prazoMinutos: Number(c.prazoMinutos), conexaoId: c.conexaoId, modeloId: this.oficial() ? c.modeloId : null
     }).subscribe({
-      next: novo => { this.cfg.set(novo); this.original.set(novo); this.ligado.emit(novo.ativo); this.salvoEm.set(horaAgora()); this.salvando.set(false); this.toast.sucesso('Lista de espera salva.'); },
+      next: novo => { this.cfg.set(novo); this.original.set(novo); this.situacao.emit(resumoDoEnvio(novo, 'Oferecendo vagas', 'Desligada')); this.salvoEm.set(horaAgora()); this.salvando.set(false); this.toast.sucesso('Lista de espera salva.'); },
       error: e => { this.toast.erro(erroAo(e, 'salvar a lista de espera')); this.salvando.set(false); }
     });
   }

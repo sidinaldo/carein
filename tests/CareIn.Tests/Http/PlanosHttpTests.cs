@@ -24,7 +24,8 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         string? DocumentoCobranca, bool Assinado);
     private sealed record Recusa(string Erro);
     private sealed record Uso(int Numeros, int LimiteNumeros, int NumerosOficiais, bool OficialLiberado, string OficialTexto,
-        string Lembretes, string LembretesTexto, string? AoAcabar);
+        string Lembretes, string LembretesTexto, string? AoAcabar, Envio? LembretesSituacao);
+    private sealed record Envio(string Codigo, string Texto, string? Rota);
     private sealed record TelaComUso(Resumo Resumo, Uso Uso);
 
     [Fact]
@@ -59,6 +60,17 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         tela = (await dono.GetFromJsonAsync<TelaComUso>("/api/plano"))!;
         Assert.Equal(("saindo", 1), (tela.Uso.Lembretes, tela.Uso.Numeros));
         Assert.Contains($"em {fim[8..10]}/{fim[5..7]}/{fim[..4]}", tela.Uso.AoAcabar);
+
+        // O número caiu: o cartão não continua dizendo "Ligados", e leva a onde se corrige.
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Id }))
+        {
+            (await db.Conexoes.SingleAsync()).Status = StatusConexao.Desconectado;
+            await db.SaveChangesAsync();
+        }
+        tela = (await dono.GetFromJsonAsync<TelaComUso>("/api/plano"))!;
+        Assert.Equal("nao_enviando", tela.Uso.Lembretes);
+        Assert.Equal(("nao_envia", "/conexoes"), (tela.Uso.LembretesSituacao!.Codigo, tela.Uso.LembretesSituacao.Rota));
+        Assert.StartsWith("Ligados, mas não enviando", tela.Uso.LembretesSituacao.Texto);
 
         // Piloto vencido: o plano para o envio, mesmo com os lembretes ligados na clínica.
         var ontem = DateTime.UtcNow.AddDays(-2).ToString("yyyy-MM-dd");
