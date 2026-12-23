@@ -1,51 +1,99 @@
-/* Tela da clínica em abas e seus cartões (lembretes, lista de espera, painéis de TV). */
+/* Tela da clínica: menu de seções, formulário em blocos e o quadro do lado (lembretes, lista de espera, painéis de TV). */
 .bloco { margin-bottom: 16px; }
 .pequeno { font-size: 12.5px; }
 [id] { scroll-margin-top: 16px; }
 
 /* ---- primeiros passos: UMA linha ("5 de 6", barra, o próximo que falta e a ação); o resto sob demanda ---- */
-.passos-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 16px; min-height: 56px; }
+.passos-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 20px; min-height: 56px; }
 .passos-linha .progresso { flex: 0 0 96px; height: 6px; border-radius: 999px; background: var(--cor-fundo); overflow: hidden; }
 .passos-linha .progresso span { display: block; height: 100%; background: var(--cor-destaque); border-radius: inherit; }
 .progresso-passos { font-weight: 600; font-variant-numeric: tabular-nums; }
-.proximo-passo { flex: 1 1 220px; min-width: 0; }
+.proximo-passo { flex: 0 1 auto; min-width: 0; }
 .passos { list-style: none; margin: 0; padding: 0 16px 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 0 24px; }
 .passos li { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 0; border-top: 1px solid var(--cor-borda); }
 .passos .passo-titulo { flex: 1; min-width: 0; }
 .passos li .btn { flex: none; }
 
-/* ---- abas ---- */
-.abas-clinica { margin: 4px 0 16px; }
-.abas-clinica [role=tab] { display: inline-flex; align-items: center; gap: 6px; }
-.painel-aba { min-width: 0; }
-.painel-aba > form, .painel-aba > * { display: block; max-width: 980px; }
+/* ---- a grade da tela: menu de seções | configuração | o que ela muda na prática ----
+   As quebras medem o CONTAINER, não a janela: o menu do sistema aberto ou fechado muda o espaço. */
+.config { container: config / inline-size; }
+.config-grade { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 20px 24px; align-items: start; }
+.painel-aba { container: painel / inline-size; min-width: 0; }
+.aba-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+@container painel (min-width: 960px) { .aba-corpo { grid-template-columns: minmax(0, 1fr) 320px; } }
 
-/* ---- formulários das abas ---- */
-.opcoes-campo { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
-.opcoes-campo legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 13.5px; }
+/* ---- menu de seções, com o estado salvo de cada uma ---- */
+.menu-config { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 4px; }
+.menu-config [role=tab] { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-height: 56px; padding: 7px 14px;
+  border: 1px solid transparent; border-radius: 10px; background: none; font: inherit; text-align: left; color: var(--cor-texto); cursor: pointer; }
+.menu-config [role=tab]:hover { background: color-mix(in srgb, var(--cor-primaria) 5%, transparent); }
+.menu-config [role=tab][aria-selected=true] { background: var(--cor-superficie); border-color: var(--cor-borda); box-shadow: inset 3px 0 0 var(--cor-destaque), var(--sombra); }
+.aba-nome { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
+[aria-selected=true] .aba-nome { font-weight: 600; }
+.aba-estado { font-size: 12.5px; color: var(--cor-texto-suave); font-variant-numeric: tabular-nums; }
+.aba-estado.falta { font-weight: 600; color: color-mix(in srgb, var(--cor-aviso) 65%, var(--cor-texto)); }
+@container config (max-width: 819px) {
+  .config-grade { grid-template-columns: minmax(0, 1fr); }
+  .menu-config { position: static; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container config (max-width: 519px) {
+  .menu-config { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .menu-config [role=tab] { min-height: 44px; padding: 4px 12px; }
+  .aba-estado:not(.falta) { display: none; }
+}
+
+/* ---- bloco: o que é à esquerda, os campos à direita ---- */
+.cartao-topo h2 { font-size: 16px; }
+.linha-config { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 32px; padding: 20px; }
+.linha-config + .linha-config { border-top: 1px solid var(--cor-borda); }
+@container (min-width: 720px) { .linha-config { grid-template-columns: 220px minmax(0, 1fr); padding: 24px 20px; } }
+.linha-texto h3 { font-size: 14.5px; }
+.linha-texto p { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--cor-texto-suave); }
+.linha-campos { min-width: 0; }
+.linha-campos > .campo:last-child, .linha-campos.form-grade > .campo.inteiro:last-child { margin-bottom: 0; }
+.linha-config.desligada .linha-texto, .linha-config.desligada .chave, .linha-config.desligada .horario { opacity: .6; }
+
+/* ---- chave liga/desliga: caixa de marcar de verdade, com cara de interruptor ---- */
+.chave { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; margin: 0; font-size: 14.5px; font-weight: 400; color: var(--cor-texto); cursor: pointer; }
+.chave + .chave { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--cor-borda); }
+.chave.desligada { opacity: .6; }
+.chave small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--cor-texto-suave); }
+.chave input { appearance: none; position: relative; flex: none; width: 44px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 999px;
+  background: color-mix(in srgb, var(--cor-texto-suave) 75%, var(--cor-superficie)); cursor: inherit; transition: background .15s; }
+.chave input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--cor-superficie); transition: transform .15s; }
+.chave input:checked { background: var(--cor-primaria); }
+.chave input:checked::after { transform: translateX(20px); }
+.chave input:focus-visible { outline: 2px solid var(--cor-primaria); outline-offset: 2px; }
+.chave:has(input:disabled) { cursor: not-allowed; }
+
+/* ---- campos próprios desta tela ---- */
+.opcoes-campo { border: 0; padding: 0; margin: 0 0 18px; min-width: 0; }
+.opcoes-campo legend { padding: 0; margin-bottom: 6px; font-weight: 500; font-size: 13px; color: var(--cor-texto-suave); }
 .opcoes-antecedencia { max-width: 100%; }
-.link-portal { display: flex; flex-direction: column; gap: 2px; margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--cor-borda); border-radius: 10px; background: var(--cor-fundo); }
-.link-portal a { overflow-wrap: anywhere; font-weight: 600; }
 .com-sufixo { display: flex; align-items: center; gap: 8px; }
-.com-sufixo input { max-width: 110px; }
-.opcao-marcavel.desligada { opacity: .6; }
-
-/* ---- cartões de configuração (lembretes, lista de espera, TV) ---- */
-.formulario input[type=checkbox] { width: auto; }
-fieldset.portal { border: 1px solid var(--cor-borda); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; min-width: 0; }
-fieldset.portal legend { font-weight: 600; padding: 0 4px; }
-fieldset.portal label:not(.opcao-marcavel) { margin-top: 6px; }
-fieldset.portal select { max-width: 420px; }
-.lembretes .formulario { display: flex; flex-direction: column; gap: 10px; }
-.horario { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.com-sufixo input { width: 110px; min-height: 44px; }
+.campo-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.campo-link input { flex: 1 1 220px; width: auto; min-width: 0; min-height: 44px; }
+.campo-link .btn { text-decoration: none; }
+@container (max-width: 519px) { .do-paciente input { flex-basis: 100%; } .do-paciente .btn { flex: 1; } }
+.horario { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; margin: 10px 0 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--cor-borda); }
 .horario app-campo-hora { width: 110px; }
-.horario label { margin: 0; font-weight: normal; }
-.avisos { margin: 0; padding: 10px 14px 10px 28px; border: 1px solid var(--cor-aviso-borda); background: var(--cor-aviso-area); border-radius: 10px; }
+.horario label { margin: 0; font-size: 14.5px; font-weight: 400; color: var(--cor-texto); }
+.avisos { margin: 20px 20px 0; padding: 10px 14px 10px 28px; border: 1px solid var(--cor-aviso-borda); background: var(--cor-aviso-area); border-radius: 10px; }
 .avisos li + li { margin-top: 4px; }
-.prazo { max-width: 120px; }
-.estado-config { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.form-secao .cartao-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.estado-desligado { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--cor-fundo); border-left: 3px solid var(--cor-borda-forte, var(--cor-borda)); }
 
-/* Endereço ocupa a linha, mas sem esticar além do que um endereço precisa. */
-#kend { max-width: 640px; }
+/* ---- o quadro do lado: prévia do paciente ou as regras da seção ---- */
+.lado { padding: 18px 20px; font-size: 13.5px; line-height: 1.5; }
+.lado h3 { font-size: 14.5px; margin-bottom: 10px; }
+.lado p { margin: 12px 0; color: var(--cor-texto-suave); }
+.lado p:last-child { margin-bottom: 0; }
+.lado ul { margin: 0; padding-left: 18px; color: var(--cor-texto-suave); }
+.lado li + li { margin-top: 6px; }
+.lado > a { display: inline-block; margin-top: 12px; }
+.lado .btn { width: 100%; }
+.previa { display: flex; gap: 12px; padding: 14px; border: 1px solid var(--cor-borda); border-radius: 10px; background: var(--cor-fundo); }
+.previa-marca { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 10px; background: var(--cor-primaria); color: var(--cor-sobre-primaria); font-size: 20px; font-weight: 600; }
+.previa div { min-width: 0; }
+.previa strong, .previa div span { display: block; overflow-wrap: anywhere; }
+.previa strong { font-size: 15px; color: var(--cor-primaria); }
+.previa .previa-falta { color: color-mix(in srgb, var(--cor-aviso) 65%, var(--cor-texto)); }

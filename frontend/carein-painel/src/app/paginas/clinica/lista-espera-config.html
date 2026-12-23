@@ -1,48 +1,67 @@
 @if (erro()) { <div class="erro-carga" role="alert"><span>{{ erro() }}</span></div> }
 @if (cfg(); as c) {
-  <form class="cartao form-secao lembretes" (ngSubmit)="salvar()">
+  <div class="aba-corpo">
+  <form class="cartao form-secao" (ngSubmit)="salvar()">
     <div class="cartao-topo">
-      <strong>Lista de espera</strong>
+      <h2>Lista de espera</h2>
       <app-situacao [estado]="ligadoSalvo() ? 'tom_ok' : 'tom_neutro'" modo="texto" [texto]="ligadoSalvo() ? 'Oferecendo vagas' : 'Desligada'" />
     </div>
-    <div class="cartao-corpo formulario">
-      <label class="opcao-marcavel"><input type="checkbox" name="ativo" [ngModel]="c.ativo" (ngModelChange)="campo('ativo', $event)" />
-        Oferecer pelo WhatsApp as vagas que abrirem</label>
-      <div class="dica">Vale para consultas canceladas ou remarcadas a mais de 1 hora do horário. O paciente que pediu para não receber mensagens não recebe: a recepção vê quem ligar.</div>
+    @if (c.avisos.length) {
+      <ul class="avisos">
+        @for (a of c.avisos; track a) { <li>{{ a }}</li> }
+      </ul>
+    }
+    <section class="linha-config" aria-labelledby="sec-oferta">
+      <div class="linha-texto"><h3 id="sec-oferta">Oferta de vagas</h3><p>Vale para consultas canceladas ou remarcadas a mais de 1 hora do horário.</p></div>
+      <div class="linha-campos">
+        <label class="chave"><span>Oferecer pelo WhatsApp as vagas que abrirem</span>
+          <input type="checkbox" role="switch" name="ativo" [ngModel]="c.ativo" (ngModelChange)="campo('ativo', $event)" /></label>
+      </div>
+    </section>
 
-      @if (c.avisos.length) {
-        <ul class="avisos">
-          @for (a of c.avisos; track a) { <li>{{ a }}</li> }
-        </ul>
-      }
-
-      <fieldset class="campo portal" [disabled]="!c.ativo">
-        <legend>Prazo para responder</legend>
-        <div class="horario">
-          <input id="lprazo" name="prazo" type="number" class="prazo" min="10" max="1440" [ngModel]="c.prazoMinutos" (ngModelChange)="campo('prazoMinutos', $event)" />
-          <label for="lprazo">minutos</label>
+    <section class="linha-config" [class.desligada]="!c.ativo" aria-labelledby="sec-prazo">
+      <div class="linha-texto"><h3 id="sec-prazo">Prazo para responder</h3><p>Sem resposta no prazo, a vaga passa ao próximo da fila.</p></div>
+      <div class="linha-campos">
+        <div class="campo com-sufixo">
+          <input id="lprazo" name="prazo" type="number" min="10" max="1440" [ngModel]="c.prazoMinutos" (ngModelChange)="campo('prazoMinutos', $event)" [disabled]="!c.ativo" aria-labelledby="sec-prazo lprazo-un" />
+          <span id="lprazo-un">minutos</span>
         </div>
-        <div class="dica">Sem resposta no prazo, a vaga passa ao próximo da fila. O prazo acaba no máximo 30 minutos antes do horário.</div>
-      </fieldset>
+      </div>
+    </section>
 
-      <fieldset class="campo portal" [disabled]="!c.ativo">
-        <legend>Por qual número</legend>
-        <select id="lenum" name="conexao" aria-label="Número que oferece as vagas" [ngModel]="c.conexaoId ?? ''" (ngModelChange)="numero($event)">
-          <option value="">Número conectado da clínica</option>
-          @for (x of c.conexoes; track x.id) {
-            <option [value]="x.id">{{ x.nome }} ({{ x.canal === 'cloud_api' ? 'oficial' : 'QR' }}{{ x.conectada ? '' : ', desconectado' }})</option>
-          }
-        </select>
-        @if (oficial()) {
-          <label for="lemod">Modelo da oferta de vaga</label>
-          <select id="lemod" name="modelo" [ngModel]="c.modeloId ?? ''" (ngModelChange)="modelo($event)">
-            <option value="">Nenhum</option>
-            @for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.nome }} ({{ status(m.status) }})</option> }
+    <section class="linha-config" [class.desligada]="!c.ativo" aria-labelledby="sec-numero">
+      <div class="linha-texto"><h3 id="sec-numero">Por qual número</h3>
+        @if (oficial()) { <p>Se o paciente não escreve há mais de 24 horas, a oferta só sai com um modelo aprovado pela Meta.</p> }
+        @else { <p>O número que oferece as vagas.</p> }</div>
+      <div class="linha-campos form-grade">
+        <div class="campo inteiro">
+          <label for="lenum">Número do WhatsApp</label>
+          <select id="lenum" name="conexao" [ngModel]="c.conexaoId ?? ''" (ngModelChange)="numero($event)" [disabled]="!c.ativo">
+            <option value="">Número conectado da clínica</option>
+            @for (x of c.conexoes; track x.id) {
+              <option [value]="x.id">{{ x.nome }} ({{ x.canal === 'cloud_api' ? 'oficial' : 'QR' }}{{ x.conectada ? '' : ', desconectado' }})</option>
+            }
           </select>
-          <div class="dica">Se o paciente não escreve há mais de 24 horas, a oferta só sai com um modelo aprovado pela Meta. Ele deve dizer "Responda 1 para ficar com o horário, 2 para recusar ou 3 para sair da lista".</div>
+        </div>
+        @if (oficial()) {
+          <div class="campo inteiro"><label for="lemod">Modelo da oferta de vaga</label>
+            <select id="lemod" name="modelo" [ngModel]="c.modeloId ?? ''" (ngModelChange)="modelo($event)" [disabled]="!c.ativo">
+              <option value="">Nenhum</option>
+              @for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.nome }} ({{ status(m.status) }})</option> }
+            </select>
+            <span class="ajuda">Ele deve dizer "Responda 1 para ficar com o horário, 2 para recusar ou 3 para sair da lista".</span></div>
         }
-      </fieldset>
-    </div>
+      </div>
+    </section>
     <app-acoes-formulario [sujo]="sujo()" [salvando]="salvando()" [salvoEm]="salvoEm()" textoSalvar="Salvar lista de espera" (descartar)="descartar()" />
   </form>
+  <aside class="cartao lado" aria-labelledby="lado-lista">
+    <h3 id="lado-lista">Como a vaga é oferecida</h3>
+    <ul>
+      <li>O prazo acaba no máximo 30 minutos antes do horário.</li>
+      <li>O paciente que pediu para não receber mensagens não recebe: a recepção vê quem ligar.</li>
+    </ul>
+    <a routerLink="/lista-espera">Abrir a Lista de espera</a>
+  </aside>
+  </div>
 }

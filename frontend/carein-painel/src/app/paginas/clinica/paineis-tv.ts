@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { TvServico } from '../../nucleo/servicos/tv.servico';
@@ -25,13 +25,16 @@ export class PaineisTvClinica implements OnInit {
   /** Token de cada painel ligado; nulo = painel antigo, sem endereço guardado. */
   tokens = signal<Record<number, string | null>>({});
   erro = signal('');
+  carregado = signal(false);
+  /** Quantas TVs estão ligadas: o menu da Clínica mostra. */
+  ligadas = output<number>();
   /** Revogar desliga a TV de vez: pede confirmação. */
   revogando = signal<number | null>(null);
 
   ngOnInit() { this.carregar(); }
   carregar() {
     forkJoin([this.servico.listar(), this.servico.links()]).subscribe({
-      next: ([p, l]) => { this.tokens.set(Object.fromEntries(l.map(x => [x.id, x.token]))); this.paineis.set(p); },
+      next: ([p, l]) => { this.tokens.set(Object.fromEntries(l.map(x => [x.id, x.token]))); this.paineis.set(p); this.carregado.set(true); this.erro.set(''); this.ligadas.emit(p.filter(x => x.ativo).length); },
       error: e => this.erro.set(erroAo(e, 'carregar os painéis de TV'))
     });
   }

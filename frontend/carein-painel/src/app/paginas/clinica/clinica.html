@@ -2,7 +2,7 @@
   <header class="cabecalho-pagina">
     <div>
       <h1>Clínica</h1>
-      <p class="sub fraco">Dados da clínica, agenda online, lembretes, lista de espera, sala de espera e TV da sala. O plano fica em <a routerLink="/plano">Conta › Plano</a>.</p>
+      <p class="sub fraco">Os dados que o paciente vê e as regras da agenda online, dos lembretes e da sala de espera.</p>
     </div>
   </header>
 
@@ -51,127 +51,182 @@
     }
   }
 
-  <div class="abas abas-clinica" role="tablist" aria-label="Configurações da clínica">
-    @for (a of abas; track a.id; let i = $index) {
-      <button type="button" role="tab" [id]="'aba-' + a.id" [attr.aria-selected]="aba() === a.id" [attr.aria-controls]="'painel-' + a.id"
-        [attr.tabindex]="aba() === a.id ? 0 : -1" (click)="trocarAba(a.id)" (keydown)="teclaAba($event, i)">
-        {{ a.rotulo }}@if (aba() === a.id && sujoDaAba(a.id)) { <span class="ponto-sujo" aria-hidden="true"></span><span class="so-leitor"> (alterações não salvas)</span> }
-      </button>
-    }
-  </div>
+  <div class="config">
+    <div class="config-grade">
+      <div class="menu-config" role="tablist" aria-label="Configurações da clínica" aria-orientation="vertical">
+        @for (a of abas; track a.id; let i = $index) {
+          <button type="button" role="tab" [id]="'aba-' + a.id" [attr.aria-selected]="aba() === a.id" [attr.aria-controls]="aba() === a.id ? 'painel-' + a.id : null"
+            [attr.tabindex]="aba() === a.id ? 0 : -1" (click)="trocarAba(a.id)" (keydown)="teclaAba($event, i)">
+            <span class="aba-nome">{{ a.rotulo }}@if (aba() === a.id && sujoDaAba(a.id)) { <span class="ponto-sujo" aria-hidden="true"></span><span class="so-leitor"> (alterações não salvas)</span> }</span>
+            @if (estados()[a.id]; as e) { <span class="aba-estado" [class.falta]="e.falta">{{ e.texto }}</span> }
+          </button>
+        }
+      </div>
 
-  @if (erro()) {
-    <div class="erro-carga" role="alert"><span>{{ erro() }}</span>
-      <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar()">Tentar de novo</button></div>
-  }
-
-  <div role="tabpanel" [id]="'painel-' + aba()" [attr.aria-labelledby]="'aba-' + aba()" class="painel-aba">
-    @switch (aba()) {
-      @case ('dados') {
-        @if (dados(); as d) {
-          <form class="cartao form-secao" (ngSubmit)="salvar()">
-            <div class="cartao-topo"><strong>Dados da clínica</strong></div>
-            <div class="cartao-corpo form-grade">
-              <div class="campo medio">
-                <label for="knome">Nome</label>
-                <input id="knome" name="nome" [ngModel]="d.nome" (ngModelChange)="campo('nome', $event)" maxlength="120" required autocomplete="organization" />
-              </div>
-              <div class="campo curto">
-                <label for="ktel">Telefone</label>
-                <input id="ktel" name="telefone" type="tel" inputmode="tel" placeholder="Ex.: (84) 3222-4455" [ngModel]="d.telefone" (ngModelChange)="digitarTelefone($event)"
-                  (blur)="telefoneTocado.set(true)" maxlength="20" autocomplete="tel"
-                  [attr.aria-invalid]="avisoTel() ? true : null" [attr.aria-describedby]="avisoTel() ? 'ktel-erro' : null" />
-                @if (avisoTel()) { <span class="erro-campo" id="ktel-erro">{{ avisoTel() }}</span> }
-              </div>
-              <div class="campo medio">
-                <label for="kemail">E-mail de contato</label>
-                <input id="kemail" name="email" type="email" placeholder="Ex.: recepcao@suaclinica.com.br" [ngModel]="d.emailContato" (ngModelChange)="campo('emailContato', $event)" maxlength="200" autocomplete="email" />
-              </div>
-              <div class="campo medio">
-                <label for="kfuso">Fuso horário</label>
-                <select id="kfuso" name="fuso" [ngModel]="d.fusoHorario" (ngModelChange)="campo('fusoHorario', $event)" aria-describedby="kfuso-ajuda">
-                  @if (!rotuloFusoConhecido(d.fusoHorario)) { <option [value]="d.fusoHorario">{{ d.fusoHorario }}</option> }
-                  @for (f of fusos; track f.id) { <option [value]="f.id">{{ f.rotulo }}</option> }
-                </select>
-                <span class="ajuda" id="kfuso-ajuda">Todo horário da agenda é mostrado neste fuso.</span>
-              </div>
-              <div class="campo inteiro">
-                <label for="kend">Endereço</label>
-                <input id="kend" name="endereco" placeholder="Ex.: Rua das Flores, 120, sala 3, Petrópolis, Natal/RN" [ngModel]="d.endereco" (ngModelChange)="campo('endereco', $event)" maxlength="300" autocomplete="street-address" />
-              </div>
-              <fieldset class="campo inteiro opcoes-campo">
-                <legend id="kante-rotulo">Até quando o paciente pode marcar pela internet</legend>
-                <div class="segmentado opcoes-antecedencia" role="radiogroup" aria-labelledby="kante-rotulo" aria-describedby="kante-ajuda">
-                  @for (o of antecedencias; track o.minutos) {
-                    <button type="button" role="radio" [attr.aria-checked]="+d.antecedenciaMinimaMinutos === o.minutos" (click)="campo('antecedenciaMinimaMinutos', o.minutos)">{{ o.rotulo }}</button>
-                  }
-                  @if (antecedenciaFora(); as m) {
-                    <button type="button" role="radio" [attr.aria-checked]="+d.antecedenciaMinimaMinutos === m" (click)="campo('antecedenciaMinimaMinutos', m)">{{ minutos(m) }} (atual)</button>
-                  }
-                </div>
-                <span class="ajuda" id="kante-ajuda">O paciente só vê horários com essa antecedência. A recepção pode marcar a qualquer momento.</span>
-              </fieldset>
-            </div>
-            <app-acoes-formulario [sujo]="sujoDados()" [salvando]="salvando()" [salvoEm]="salvoEm()" (descartar)="pedirDescarte()" />
-          </form>
+      <div role="tabpanel" [id]="'painel-' + aba()" [attr.aria-labelledby]="'aba-' + aba()" class="painel-aba">
+        @if (erro()) {
+          <div class="erro-carga" role="alert"><span>{{ erro() }}</span>
+            <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar()">Tentar de novo</button></div>
         }
-      }
-      @case ('agenda-online') {
-        @if (dados(); as d) {
-          <form class="cartao form-secao" (ngSubmit)="salvar()">
-            <div class="cartao-topo"><strong>Agenda online</strong></div>
-            <div class="cartao-corpo">
-              <div class="link-portal">
-                <span class="fraco">Link da agenda online</span>
-                <a [href]="linkPortal(d.slug)" target="_blank" rel="noopener">{{ linkPortal(d.slug) }}</a>
-                <span class="ajuda">Para mudar o endereço, fale com o suporte do CareIn.</span>
+        @switch (aba()) {
+          @case ('dados') {
+            @if (dados(); as d) {
+              <div class="aba-corpo">
+                <form class="cartao form-secao" (ngSubmit)="salvar()">
+                  <div class="cartao-topo"><h2>Dados da clínica</h2></div>
+                  <section class="linha-config" aria-labelledby="sec-nome">
+                    <div class="linha-texto"><h3 id="sec-nome">Identificação</h3><p>O nome que aparece na agenda online.</p></div>
+                    <div class="linha-campos form-grade">
+                      <div class="campo inteiro">
+                        <label for="knome">Nome</label>
+                        <input id="knome" name="nome" [ngModel]="d.nome" (ngModelChange)="campo('nome', $event)" maxlength="120" required autocomplete="organization" />
+                      </div>
+                    </div>
+                  </section>
+                  <section class="linha-config" aria-labelledby="sec-contato">
+                    <div class="linha-texto"><h3 id="sec-contato">Contato e endereço</h3><p>Telefone e endereço ficam no topo da agenda online, para o paciente ligar ou chegar até você.</p></div>
+                    <div class="linha-campos form-grade">
+                      <div class="campo">
+                        <label for="ktel">Telefone</label>
+                        <input id="ktel" name="telefone" type="tel" inputmode="tel" placeholder="Ex.: (84) 3222-4455" [ngModel]="d.telefone" (ngModelChange)="digitarTelefone($event)"
+                          (blur)="telefoneTocado.set(true)" maxlength="20" autocomplete="tel"
+                          [attr.aria-invalid]="avisoTel() ? true : null" [attr.aria-describedby]="avisoTel() ? 'ktel-erro' : null" />
+                        @if (avisoTel()) { <span class="erro-campo" id="ktel-erro">{{ avisoTel() }}</span> }
+                      </div>
+                      <div class="campo">
+                        <label for="kemail">E-mail de contato</label>
+                        <input id="kemail" name="email" type="email" placeholder="Ex.: contato@clinica.com" [ngModel]="d.emailContato" (ngModelChange)="campo('emailContato', $event)" maxlength="200" autocomplete="email" />
+                      </div>
+                      <div class="campo inteiro">
+                        <label for="kend">Endereço</label>
+                        <input id="kend" name="endereco" placeholder="Ex.: Rua das Flores, 120, sala 3, Petrópolis, Natal/RN" [ngModel]="d.endereco" (ngModelChange)="campo('endereco', $event)" maxlength="300" autocomplete="street-address" />
+                      </div>
+                    </div>
+                  </section>
+                  <section class="linha-config" aria-labelledby="sec-fuso">
+                    <div class="linha-texto"><h3 id="sec-fuso">Fuso horário</h3><p id="kfuso-ajuda">Todo horário da agenda é mostrado neste fuso.</p></div>
+                    <div class="linha-campos form-grade">
+                      <div class="campo">
+                        <label for="kfuso">Cidade de referência</label>
+                        <select id="kfuso" name="fuso" [ngModel]="d.fusoHorario" (ngModelChange)="campo('fusoHorario', $event)" aria-describedby="kfuso-ajuda">
+                          @if (!rotuloFusoConhecido(d.fusoHorario)) { <option [value]="d.fusoHorario">{{ d.fusoHorario }}</option> }
+                          @for (f of fusos; track f.id) { <option [value]="f.id">{{ f.rotulo }}</option> }
+                        </select>
+                      </div>
+                    </div>
+                  </section>
+                  <app-acoes-formulario [sujo]="sujoDados()" [salvando]="salvando()" [salvoEm]="salvoEm()" (descartar)="pedirDescarte()" />
+                </form>
+                <ng-container [ngTemplateOutlet]="previa" />
               </div>
-              <div class="form-grade">
-                <div class="campo inteiro">
-                  <label class="opcao-marcavel"><input type="checkbox" name="portalAtivo" [ngModel]="d.portalAtivo" (ngModelChange)="campo('portalAtivo', $event)" />
-                    Paciente pode marcar sozinho pelo link</label>
-                  @if (!d.portalAtivo) { <span class="ajuda">Desligada: quem abrir o link vê que a clínica não marca pela internet.</span> }
-                </div>
-                <div class="campo inteiro">
-                  <label class="opcao-marcavel" [class.desligada]="!d.portalAtivo"><input type="checkbox" name="portalExigeAprovacao" [ngModel]="d.portalExigeAprovacao" (ngModelChange)="campo('portalExigeAprovacao', $event)" [disabled]="!d.portalAtivo" />
-                    A recepção aprova cada marcação online antes de valer</label>
-                  <span class="ajuda">Com a aprovação ligada, o pedido segura o horário até alguém aprovar ou recusar na agenda.</span>
-                </div>
-                <div class="campo curto">
-                  <label for="kdias">Mostrar horários até</label>
-                  <div class="com-sufixo"><input id="kdias" name="portalDias" type="number" min="1" max="120" [ngModel]="d.portalDiasAFrente" (ngModelChange)="campo('portalDiasAFrente', $event)" [disabled]="!d.portalAtivo" />
-                    <span>dias à frente</span></div>
-                </div>
+            }
+          }
+          @case ('agenda-online') {
+            @if (dados(); as d) {
+              <div class="aba-corpo">
+                <form class="cartao form-secao" (ngSubmit)="salvar()">
+                  <div class="cartao-topo"><h2>Agenda online</h2>
+                    <app-situacao [estado]="agendaLigada() ? 'tom_ok' : 'tom_neutro'" modo="texto" [texto]="agendaLigada() ? 'Ligada' : 'Desligada'" /></div>
+                  <section class="linha-config" aria-labelledby="sec-link">
+                    <div class="linha-texto"><h3 id="sec-link">Link para o paciente</h3><p>Para mudar o endereço, fale com o suporte do CareIn.</p></div>
+                    <div class="linha-campos campo-link do-paciente">
+                      <input readonly aria-labelledby="sec-link" [value]="linkPortal(d.slug)" (focus)="$any($event.target).select()" />
+                      <button type="button" class="btn btn-neutro" (click)="copiarLink(d.slug)">Copiar</button>
+                      <a class="btn btn-neutro" [href]="linkPortal(d.slug)" target="_blank" rel="noopener">Abrir</a>
+                    </div>
+                  </section>
+                  <section class="linha-config" aria-labelledby="sec-marcacao">
+                    <div class="linha-texto"><h3 id="sec-marcacao">Marcação pelo paciente</h3><p>Se ele marca sozinho e se a recepção aprova antes.</p></div>
+                    <div class="linha-campos">
+                      <label class="chave"><span>Paciente pode marcar sozinho pelo link
+                          @if (!d.portalAtivo) { <small>Desligada: quem abrir o link vê que a clínica não marca pela internet.</small> }</span>
+                        <input type="checkbox" role="switch" name="portalAtivo" [ngModel]="d.portalAtivo" (ngModelChange)="campo('portalAtivo', $event)" /></label>
+                      <label class="chave" [class.desligada]="!d.portalAtivo"><span>A recepção aprova cada marcação online antes de valer
+                          <small>O pedido segura o horário até alguém aprovar ou recusar na agenda.</small></span>
+                        <input type="checkbox" role="switch" name="portalExigeAprovacao" [ngModel]="d.portalExigeAprovacao" (ngModelChange)="campo('portalExigeAprovacao', $event)" [disabled]="!d.portalAtivo" /></label>
+                    </div>
+                  </section>
+                  <section class="linha-config" aria-labelledby="sec-horarios">
+                    <div class="linha-texto"><h3 id="sec-horarios">Horários oferecidos</h3><p>Vale para o paciente. A recepção pode marcar a qualquer momento.</p></div>
+                    <div class="linha-campos">
+                      <fieldset class="campo opcoes-campo">
+                        <legend id="kante-rotulo">Até quando o paciente pode marcar pela internet</legend>
+                        <div class="segmentado opcoes-antecedencia" role="radiogroup" aria-labelledby="kante-rotulo" aria-describedby="kante-ajuda">
+                          @for (o of antecedencias; track o.minutos) {
+                            <button type="button" role="radio" [attr.aria-checked]="+d.antecedenciaMinimaMinutos === o.minutos" (click)="campo('antecedenciaMinimaMinutos', o.minutos)">{{ o.rotulo }}</button>
+                          }
+                          @if (antecedenciaFora(); as m) {
+                            <button type="button" role="radio" [attr.aria-checked]="+d.antecedenciaMinimaMinutos === m" (click)="campo('antecedenciaMinimaMinutos', m)">{{ minutos(m) }} (atual)</button>
+                          }
+                        </div>
+                        <span class="ajuda" id="kante-ajuda">O paciente só vê horários com essa antecedência.</span>
+                      </fieldset>
+                      <div class="campo">
+                        <label for="kdias">Mostrar horários até</label>
+                        <div class="com-sufixo"><input id="kdias" name="portalDias" type="number" min="1" max="120" [ngModel]="d.portalDiasAFrente" (ngModelChange)="campo('portalDiasAFrente', $event)" [disabled]="!d.portalAtivo" />
+                          <span>dias à frente</span></div>
+                      </div>
+                    </div>
+                  </section>
+                  <app-acoes-formulario [sujo]="sujoAgenda()" [salvando]="salvando()" [salvoEm]="salvoEm()" (descartar)="pedirDescarte()" />
+                </form>
+                <ng-container [ngTemplateOutlet]="previa" />
               </div>
-            </div>
-            <app-acoes-formulario [sujo]="sujoAgenda()" [salvando]="salvando()" [salvoEm]="salvoEm()" (descartar)="pedirDescarte()" />
-          </form>
+            }
+          }
+          @case ('lembretes') { <app-lembretes-clinica (ligado)="lembretesLigados.set($event)" /> }
+          @case ('lista-espera') { <app-lista-espera-clinica (ligado)="listaLigada.set($event)" /> }
+          @case ('sala-espera') {
+            @if (dados(); as d) {
+              <div class="aba-corpo">
+                <form class="cartao form-secao" (ngSubmit)="salvar()">
+                  <div class="cartao-topo"><h2>Sala de espera</h2></div>
+                  <section class="linha-config" aria-labelledby="sec-chamada">
+                    <div class="linha-texto"><h3 id="sec-chamada">Chamada de pacientes</h3><p>Quando a recepção pode chamar o próximo do mesmo profissional.</p></div>
+                    <div class="linha-campos">
+                      <label class="chave"><span>Só chamar o próximo depois de encerrar o atendimento anterior
+                          <small>{{ d.travaChamada ? '“Chamar” fica bloqueado enquanto o profissional estiver com um paciente.' : 'Desligada: dá para chamar o próximo mesmo com o profissional ainda em atendimento.' }}</small></span>
+                        <input type="checkbox" role="switch" name="travaChamada" [ngModel]="d.travaChamada" (ngModelChange)="campo('travaChamada', $event)" /></label>
+                    </div>
+                  </section>
+                  <app-acoes-formulario [sujo]="sujoSala()" [salvando]="salvando()" [salvoEm]="salvoEm()" (descartar)="pedirDescarte()" />
+                </form>
+                <aside class="cartao lado" aria-labelledby="lado-sala">
+                  <h3 id="lado-sala">Com a trava ligada</h3>
+                  <ul>
+                    <li>“Encerrar e chamar” continua disponível.</li>
+                    <li>Vale por profissional: os outros não são afetados.</li>
+                  </ul>
+                  <a routerLink="/sala-de-espera">Abrir a Sala de espera</a>
+                </aside>
+              </div>
+            }
+          }
+          @case ('tv') { <app-paineis-tv (ligadas)="tvsLigadas.set($event)" /> }
         }
-      }
-      @case ('lembretes') { <app-lembretes-clinica /> }
-      @case ('lista-espera') { <app-lista-espera-clinica /> }
-      @case ('sala-espera') {
-        @if (dados(); as d) {
-          <form class="cartao form-secao" (ngSubmit)="salvar()">
-            <div class="cartao-topo"><strong>Chamada de pacientes</strong></div>
-            <div class="cartao-corpo form-grade">
-              <div class="campo inteiro">
-                <label class="opcao-marcavel"><input type="checkbox" name="travaChamada" [ngModel]="d.travaChamada" (ngModelChange)="campo('travaChamada', $event)" aria-describedby="ktrava-ajuda" />
-                  Só chamar o próximo depois de encerrar o atendimento anterior</label>
-                <span class="ajuda" id="ktrava-ajuda">
-                  @if (d.travaChamada) {
-                    Enquanto o profissional estiver com um paciente, “Chamar” fica bloqueado para os próximos dele. “Encerrar e chamar” continua disponível. Outros profissionais não são afetados.
-                  } @else {
-                    Desligada: dá para chamar o próximo mesmo com o profissional ainda em atendimento.
-                  }
-                </span>
-              </div>
-            </div>
-            <app-acoes-formulario [sujo]="sujoSala()" [salvando]="salvando()" [salvoEm]="salvoEm()" (descartar)="pedirDescarte()" />
-          </form>
-        }
-      }
-      @case ('tv') { <app-paineis-tv /> }
-    }
+      </div>
+    </div>
   </div>
 </div>
+
+<ng-template #previa>
+  @if (dados(); as d) {
+    <aside class="cartao lado" aria-labelledby="lado-previa">
+      <h3 id="lado-previa">Como o paciente vê</h3>
+      <div class="previa">
+        <span class="previa-marca" aria-hidden="true">{{ d.nome.charAt(0) }}</span>
+        <div>
+          <strong>{{ d.nome || 'Nome da clínica' }}</strong>
+          @if (d.endereco) { <span>{{ d.endereco }}</span> } @else { <span class="previa-falta">Sem endereço</span> }
+          @if (d.telefone) { <span>{{ d.telefone }}</span> } @else { <span class="previa-falta">Sem telefone</span> }
+        </div>
+      </div>
+      @if (d.portalAtivo) {
+        <p>É o topo da sua agenda online.@if (sujoDaAba()) { O paciente vê a mudança depois que você salvar. }</p>
+      } @else {
+        <p>A agenda online está desligada: por enquanto o paciente não vê esta página.</p>
+      }
+      @if (aba() === 'dados') { <button type="button" class="btn btn-neutro" (click)="trocarAba('agenda-online')">Configurar a agenda online</button> }
+    </aside>
+  }
+</ng-template>

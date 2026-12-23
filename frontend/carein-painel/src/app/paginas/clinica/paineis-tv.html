@@ -1,12 +1,18 @@
-<div class="cartao bloco">
-  <div class="cartao-topo"><strong>TV da sala</strong></div>
-  <div class="cartao-corpo">
-    @if (erro()) { <p class="erro">{{ erro() }}</p> }
-    <div class="dica">A TV mostra quem foi chamado, só com o primeiro nome e a inicial do sobrenome, e o profissional. Abra o endereço no navegador da TV; ele também fica no botão <strong>TV da sala</strong>, na Sala de espera.</div>
-    <form class="em-linha" (ngSubmit)="criar()">
-      <input name="nome" aria-label="Nome da TV" class="nome-painel" maxlength="60" [ngModel]="nome()" (ngModelChange)="nome.set($event)" />
+@if (erro()) { <div class="erro-carga" role="alert"><span>{{ erro() }}</span>
+  <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar()">Tentar de novo</button></div> }
+<div class="aba-corpo">
+<div class="cartao form-secao">
+  <div class="cartao-topo"><h2>TV da sala</h2></div>
+  <section class="linha-config" aria-labelledby="sec-tv-nova">
+    <div class="linha-texto"><h3 id="sec-tv-nova">Nova TV</h3><p>Cada TV tem o próprio endereço.</p></div>
+    <form class="linha-campos campo-link" (ngSubmit)="criar()">
+      <input name="nome" aria-label="Nome da TV" maxlength="60" [ngModel]="nome()" (ngModelChange)="nome.set($event)" />
       <button type="submit" class="btn">Criar TV</button>
     </form>
+  </section>
+  <section class="linha-config" aria-labelledby="sec-tvs">
+    <div class="linha-texto"><h3 id="sec-tvs">TVs criadas</h3><p>Desligar uma TV apaga a tela dela e o endereço deixa de funcionar.</p></div>
+    <div class="linha-campos">
     @if (paineis().length) {
       <ul class="lista-simples">
         @for (p of paineis(); track p.id) {
@@ -30,6 +36,17 @@
           </li>
         }
       </ul>
+    } @else if (carregado()) {
+      <p class="sem-tv">Nenhuma TV ainda. Crie a primeira e abra o endereço no navegador da TV.</p>
     }
-  </div>
+    </div>
+  </section>
+</div>
+<aside class="cartao lado" aria-labelledby="lado-tv">
+  <h3 id="lado-tv">O que a TV mostra</h3>
+  <ul>
+    <li>Quem foi chamado, só com o primeiro nome e a inicial do sobrenome, e o profissional.</li>
+    <li>Abra o endereço no navegador da TV. Ele também fica no botão <strong>TV da sala</strong>, na Sala de espera.</li>
+  </ul>
+</aside>
 </div>

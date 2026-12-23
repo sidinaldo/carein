@@ -30,6 +30,9 @@ describe('Clínica em abas', () => {
     f.detectChanges();
     http.expectOne(`${API}/clinica`).flush(dados);
     http.expectOne(`${API}/clinica/primeiros-passos`).flush(passos);
+    http.expectOne(`${API}/lembretes/configuracao`).flush({ ativo: true });
+    http.expectOne(`${API}/lista-espera/configuracao`).flush({ ativo: false });
+    http.expectOne(`${API}/paineis-tv`).flush([{ id: 1, ativo: true }, { id: 2, ativo: false }]);
     await f.whenStable(); f.detectChanges();
     return f;
   }
@@ -40,7 +43,9 @@ describe('Clínica em abas', () => {
     const el = f.nativeElement as HTMLElement;
     const fuso = el.querySelector('#kfuso') as HTMLSelectElement;
     expect(fuso.selectedOptions[0]?.textContent?.trim()).toBe('Fortaleza (UTC-3)');
-    expect(el.querySelector('#kante')).toBeNull();
+    expect(el.querySelector('.opcoes-antecedencia')).toBeNull();
+    await f.componentInstance.trocarAba('agenda-online');
+    await f.whenStable(); f.detectChanges();
     const opcoes = Array.from(el.querySelectorAll('.opcoes-antecedencia [role=radio]'));
     expect(opcoes.map(o => o.textContent?.trim())).toEqual(['Até em cima da hora', '30 min', '1 hora', '2 horas', '1 dia']);
     expect(opcoes.find(o => o.getAttribute('aria-checked') === 'true')?.textContent?.trim()).toBe('1 hora');
@@ -73,12 +78,25 @@ describe('Clínica em abas', () => {
   it('abas com teclado e Agenda online com o link do portal', async () => {
     const f = await abrir();
     const el = f.nativeElement as HTMLElement;
-    const abas = Array.from(el.querySelectorAll('[role=tab]')).map(a => a.textContent?.trim());
+    const abas = Array.from(el.querySelectorAll('[role=tab]')).map(a => a.querySelector('.aba-nome')?.textContent?.trim());
     expect(abas).toEqual(['Dados', 'Agenda online', 'Lembretes', 'Lista de espera', 'Sala de espera', 'TV da sala']);
     await f.componentInstance.trocarAba('agenda-online');
     await f.whenStable(); f.detectChanges();
-    expect(el.textContent).toContain('/agendar/clinica-demo');
+    expect((el.querySelector('.campo-link input') as HTMLInputElement).value).toContain('/agendar/clinica-demo');
     expect((el.querySelector('#kdias') as HTMLInputElement)).not.toBeNull();
+  });
+
+  it('o menu mostra o estado salvo de cada seção, e não o que ainda não foi salvo', async () => {
+    const f = await abrir();
+    const el = f.nativeElement as HTMLElement;
+    const estados = () => Array.from(el.querySelectorAll('.aba-estado')).map(a => a.textContent?.trim());
+    const salvos = ['Falta o telefone', 'Ligada', 'Ligados', 'Desligada', 'Trava desligada', '1 ligada'];
+    expect(estados()).toEqual(salvos);
+    f.componentInstance.campo('portalAtivo', false);
+    f.componentInstance.digitarTelefone('8432224455');
+    await f.whenStable(); f.detectChanges();
+    expect(estados()).toEqual(salvos);
+    expect(el.querySelector('.previa')!.textContent).toContain('(84) 3222-4455');
   });
 
   it('trava da chamada: vem desligada, liga na aba Sala de espera e vai no PUT', async () => {

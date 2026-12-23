@@ -1,9 +1,13 @@
 import { avisoTelefone, mascaraTelefone } from '../../nucleo/ui/texto';
 import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ClinicaServico } from '../../nucleo/servicos/equipe.servico';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
+import { LembretesServico } from '../../nucleo/servicos/lembretes.servico';
+import { ListaEsperaServico } from '../../nucleo/servicos/lista-espera.servico';
+import { TvServico } from '../../nucleo/servicos/tv.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { DadosClinica, Onboarding, PassoOnboarding } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
@@ -50,8 +54,8 @@ export const ANTECEDENCIAS: { minutos: number; rotulo: string }[] = [
 ];
 
 /** Os campos de cada aba que salva os dados da clínica (o PUT leva tudo; cada aba compara só os seus). */
-const CAMPOS_DADOS = ['nome', 'telefone', 'emailContato', 'fusoHorario', 'endereco', 'antecedenciaMinimaMinutos'] as const;
-const CAMPOS_AGENDA = ['portalAtivo', 'portalExigeAprovacao', 'portalDiasAFrente'] as const;
+const CAMPOS_DADOS = ['nome', 'telefone', 'emailContato', 'fusoHorario', 'endereco'] as const;
+const CAMPOS_AGENDA = ['portalAtivo', 'portalExigeAprovacao', 'portalDiasAFrente', 'antecedenciaMinimaMinutos'] as const;
 const CAMPOS_SALA = ['travaChamada'] as const;
 
 /** O que fazer com cada pendência dos primeiros passos: ir ao campo ou à tela certa. */
@@ -64,13 +68,14 @@ const ACOES_PASSO: Record<string, { rotulo: string; rota?: string; query?: Recor
   tipo_consulta: { rotulo: 'Cadastrar', rota: '/cadastros', query: { aba: 'tipos' } }
 };
 
-/** A TELA DA CLÍNICA em abas (Muse, 19/12): Dados | Agenda online | Lembretes | Lista de espera | Sala de espera | TV.
+/** A TELA DA CLÍNICA: menu de seções à esquerda, cada uma com o estado SALVO escrito embaixo do nome
+ *  (Ligada, Desligados, Falta o telefone), a configuração no meio e, à direita, o que ela muda na prática.
  *  A aba vai na URL (?aba=). Cada aba com formulário segue o sistema de formulários: Salvar fixo, só
  *  ativo com mudança, e trocar de aba ou de tela com alteração pergunta antes. O Plano virou tela
  *  própria (/plano, em Conta). Os passos vêm do servidor, derivados do estado real. */
 @Component({
   selector: 'app-clinica',
-  imports: [FormsModule, RouterLink, LembretesClinica, ListaEsperaClinica, PaineisTvClinica, Situacao, AcoesFormulario],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, LembretesClinica, ListaEsperaClinica, PaineisTvClinica, Situacao, AcoesFormulario],
   templateUrl: './clinica.html',
   styleUrl: './clinica.css'
 })
@@ -79,6 +84,9 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
   private auth = inject(AuthServico);
   private toast = inject(ToastServico);
   private dialogo = inject(DialogoServico);
+  private lembretesServico = inject(LembretesServico);
+  private listaServico = inject(ListaEsperaServico);
+  private tvServico = inject(TvServico);
   private rota = inject(ActivatedRoute);
   private router = inject(Router);
 
@@ -93,6 +101,27 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
   erro = signal('');
   salvando = signal(false);
   salvoEm = signal<string | null>(null);
+
+  /** O que está salvo nas seções com configuração própria; nulo = ainda não se sabe, e nada aparece. */
+  lembretesLigados = signal<boolean | null>(null);
+  listaLigada = signal<boolean | null>(null);
+  tvsLigadas = signal<number | null>(null);
+  agendaLigada = computed(() => !!this.original()?.portalAtivo);
+
+  /** O estado salvo de cada seção, escrito no menu. */
+  estados = computed<Partial<Record<AbaClinica, { texto: string; falta?: boolean }>>>(() => {
+    const o = this.original(), lembretes = this.lembretesLigados(), lista = this.listaLigada(), tvs = this.tvsLigadas();
+    return {
+      ...(o ? {
+        dados: o.telefone ? { texto: o.telefone } : { texto: 'Falta o telefone', falta: true },
+        'agenda-online': { texto: o.portalAtivo ? 'Ligada' : 'Desligada' },
+        'sala-espera': { texto: o.travaChamada ? 'Trava ligada' : 'Trava desligada' }
+      } : {}),
+      ...(lembretes === null ? {} : { lembretes: { texto: lembretes ? 'Ligados' : 'Desligados' } }),
+      ...(lista === null ? {} : { 'lista-espera': { texto: lista ? 'Oferecendo vagas' : 'Desligada' } }),
+      ...(tvs === null ? {} : { tv: { texto: tvs === 0 ? 'Nenhuma ligada' : tvs === 1 ? '1 ligada' : `${tvs} ligadas` } })
+    };
+  });
 
   private lembretes = viewChild(LembretesClinica);
   private listaEspera = viewChild(ListaEsperaClinica);
@@ -123,6 +152,14 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
     });
     this.carregar();
     this.carregarPassos();
+    this.carregarEstados();
+  }
+
+  /** Só informa o menu: se falhar, a seção fica sem o estado e o erro aparece ao abri-la. */
+  private carregarEstados() {
+    this.lembretesServico.obter().subscribe({ next: c => this.lembretesLigados.set(c.ativo), error: () => { } });
+    this.listaServico.configuracao().subscribe({ next: c => this.listaLigada.set(c.ativo), error: () => { } });
+    this.tvServico.listar().subscribe({ next: t => this.tvsLigadas.set(t.filter(x => x.ativo).length), error: () => { } });
   }
 
   carregar() {
@@ -165,10 +202,10 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
     return true;
   }
 
-  /** Teclado nas abas: setas andam, Home/End vão às pontas (padrão ARIA de tablist). */
+  /** Teclado no menu de seções: setas (dos dois eixos, porque no celular ele vira grade) andam, Home/End vão às pontas (padrão ARIA de tablist). */
   teclaAba(ev: KeyboardEvent, i: number) {
     const n = this.abas.length;
-    const alvo = ev.key === 'ArrowRight' ? (i + 1) % n : ev.key === 'ArrowLeft' ? (i - 1 + n) % n
+    const alvo = ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? (i + 1) % n : ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? (i - 1 + n) % n
       : ev.key === 'Home' ? 0 : ev.key === 'End' ? n - 1 : -1;
     if (alvo < 0) return;
     ev.preventDefault();
@@ -195,6 +232,11 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
   }
 
   linkPortal(slug: string) { return `${location.origin}/agendar/${slug}`; }
+  copiarLink(slug: string) {
+    const falhou = () => this.toast.erro('O navegador não deixou copiar. Selecione o endereço e copie.');
+    if (!navigator.clipboard) { falhou(); return; }
+    navigator.clipboard.writeText(this.linkPortal(slug)).then(() => this.toast.sucesso('Link copiado.'), falhou);
+  }
   feitos(p: Onboarding) { return p.passos.filter(s => s.feito).length; }
   rotuloFusoConhecido(id: string) { return this.fusos.some(f => f.id === id); }
   minutos(m: number) { return m >= 60 && m % 60 === 0 ? `${m / 60} h` : `${m} min`; }

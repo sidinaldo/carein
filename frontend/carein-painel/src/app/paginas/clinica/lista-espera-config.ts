@@ -1,5 +1,6 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ListaEsperaServico } from '../../nucleo/servicos/lista-espera.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { AlteracaoListaEspera, ConfiguracaoListaEspera } from '../../nucleo/modelos';
@@ -12,7 +13,7 @@ import { Situacao } from '../../nucleo/ui/situacao';
  *  template do número oficial. Desligada até a clínica ligar; os avisos vêm do servidor. */
 @Component({
   selector: 'app-lista-espera-clinica',
-  imports: [FormsModule, AcoesFormulario, Situacao],
+  imports: [FormsModule, RouterLink, AcoesFormulario, Situacao],
   templateUrl: './lista-espera-config.html',
   styleUrl: './clinica.css'
 })
@@ -23,6 +24,8 @@ export class ListaEsperaClinica implements OnInit {
 
   cfg = signal<ConfiguracaoListaEspera | null>(null);
   erro = signal('');
+  /** Ligado no que está salvo: o menu da Clínica mostra. */
+  ligado = output<boolean>();
   salvando = signal(false);
   salvoEm = signal<string | null>(null);
   private original = signal<ConfiguracaoListaEspera | null>(null);
@@ -54,7 +57,7 @@ export class ListaEsperaClinica implements OnInit {
   });
 
   ngOnInit() {
-    this.servico.configuracao().subscribe({ next: c => { this.cfg.set(c); this.original.set(c); }, error: e => this.erro.set(erroAo(e, 'carregar a lista de espera')) });
+    this.servico.configuracao().subscribe({ next: c => { this.cfg.set(c); this.original.set(c); this.ligado.emit(c.ativo); }, error: e => this.erro.set(erroAo(e, 'carregar a lista de espera')) });
   }
 
   campo<K extends keyof AlteracaoListaEspera>(k: K, v: AlteracaoListaEspera[K]) {
@@ -73,7 +76,7 @@ export class ListaEsperaClinica implements OnInit {
     this.servico.configurar({
       ativo: c.ativo, prazoMinutos: Number(c.prazoMinutos), conexaoId: c.conexaoId, modeloId: this.oficial() ? c.modeloId : null
     }).subscribe({
-      next: novo => { this.cfg.set(novo); this.original.set(novo); this.salvoEm.set(horaAgora()); this.salvando.set(false); this.toast.sucesso('Lista de espera salva.'); },
+      next: novo => { this.cfg.set(novo); this.original.set(novo); this.ligado.emit(novo.ativo); this.salvoEm.set(horaAgora()); this.salvando.set(false); this.toast.sucesso('Lista de espera salva.'); },
       error: e => { this.toast.erro(erroAo(e, 'salvar a lista de espera')); this.salvando.set(false); }
     });
   }

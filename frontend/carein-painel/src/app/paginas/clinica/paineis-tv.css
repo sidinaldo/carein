@@ -1,8 +1,7 @@
-.dica { margin-bottom: 12px; }
-.em-linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.nome-painel { flex: 1 1 200px; max-width: 320px; }
-.lista-simples { list-style: none; margin: 16px 0 0; padding: 0; }
+.lista-simples { list-style: none; margin: 0; padding: 0; }
 .lista-simples li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--cor-borda); }
 .lista-simples li .confirmar, .lista-simples li app-link-tv, .sem-link { flex-basis: 100%; }
 .sem-link { margin: 0; }
 .lista-simples li.inativo { color: var(--cor-texto-suave); }
+.lista-simples li:first-child { border-top: 0; padding-top: 0; }
+.sem-tv { margin: 0; color: var(--cor-texto-suave); }

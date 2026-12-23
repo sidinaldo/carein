@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LembretesServico } from '../../nucleo/servicos/lembretes.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
@@ -24,6 +24,8 @@ export class LembretesClinica implements OnInit {
 
   cfg = signal<ConfiguracaoLembretes | null>(null);
   erro = signal('');
+  /** Ligado no que está salvo: o menu da Clínica mostra. */
+  ligado = output<boolean>();
   salvando = signal(false);
   salvoEm = signal<string | null>(null);
   private original = signal<ConfiguracaoLembretes | null>(null);
@@ -57,7 +59,7 @@ export class LembretesClinica implements OnInit {
   });
 
   ngOnInit() {
-    this.servico.obter().subscribe({ next: c => { this.cfg.set(c); this.original.set(c); }, error: e => this.erro.set(erroAo(e, 'carregar os lembretes')) });
+    this.servico.obter().subscribe({ next: c => { this.cfg.set(c); this.original.set(c); this.ligado.emit(c.ativo); }, error: e => this.erro.set(erroAo(e, 'carregar os lembretes')) });
   }
 
   campo<K extends keyof AlteracaoLembretes>(k: K, v: AlteracaoLembretes[K]) {
@@ -79,7 +81,7 @@ export class LembretesClinica implements OnInit {
       modeloVesperaId: this.oficial() ? c.modeloVesperaId : null, modeloDuasHorasId: this.oficial() ? c.modeloDuasHorasId : null,
       janelaInicio: c.janelaInicio, janelaFim: c.janelaFim
     }).subscribe({
-      next: novo => { this.cfg.set(novo); this.original.set(novo); this.salvoEm.set(horaAgora()); this.salvando.set(false); this.toast.sucesso('Lembretes salvos.'); },
+      next: novo => { this.cfg.set(novo); this.original.set(novo); this.ligado.emit(novo.ativo); this.salvoEm.set(horaAgora()); this.salvando.set(false); this.toast.sucesso('Lembretes salvos.'); },
       error: e => { this.toast.erro(erroAo(e, 'salvar os lembretes')); this.salvando.set(false); }
     });
   }
