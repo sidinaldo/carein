@@ -9,7 +9,7 @@ namespace CareIn.Api.Controllers;
 /// <summary>===================== A TELA DO OPERADOR SOFTIO (FASE 4, BLOCO 6) =====================
 /// Mesma credencial da área admin: a chave no cabeçalho `X-Chave-Admin`, digitada pelo operador ao
 /// abrir a tela /operador e guardada só na memória da aba (decisão do Muse). Leituras num balde de
-/// 120/h por IP; ações (bloquear, desbloquear, convite) no balde de 20/h do `PolAdmin`.
+/// 120/h por IP; ações (bloquear, desbloquear, convite) no balde de 60/h do `PolAdmin`.
 ///
 /// ⚠️ Nada de paciente sai daqui: a clínica como cliente, a equipe, o WhatsApp e números agregados.
 /// ⚠️ A chave nunca vai para log, trilha ou resposta (ver `AdminController`).

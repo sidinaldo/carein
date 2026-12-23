@@ -209,7 +209,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
             e.Property(x => x.UsuarioId).HasColumnName("usuario_id");
             e.Property(x => x.Acao).HasColumnName("acao").IsRequired().HasMaxLength(40);
-            e.Property(x => x.Alvo).HasColumnName("alvo").HasMaxLength(120);
+            e.Property(x => x.Alvo).HasColumnName("alvo").HasMaxLength(400);
             e.Property(x => x.Ip).HasColumnName("ip").HasMaxLength(64);
             e.Property(x => x.Quando).HasColumnName("quando").HasDefaultValueSql("now()");
 

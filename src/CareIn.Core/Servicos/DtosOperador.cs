@@ -11,9 +11,12 @@ public sealed record ClinicaDoOperador(
     int Usuarios, int ConvitesPendentes, string? UltimoAcessoEm,
     WhatsappDaClinicaOperador Whatsapp, PlanoDaClinicaResumo? Plano = null);
 
-/// <summary>O WhatsApp da clínica, contado: quantos números, quantos conectados, avisos abertos.</summary>
+/// <summary>O WhatsApp da clínica, contado: quantos números, quantos conectados, avisos abertos. `Limite` e
+/// `OficialLiberado` são o que vale agora; `LimiteProprio` e `OficialAParte` dizem se vêm de um ajuste do
+/// operador nesta clínica, e `LimiteDoPlano`/`OficialDoPlano`, o que o plano dá.</summary>
 public sealed record WhatsappDaClinicaOperador(
-    int Numeros, int Conectados, int Limite, bool OficialLiberado, int AlertasCriticos);
+    int Numeros, int Conectados, int Limite, bool OficialLiberado, int AlertasCriticos,
+    int LimiteDoPlano = 0, bool LimiteProprio = false, bool OficialDoPlano = false, bool OficialAParte = false);
 
 public sealed record ConexaoDoOperador(long Id, string Nome, string Canal, string Status, string? StatusEm, string? Qualidade);
 

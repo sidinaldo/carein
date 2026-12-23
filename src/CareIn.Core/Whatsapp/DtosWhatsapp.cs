@@ -62,10 +62,10 @@ public sealed record AlertasWhatsappDto(
     IReadOnlyList<AlertaCriticoDto> Criticos, IReadOnlyList<ConexaoSoLidDto> SoLid);
 
 public sealed record AlertaCriticoDto(
-    long ClinicaId, string Clinica, long ConexaoId, string Conexao, string Titulo, string? Detalhe, DateTime Em);
+    long ClinicaId, string Clinica, long ConexaoId, string Conexao, string Titulo, string? Detalhe, string Em);
 
 public sealed record ConexaoSoLidDto(
-    long ClinicaId, string Clinica, long ConexaoId, string Conexao, int Mensagens, DateTime? UltimaEm);
+    long ClinicaId, string Clinica, long ConexaoId, string Conexao, int Mensagens, string? UltimaEm);
 
 /// <summary>As conexões de WhatsApp da clínica logada. Roda DENTRO de requisição autenticada: o
 /// filtro global recorta a clínica, e id de outra clínica é "não encontrada".</summary>

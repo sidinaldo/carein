@@ -66,7 +66,7 @@ public sealed class AdminController(
     /// e conexões que receberam mensagem só com LID (decisões do Muse no bloco 3).</summary>
     [HttpGet("whatsapp/alertas")]
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimitingConfig.PolAdmin)]
+    [EnableRateLimiting(RateLimitingConfig.PolAdminLeitura)]
     public async Task<ActionResult<AlertasWhatsappDto>> AlertasWhatsapp(
         [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave,
         [FromServices] CareIn.Infra.Servicos.AlertasWhatsappDoOperador alertas, CancellationToken ct)
@@ -88,6 +88,30 @@ public sealed class AdminController(
         if (string.IsNullOrEmpty(opcoes.ChaveAdministracao)) return NotFound();
         if (!ChaveAdmin.Confere(chave, opcoes.ChaveAdministracao)) return Recusada();
         return StatusCode(StatusCodes.Status201Created, await legal.PublicarAsync(novo, ct));
+    }
+
+    /// <summary>As versões publicadas dos documentos legais, com quantas pessoas ainda não aceitaram a vigente.</summary>
+    [HttpGet("documentos-legais")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingConfig.PolAdminLeitura)]
+    public async Task<ActionResult<IReadOnlyList<DocumentoPublicado>>> DocumentosLegais(
+        [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave, [FromServices] IServicoLegal legal, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(opcoes.ChaveAdministracao)) return NotFound();
+        if (!ChaveAdmin.Confere(chave, opcoes.ChaveAdministracao)) return Recusada();
+        return Ok(await legal.PublicadosAsync(ct));
+    }
+
+    /// <summary>Uma versão publicada, com o texto (para ler ou partir dela na próxima).</summary>
+    [HttpGet("documentos-legais/{id:long}")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingConfig.PolAdminLeitura)]
+    public async Task<ActionResult<DocumentoLegalDto>> DocumentoLegal(
+        long id, [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave, [FromServices] IServicoLegal legal, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(opcoes.ChaveAdministracao)) return NotFound();
+        if (!ChaveAdmin.Confere(chave, opcoes.ChaveAdministracao)) return Recusada();
+        return await legal.PublicadoAsync(id, ct);
     }
 
     /// <summary>Recusa sem eco: nem a chave recebida nem a esperada aparecem no log ou na resposta.</summary>

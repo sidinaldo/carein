@@ -103,6 +103,26 @@ public sealed class OperadorPlanosController(
         return await planos.AlterarPlanoAsync(id, dados, ct);
     }
 
+    /// <summary>O que muda se este plano for salvo assim. Não grava nada.</summary>
+    [HttpPost("planos/{id:long}/previa")]
+    [EnableRateLimiting(RateLimitingConfig.PolAdminLeitura)]
+    public async Task<ActionResult<PreviaDePlano>> PreviaDoPlano(
+        long id, DadosPlano dados, [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave, CancellationToken ct)
+    {
+        if (Barrar(chave) is { } barrado) return barrado;
+        return await planos.PreviaDoPlanoAsync(id, dados, ct);
+    }
+
+    /// <summary>O que muda se a clínica for para este plano. Não grava nada.</summary>
+    [HttpPost("clinicas/{id:long}/plano/previa")]
+    [EnableRateLimiting(RateLimitingConfig.PolAdminLeitura)]
+    public async Task<ActionResult<PreviaDePlano>> PreviaDaClinica(
+        long id, DefinicaoPlanoDaClinica definicao, [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave, CancellationToken ct)
+    {
+        if (Barrar(chave) is { } barrado) return barrado;
+        return await planos.PreviaDaClinicaAsync(id, definicao, ct);
+    }
+
     [HttpPut("clinicas/{id:long}/plano")]
     [EnableRateLimiting(RateLimitingConfig.PolAdmin)]
     public async Task<ActionResult<PlanoDaClinicaResumo>> DefinirDaClinica(

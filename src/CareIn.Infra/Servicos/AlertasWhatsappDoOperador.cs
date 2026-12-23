@@ -1,4 +1,6 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using CareIn.Core.Tempo;
 using CareIn.Core.Entidades;
 using CareIn.Core.Whatsapp;
 using CareIn.Infra.Persistencia;
@@ -21,7 +23,7 @@ public class AlertasWhatsappDoOperador(CareInDbContext db)
                 join cl in db.Clinicas on e.ClinicaId equals cl.Id
                 where e.Severidade == SeveridadeEvento.Critico && e.LidoEm == null
                 orderby e.CriadoEm descending, e.Id descending
-                select new AlertaCriticoDto(cl.Id, cl.Nome, c.Id, c.Nome, e.Titulo, e.Detalhe, e.CriadoEm))
+                select new { ClinicaId = cl.Id, Clinica = cl.Nome, cl.FusoHorario, ConexaoId = c.Id, Conexao = c.Nome, e.Titulo, e.Detalhe, e.CriadoEm })
             .Take(Maximo)
             .ToListAsync(ct);
 
@@ -30,10 +32,16 @@ public class AlertasWhatsappDoOperador(CareInDbContext db)
                 join cl in db.Clinicas on c.ClinicaId equals cl.Id
                 where c.MensagensSoLid > 0
                 orderby c.MensagemSoLidEm descending
-                select new ConexaoSoLidDto(cl.Id, cl.Nome, c.Id, c.Nome, c.MensagensSoLid, c.MensagemSoLidEm))
+                select new { ClinicaId = cl.Id, Clinica = cl.Nome, cl.FusoHorario, ConexaoId = c.Id, Conexao = c.Nome, c.MensagensSoLid, c.MensagemSoLidEm })
             .Take(Maximo)
             .ToListAsync(ct);
 
-        return new AlertasWhatsappDto(criticos, soLid);
+        return new AlertasWhatsappDto(
+            criticos.Select(a => new AlertaCriticoDto(a.ClinicaId, a.Clinica, a.ConexaoId, a.Conexao, a.Titulo, a.Detalhe, Hora(a.CriadoEm, a.FusoHorario))).ToList(),
+            soLid.Select(c => new ConexaoSoLidDto(c.ClinicaId, c.Clinica, c.ConexaoId, c.Conexao, c.MensagensSoLid,
+                c.MensagemSoLidEm is { } em ? Hora(em, c.FusoHorario) : null)).ToList());
     }
+
+    private static string Hora(DateTime utc, string fuso) =>
+        HorarioDaClinica.ParaLocal(utc, fuso).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 }

@@ -19,7 +19,7 @@ public sealed class OpcoesRateLimit
     public int LoginPorMinuto { get; set; } = 5;     // POST /api/auth/login, por IP
     public int ConvitePorMinuto { get; set; } = 10;  // api/convite (consultar + aceitar), por IP, balde próprio
     public int CadastroPorHora { get; set; } = 3;    // criação de clínica, por IP
-    public int AdminPorHora { get; set; } = 20;      // rotas do operador (X-Chave-Admin) que não criam clínica, por IP
+    public int AdminPorHora { get; set; } = 60;      // rotas do operador (X-Chave-Admin) que não criam clínica, por IP
     public int AdminLeituraPorHora { get; set; } = 120; // leituras da tela do operador (lista e detalhe), por IP, balde próprio
     public int WebhookPorMinuto { get; set; } = 300; // webhooks sem o segredo da Evolution (a Meta), por IP
     public int PortalPorMinuto { get; set; } = 60;   // portal público: dados e horários, por IP

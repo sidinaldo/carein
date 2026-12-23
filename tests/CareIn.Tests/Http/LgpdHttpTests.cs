@@ -28,6 +28,7 @@ public sealed class LgpdHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
     private sealed record Privacidade(bool NaoQuerMensagem, List<Consentimento> Historico, List<Solicitacao> Solicitacoes,
         bool PodeAnonimizar, string? MotivoNaoAnonimiza);
     private sealed record Recusa(string Erro);
+    private sealed record Publicado(long Id, bool Vigente, int Aceites, int Faltam);
 
     private Task<HttpResponseMessage> PublicarAsync(string tipo, string versao, string? chave = ApiDeTeste.ChaveAdmin)
     {
@@ -87,6 +88,19 @@ public sealed class LgpdHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
 
             // Versão nova dos termos: volta a pedir o aceite, só dela.
             var termos2 = (await (await PublicarAsync("termos_uso", marca + "-2")).Content.ReadFromJsonAsync<Doc>())!;
+            // O operador vê as versões, qual vale e quantas pessoas ainda não aceitaram.
+            async Task<HttpResponseMessage> Publicados(string? chave)
+            {
+                var pedido = new HttpRequestMessage(HttpMethod.Get, "/api/admin/documentos-legais");
+                if (chave is not null) pedido.Headers.Add("X-Chave-Admin", chave);
+                return await api.CreateClient().SendAsync(pedido);
+            }
+            Assert.Equal(HttpStatusCode.Unauthorized, (await Publicados(null)).StatusCode);
+            var publicados = (await (await Publicados(ApiDeTeste.ChaveAdmin)).Content.ReadFromJsonAsync<List<Publicado>>())!;
+            var v1 = publicados.Single(d => d.Id == termos.Id);
+            var v2 = publicados.Single(d => d.Id == termos2.Id);
+            Assert.Equal((false, 1, 0), (v1.Vigente, v1.Aceites, v1.Faltam));
+            Assert.True(v2 is { Vigente: true, Aceites: 0, Faltam: >= 3 });
             var depois = (await recepcao.GetFromJsonAsync<Pendencias>("/api/legal/pendencias"))!;
             Assert.Equal(termos2.Id, Assert.Single(depois.Pendentes).Id);
 

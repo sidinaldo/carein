@@ -225,6 +225,9 @@ public interface IServicoTv
 public interface IServicoLegal
 {
     Task<DocumentoLegalDto> PublicarAsync(NovoDocumentoLegal novo, CancellationToken ct);
+    /// <summary>Só o operador: todas as versões publicadas, com quem já aceitou e quantos faltam.</summary>
+    Task<IReadOnlyList<DocumentoPublicado>> PublicadosAsync(CancellationToken ct);
+    Task<DocumentoLegalDto> PublicadoAsync(long id, CancellationToken ct);
     Task<DocumentoLegalDto> AtualAsync(string tipo, CancellationToken ct);
     Task<PendenciasLegais> PendenciasAsync(CancellationToken ct);
     Task AceitarAsync(AceiteDeDocumentos aceite, string? ip, CancellationToken ct);

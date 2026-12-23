@@ -93,6 +93,11 @@ public sealed class ServicoCadastro(CareInDbContext db, TimeProvider relogio) : 
                       ?? throw new NaoEncontradoException("Clínica não encontrada.");
         if (alteracao.VoltarAoPlano == alteracao.Limite is not null)
             throw new RegraDeNegocioException("Informe o limite de números ou volte ao do plano.");
+        var motivo = alteracao.Motivo?.Trim();
+        if (!alteracao.VoltarAoPlano && string.IsNullOrEmpty(motivo))
+            throw new RegraDeNegocioException("Escreva o motivo do limite próprio: ele fica registrado na trilha da clínica.");
+        if (motivo is { Length: > ServicoOperador.MaxMotivo })
+            throw new RegraDeNegocioException($"O motivo tem no máximo {ServicoOperador.MaxMotivo} caracteres.");
         var limite = alteracao.Limite ?? await LeituraDoPlano.LimiteDoPlanoAsync(db, clinicaId, ct);
         if (limite < 1 || limite > Clinica.LimiteConexoesMaximo)
             throw new RegraDeNegocioException($"O limite vai de 1 a {Clinica.LimiteConexoesMaximo} números.");
@@ -108,7 +113,7 @@ public sealed class ServicoCadastro(CareInDbContext db, TimeProvider relogio) : 
         {
             clinica.LimiteConexoes = alteracao.Limite;
             ServicoTrilha.Registrar(db, relogio, clinica.Id, null, AcoesTrilha.LimiteConexoesAlterado,
-                $"limite_conexoes:{antes}->{limite}{(alteracao.VoltarAoPlano ? ";do_plano" : "")}", ip);
+                $"limite_conexoes:{antes}->{limite}{(alteracao.VoltarAoPlano ? ";do_plano" : "")}{(string.IsNullOrEmpty(motivo) ? "" : $";motivo:{motivo}")}", ip);
             await db.SaveChangesAsync(ct);
         }
 

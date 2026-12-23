@@ -1,0 +1,68 @@
+<section class="cartao">
+  <div class="cartao-topo"><h2>Planos</h2><button type="button" class="btn btn-neutro" (click)="novoPlano()">Novo plano</button></div>
+  <div class="tabela-rolagem">
+    <table class="tabela tabela-cartoes">
+      <thead><tr><th>Plano</th><th>Preço</th><th>WhatsApp oficial</th><th>Números</th><th>Profissionais</th><th>Anual (12x)</th><th>Clínicas</th><th></th></tr></thead>
+      <tbody>
+        @for (p of planos(); track p.id) {
+          <tr>
+            <td data-rotulo="Plano"><strong>{{ p.nome }}</strong><span class="fraco pequeno"> · {{ p.codigo }}</span>@if (!p.ativo) { <app-situacao estado="tom_neutro" texto="Arquivado" modo="texto" /> }</td>
+            <td data-rotulo="Preço">{{ p.gratuito ? 'Gratuito' : valor(p.precoMensalCentavos) }}</td>
+            <td data-rotulo="WhatsApp oficial">{{ p.whatsappOficial ? 'Sim' : 'Não' }}</td>
+            <td data-rotulo="Números">{{ p.limiteConexoes }}</td>
+            <td data-rotulo="Profissionais">{{ p.limiteProfissionais !== null ? 'até ' + p.limiteProfissionais : p.profissionaisIncluidos !== null ? p.profissionaisIncluidos + ' incluídos' : 'sem limite' }}
+              @if (p.precoProfissionalAdicionalCentavos !== null) { <span class="fraco pequeno"> · +{{ valor(p.precoProfissionalAdicionalCentavos) }} cada adicional</span> }</td>
+            <td data-rotulo="Anual (12x)">{{ p.precoAnualParcelaCentavos !== null ? valor(p.precoAnualParcelaCentavos) : '—' }}
+              @if (p.precoAnualProfissionalAdicionalCentavos !== null) { <span class="fraco pequeno"> · +{{ valor(p.precoAnualProfissionalAdicionalCentavos) }} adicional</span> }</td>
+            <td data-rotulo="Clínicas">{{ p.clinicas }}</td>
+            <td class="acoes"><button type="button" class="btn btn-neutro" (click)="editarPlano(p)" [attr.aria-label]="'Editar plano ' + p.nome">Editar</button></td>
+          </tr>
+        } @empty {
+          @if (erro()) {
+            <tr><td colspan="8"><div class="erro-carga" role="alert"><span><strong>Os planos não carregaram.</strong> {{ erro() }}</span>
+              <button type="button" class="btn btn-neutro btn-pequeno" (click)="recarregar.emit()">Tentar de novo</button></div></td></tr>
+          } @else if (!carregou()) {
+            <tr><td colspan="8"><p class="carregando-linha" role="status">Carregando os planos…</p></td></tr>
+          } @else {
+            <tr><td colspan="8"><div class="estado-vazio"><strong>Nenhum plano no catálogo.</strong><span>Crie o primeiro em Novo plano.</span></div></td></tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (editando(); as e) {
+    <form class="cartao-corpo form-secao" [trazerParaVista]="e.id" (ngSubmit)="salvarCatalogo()">
+      <h3 class="titulo-form">{{ e.id === null ? 'Novo plano' : 'Editar plano ' + nomeOriginal }}</h3>
+    <div class="form-grade">
+      @if (e.id === null) {
+        <label class="campo"><span>Código</span><input name="codigo" [ngModel]="e.codigo" (ngModelChange)="campoPlano('codigo', $event)" placeholder="essencial" /></label>
+      }
+      <label class="campo"><span>Nome</span><input name="nome" [ngModel]="e.nome" (ngModelChange)="campoPlano('nome', $event)" maxlength="80" /></label>
+      <label class="campo inteiro"><span>Descrição</span><input name="descricao" [ngModel]="e.descricao" (ngModelChange)="campoPlano('descricao', $event)" maxlength="500" /></label>
+      <label class="opcao-marcavel"><input type="checkbox" name="gratuito" [ngModel]="e.gratuito" (ngModelChange)="campoPlano('gratuito', $event)" /> Gratuito</label>
+      @if (!e.gratuito) {
+        <label class="campo"><span>Preço por mês (R$)</span><input name="preco" [(ngModel)]="precoReais" placeholder="em branco = sem preço definido" />@if (avisoReais(precoReais); as a) { <span class="erro-campo">{{ a }}</span> }</label>
+      }
+      <label class="opcao-marcavel"><input type="checkbox" name="oficial" [ngModel]="e.whatsappOficial" (ngModelChange)="campoPlano('whatsappOficial', $event)" /> WhatsApp oficial incluído</label>
+      <label class="campo"><span>Números de WhatsApp</span><input type="number" min="1" max="50" name="limite" [ngModel]="e.limiteConexoes" (ngModelChange)="campoPlano('limiteConexoes', $event)" /></label>
+      <label class="campo"><span>Profissionais ativos</span><input type="number" min="1" max="500" name="limiteProf" [ngModel]="e.limiteProfissionais" (ngModelChange)="campoPlano('limiteProfissionais', $event)" placeholder="em branco = sem limite" /></label>
+      <label class="campo"><span>Profissionais incluídos no preço</span><input type="number" min="1" max="500" name="incluidos" [ngModel]="e.profissionaisIncluidos" (ngModelChange)="campoPlano('profissionaisIncluidos', $event)" placeholder="em branco = não se aplica" /></label>
+      <label class="campo"><span>Profissional adicional por mês (R$)</span><input name="adicional" [(ngModel)]="adicionalReais" placeholder="em branco = sem adicional" />@if (avisoReais(adicionalReais); as a) { <span class="erro-campo">{{ a }}</span> }</label>
+      @if (!e.gratuito) {
+        <label class="campo"><span>Anual: valor de cada uma das 12 parcelas (R$)</span><input name="anual" [(ngModel)]="anualReais" placeholder="em branco = sem anual" />@if (avisoReais(anualReais); as a) { <span class="erro-campo">{{ a }}</span> }</label>
+        <label class="campo"><span>Anual: profissional adicional por mês (R$)</span><input name="adicionalAnual" [(ngModel)]="adicionalAnualReais" placeholder="em branco = o mesmo do mensal" />@if (avisoReais(adicionalAnualReais); as a) { <span class="erro-campo">{{ a }}</span> }</label>
+      }
+      <label class="opcao-marcavel"><input type="checkbox" name="ativo" [ngModel]="e.ativo" (ngModelChange)="campoPlano('ativo', $event)" /> Ativo (desmarcado = arquivado: sai da escolha, quem já está continua)</label>
+    </div>
+      <p class="fraco pequeno">Sem preço, o plano não cobra. Mudar recursos vale na hora para todas as clínicas do plano; mudar o preço vale para quem assinar depois (quem já assinou mantém o valor contratado).</p>
+      @if (previa(); as v) {
+        <app-previa-plano [previa]="v" [titulo]="'Salvar o plano ' + e.nome + ' assim?'" [ocupado]="ocupado()" (confirmar)="gravar()" (voltar)="previa.set(null)" />
+      } @else {
+        <div class="linha">
+          <button type="submit" class="btn" [disabled]="ocupado()">{{ ocupado() ? 'Conferindo…' : 'Salvar plano' }}</button>
+          <button type="button" class="btn btn-neutro" (click)="fechar()">Cancelar</button>
+        </div>
+      }
+    </form>
+  }
+</section>

@@ -70,6 +70,38 @@ public sealed class OperadorHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste
         Assert.Equal(HttpStatusCode.NotFound, (await EnviarAsync(HttpMethod.Get, "/api/admin/operador/clinicas/999999999")).StatusCode);
     }
 
+    private sealed record WhatsDireito(int Limite, int LimiteDoPlano, bool LimiteProprio, bool OficialLiberado, bool OficialDoPlano, bool OficialAParte);
+    private sealed record LinhaDireito(WhatsDireito Whatsapp);
+    private sealed record DetalheDireito(LinhaDireito Clinica);
+
+    [Fact]
+    public async Task O_DETALHE_DIZ_SE_O_DIREITO_VEM_DO_PLANO_OU_DE_AJUSTE_PROPRIO()
+    {
+        var c = await Semente.ClinicaAsync("OpDireito");
+        async Task<WhatsDireito> Ver() => (await (await EnviarAsync(HttpMethod.Get, $"/api/admin/operador/clinicas/{c.Id}"))
+            .Content.ReadFromJsonAsync<DetalheDireito>())!.Clinica.Whatsapp;
+        Assert.Equal(new WhatsDireito(5, 5, false, false, false, false), await Ver());
+
+        // Motivo longo cabe inteiro na trilha.
+        var motivo = new string('m', 300);
+        (await EnviarAsync(HttpMethod.Put, $"/api/admin/clinicas/{c.Id}/limite-conexoes", new { limite = 9, motivo })).EnsureSuccessStatusCode();
+        (await EnviarAsync(HttpMethod.Put, $"/api/admin/clinicas/{c.Id}/whatsapp-oficial", new { liberado = true })).EnsureSuccessStatusCode();
+        Assert.Equal(new WhatsDireito(9, 5, true, true, false, true), await Ver());
+
+        // No plano Clínica o oficial vem do plano, mesmo sem ajuste próprio.
+        (await EnviarAsync(HttpMethod.Put, $"/api/admin/clinicas/{c.Id}/whatsapp-oficial", new { liberado = false })).EnsureSuccessStatusCode();
+        (await EnviarAsync(HttpMethod.Put, $"/api/admin/clinicas/{c.Id}/limite-conexoes", new { voltarAoPlano = true })).EnsureSuccessStatusCode();
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+        {
+            var clinica = await db.Planos.Where(p => p.Codigo == "clinica").Select(p => p.Id).SingleAsync();
+            await db.AssinaturasClinica.IgnoreQueryFilters().Where(a => a.ClinicaId == c.Id).ExecuteUpdateAsync(s => s.SetProperty(a => a.PlanoId, clinica));
+            Assert.True(await db.EventosAcesso.IgnoreQueryFilters().AnyAsync(e => e.ClinicaId == c.Id && e.Alvo!.EndsWith(motivo)));
+        }
+        Assert.Equal(new WhatsDireito(3, 3, false, true, true, false), await Ver());
+        // Bloquear com o motivo no tamanho máximo que a tela aceita também funciona.
+        Assert.Equal(HttpStatusCode.OK, (await EnviarAsync(HttpMethod.Post, $"/api/admin/operador/clinicas/{c.Id}/bloqueio", new { motivo })).StatusCode);
+    }
+
     [Fact]
     public async Task BLOQUEIO_DERRUBA_SESSOES_E_LOGIN_SEM_APAGAR_NADA_E_O_DESBLOQUEIO_PEDE_LOGIN_NOVO()
     {

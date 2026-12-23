@@ -546,7 +546,11 @@ export interface PrazoSolicitacao { dias: number; responderAte: string; }
 export interface ClinicaDoOperador {
   id: number; nome: string; slug: string; bloqueada: boolean; bloqueadaEm: string | null; motivoBloqueio: string | null;
   criadaEm: string; usuarios: number; convitesPendentes: number; ultimoAcessoEm: string | null;
-  whatsapp: { numeros: number; conectados: number; limite: number; oficialLiberado: boolean; alertasCriticos: number };
+  /** `limite` e `oficialLiberado` são o que vale; os demais dizem se vem do plano ou de um ajuste nesta clínica. */
+  whatsapp: {
+    numeros: number; conectados: number; limite: number; oficialLiberado: boolean; alertasCriticos: number;
+    limiteDoPlano: number; limiteProprio: boolean; oficialDoPlano: boolean; oficialAParte: boolean;
+  };
   plano: PlanoDaClinicaResumo | null;
 }
 export interface UsuarioDoOperador {
@@ -558,6 +562,21 @@ export interface DetalheClinicaOperador {
   clinica: ClinicaDoOperador; fusoHorario: string; portalAtivo: boolean;
   usuarios: UsuarioDoOperador[]; conexoes: ConexaoDoOperador[]; metricas: MetricasPainel;
   ultimosEventosDoOperador: { quando: string; acao: string; alvo: string | null }[];
+}
+export interface NovaClinica { nome: string; slug: string; fusoHorario: string; nomeDono: string; emailDono: string; }
+export interface ClinicaCriada { clinicaId: number; slug: string; donoId: number; conviteToken: string | null; conviteExpiraEm: string | null; }
+export interface AlteracaoLimite { limite?: number; motivo?: string; voltarAoPlano?: boolean; }
+export interface AlertasWhatsapp {
+  criticos: { clinicaId: number; clinica: string; conexaoId: number; conexao: string; titulo: string; detalhe: string | null; em: string }[];
+  soLid: { clinicaId: number; clinica: string; conexaoId: number; conexao: string; mensagens: number; ultimaEm: string | null }[];
+}
+export interface DocumentoPublicado {
+  id: number; tipo: string; versao: string; titulo: string; publicadoEm: string; vigente: boolean; pedeAceite: boolean; aceites: number; faltam: number;
+}
+/** O que muda ao trocar ou editar um plano: as frases vêm prontas do servidor. */
+export interface PreviaDePlano {
+  mudancas: { item: string; antes: string; depois: string }[]; avisos: string[];
+  acima: { clinicaId: number; clinica: string; motivos: string[] }[];
 }
 export interface ConviteDoOperador { usuarioId: number; token: string; expiraEm: string; }
 
@@ -599,7 +618,7 @@ export interface DadosPlano {
   codigo?: string; nome: string; descricao: string | null; gratuito: boolean; precoMensalCentavos: number | null;
   whatsappOficial: boolean; limiteConexoes: number; ativo: boolean; limiteProfissionais: number | null;
   profissionaisIncluidos: number | null; precoProfissionalAdicionalCentavos: number | null; precoAnualParcelaCentavos: number | null;
-  precoAnualProfissionalAdicionalCentavos: number | null;
+  precoAnualProfissionalAdicionalCentavos: number | null; confirmarExcedente?: boolean;
 }
 export interface CobrancaPlano { id: number; valorCentavos: number; situacao: 'pendente' | 'paga' | 'cancelada'; criadaEm: string; pagaEm: string | null; urlPagamento: string | null; venceEm: string | null; }
 /** Cards de uso da tela Plano: os textos vêm prontos do servidor. */

@@ -1660,8 +1660,8 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnName("acao");
 
                     b.Property<string>("Alvo")
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
                         .HasColumnName("alvo");
 
                     b.Property<long>("ClinicaId")

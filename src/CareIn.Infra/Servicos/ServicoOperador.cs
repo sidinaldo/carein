@@ -188,17 +188,23 @@ public sealed class ServicoOperador(
             .ToDictionaryAsync(x => x.ClinicaId, x => x.Total, ct);
 
         var planosDasClinicas = await planos.ResumosAsync(ids, ct);
-        var limites = new Dictionary<long, int>();
-        foreach (var id in ids) limites[id] = await LeituraDoPlano.LimiteConexoesAsync(db, id, ct);
+        var direitos = await (from a in db.AssinaturasClinica.IgnoreQueryFilters().AsNoTracking()
+                              join p in db.Planos.AsNoTracking() on a.PlanoId equals p.Id
+                              where ids.Contains(a.ClinicaId)
+                              select new { a.ClinicaId, p.LimiteConexoes, p.WhatsappOficial })
+            .ToDictionaryAsync(x => x.ClinicaId, ct);
 
         return clinicas.Select(c =>
         {
             usuarios.TryGetValue(c.Id, out var u);
             conexoes.TryGetValue(c.Id, out var x);
+            direitos.TryGetValue(c.Id, out var d);
+            var doPlano = d?.LimiteConexoes ?? Clinica.LimiteConexoesPadrao;
             return new ClinicaDoOperador(c.Id, c.Nome, c.Slug, !c.Ativa, Hora(c.BloqueadaEm, c.FusoHorario), c.MotivoBloqueio,
                 Hora(c.CriadoEm, c.FusoHorario)!, u?.Ativos ?? 0, u?.Pendentes ?? 0, Hora(u?.Ultimo, c.FusoHorario),
-                new WhatsappDaClinicaOperador(x?.Total ?? 0, x?.Conectados ?? 0, limites[c.Id], c.WhatsappOficialLiberado,
-                    alertas.GetValueOrDefault(c.Id)),
+                new WhatsappDaClinicaOperador(x?.Total ?? 0, x?.Conectados ?? 0, c.LimiteConexoes ?? doPlano,
+                    c.WhatsappOficialLiberado || d?.WhatsappOficial == true, alertas.GetValueOrDefault(c.Id),
+                    doPlano, c.LimiteConexoes is not null, d?.WhatsappOficial == true, c.WhatsappOficialLiberado),
                 planosDasClinicas.GetValueOrDefault(c.Id));
         }).ToList();
     }

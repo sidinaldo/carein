@@ -102,7 +102,7 @@ public sealed class ConexoesHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste
         {
             var p = new HttpRequestMessage(HttpMethod.Put, $"/api/admin/clinicas/{a.Id}/limite-conexoes")
             {
-                Content = JsonContent.Create(new { limite = 8 })
+                Content = JsonContent.Create(new { limite = 8, motivo = "cliente antigo" })
             };
             if (chave is not null) p.Headers.Add("X-Chave-Admin", chave);
             return p;
@@ -123,6 +123,7 @@ public sealed class ConexoesHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste
             return await api.CreateClient().SendAsync(p);
         }
         Assert.Equal(HttpStatusCode.BadRequest, (await Mudar(new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Mudar(new { limite = 9 })).StatusCode);   // sem motivo
         Assert.Equal(HttpStatusCode.BadRequest, (await Mudar(new { limite = 3, voltarAoPlano = true })).StatusCode);
         var volta = await (await Mudar(new { voltarAoPlano = true })).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal((5, true), (volta.GetProperty("limite").GetInt32(), volta.GetProperty("doPlano").GetBoolean()));

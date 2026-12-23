@@ -444,7 +444,14 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         // No piloto não há limite: a clínica pode ter quantos quiser (e quem já estava fica ao trocar de plano).
         while (Ativos() < 3)
             (await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Prof " + Guid.NewGuid().ToString("N")[..6] })).EnsureSuccessStatusCode();
-        (await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/plano", new { planoId = plano.Id })).EnsureSuccessStatusCode();
+        // Ficar acima do plano novo não apaga nada, mas o operador vê antes: sem confirmar, o servidor recusa.
+        var previa = (await (await Operador(HttpMethod.Post, $"/api/admin/operador/clinicas/{c.Id}/plano/previa", new { planoId = plano.Id }))
+            .Content.ReadFromJsonAsync<Previa>())!;
+        Assert.Contains("Tem 3 profissionais e o plano vai até 2", Assert.Single(Assert.Single(previa.Acima).Motivos));
+        Assert.Contains(previa.Mudancas, m => m is { Item: "Profissionais", Antes: "Sem limite", Depois: "até 2" });
+        Assert.Contains(previa.Mudancas, m => m is { Item: "Mensagens automáticas", Antes: "Saindo", Depois: "Paradas" });
+        Assert.Equal(HttpStatusCode.Conflict, (await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/plano", new { planoId = plano.Id })).StatusCode);
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/plano", new { planoId = plano.Id, confirmarExcedente = true })).EnsureSuccessStatusCode();
         Assert.Equal(3, Ativos());
 
         var tela = (await dono.GetFromJsonAsync<Limites>("/api/plano"))!;
@@ -469,6 +476,66 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         (await dono.PutAsJsonAsync($"/api/profissionais/{dois.Id}", new { nome = dois.Nome, duracaoPadraoMinutos = dois.DuracaoPadraoMinutos, cor = dois.Cor, ativo = false })).EnsureSuccessStatusCode();
         (await dono.PostAsJsonAsync("/api/profissionais", new { nome = "Dr. Cabe" })).EnsureSuccessStatusCode();
         Assert.Equal(2, Ativos());
+    }
+
+    private sealed record Mudanca(string Item, string Antes, string Depois);
+    private sealed record Acima(long ClinicaId, string Clinica, List<string> Motivos);
+    private sealed record Previa(List<Mudanca> Mudancas, List<string> Avisos, List<Acima> Acima);
+
+    [Fact]
+    public async Task EDITAR_PLANO_MOSTRA_O_QUE_MUDA_E_QUEM_PASSA_DO_LIMITE_ANTES_DE_SALVAR()
+    {
+        var plano = await PlanoAnualAsync(incluidos: 1);
+        var (dono, clinica) = await ClinicaComProfissionaisAsync("PlPreviaEdicao", plano, 3);
+        (await dono.PostAsJsonAsync("/api/plano/assinatura", new { periodicidade = "mensal" })).EnsureSuccessStatusCode();
+        object Dados(int preco, int? teto, bool confirmar = false) => new
+        {
+            nome = plano.Nome, gratuito = false, precoMensalCentavos = preco, whatsappOficial = true, limiteConexoes = 3, ativo = true,
+            profissionaisIncluidos = 1, precoProfissionalAdicionalCentavos = 2900, precoAnualParcelaCentavos = 21200,
+            precoAnualProfissionalAdicionalCentavos = 2500, limiteProfissionais = teto, confirmarExcedente = confirmar
+        };
+        async Task<Previa> Ver(object d) =>
+            (await (await Operador(HttpMethod.Post, $"/api/admin/operador/planos/{plano.Id}/previa", d)).Content.ReadFromJsonAsync<Previa>())!;
+
+        // Nada mudou = nada a mostrar.
+        var nada = await Ver(Dados(24900, null));
+        Assert.Empty(nada.Mudancas);
+        Assert.Empty(nada.Acima);
+
+        var p = await Ver(Dados(29900, 2));
+        Assert.Equal(["Preço por mês", "Profissionais"], p.Mudancas.Select(m => m.Item));
+        Assert.Contains(p.Avisos, a => a.Contains("Uma clínica já assinou e continua no valor contratado"));
+        Assert.Equal(clinica, Assert.Single(p.Acima).ClinicaId);
+        // A prévia não grava, e salvar sem confirmar é recusado sem gravar.
+        Assert.Equal(HttpStatusCode.Conflict, (await Operador(HttpMethod.Put, $"/api/admin/operador/planos/{plano.Id}", Dados(29900, 2))).StatusCode);
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+            Assert.Equal((24900, (int?)null), (await db.Planos.Where(x => x.Id == plano.Id).Select(x => new { x.PrecoMensalCentavos, x.LimiteProfissionais }).SingleAsync())
+                is var x1 ? (x1.PrecoMensalCentavos!.Value, x1.LimiteProfissionais) : default);
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/planos/{plano.Id}", Dados(29900, 2, confirmar: true))).EnsureSuccessStatusCode();
+        // Já estava acima: editar outra coisa não pede confirmação de novo.
+        Assert.Empty((await Ver(Dados(31900, 2))).Acima);
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/planos/{plano.Id}", Dados(31900, 2))).EnsureSuccessStatusCode();
+
+        // Sem a chave, a prévia também não abre.
+        var semChave = await api.CreateClient().PostAsJsonAsync($"/api/admin/operador/planos/{plano.Id}/previa", Dados(1, null));
+        Assert.Equal(HttpStatusCode.Unauthorized, semChave.StatusCode);
+    }
+
+    [Fact]
+    public async Task TROCAR_PLANO_DE_QUEM_JA_PAGOU_AVISA_O_QUE_ACONTECE_COM_A_COBRANCA()
+    {
+        var plano = await PlanoAnualAsync(incluidos: 1);
+        var (dono, clinica) = await ClinicaComProfissionaisAsync("PlPreviaPaga", plano, 1);
+        (await dono.PostAsJsonAsync("/api/plano/assinatura", new { periodicidade = "mensal" })).EnsureSuccessStatusCode();
+        var sub = (await AssinaturaAsync(clinica)).AssinaturaNoGateway!;
+        Assert.Equal(HttpStatusCode.OK, (await Webhook("PAYMENT_RECEIVED", $"pay_{sub}_1", sub, 249m)).StatusCode);
+        var outro = await PlanoPagoAsync(30000);
+        var p = (await (await Operador(HttpMethod.Post, $"/api/admin/operador/clinicas/{clinica}/plano/previa", new { planoId = outro.Id }))
+            .Content.ReadFromJsonAsync<Previa>())!;
+        Assert.Contains(p.Avisos, a => a.StartsWith("A assinatura atual no Asaas"));
+        Assert.Contains(p.Avisos, a => a.StartsWith("O que já foi pago continua valendo até"));
+        Assert.DoesNotContain(p.Mudancas, m => m.Item == "Mensagens automáticas");   // pago_ate segue valendo
+        Assert.Equal(sub, (await AssinaturaAsync(clinica)).AssinaturaNoGateway);      // a prévia não cancelou nada
     }
 
     private sealed record Cancelamento(string Periodicidade, int MesesUsados, int ValorCheioCentavos, int ValorPagoCentavos,

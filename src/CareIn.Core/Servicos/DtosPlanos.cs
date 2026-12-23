@@ -16,7 +16,14 @@ public sealed record DadosPlano(
     string? Codigo, string? Nome, string? Descricao, bool Gratuito, int? PrecoMensalCentavos,
     bool WhatsappOficial, int LimiteConexoes, bool Ativo = true, int? LimiteProfissionais = null,
     int? ProfissionaisIncluidos = null, int? PrecoProfissionalAdicionalCentavos = null, int? PrecoAnualParcelaCentavos = null,
-    int? PrecoAnualProfissionalAdicionalCentavos = null);
+    int? PrecoAnualProfissionalAdicionalCentavos = null, bool ConfirmarExcedente = false);
+
+/// <summary>O que muda ao trocar ou editar um plano, para o operador ver antes de salvar. `Acima` = quem
+/// passa a usar mais do que o plano dá; com alguém nela, salvar exige `ConfirmarExcedente`.</summary>
+public sealed record PreviaDePlano(IReadOnlyList<MudancaDoPlano> Mudancas, IReadOnlyList<string> Avisos,
+    IReadOnlyList<ClinicaAcimaDoPlano> Acima);
+public sealed record MudancaDoPlano(string Item, string Antes, string Depois);
+public sealed record ClinicaAcimaDoPlano(long ClinicaId, string Clinica, IReadOnlyList<string> Motivos);
 
 /// <summary>O plano de uma clínica, resumido (lista do operador e tela da clínica).
 /// `VenceEm` é a data local da clínica ("aaaa-mm-dd"); nula = sem prazo definido.</summary>
@@ -25,7 +32,7 @@ public sealed record PlanoDaClinicaResumo(
 
 /// <summary>O operador põe a clínica num plano. No piloto, `PilotoAte` é o ÚLTIMO dia do piloto
 /// (data local da clínica, "aaaa-mm-dd"); vale até o fim desse dia. Nulo = sem prazo.</summary>
-public sealed record DefinicaoPlanoDaClinica(long PlanoId, string? PilotoAte);
+public sealed record DefinicaoPlanoDaClinica(long PlanoId, string? PilotoAte, bool ConfirmarExcedente = false);
 
 public sealed record CobrancaDto(long Id, int ValorCentavos, string Situacao, string CriadaEm, string? PagaEm, string? UrlPagamento,
     string? VenceEm = null);
@@ -85,6 +92,8 @@ public interface IServicoPlanos
     Task<PlanoDto> CriarPlanoAsync(DadosPlano dados, CancellationToken ct);
     Task<PlanoDto> AlterarPlanoAsync(long planoId, DadosPlano dados, CancellationToken ct);
     Task<PlanoDaClinicaResumo> DefinirPlanoDaClinicaAsync(long clinicaId, DefinicaoPlanoDaClinica definicao, string? ip, CancellationToken ct);
+    Task<PreviaDePlano> PreviaDaClinicaAsync(long clinicaId, DefinicaoPlanoDaClinica definicao, CancellationToken ct);
+    Task<PreviaDePlano> PreviaDoPlanoAsync(long planoId, DadosPlano dados, CancellationToken ct);
     Task<IReadOnlyDictionary<long, PlanoDaClinicaResumo>> ResumosAsync(IReadOnlyCollection<long> clinicaIds, CancellationToken ct);
 
     // ---- clínica (dono)

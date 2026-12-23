@@ -48,6 +48,34 @@ public sealed class ServicoLegal(CareInDbContext db, IContextoClinica contexto, 
         return Dto(doc);
     }
 
+    /// <summary>Todas as versões publicadas, da mais nova para a mais antiga. Só o operador (sem clínica).</summary>
+    public async Task<IReadOnlyList<DocumentoPublicado>> PublicadosAsync(CancellationToken ct)
+    {
+        var docs = await db.DocumentosLegais.AsNoTracking()
+            .Select(d => new { d.Id, d.Tipo, d.Versao, d.Titulo, d.PublicadoEm }).ToListAsync(ct);
+        var vigentes = (await Vigentes(db).Select(d => d.Id).ToListAsync(ct)).ToHashSet();
+        var aceites = await db.AceitesLegais.IgnoreQueryFilters().GroupBy(a => a.DocumentoId)
+            .Select(g => new { g.Key, Total = g.Select(a => a.UsuarioId).Distinct().Count() }).ToDictionaryAsync(x => x.Key, x => x.Total, ct);
+        var faltam = new Dictionary<long, int>();
+        foreach (var d in docs.Where(d => vigentes.Contains(d.Id)))
+        {
+            var papeis = Enum.GetValues<PapelUsuario>().Where(p => TextosLgpd.ExigidosPara(p).Contains(d.Tipo)).ToList();
+            faltam[d.Id] = await db.Usuarios.IgnoreQueryFilters().CountAsync(u => u.Ativo && u.SenhaHash != null && papeis.Contains(u.Papel)
+                && db.Clinicas.Any(c => c.Id == u.ClinicaId && c.Ativa)
+                && !db.AceitesLegais.Any(a => a.UsuarioId == u.Id && a.DocumentoId == d.Id), ct);
+        }
+        return docs.OrderByDescending(d => d.PublicadoEm).ThenByDescending(d => d.Id)
+            .Select(d => new DocumentoPublicado(d.Id, TextosLgpd.Documento.Texto(d.Tipo), d.Versao, d.Titulo,
+                HorarioDaClinica.ParaLocal(d.PublicadoEm, Clinica.FusoPadrao).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                vigentes.Contains(d.Id), d.Tipo != TipoDocumentoLegal.RegistroDeOperacoes,
+                aceites.GetValueOrDefault(d.Id), faltam.GetValueOrDefault(d.Id)))
+            .ToList();
+    }
+
+    public async Task<DocumentoLegalDto> PublicadoAsync(long id, CancellationToken ct) =>
+        Dto(await db.DocumentosLegais.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, ct)
+            ?? throw new NaoEncontradoException("Documento não encontrado."));
+
     public async Task<PendenciasLegais> PendenciasAsync(CancellationToken ct) =>
         new((await PendentesAsync(db, contexto.UsuarioId, contexto.Papel, ct)).Select(Dto).ToList());
 

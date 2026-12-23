@@ -380,12 +380,12 @@ public sealed class ConexoesDbTests
         await using var depois = Como(c);
         Assert.Equal(7, (await depois.Servico.ListarAsync(default)).Limite);
         Assert.True(await depois.Db.EventosAcesso.AnyAsync(e =>
-            e.Acao == AcoesTrilha.LimiteConexoesAlterado && e.Alvo == "limite_conexoes:5->7"));
+            e.Acao == AcoesTrilha.LimiteConexoesAlterado && e.Alvo == "limite_conexoes:5->7;motivo:teste"));
     }
 
     private static async Task<LimiteConexoesDaClinica> AlterarLimiteAsync(long clinicaId, int limite)
     {
         await using var db = BancoTeste.NovoContexto(new ContextoMutavel());
-        return await new ServicoCadastro(db, Relogio).AlterarLimiteConexoesAsync(clinicaId, new(limite), "127.0.0.1", default);
+        return await new ServicoCadastro(db, Relogio).AlterarLimiteConexoesAsync(clinicaId, new(limite, Motivo: "teste"), "127.0.0.1", default);
     }
 }

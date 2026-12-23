@@ -73,8 +73,8 @@ public sealed record AlteracaoWhatsappOficial(bool Liberado);
 public sealed record WhatsappOficialDaClinica(long ClinicaId, bool Liberado);
 
 /// <summary>O operador muda o teto de números de WhatsApp de uma clínica. `VoltarAoPlano` apaga o ajuste e
-/// a clínica volta a seguir o plano; sem ele, `Limite` é obrigatório.</summary>
-public sealed record AlteracaoLimiteConexoes(int? Limite = null, bool VoltarAoPlano = false);
+/// a clínica volta a seguir o plano; sem ele, `Limite` e `Motivo` são obrigatórios (o motivo fica na trilha).</summary>
+public sealed record AlteracaoLimiteConexoes(int? Limite = null, bool VoltarAoPlano = false, string? Motivo = null);
 
 /// <summary>O teto que vale agora; `DoPlano` = vem do plano, sem ajuste próprio da clínica.</summary>
 public sealed record LimiteConexoesDaClinica(long ClinicaId, int Limite, int EmUso, bool DoPlano);

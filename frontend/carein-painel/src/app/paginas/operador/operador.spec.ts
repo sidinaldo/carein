@@ -8,6 +8,7 @@ import { OperadorServico } from '../../nucleo/servicos/operador.servico';
 import { interceptorToken } from '../../nucleo/seguranca/interceptor-token';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { API } from '../../nucleo/api-base';
+import { sugerirEndereco } from './nova-clinica';
 
 describe('OperadorPagina', () => {
   let http: HttpTestingController;
@@ -49,5 +50,127 @@ describe('OperadorPagina', () => {
     http.match(`${API}/admin/operador/planos`).forEach(r => r.flush({ erro: 'Chave inválida.' }, { status: 401, statusText: 'Unauthorized' }));
     expect(TestBed.inject(OperadorServico).temChave()).toBeFalse();
     expect(f.componentInstance.erroChave()).toBe('Chave inválida.');
+  });
+
+  // ---- com a chave aceita
+  const whatsapp = { numeros: 4, conectados: 4, limite: 5, oficialLiberado: false, alertasCriticos: 2, limiteDoPlano: 3, limiteProprio: true, oficialDoPlano: false, oficialAParte: false };
+  const resumo = { plano: 'Piloto', codigo: 'piloto', gratuito: true, estado: 'piloto', venceEm: null, enviaAutomatico: true, avisar: false };
+  const clinica = { id: 7, nome: 'Clínica Sol', slug: 'sol', bloqueada: false, bloqueadaEm: null, motivoBloqueio: null, criadaEm: '2026-12-01 10:00',
+    usuarios: 1, convitesPendentes: 0, ultimoAcessoEm: null, whatsapp, plano: resumo };
+  const plano = (id: number, codigo: string, clinicas: number) => ({ id, codigo, nome: codigo, descricao: null, gratuito: codigo === 'piloto',
+    precoMensalCentavos: codigo === 'piloto' ? null : 14900, whatsappOficial: false, limiteConexoes: 3, ativo: true, clinicas, limiteProfissionais: null,
+    profissionaisIncluidos: null, precoProfissionalAdicionalCentavos: null, precoAnualParcelaCentavos: null, precoAnualProfissionalAdicionalCentavos: null });
+  const detalhe = { clinica, fusoHorario: 'America/Fortaleza', portalAtivo: false, usuarios: [], conexoes: [], ultimosEventosDoOperador: [],
+    metricas: { de: '2026-11-23', ate: '2026-12-23', consultas: 0, taxaDeConfirmacao: null, taxaDeFalta: null, lembretesEnviados: 0, lembretesNaoSairam: 0, vagasReaproveitadas: 0, vagasAbertas: 0 } };
+  const previa = { mudancas: [{ item: 'Plano', antes: 'Piloto', depois: 'Consultório' }], avisos: ['A cobrança está desligada no CareIn.'],
+    acima: [{ clinicaId: 7, clinica: 'Clínica Sol', motivos: ['Usa 4 números e o limite passa a 1.'] }] };
+
+  function listas() {
+    http.expectOne(`${API}/admin/operador/clinicas`).flush([clinica]);
+    http.expectOne(`${API}/admin/operador/planos`).flush([plano(1, 'piloto', 1), plano(2, 'consultorio', 3)]);
+  }
+  async function entrar() {
+    const f = TestBed.createComponent(OperadorPagina);
+    f.componentInstance.chaveDigitada = 'chave';
+    f.componentInstance.entrar();
+    listas();
+    await f.whenStable();
+    const el = f.nativeElement as HTMLElement;
+    const botao = (texto: string, dentro: ParentNode = el) =>
+      [...dentro.querySelectorAll('button')].find(b => b.textContent!.trim().startsWith(texto)) as HTMLButtonElement;
+    const clicar = async (texto: string, dentro?: ParentNode) => { botao(texto, dentro).click(); await f.whenStable(); };
+    const abrir = async () => { await clicar('Clínica Sol'); http.expectOne(`${API}/admin/operador/clinicas/7`).flush(detalhe); await f.whenStable(); };
+    return { f, el, botao, clicar, abrir };
+  }
+  async function digitar(f: { whenStable(): Promise<unknown> }, el: HTMLElement, id: string, v: string) {
+    const c = el.querySelector<HTMLInputElement>(`#${id}`)!;
+    c.value = v; c.dispatchEvent(new Event('input')); await f.whenStable();
+  }
+
+  it('trocar o plano mostra antes o que muda e só salva depois de confirmar', async () => {
+    const { f, el, clicar, abrir } = await entrar();
+    await abrir();
+    const s = el.querySelector<HTMLSelectElement>('#plano-clinica')!;
+    s.selectedIndex = 1; s.dispatchEvent(new Event('change')); await f.whenStable();
+    await clicar('Ver o que muda');
+    const v = http.expectOne(`${API}/admin/operador/clinicas/7/plano/previa`);
+    expect(v.request.body).toEqual({ planoId: 2, pilotoAte: null });
+    v.flush(previa); await f.whenStable();
+    expect(el.querySelector('app-previa-plano')!.textContent).toContain('Usa 4 números e o limite passa a 1.');
+    await clicar('Trocar plano mesmo assim');
+    const r = http.expectOne(`${API}/admin/operador/clinicas/7/plano`);
+    expect(r.request.body).toEqual({ planoId: 2, pilotoAte: null, confirmarExcedente: true });
+    r.flush(resumo);
+    listas(); http.expectOne(`${API}/admin/operador/clinicas/7`).flush(detalhe);
+  });
+
+  it('editar um plano com clínicas passa pela prévia; se nada mudou, salva direto', async () => {
+    const { f, el, clicar } = await entrar();
+    await clicar('Planos');
+    const editar = el.querySelector<HTMLButtonElement>('[aria-label="Editar plano consultorio"]')!;
+    editar.click(); await f.whenStable();
+    await clicar('Salvar plano', el.querySelector('app-planos-operador')!);
+    http.expectOne(`${API}/admin/operador/planos/2/previa`).flush({ mudancas: [], avisos: [], acima: [] });
+    http.expectOne(`${API}/admin/operador/planos/2`).flush(plano(2, 'consultorio', 3));
+    listas(); await f.whenStable();
+    editar.click(); await f.whenStable();
+    await clicar('Salvar plano', el.querySelector('app-planos-operador')!);
+    http.expectOne(`${API}/admin/operador/planos/2/previa`).flush(previa); await f.whenStable();
+    http.expectNone(`${API}/admin/operador/planos/2`);
+    await clicar('Salvar plano mesmo assim');
+    const r = http.expectOne(`${API}/admin/operador/planos/2`);
+    expect(r.request.body.confirmarExcedente).toBeTrue();
+    r.flush(plano(2, 'consultorio', 3)); listas();
+  });
+
+  it('o limite próprio pede motivo e pode voltar ao do plano', async () => {
+    const { f, el, botao, clicar, abrir } = await entrar();
+    await abrir();
+    expect(el.textContent).toContain('Limite próprio desta clínica. O plano dá 3.');
+    await clicar('Mudar limite');
+    expect(botao('Salvar limite').disabled).toBeTrue();
+    await digitar(f, el, 'limite-proprio', '8'); await digitar(f, el, 'motivo-limite', 'Duas unidades');
+    await clicar('Salvar limite');
+    const r = http.expectOne(`${API}/admin/clinicas/7/limite-conexoes`);
+    expect(r.request.body).toEqual({ limite: 8, motivo: 'Duas unidades' });
+    r.flush({ limite: 8, emUso: 4, doPlano: false }); listas(); http.expectOne(`${API}/admin/operador/clinicas/7`).flush(detalhe); await f.whenStable();
+    await clicar('Voltar ao do plano (3)');
+    const v = http.expectOne(`${API}/admin/clinicas/7/limite-conexoes`);
+    expect(v.request.body).toEqual({ voltarAoPlano: true });
+    v.flush({ erro: 'A clínica já tem 4 números.' }, { status: 409, statusText: 'Conflict' });
+  });
+
+  it('clínica nova: sugere o endereço, abre o detalhe e mostra o link do dono', async () => {
+    const { f, el, clicar } = await entrar();
+    await clicar('Nova clínica');
+    await digitar(f, el, 'nc-nome', 'Clínica São José'); await digitar(f, el, 'nc-dono', 'Ana'); await digitar(f, el, 'nc-email', 'ana@exemplo.com');
+    expect(el.querySelector<HTMLInputElement>('#nc-slug')!.value).toBe('clinica-sao-jose');
+    await clicar('Criar clínica');
+    const r = http.expectOne(`${API}/admin/clinicas`);
+    expect(r.request.body).toEqual({ nome: 'Clínica São José', slug: 'clinica-sao-jose', nomeDono: 'Ana', emailDono: 'ana@exemplo.com', fusoHorario: 'America/Fortaleza' });
+    r.flush({ clinicaId: 7, slug: 'clinica-sao-jose', donoId: 1, conviteToken: 'tok', conviteExpiraEm: '2026-12-30T10:00:00Z' });
+    listas(); await f.whenStable();
+    http.expectOne(`${API}/admin/operador/clinicas/7`).flush(detalhe); await f.whenStable();
+    expect(el.querySelector<HTMLInputElement>('[aria-label="Link do convite"]')!.value).toContain('/convite#tok');
+    expect(el.querySelector('.link')!.textContent).toContain('30/12/2026');
+    expect(sugerirEndereco('  Ótica & Visão!  ')).toBe('otica-visao');
+  });
+
+  it('alertas e documentos só buscam ao abrir a aba, e publicar pede confirmação', async () => {
+    const { f, el, clicar } = await entrar();
+    await clicar('Alertas');
+    http.expectOne(`${API}/admin/whatsapp/alertas`).flush({ criticos: [{ clinicaId: 7, clinica: 'Clínica Sol', conexaoId: 1, conexao: 'Recepção', titulo: 'Número bloqueado', detalhe: null, em: '2026-12-23 09:00' }], soLid: [] });
+    await f.whenStable();
+    expect(el.querySelector('app-alertas-operador')!.textContent).toContain('Número bloqueado');
+    await clicar('Documentos legais');
+    http.expectOne(`${API}/admin/documentos-legais`).flush([]); await f.whenStable();
+    el.querySelector<HTMLButtonElement>('[aria-label="Publicar versão nova de Termos de uso"]')!.click(); await f.whenStable();
+    await digitar(f, el, 'doc-versao', '1.0'); await digitar(f, el, 'doc-texto', 'Texto dos termos.');
+    await clicar('Publicar…');
+    http.expectNone(r => r.method === 'POST');
+    await clicar('Publicar para todos');
+    const r = http.expectOne(x => x.method === 'POST');
+    expect(r.request.body).toEqual({ tipo: 'termos_uso', versao: '1.0', titulo: 'Termos de uso', conteudo: 'Texto dos termos.' });
+    r.flush({}); http.expectOne(`${API}/admin/documentos-legais`).flush([]);
   });
 });

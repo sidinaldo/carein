@@ -7,6 +7,11 @@ public sealed record NovoDocumentoLegal(string? Tipo, string? Versao, string? Ti
 
 public sealed record DocumentoLegalDto(long Id, string Tipo, string Versao, string Titulo, string Conteudo, string PublicadoEm);
 
+/// <summary>Uma versão publicada, para o operador: `Faltam` = pessoas que usam o CareIn e ainda não aceitaram
+/// (só na versão vigente; o registro de operações é para consulta, ninguém aceita).</summary>
+public sealed record DocumentoPublicado(long Id, string Tipo, string Versao, string Titulo, string PublicadoEm, bool Vigente,
+    bool PedeAceite, int Aceites, int Faltam);
+
 /// <summary>O que falta a pessoa aceitar para usar o sistema. Vazio = nada.</summary>
 public sealed record PendenciasLegais(IReadOnlyList<DocumentoLegalDto> Pendentes);
 

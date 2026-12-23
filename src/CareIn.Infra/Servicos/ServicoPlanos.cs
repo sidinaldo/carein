@@ -23,7 +23,7 @@ namespace CareIn.Infra.Servicos;
 /// nasce; o webhook só libera se o valor pago for EXATAMENTE essa cópia. Nenhuma rota aceita preço.
 /// ⚠️ A COBRANÇA SÓ LIGA com `Cobranca:Ligada`, segredo do webhook e plano com preço definido.
 /// ==========================================================================================</summary>
-public sealed class ServicoPlanos(
+public sealed partial class ServicoPlanos(
     CareInDbContext db, IContextoClinica contexto, TimeProvider relogio, OpcoesCobranca opcoes, OpcoesAsaas opcoesAsaas,
     IGatewayCobranca gateway, ILogger<ServicoPlanos> log, IDireitoWhatsappOficial direitoOficial) : IServicoPlanos
 {
@@ -57,18 +57,19 @@ public sealed class ServicoPlanos(
         return Dto(plano, 0);
     }
 
-    /// <summary>O plano é AO VIVO: mudar recurso ou limite muda todas as clínicas nele. Mudar o PREÇO
-    /// vale para as próximas cobranças; a pendente guarda o valor de quando nasceu.</summary>
+    /// <summary>O plano é AO VIVO: mudar recurso ou limite muda todas as clínicas nele (quem passa a usar
+    /// mais do que o plano dá pede confirmação). Mudar o PREÇO vale só para quem assinar depois.</summary>
     public async Task<PlanoDto> AlterarPlanoAsync(long planoId, DadosPlano dados, CancellationToken ct)
     {
         var plano = await db.Planos.FirstOrDefaultAsync(p => p.Id == planoId, ct)
                     ?? throw new NaoEncontradoException("Plano não encontrado.");
-        if (plano.Codigo == Plano.CodigoPiloto && (!dados.Gratuito || !dados.Ativo))
-            throw new RegraDeNegocioException("O plano piloto continua gratuito e ativo.");
+        ConferirPiloto(plano, dados);
+        var antes = await db.Planos.AsNoTracking().FirstAsync(p => p.Id == planoId, ct);
         Preencher(plano, dados);
+        var nele = await db.AssinaturasClinica.IgnoreQueryFilters().Where(a => a.PlanoId == planoId).Select(a => a.ClinicaId).ToListAsync(ct);
+        ExigirConfirmacao(PassamDoPlano(await UsosAsync(nele, ct), antes, plano), dados.ConfirmarExcedente);
         await db.SaveChangesAsync(ct);
-        var uso = await db.AssinaturasClinica.IgnoreQueryFilters().CountAsync(a => a.PlanoId == planoId, ct);
-        return Dto(plano, uso);
+        return Dto(plano, nele.Count);
     }
 
     private void Preencher(Plano plano, DadosPlano d)
@@ -126,25 +127,9 @@ public sealed class ServicoPlanos(
     public async Task<PlanoDaClinicaResumo> DefinirPlanoDaClinicaAsync(
         long clinicaId, DefinicaoPlanoDaClinica definicao, string? ip, CancellationToken ct)
     {
-        var clinica = await db.Clinicas.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(c => c.Id == clinicaId, ct)
-                      ?? throw new NaoEncontradoException("Clínica não encontrada.");
-        var plano = await db.Planos.FirstOrDefaultAsync(p => p.Id == definicao.PlanoId, ct)
-                    ?? throw new NaoEncontradoException("Plano não encontrado.");
-        var assinatura = await db.AssinaturasClinica.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(a => a.ClinicaId == clinicaId, ct);
-        if (!plano.Ativo && assinatura?.PlanoId != plano.Id)
-            throw new RegraDeNegocioException("Este plano está arquivado: não recebe clínica nova.");
-
-        DateTime? pilotoAte = null;
-        if (plano.Gratuito && !string.IsNullOrWhiteSpace(definicao.PilotoAte))
-        {
-            if (!DateOnly.TryParseExact(definicao.PilotoAte.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dia))
-                throw new RegraDeNegocioException("Data do fim do piloto inválida.");
-            // Vale até o FIM do dia local da clínica.
-            pilotoAte = HorarioDaClinica.ParaUtc(dia.AddDays(1).ToDateTime(TimeOnly.MinValue), clinica.FusoHorario);
-        }
-        else if (!plano.Gratuito && !string.IsNullOrWhiteSpace(definicao.PilotoAte))
-            throw new RegraDeNegocioException("Prazo de piloto só vale no plano gratuito.");
+        var (clinica, plano, assinatura, pilotoAte) = await ConferirDefinicaoAsync(clinicaId, definicao, ct);
+        var atual = assinatura is null ? null : await db.Planos.AsNoTracking().FirstAsync(p => p.Id == assinatura.PlanoId, ct);
+        ExigirConfirmacao(PassamDoPlano(await UsosAsync([clinicaId], ct), atual, plano), definicao.ConfirmarExcedente);
 
         var agora = Agora;
         if (assinatura is null)
