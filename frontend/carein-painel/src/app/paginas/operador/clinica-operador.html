@@ -60,7 +60,7 @@
     }
     @if (d.clinica.plano; as p) {
         <p class="fraco pequeno">Agora: {{ p.plano }}@if (estadoPlano(p.estado) !== p.plano) { · {{ estadoPlano(p.estado) }} } · {{ p.venceEm ? 'até ' + dia(p.venceEm) : 'sem prazo definido' }} ·
-          mensagens automáticas {{ p.enviaAutomatico ? 'saindo' : 'paradas' }}. No fim do piloto só o automático para; nada é apagado.</p>
+          mensagens automáticas {{ p.enviaAutomatico ? 'liberadas' : 'bloqueadas' }} pelo plano. No fim do piloto só o automático é bloqueado; nada é apagado.</p>
       }
 
       <h3>Desconto</h3>
@@ -103,7 +103,7 @@
     <div class="direitos">
       <div class="direito">
         <strong>Números: {{ d.clinica.whatsapp.numeros }} de {{ d.clinica.whatsapp.limite }}</strong>
-        <span class="fraco pequeno">@if (d.clinica.whatsapp.limiteProprio) { Limite próprio desta clínica. O plano dá {{ d.clinica.whatsapp.limiteDoPlano }}. } @else { É o limite do plano. }</span>
+        <span class="fraco pequeno">@if (d.clinica.whatsapp.limiteProprio) { Limite próprio desta clínica: {{ plural(d.clinica.whatsapp.limite, 'número', 'números') }}. Limite do plano: {{ plural(d.clinica.whatsapp.limiteDoPlano, 'número', 'números') }}. } @else { Limite do plano: {{ plural(d.clinica.whatsapp.limite, 'número', 'números') }}. }</span>
         @if (!mudandoLimite()) {
           <div class="linha">
             <button type="button" class="btn btn-neutro" [disabled]="ocupado()" (click)="abrirLimite(d.clinica.whatsapp.limite)">Mudar limite</button>
@@ -160,7 +160,7 @@
       <h3>Ações do operador</h3>
       <ul class="lista">
         @for (e of d.ultimosEventosDoOperador; track $index) {
-          <li>{{ br(e.quando) }} · {{ acao(e.acao) }}@if (e.alvo) { <span class="fraco"> · {{ e.alvo }}</span> }</li>
+          <li>{{ br(e.quando) }} · {{ acao(e.acao) }}@if (e.detalhe) { <span class="fraco"> · {{ e.detalhe }}</span> }</li>
         } @empty { <li class="fraco">Nenhuma ação do operador nesta clínica ainda.</li> }
       </ul>
     </div>

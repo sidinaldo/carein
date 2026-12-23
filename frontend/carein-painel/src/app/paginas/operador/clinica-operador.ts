@@ -5,7 +5,7 @@ import { OperadorServico } from '../../nucleo/servicos/operador.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { DetalheClinicaOperador, PlanoCatalogo, PreviaDePlano, UsuarioDoOperador } from '../../nucleo/modelos';
 import { ESTADOS_PLANO, diaBr, reais } from '../../nucleo/servicos/plano.servico';
-import { dataBr } from '../../nucleo/ui/texto';
+import { dataBr, plural } from '../../nucleo/ui/texto';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { TrazerParaVista } from '../../nucleo/ui/trazer-para-vista';
 import { CampoData } from '../../nucleo/ui/campos-data-hora';
@@ -175,6 +175,7 @@ export class ClinicaOperador {
 
   estadoPlano(e: string) { return ESTADOS_PLANO[e] ?? e; }
   dia(s: string | null) { return diaBr(s); }
+  readonly plural = plural;
   valor(c: number | null) { return reais(c); }
   papel(p: string) { return PAPEIS[p] ?? p; }
   acao(a: string) { return ACOES[a] ?? a; }

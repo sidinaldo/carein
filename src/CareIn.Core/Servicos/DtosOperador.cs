@@ -33,7 +33,8 @@ public sealed record UsuarioDoOperador(
     long Id, string Nome, string Email, string Papel, bool Ativo, bool ConvitePendente, string? ConviteExpiraEm,
     string? UltimoAcessoEm);
 
-public sealed record EventoDoOperador(string Quando, string Acao, string? Alvo);
+/// <summary>`Detalhe` é a frase pronta para ler (`HistoricoDoOperador`), nunca o código da trilha.</summary>
+public sealed record EventoDoOperador(string Quando, string Acao, string? Detalhe);
 
 public sealed record DetalheClinicaOperador(
     ClinicaDoOperador Clinica, string FusoHorario, bool PortalAtivo,

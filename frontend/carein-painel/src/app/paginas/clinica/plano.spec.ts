@@ -36,7 +36,7 @@ describe('Plano da clínica', () => {
     profissionaisIncluidos: null, precoProfissionalAdicionalCentavos: null, precoAnualParcelaCentavos: null, valorMensalCentavos: null, valorContratadoCentavos: null,
     precoAnualProfissionalAdicionalCentavos: null, valorParcelaAnualCentavos: null, valorAnualAVistaCentavos: null, periodicidade: 'mensal',
     uso: { numeros: 3, limiteNumeros: 5, numerosOficiais: 0, oficialLiberado: false, oficialTexto: 'Desligado: o WhatsApp oficial não faz parte do seu plano.',
-      lembretes: 'parados', lembretesTexto: 'Parados pelo plano: lembretes não saem até regularizar.', aoAcabar: null }
+      lembretes: 'parados', lembretesTexto: 'Bloqueados pelo plano: lembretes não saem até regularizar.', aoAcabar: null }
   };
 
   it('piloto encerrado: mostra o aviso do servidor, automático parado e nada a pagar', async () => {
@@ -44,7 +44,7 @@ describe('Plano da clínica', () => {
     expect(el.textContent).toContain('Piloto encerrado');
     expect(el.textContent).toContain('O piloto terminou.');
     expect(el.textContent).toContain('31/03/2027');
-    expect(el.textContent).toContain('Parados pelo plano');
+    expect(el.textContent).toContain('Bloqueados pelo plano');
     expect(el.textContent).toContain('3 de 5');
     expect(el.textContent).toContain('Cabem mais 2 números.');
     expect(el.textContent).not.toContain('Assinar plano');

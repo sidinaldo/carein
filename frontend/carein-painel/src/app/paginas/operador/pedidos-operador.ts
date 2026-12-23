@@ -35,7 +35,8 @@ const SITUACOES = {
               <strong>{{ p.clinica }} quer o plano {{ p.plano }}</strong>
               <span class="fraco pequeno">pedido em {{ br(p.criadoEm) }}</span>
             </div>
-            <p>{{ p.planoAtual ? 'Hoje está no ' + p.planoAtual + '.' : 'Hoje está sem plano.' }} Com {{ plural(p.profissionaisAtivos, 'profissional', 'profissionais') }}, o plano sai por {{ valor(p.valorMensalCentavos) }} por mês.</p>
+            <p>{{ p.planoAtual ? 'Hoje está no ' + p.planoAtual + '.' : 'Hoje está sem plano.' }} @if (p.profissionaisAtivos) { Com {{ plural(p.profissionaisAtivos, 'profissional', 'profissionais') }}, o plano sai por {{ valor(p.valorMensalCentavos) }} por mês. }
+              @else { O plano sai por {{ valor(p.valorMensalCentavos) }} por mês, sem adicionais: nenhum profissional ativo cadastrado ainda (o dono não conta). }</p>
             @if (p.observacao) { <blockquote>{{ p.observacao }}</blockquote> }
             <p class="fraco pequeno">{{ p.quem }} · {{ p.email }}</p>
             @if (aberto() === p.id && previa(); as v) {

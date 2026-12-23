@@ -149,10 +149,10 @@ public sealed class OperadorPlanosController(
     [HttpPost("clinicas/{id:long}/desconto/previa")]
     [EnableRateLimiting(RateLimitingConfig.PolAdminLeitura)]
     public async Task<ActionResult<PreviaDeDesconto>> PreviaDoDesconto(
-        long id, NovoDesconto novo, [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave, CancellationToken ct)
+        long id, PedidoDePreviaDeDesconto pedido, [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave, CancellationToken ct)
     {
         if (Barrar(chave) is { } barrado) return barrado;
-        return await planos.PreviaDoDescontoAsync(id, novo, ct);
+        return await planos.PreviaDoDescontoAsync(id, pedido, ct);
     }
 
     /// <summary>Dá um desconto a esta clínica. Só o operador: o dono não tem rota para isto.</summary>

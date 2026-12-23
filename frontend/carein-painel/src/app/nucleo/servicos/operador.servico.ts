@@ -3,7 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API } from '../api-base';
 import { erroAo } from '../erros';
-import { DescontoDoOperador, NovoDesconto,
+import { DescontoDoOperador, NovoDesconto, PreviaDeDesconto,
   AlertasWhatsapp, AlteracaoLimite, ClinicaCriada, ClinicaDoOperador, ConviteDoOperador, DadosPlano, DetalheClinicaOperador, DocumentoLegal,
   DocumentoPublicado, NovaClinica, PedidoDePlano, PlanoCatalogo, PlanoDaClinicaResumo, PreviaDePlano
 } from '../modelos';
@@ -58,8 +58,8 @@ export class OperadorServico {
     return this.http.post<PreviaDePlano>(`${this.base}/${clinicaId}/plano/previa`, { planoId, pilotoAte }, this.opcoes);
   }
 
-  previaDoDesconto(clinicaId: number, d: NovoDesconto): Observable<{ linhas: string[] }> {
-    return this.http.post<{ linhas: string[] }>(`${this.base}/${clinicaId}/desconto/previa`, d, this.opcoes);
+  previaDoDesconto(clinicaId: number, d: NovoDesconto, planoParaSimular: number | null = null): Observable<PreviaDeDesconto> {
+    return this.http.post<PreviaDeDesconto>(`${this.base}/${clinicaId}/desconto/previa`, { ...d, planoParaSimular }, this.opcoes);
   }
   darDesconto(clinicaId: number, d: NovoDesconto): Observable<DescontoDoOperador> {
     return this.http.post<DescontoDoOperador>(`${this.base}/${clinicaId}/desconto`, d, this.opcoes);

@@ -282,9 +282,9 @@ public sealed partial class ServicoPlanos(
             await UsoAsync(resumo, ct), desconto is null ? null : TextoDoDesconto(desconto, assinatura, plano, ativos));
     }
 
-    public const string LembretesSaindo = "Saindo: lembretes, ofertas da lista de espera e respostas automáticas estão ligados.";
+    public const string LembretesSaindo = "Lembretes, ofertas da lista de espera e respostas automáticas estão liberados pelo plano e ligados na clínica.";
     public const string LembretesDesligados = "O plano permite, mas os lembretes estão desligados na clínica. Ligue em Clínica › Lembretes.";
-    public const string LembretesParados = "Parados pelo plano: lembretes, ofertas da lista de espera e respostas automáticas não saem até regularizar.";
+    public const string LembretesParados = "Bloqueados pelo plano: lembretes, ofertas da lista de espera e respostas automáticas não saem até regularizar.";
 
     /// <summary>O uso da clínica frente ao plano: números, oficial, lembretes (plano E configuração da
     /// clínica, para a tela não dizer "saindo" com os lembretes desligados) e o que acontece no fim do piloto.</summary>

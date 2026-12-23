@@ -103,7 +103,12 @@ public sealed record RecusaDePedido(string? Motivo);
 
 /// <summary>O operador dá um desconto a UMA clínica: percentual, em quantas cobranças e por quê.</summary>
 public sealed record NovoDesconto(int Percentual, int Cobrancas, string? Motivo);
-public sealed record PreviaDeDesconto(IReadOnlyList<string> Linhas);
+/// <summary>`PlanoParaSimular` só vale para clínica em plano sem preço e sem pedido pendente; não grava nada.</summary>
+public sealed record PedidoDePreviaDeDesconto(int Percentual, int Cobrancas, string? Motivo, long? PlanoParaSimular = null);
+/// <summary>`Planos` = as opções do seletor de simulação (vazia quando o plano da clínica, ou o do pedido
+/// pendente, já diz o preço); `PlanoSimuladoId` = o usado nas contas.</summary>
+public sealed record PreviaDeDesconto(IReadOnlyList<string> Linhas, IReadOnlyList<PlanoDeSimulacao> Planos, long? PlanoSimuladoId = null);
+public sealed record PlanoDeSimulacao(long Id, string Nome, int ValorMensalCentavos);
 /// <summary>O desconto em vigor, para o operador. O motivo não aparece para a clínica; `Texto` sim.</summary>
 public sealed record DescontoDoOperadorDto(int Percentual, int Total, int Restantes, string Motivo, string CriadoEm, string Texto);
 
@@ -122,7 +127,7 @@ public interface IServicoPlanos
     Task<IReadOnlyList<PedidoDoOperadorDto>> PedidosAsync(CancellationToken ct);
     Task RecusarPedidoAsync(long pedidoId, string? motivo, string? ip, CancellationToken ct);
 
-    Task<PreviaDeDesconto> PreviaDoDescontoAsync(long clinicaId, NovoDesconto novo, CancellationToken ct);
+    Task<PreviaDeDesconto> PreviaDoDescontoAsync(long clinicaId, PedidoDePreviaDeDesconto pedido, CancellationToken ct);
     Task<DescontoDoOperadorDto> ConcederDescontoAsync(long clinicaId, NovoDesconto novo, string? ip, CancellationToken ct);
     Task EncerrarDescontoAsync(long clinicaId, string? ip, CancellationToken ct);
     Task<DescontoDoOperadorDto?> DescontoDaClinicaAsync(long clinicaId, CancellationToken ct);

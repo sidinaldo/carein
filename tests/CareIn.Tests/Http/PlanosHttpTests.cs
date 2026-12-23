@@ -449,7 +449,7 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
             .Content.ReadFromJsonAsync<Previa>())!;
         Assert.Contains("Tem 3 profissionais e o plano vai até 2", Assert.Single(Assert.Single(previa.Acima).Motivos));
         Assert.Contains(previa.Mudancas, m => m is { Item: "Profissionais", Antes: "Sem limite", Depois: "até 2" });
-        Assert.Contains(previa.Mudancas, m => m is { Item: "Mensagens automáticas", Antes: "Saindo", Depois: "Paradas" });
+        Assert.Contains(previa.Mudancas, m => m is { Item: "Mensagens automáticas", Antes: "Liberadas pelo plano", Depois: "Bloqueadas pelo plano" });
         Assert.Equal(HttpStatusCode.Conflict, (await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/plano", new { planoId = plano.Id })).StatusCode);
         (await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/plano", new { planoId = plano.Id, confirmarExcedente = true })).EnsureSuccessStatusCode();
         Assert.Equal(3, Ativos());
@@ -947,7 +947,8 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
     private sealed record DetalheDesc(Desc? Desconto);
     private sealed record CobDesc(long Id, int ValorCentavos, string Situacao, int DescontoCentavos);
     private sealed record TelaDesc(string? Desconto, List<CobDesc> Cobrancas, int CreditoCentavos);
-    private sealed record PreviaDesc(List<string> Linhas);
+    private sealed record Simulacao(long Id, string Nome, int ValorMensalCentavos);
+    private sealed record PreviaDesc(List<string> Linhas, List<Simulacao> Planos, long? PlanoSimuladoId);
 
     private Task<HttpResponseMessage> DarDescontoAsync(long clinica, int percentual, int cobrancas, string? motivo = "Fundador", string fim = "") =>
         Operador(HttpMethod.Post, $"/api/admin/operador/clinicas/{clinica}/desconto{fim}", new { percentual, cobrancas, motivo });
@@ -1020,6 +1021,60 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         await Webhook("PAYMENT_CREATED", $"pay_{sub}_4", sub, 278m);
         Assert.DoesNotContain(gw.ValoresDePagamento, v => v.IdPagamento == $"pay_{sub}_4");
     }
+
+    private sealed record EvDesc(string Acao, string? Detalhe);
+    private sealed record DetalheHist(List<EvDesc> UltimosEventosDoOperador);
+
+    [Fact]
+    public async Task CLINICA_NO_PILOTO_SIMULA_O_DESCONTO_EM_REAIS_SEM_GRAVAR_E_O_HISTORICO_E_LEGIVEL()
+    {
+        var c = await Semente.ClinicaAsync("PlSimula");
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel()))
+            await db.Profissionais.IgnoreQueryFilters().Where(p => p.ClinicaId == c.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Ativo, false));
+        var plano = await PlanoAnualAsync(incluidos: 5);
+        async Task<PreviaDesc> Previa(long? simular) => (await (await Operador(HttpMethod.Post, $"/api/admin/operador/clinicas/{c.Id}/desconto/previa",
+            new { percentual = 20, cobrancas = 3, motivo = "teste", planoParaSimular = simular })).Content.ReadFromJsonAsync<PreviaDesc>())!;
+
+        // Sem pedido: já vem com um plano e deixa escolher outro.
+        var p = await Previa(null);
+        Assert.Contains(p.Planos, x => x.Id == p.PlanoSimuladoId);
+        p = await Previa(plano.Id);
+        Assert.Contains(p.Linhas, l => l.StartsWith("Simulação") && l.Contains("249,00") && l.Contains("199,20"));
+        Assert.Contains(p.Linhas, l => l.Contains("o dono não conta"));
+        Assert.Equal(HttpStatusCode.NotFound, (await Operador(HttpMethod.Post, $"/api/admin/operador/clinicas/{c.Id}/desconto/previa",
+            new { percentual = 20, cobrancas = 3, motivo = "teste", planoParaSimular = 999999 })).StatusCode);
+
+        // Com pedido pendente, a conta é pelo plano pedido, sem seletor.
+        var dono = await api.ComoAsync(c.Dono.Email);
+        (await dono.PostAsJsonAsync("/api/plano/pedido", new { planoId = plano.Id })).EnsureSuccessStatusCode();
+        p = await Previa(null);
+        Assert.Empty(p.Planos);
+        Assert.Contains(p.Linhas, l => l.StartsWith("Pelo pedido pendente") && l.Contains("199,20"));
+        Assert.Null(await DescontoAsync(c.Id));
+        Assert.Equal("piloto", (await dono.GetFromJsonAsync<DaClinica>("/api/plano"))!.Resumo.Codigo);
+
+        (await DarDescontoAsync(c.Id, 20, 3)).EnsureSuccessStatusCode();
+        Assert.Contains("199,20", (await DescontoAsync(c.Id))!.Texto);
+        var h = (await (await Operador(HttpMethod.Get, $"/api/admin/operador/clinicas/{c.Id}")).Content.ReadFromJsonAsync<DetalheHist>())!;
+        Assert.Equal("20% em 3 cobranças", h.UltimosEventosDoOperador.First(e => e.Acao == "desconto_concedido").Detalhe);
+    }
+
+    [Theory]
+    [InlineData("clinica_criada", "clinica:exemplo-pedido", null)]
+    [InlineData("desconto_encerrado", "percentual:20;restavam:1", "era de 20%, faltava 1 cobrança")]
+    [InlineData("plano_alterado", "plano:1->clinica", "de Piloto para Clínica")]
+    [InlineData("plano_alterado", "plano:1->piloto;ate:2026-12-26", "Piloto, até 26/12/2026")]
+    [InlineData("plano_alterado", "plano:1->3;downgrade_agendado;valor:100;pagamento:pay_x", "de Piloto para Clínica")]
+    [InlineData("limite_conexoes_alterado", "limite_conexoes:3->5;motivo:pediu; duas unidades: sul", "de 3 para 5 números, motivo: pediu; duas unidades: sul")]
+    [InlineData("limite_conexoes_alterado", "limite_conexoes:5->1;do_plano", "voltou ao limite do plano, 1 número")]
+    [InlineData("convite_reenviado_operador", "usuario:7", "para Ana")]
+    [InlineData("clinica_bloqueada", "motivo:Sem pagamento", "motivo: Sem pagamento")]
+    [InlineData("pedido_plano_recusado", "pedido:4;motivo:Ligamos amanhã", "motivo: Ligamos amanhã")]
+    [InlineData("desconto_concedido", "formato novo", null)]
+    public void HISTORICO_DO_OPERADOR_NAO_MOSTRA_CODIGO(string acao, string alvo, string? esperado) =>
+        Assert.Equal(esperado, CareIn.Infra.Servicos.HistoricoDoOperador.Detalhe(acao, alvo,
+            new Dictionary<string, string> { ["1"] = "Piloto", ["piloto"] = "Piloto", ["3"] = "Clínica", ["clinica"] = "Clínica" },
+            new Dictionary<long, string> { [7] = "Ana" }));
 
     [Fact]
     public async Task DESCONTO_DE_POUCAS_COBRANCAS_NAO_VIRA_UM_ANO_INTEIRO_NO_A_VISTA_E_VOLTA_SE_A_COBRANCA_SAI()

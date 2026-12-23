@@ -20,7 +20,7 @@ public sealed class OperadorHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste
         string CriadaEm, int Usuarios, int ConvitesPendentes, string? UltimoAcessoEm, Whats Whatsapp);
     private sealed record Usu(long Id, string Nome, string Email, string Papel, bool Ativo, bool ConvitePendente);
     private sealed record Metr(int Consultas);
-    private sealed record Ev(string Quando, string Acao, string? Alvo);
+    private sealed record Ev(string Quando, string Acao, string? Detalhe);
     private sealed record Detalhe(Linha Clinica, List<Usu> Usuarios, Metr Metricas, List<Ev> UltimosEventosDoOperador);
     private sealed record Convite(long UsuarioId, string Token, string ExpiraEm);
     private sealed record Criada(long ClinicaId, string Slug, long DonoId, string? ConviteToken);

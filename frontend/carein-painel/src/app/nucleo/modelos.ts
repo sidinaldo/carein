@@ -566,10 +566,12 @@ export interface ConexaoDoOperador { id: number; nome: string; canal: string; st
 export interface DetalheClinicaOperador {
   clinica: ClinicaDoOperador; fusoHorario: string; portalAtivo: boolean;
   usuarios: UsuarioDoOperador[]; conexoes: ConexaoDoOperador[]; metricas: MetricasPainel;
-  ultimosEventosDoOperador: { quando: string; acao: string; alvo: string | null }[];
+  ultimosEventosDoOperador: { quando: string; acao: string; detalhe: string | null }[];
   desconto?: DescontoDoOperador | null;
 }
 export interface DescontoDoOperador { percentual: number; total: number; restantes: number; motivo: string; criadoEm: string; texto: string; }
+/** `planos` vem preenchida quando o plano da clínica não tem preço: o seletor é só para simular. */
+export interface PreviaDeDesconto { linhas: string[]; planos: { id: number; nome: string; valorMensalCentavos: number }[]; planoSimuladoId: number | null; }
 export interface NovoDesconto { percentual: number; cobrancas: number; motivo: string; }
 export interface NovaClinica { nome: string; slug: string; fusoHorario: string; nomeDono: string; emailDono: string; }
 export interface ClinicaCriada { clinicaId: number; slug: string; donoId: number; conviteToken: string | null; conviteExpiraEm: string | null; }

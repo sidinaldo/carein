@@ -65,10 +65,16 @@ public sealed class ServicoOperador(
                 Hora(c.StatusEm, cli.FusoHorario), c.Qualidade is { } q ? TextosWhatsapp.Qualidade.Texto(q) : null))
             .ToList();
 
+        var nomes = await db.Planos.AsNoTracking().Select(p => new { p.Id, p.Codigo, p.Nome }).ToListAsync(ct);
+        var nomeDoPlano = new Dictionary<string, string>();
+        foreach (var p in nomes) nomeDoPlano[p.Codigo] = p.Nome;
+        foreach (var p in nomes) nomeDoPlano[p.Id.ToString(CultureInfo.InvariantCulture)] = p.Nome;
+        var pessoas = usuarios.ToDictionary(u => u.Id, u => u.Nome);
         var eventos = (await db.EventosAcesso.IgnoreQueryFilters().AsNoTracking()
                 .Where(e => e.ClinicaId == clinicaId && e.UsuarioId == null && AcoesDoOperador.Contains(e.Acao))
                 .OrderByDescending(e => e.Quando).ThenByDescending(e => e.Id).Take(EventosNoDetalhe).ToListAsync(ct))
-            .Select(e => new EventoDoOperador(Hora(e.Quando, cli.FusoHorario)!, e.Acao, e.Alvo))
+            .Select(e => new EventoDoOperador(Hora(e.Quando, cli.FusoHorario)!, e.Acao,
+                HistoricoDoOperador.Detalhe(e.Acao, e.Alvo, nomeDoPlano, pessoas)))
             .ToList();
 
         // A métrica do piloto: o mesmo cálculo do Início da clínica (últimos 30 dias), só números.

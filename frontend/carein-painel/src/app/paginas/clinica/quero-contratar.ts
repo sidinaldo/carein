@@ -40,7 +40,7 @@ import { erroAo } from '../../nucleo/erros';
             <li class="plano-venda" [class.pedido-aqui]="v.pedido?.situacao === 'pendente' && v.pedido?.planoId === o.id">
               <h3>{{ o.nome }}</h3>
               <p class="preco"><strong>{{ valor(o.valorMensalCentavos) }}</strong> por mês</p>
-              <p class="fraco">@if (o.cabe) { com {{ plural(profissionais(), 'profissional ativo', 'profissionais ativos') }} }@if (o.valorParcelaAnualCentavos !== null) { {{ o.cabe ? '· no' : 'No' }} anual, 12x de {{ valor(o.valorParcelaAnualCentavos) }} }</p>
+              <p class="fraco">@if (o.cabe) { {{ profissionais() ? 'com ' + plural(profissionais(), 'profissional ativo', 'profissionais ativos') : 'nenhum profissional cadastrado ainda (o dono não conta)' }} }@if (o.valorParcelaAnualCentavos !== null) { {{ o.cabe ? '· no' : 'No' }} anual, 12x de {{ valor(o.valorParcelaAnualCentavos) }} }</p>
               <ul class="inclui">
                 <li>{{ o.limiteConexoes === 1 ? '1 número de WhatsApp' : 'Até ' + o.limiteConexoes + ' números de WhatsApp' }}</li>
                 <li>{{ o.whatsappOficial ? 'WhatsApp oficial incluído' : 'Sem WhatsApp oficial' }}</li>

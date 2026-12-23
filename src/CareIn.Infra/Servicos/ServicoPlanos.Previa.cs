@@ -76,18 +76,19 @@ public sealed partial class ServicoPlanos
         var mudancas = new List<MudancaDoPlano>();
         void Linha(string item, string? antes, string valor) { if (antes != valor) mudancas.Add(new(item, antes ?? "Sem plano", valor)); }
         Linha("Plano", antigo?.Nome, novo.Nome);
-        Linha($"Preço por mês, com {Profissionais(uso.Ativos)}", antigo is null ? null : PrecoPorMes(antigo, uso.Ativos), PrecoPorMes(trocou ? novo : antigo!, uso.Ativos));
+        Linha(uso.Ativos == 0 ? "Preço por mês" : $"Preço por mês, com {Profissionais(uso.Ativos)}", antigo is null ? null : PrecoPorMes(antigo, uso.Ativos), PrecoPorMes(trocou ? novo : antigo!, uso.Ativos));
         if (uso.LimiteProprio is null)
             Linha("Números de WhatsApp", antigo is null ? null : $"até {antigo.LimiteConexoes}", $"até {novo.LimiteConexoes}");
         Linha("Profissionais", antigo is null ? null : Teto(antigo), Teto(novo));
         if (!uso.OficialPorFora)
             Linha("WhatsApp oficial", antigo is null ? null : Incluido(antigo.WhatsappOficial), Incluido(novo.WhatsappOficial));
-        Linha("Mensagens automáticas", enviava ? "Saindo" : "Paradas", envia ? "Saindo" : "Paradas");
+        Linha("Mensagens automáticas", PeloPlano(enviava), PeloPlano(envia));
         if (novo.Gratuito || a?.Situacao == SituacaoAssinatura.Piloto)
             Linha("Fim do piloto", UltimoDia(a?.PilotoAte, clinica.FusoHorario) ?? "Sem prazo",
                 novo.Gratuito ? UltimoDia(pilotoAte, clinica.FusoHorario) ?? "Sem prazo" : "Não se aplica");
 
         var avisos = new List<string>();
+        if (uso.Ativos == 0 && novo.Cobravel) avisos.Add(SemProfissional + " O preço é o do plano, sem adicionais.");
         if (trocou && a?.AssinaturaNoGateway is not null)
             avisos.Add("A assinatura atual no Asaas, a troca que estiver agendada e as cobranças em aberto são canceladas."
                        + (novo.Cobravel ? $" Para pagar pelo {novo.Nome}, a clínica assina de novo no menu Plano." : ""));
@@ -98,7 +99,7 @@ public sealed partial class ServicoPlanos
         if (trocou && await DescontoVigenteAsync(clinicaId, ct) is { Restantes: > 0 } desconto)
             avisos.Add($"O desconto de {desconto.Percentual}% continua com a clínica e vale nas cobranças do plano novo ({(desconto.Restantes == 1 ? "falta 1 cobrança" : $"faltam {desconto.Restantes} cobranças")}).");
         if (enviava && !envia)
-            avisos.Add("Lembretes, ofertas da lista de espera e respostas automáticas param na hora. Agenda, conversas e prontuário continuam.");
+            avisos.Add("Lembretes, ofertas da lista de espera e respostas automáticas ficam bloqueados pelo plano na hora. Agenda, conversas e prontuário continuam.");
         if (!novo.Gratuito && !novo.Cobravel)
             avisos.Add("Este plano ainda não tem preço, então a clínica não consegue pagar por ele.");
         else if (novo.Cobravel && !CobrancaLigada)
@@ -185,6 +186,10 @@ public sealed partial class ServicoPlanos
     }
 
     // ---- textos
+    /// <summary>O dono e a recepção não contam: o preço olha só o cadastro de profissionais.</summary>
+    private const string SemProfissional = "A clínica ainda não tem profissional ativo cadastrado (o dono não conta).";
+    /// <summary>O que o PLANO permite. Se a mensagem sai de fato depende também do WhatsApp e da configuração da clínica.</summary>
+    private static string PeloPlano(bool envia) => envia ? "Liberadas pelo plano" : "Bloqueadas pelo plano";
     private static string Numeros(int n) => n == 1 ? "1 número" : $"{n} números";
     private static string Profissionais(int n) => n == 1 ? "1 profissional" : $"{n} profissionais";
     private static string Clinicas(int n) => n == 1 ? "1 clínica" : $"{n} clínicas";

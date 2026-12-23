@@ -63,7 +63,7 @@
           <li class="card-uso">
             <span class="rotulo-uso">Lembretes e mensagens automáticas</span>
             <app-situacao [estado]="u.lembretes === 'saindo' ? 'tom_ok' : u.lembretes === 'parados' ? 'tom_perigo' : 'tom_atencao'" modo="texto"
-              [texto]="u.lembretes === 'saindo' ? 'Saindo' : u.lembretes === 'parados' ? 'Parados pelo plano' : 'Desligados na clínica'" />
+              [texto]="u.lembretes === 'saindo' ? 'Ligados' : u.lembretes === 'parados' ? 'Bloqueados pelo plano' : 'Desligados na clínica'" />
             <span class="nota-uso">{{ u.lembretesTexto }}
               @if (u.lembretes === 'desligados') { <a routerLink="/clinica" [queryParams]="{ aba: 'lembretes' }">Ligar os lembretes</a> }</span>
           </li>

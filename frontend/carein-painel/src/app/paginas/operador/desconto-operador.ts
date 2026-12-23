@@ -1,7 +1,8 @@
 import { Component, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
-import { DescontoDoOperador } from '../../nucleo/modelos';
+import { DescontoDoOperador, PreviaDeDesconto } from '../../nucleo/modelos';
+import { reais } from '../../nucleo/servicos/plano.servico';
 import { OperadorServico } from '../../nucleo/servicos/operador.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { dataBr, plural } from '../../nucleo/ui/texto';
@@ -41,9 +42,16 @@ import { dataBr, plural } from '../../nucleo/ui/texto';
             <input id="desc-motivo" name="motivo" maxlength="300" [(ngModel)]="motivo" (ngModelChange)="previa.set(null)" /></div>
         </div>
         <span class="fraco pequeno">Cada cobrança vale um mês. No anual à vista, para dar desconto no ano todo, use 12.</span>
-        @if (previa(); as linhas) {
+        @if (previa(); as v) {
+          @if (v.planos.length) {
+            <div class="campo"><label for="desc-plano">Simular com o plano</label>
+              <select id="desc-plano" name="planoSimulado" [ngModel]="v.planoSimuladoId" (ngModelChange)="conferir($event)">
+                @for (p of v.planos; track p.id) { <option [ngValue]="p.id">{{ p.nome }} · {{ reais(p.valorMensalCentavos) }}</option> }
+              </select>
+              <span class="fraco pequeno">Só para ver o valor. A clínica continua no plano atual.</span></div>
+          }
           <div class="confirmar" role="status"><strong>Com este desconto</strong>
-            @for (l of linhas; track l) { <span>{{ l }}</span> }</div>
+            @for (l of v.linhas; track l) { <span>{{ l }}</span> }</div>
         }
         <div class="linha">
           <button type="submit" class="btn" [disabled]="ocupado() || !percentual || !cobrancas || !motivo.trim()">{{ previa() ? 'Dar desconto' : 'Ver quanto fica' }}</button>
@@ -62,15 +70,16 @@ export class DescontoOperador {
   abrindo = signal(false);
   encerrando = signal(false);
   ocupado = signal(false);
-  previa = signal<string[] | null>(null);
+  previa = signal<PreviaDeDesconto | null>(null);
   percentual: number | null = null;
   cobrancas: number | null = null;
   motivo = '';
   readonly plural = plural;
+  readonly reais = reais;
   readonly br = dataBr;
 
   private get dados() { return { percentual: Number(this.percentual), cobrancas: Number(this.cobrancas), motivo: this.motivo.trim() }; }
-  conferir() { this.fazer(this.servico.previaDoDesconto(this.clinicaId(), this.dados), 'ver quanto fica', p => this.previa.set(p.linhas)); }
+  conferir(plano: number | null = null) { this.fazer(this.servico.previaDoDesconto(this.clinicaId(), this.dados, plano), 'ver quanto fica', p => this.previa.set(p)); }
   conceder() {
     this.fazer(this.servico.darDesconto(this.clinicaId(), this.dados), 'dar o desconto',
       () => { this.fechar(); this.toast.sucesso('Desconto dado.'); this.mudou.emit(); });

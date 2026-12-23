@@ -188,8 +188,17 @@ describe('OperadorPagina', () => {
     const por = (id: string, v: string) => { const i = el.querySelector<HTMLInputElement>('#' + id)!; i.value = v; i.dispatchEvent(new Event('input')); };
     por('desc-pct', '20'); por('desc-n', '3'); por('desc-motivo', 'Fundador'); await f.whenStable();
     await clicar('Ver quanto fica');
-    http.expectOne(`${API}/admin/operador/clinicas/7/desconto/previa`).flush({ linhas: ['Desconto de 20% nas próximas 3 cobranças.'] });
+    http.expectOne(`${API}/admin/operador/clinicas/7/desconto/previa`).flush({ linhas: ['Desconto de 20% nas próximas 3 cobranças.'], planoSimuladoId: 2,
+      planos: [{ id: 2, nome: 'Consultório', valorMensalCentavos: 14900 }, { id: 3, nome: 'Clínica', valorMensalCentavos: 24900 }] });
     await f.whenStable();
+    // Trocar o plano da simulação só refaz a prévia: nada é gravado.
+    const s = el.querySelector<HTMLSelectElement>('#desc-plano')!;
+    s.selectedIndex = 1; s.dispatchEvent(new Event('change'));
+    const sim = http.expectOne(`${API}/admin/operador/clinicas/7/desconto/previa`);
+    expect(sim.request.body.planoParaSimular).toBe(3);
+    sim.flush({ linhas: ['Desconto de 20% nas próximas 3 cobranças.', 'De R$ 249,00 por R$ 199,20.'], planoSimuladoId: 3, planos: [{ id: 3, nome: 'Clínica', valorMensalCentavos: 24900 }] });
+    await f.whenStable();
+    expect(el.textContent).toContain('199,20');
     expect(el.textContent).toContain('Desconto de 20% nas próximas 3 cobranças.');
     await clicar('Dar desconto');
     const r = http.expectOne(`${API}/admin/operador/clinicas/7/desconto`);
@@ -210,7 +219,7 @@ describe('OperadorPagina', () => {
   it('o limite próprio pede motivo e pode voltar ao do plano', async () => {
     const { f, el, botao, clicar, abrir } = await entrar();
     await abrir();
-    expect(el.textContent).toContain('Limite próprio desta clínica. O plano dá 3.');
+    expect(el.textContent).toContain('Limite do plano: 3 números.');
     await clicar('Mudar limite');
     expect(botao('Salvar limite').disabled).toBeTrue();
     await digitar(f, el, 'limite-proprio', '8'); await digitar(f, el, 'motivo-limite', 'Duas unidades');

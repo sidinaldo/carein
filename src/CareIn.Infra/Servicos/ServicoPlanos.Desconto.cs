@@ -80,11 +80,35 @@ public sealed partial class ServicoPlanos
     }
 
     // ==================================================================== operador
-    public async Task<PreviaDeDesconto> PreviaDoDescontoAsync(long clinicaId, NovoDesconto novo, CancellationToken ct)
+    public async Task<PreviaDeDesconto> PreviaDoDescontoAsync(long clinicaId, PedidoDePreviaDeDesconto pedido, CancellationToken ct)
     {
+        var novo = new NovoDesconto(pedido.Percentual, pedido.Cobrancas, pedido.Motivo);
         var (d, a, plano, fuso) = await ConferirDescontoAsync(clinicaId, novo, false, ct);
         var ativos = await db.Profissionais.IgnoreQueryFilters().CountAsync(x => x.ClinicaId == clinicaId && x.Ativo, ct);
         var linhas = new List<string> { TextoDoDesconto(d, a, plano, ativos) };
+        IReadOnlyList<PlanoDeSimulacao> opcoes = [];
+        long? simulado = null;
+        if (!plano.Cobravel)
+        {
+            // Sem preço no plano atual (piloto): as contas saem do plano pedido ou de um escolhido só para simular.
+            var pedidoPendente = await PlanoPedidoAsync(clinicaId, ct);
+            var alvo = pedidoPendente;
+            if (alvo is null)
+            {
+                var aVenda = (await db.Planos.AsNoTracking().Where(p => p.Ativo && p.VisivelNaVenda).ToListAsync(ct))
+                    .Where(p => p.AVenda).OrderBy(p => p.ValorMensalCentavos(ativos)).ThenBy(p => p.Id).ToList();
+                opcoes = aVenda.Select(p => new PlanoDeSimulacao(p.Id, p.Nome, p.ValorMensalCentavos(ativos)!.Value)).ToList();
+                alvo = pedido.PlanoParaSimular is { } id
+                    ? aVenda.FirstOrDefault(p => p.Id == id) ?? throw new NaoEncontradoException("Plano não encontrado.")
+                    : aVenda.FirstOrDefault();
+            }
+            if (alvo is not null)
+            {
+                simulado = alvo.Id;
+                linhas.Add((pedidoPendente is null ? "Simulação" : "Pelo pedido pendente") + $": {NoPlano(d, alvo, ativos)}");
+            }
+        }
+        if (ativos == 0) linhas.Add(SemProfissional + " O valor é o do plano, sem adicionais.");
         var restam = d.Restantes;
         foreach (var c in await AbertasSemDescontoAsync(clinicaId, ct))
         {
@@ -99,7 +123,7 @@ public sealed partial class ServicoPlanos
         }
         linhas.Add("Cobranças avulsas, como a diferença ao subir de plano, não têm desconto.");
         if (!CobrancaLigada) linhas.Add("A cobrança está desligada no CareIn. O desconto fica guardado e entra quando ela for ligada.");
-        return new PreviaDeDesconto(linhas);
+        return new PreviaDeDesconto(linhas, opcoes, simulado);
     }
 
     public async Task<DescontoDoOperadorDto> ConcederDescontoAsync(long clinicaId, NovoDesconto novo, string? ip, CancellationToken ct)
@@ -153,7 +177,26 @@ public sealed partial class ServicoPlanos
         var plano = (await db.Planos.AsNoTracking().FirstAsync(p => p.Id == a.PlanoId, ct)).ComPrecosDe(a);
         var fuso = await db.Clinicas.IgnoreQueryFilters().Where(c => c.Id == clinicaId).Select(c => c.FusoHorario).FirstAsync(ct);
         var ativos = await db.Profissionais.IgnoreQueryFilters().CountAsync(x => x.ClinicaId == clinicaId && x.Ativo, ct);
-        return Dto(d, a, plano, ativos, fuso);
+        var dto = Dto(d, a, plano, ativos, fuso);
+        return !plano.Cobravel && await PlanoPedidoAsync(clinicaId, ct) is { } pedido
+            ? dto with { Texto = $"{dto.Texto} Pelo pedido pendente: {NoPlano(d, pedido, ativos)}" } : dto;
+    }
+
+    private async Task<Plano?> PlanoPedidoAsync(long clinicaId, CancellationToken ct)
+    {
+        var plano = await (from x in db.PedidosDePlano.IgnoreQueryFilters().AsNoTracking()
+                           join p in db.Planos.AsNoTracking() on x.PlanoId equals p.Id
+                           where x.ClinicaId == clinicaId && x.Situacao == SituacaoPedidoPlano.Pendente
+                           select p).FirstOrDefaultAsync(ct);
+        return plano is { Cobravel: true } ? plano : null;
+    }
+
+    /// <summary>"no plano Clínica, a mensalidade de R$ 249,00 sai por R$ 199,20 em 3 cobranças."</summary>
+    private static string NoPlano(DescontoDaClinica d, Plano p, int ativos)
+    {
+        var cheio = p.ValorMensalCentavos(ativos)!.Value;
+        return $"no plano {p.Nome}, a mensalidade de {Valor(cheio)} sai por {Valor(cheio - ValorDoDesconto(cheio, d.Percentual, 1, 1))} "
+               + (d.Restantes == 1 ? "em 1 cobrança." : $"em {d.Restantes} cobranças.");
     }
 
     private DescontoDoOperadorDto Dto(DescontoDaClinica d, AssinaturaClinica a, Plano plano, int ativos, string fuso) =>
