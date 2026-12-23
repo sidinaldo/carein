@@ -538,6 +538,95 @@ public sealed class PlanosHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         Assert.Equal(sub, (await AssinaturaAsync(clinica)).AssinaturaNoGateway);      // a prévia não cancelou nada
     }
 
+    private sealed record Opcao(long Id, string Nome, int ValorMensalCentavos, bool Cabe, string? Motivo);
+    private sealed record PedidoDono(long PlanoId, string Plano, string Situacao, string? Resposta);
+    private sealed record Venda(bool PodePedir, List<Opcao> Planos, PedidoDono? Pedido);
+    private sealed record PedidoOp(long Id, long ClinicaId, string? PlanoAtual, long PlanoId, int? ValorMensalCentavos, string Quem,
+        string? Observacao, string Situacao, string? Resposta);
+
+    private async Task<PedidoOp?> PedidoDaAsync(long clinicaId) =>
+        (await (await Operador(HttpMethod.Get, "/api/admin/operador/pedidos")).Content.ReadFromJsonAsync<List<PedidoOp>>())!
+            .FirstOrDefault(p => p.ClinicaId == clinicaId);
+
+    [Fact]
+    public async Task DONO_NO_PILOTO_PEDE_UM_PLANO_E_O_OPERADOR_ATENDE_TROCANDO_O_PLANO()
+    {
+        var c = await Semente.ClinicaAsync("PlPedido");
+        var outra = await Semente.ClinicaAsync("PlPedidoOutra");
+        var dono = await api.ComoAsync(c.Dono.Email);
+        var plano = await PlanoPagoAsync(19900);
+        var venda = (await dono.GetFromJsonAsync<Venda>("/api/plano/venda"))!;
+        Assert.True(venda.PodePedir);
+        Assert.Null(venda.Pedido);
+        Assert.Contains(venda.Planos, p => p.Id == plano.Id && p.ValorMensalCentavos == 19900 && p.Cabe);
+        Assert.DoesNotContain(venda.Planos, p => p.Nome == "Piloto");
+
+        var r = await dono.PostAsJsonAsync("/api/plano/pedido", new { planoId = plano.Id, observacao = "  Começar em janeiro " });
+        r.EnsureSuccessStatusCode();
+        Assert.Equal(("pendente", plano.Id), ((await r.Content.ReadFromJsonAsync<Venda>())!.Pedido is { } x ? (x.Situacao, x.PlanoId) : default));
+        // Pedir não muda o plano, e só cabe um pedido por vez.
+        Assert.Equal("piloto", (await dono.GetFromJsonAsync<DaClinica>("/api/plano"))!.Resumo.Codigo);
+        Assert.Equal(HttpStatusCode.Conflict, (await dono.PostAsJsonAsync("/api/plano/pedido", new { planoId = plano.Id })).StatusCode);
+        // A outra clínica não vê o pedido desta.
+        Assert.Null((await (await api.ComoAsync(outra.Dono.Email)).GetFromJsonAsync<Venda>("/api/plano/venda"))!.Pedido);
+
+        var pedido = (await PedidoDaAsync(c.Id))!;
+        Assert.Equal(("pendente", "Piloto", plano.Id, 19900, "Começar em janeiro"),
+            (pedido.Situacao, pedido.PlanoAtual, pedido.PlanoId, pedido.ValorMensalCentavos, pedido.Observacao));
+
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/plano", new { planoId = plano.Id })).EnsureSuccessStatusCode();
+        Assert.Equal("atendido", (await PedidoDaAsync(c.Id))!.Situacao);
+        Assert.Null((await dono.GetFromJsonAsync<Venda>("/api/plano/venda"))!.Pedido);
+        Assert.Equal(HttpStatusCode.Conflict, (await Operador(HttpMethod.Post, $"/api/admin/operador/pedidos/{pedido.Id}/recusa", new { motivo = "Tarde" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task PEDIDO_RECUSADO_MOSTRA_O_MOTIVO_AO_DONO_E_CANCELADO_SOME()
+    {
+        var c = await Semente.ClinicaAsync("PlRecusa");
+        var dono = await api.ComoAsync(c.Dono.Email);
+        var plano = await PlanoPagoAsync(19900);
+        (await dono.PostAsJsonAsync("/api/plano/pedido", new { planoId = plano.Id })).EnsureSuccessStatusCode();
+        var id = (await PedidoDaAsync(c.Id))!.Id;
+        Assert.Equal(HttpStatusCode.BadRequest, (await Operador(HttpMethod.Post, $"/api/admin/operador/pedidos/{id}/recusa", new { motivo = " " })).StatusCode);
+        (await Operador(HttpMethod.Post, $"/api/admin/operador/pedidos/{id}/recusa", new { motivo = "Ligamos para combinar" })).EnsureSuccessStatusCode();
+        var venda = (await dono.GetFromJsonAsync<Venda>("/api/plano/venda"))!;
+        Assert.Equal(("recusado", "Ligamos para combinar"), (venda.Pedido!.Situacao, venda.Pedido.Resposta));
+
+        // Recusado não impede pedir de novo; o dono pode cancelar.
+        (await dono.PostAsJsonAsync("/api/plano/pedido", new { planoId = plano.Id })).EnsureSuccessStatusCode();
+        (await dono.DeleteAsync("/api/plano/pedido")).EnsureSuccessStatusCode();
+        Assert.Null((await dono.GetFromJsonAsync<Venda>("/api/plano/venda"))!.Pedido);
+        Assert.Equal(HttpStatusCode.NotFound, (await Operador(HttpMethod.Post, "/api/admin/operador/pedidos/999999999/recusa", new { motivo = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.CreateClient().GetAsync("/api/admin/operador/pedidos")).StatusCode);
+    }
+
+    [Fact]
+    public async Task PLANO_FORA_DA_VENDA_SO_O_OPERADOR_USA()
+    {
+        var c = await Semente.ClinicaAsync("PlOculto");
+        var dono = await api.ComoAsync(c.Dono.Email);
+        var plano = await PlanoPagoAsync(19900);
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/planos/{plano.Id}", new
+        {
+            nome = plano.Nome, gratuito = false, precoMensalCentavos = 19900, whatsappOficial = true, limiteConexoes = 8, ativo = true, visivelNaVenda = false
+        })).EnsureSuccessStatusCode();
+        Assert.DoesNotContain((await dono.GetFromJsonAsync<Venda>("/api/plano/venda"))!.Planos, p => p.Id == plano.Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await dono.PostAsJsonAsync("/api/plano/pedido", new { planoId = plano.Id })).StatusCode);
+
+        // Quem já assina também não vê nem troca para ele; o operador põe quem quiser.
+        var atual = await PlanoPagoAsync(9900);
+        var (assinante, _) = await ClinicaComProfissionaisAsync("PlOculto2", atual, 1);
+        (await assinante.PutAsJsonAsync("/api/plano/documento-cobranca", new { documento = "529.982.247-25" })).EnsureSuccessStatusCode();
+        (await assinante.PostAsJsonAsync("/api/plano/assinatura", new { })).EnsureSuccessStatusCode();
+        Assert.DoesNotContain((await assinante.GetFromJsonAsync<List<Upgrade>>("/api/plano/upgrades"))!, p => p.Id == plano.Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await assinante.PutAsJsonAsync("/api/plano/troca", new { planoId = plano.Id })).StatusCode);
+        var semPedido = (await assinante.GetFromJsonAsync<Venda>("/api/plano/venda"))!;
+        Assert.False(semPedido.PodePedir);
+        Assert.Equal(HttpStatusCode.Conflict, (await assinante.PostAsJsonAsync("/api/plano/pedido", new { planoId = atual.Id })).StatusCode);
+        (await Operador(HttpMethod.Put, $"/api/admin/operador/clinicas/{c.Id}/plano", new { planoId = plano.Id })).EnsureSuccessStatusCode();
+    }
+
     private sealed record Cancelamento(string Periodicidade, int MesesUsados, int ValorCheioCentavos, int ValorPagoCentavos,
         int CobrarCentavos, int DevolverCentavos, string? UsaAte, bool Cancelado);
 

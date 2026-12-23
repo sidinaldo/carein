@@ -5,7 +5,7 @@ import { API } from '../api-base';
 import { erroAo } from '../erros';
 import {
   AlertasWhatsapp, AlteracaoLimite, ClinicaCriada, ClinicaDoOperador, ConviteDoOperador, DadosPlano, DetalheClinicaOperador, DocumentoLegal,
-  DocumentoPublicado, NovaClinica, PlanoCatalogo, PlanoDaClinicaResumo, PreviaDePlano
+  DocumentoPublicado, NovaClinica, PedidoDePlano, PlanoCatalogo, PlanoDaClinicaResumo, PreviaDePlano
 } from '../modelos';
 
 /** A área do operador SoftIO. A chave (X-Chave-Admin) é digitada ao abrir a tela e fica SÓ nesta
@@ -53,6 +53,11 @@ export class OperadorServico {
   }
   previaDaClinica(clinicaId: number, planoId: number, pilotoAte: string | null): Observable<PreviaDePlano> {
     return this.http.post<PreviaDePlano>(`${this.base}/${clinicaId}/plano/previa`, { planoId, pilotoAte }, this.opcoes);
+  }
+
+  pedidos(): Observable<PedidoDePlano[]> { return this.http.get<PedidoDePlano[]>(`${API}/admin/operador/pedidos`, this.opcoes); }
+  recusarPedido(id: number, motivo: string): Observable<void> {
+    return this.http.post<void>(`${API}/admin/operador/pedidos/${id}/recusa`, { motivo }, this.opcoes);
   }
 
   // As rotas da área admin que ficam fora de /operador.

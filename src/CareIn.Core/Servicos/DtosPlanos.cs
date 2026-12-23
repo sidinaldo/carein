@@ -10,13 +10,13 @@ public sealed record PlanoDto(
     long Id, string Codigo, string Nome, string? Descricao, bool Gratuito, int? PrecoMensalCentavos,
     bool WhatsappOficial, int LimiteConexoes, bool Ativo, int Clinicas, int? LimiteProfissionais = null,
     int? ProfissionaisIncluidos = null, int? PrecoProfissionalAdicionalCentavos = null, int? PrecoAnualParcelaCentavos = null,
-    int? PrecoAnualProfissionalAdicionalCentavos = null);
+    int? PrecoAnualProfissionalAdicionalCentavos = null, bool VisivelNaVenda = true);
 
 public sealed record DadosPlano(
     string? Codigo, string? Nome, string? Descricao, bool Gratuito, int? PrecoMensalCentavos,
     bool WhatsappOficial, int LimiteConexoes, bool Ativo = true, int? LimiteProfissionais = null,
     int? ProfissionaisIncluidos = null, int? PrecoProfissionalAdicionalCentavos = null, int? PrecoAnualParcelaCentavos = null,
-    int? PrecoAnualProfissionalAdicionalCentavos = null, bool ConfirmarExcedente = false);
+    int? PrecoAnualProfissionalAdicionalCentavos = null, bool ConfirmarExcedente = false, bool VisivelNaVenda = true);
 
 /// <summary>O que muda ao trocar ou editar um plano, para o operador ver antes de salvar. `Acima` = quem
 /// passa a usar mais do que o plano dá; com alguém nela, salvar exige `ConfirmarExcedente`.</summary>
@@ -85,6 +85,22 @@ public enum ResultadoPagamento { Liberado, JaProcessado, ReferenciaDesconhecida,
 public sealed record OpcaoUpgradeDto(long Id, string Nome, string? Descricao, int PorMesCentavos, int DiferencaMesCentavos,
     int Meses, int DiferencaCentavos, bool WhatsappOficial, int LimiteConexoes, int? LimiteProfissionais);
 
+/// <summary>Os planos à venda para uma clínica SEM assinatura, com o valor para os profissionais de hoje,
+/// e o pedido dela em aberto (ou o recusado há pouco, com a resposta). `PodePedir` falso = ela já assina, e
+/// troca de plano direto na tela.</summary>
+public sealed record VendaDePlanosDto(bool PodePedir, IReadOnlyList<OpcaoDeVendaDto> Planos, PedidoDoDonoDto? Pedido);
+public sealed record OpcaoDeVendaDto(long Id, string Nome, string? Descricao, int ValorMensalCentavos, int? ValorParcelaAnualCentavos,
+    bool WhatsappOficial, int LimiteConexoes, int? LimiteProfissionais, int? ProfissionaisIncluidos,
+    int? PrecoProfissionalAdicionalCentavos, bool Cabe, string? Motivo);
+public sealed record PedidoDoDonoDto(long PlanoId, string Plano, string Situacao, string CriadoEm, string? Resposta);
+public sealed record NovoPedidoDePlano(long PlanoId, string? Observacao = null);
+
+/// <summary>Um pedido de plano para o operador. Datas no fuso da clínica.</summary>
+public sealed record PedidoDoOperadorDto(long Id, long ClinicaId, string Clinica, string? PlanoAtual, long PlanoId, string Plano,
+    int? ValorMensalCentavos, int ProfissionaisAtivos, string Quem, string Email, string? Observacao, string Situacao,
+    string CriadoEm, string? ResolvidoEm, string? Resposta);
+public sealed record RecusaDePedido(string? Motivo);
+
 public interface IServicoPlanos
 {
     // ---- operador (sem clínica no contexto)
@@ -96,7 +112,14 @@ public interface IServicoPlanos
     Task<PreviaDePlano> PreviaDoPlanoAsync(long planoId, DadosPlano dados, CancellationToken ct);
     Task<IReadOnlyDictionary<long, PlanoDaClinicaResumo>> ResumosAsync(IReadOnlyCollection<long> clinicaIds, CancellationToken ct);
 
+    /// <summary>Os pendentes (mais antigo primeiro) e os 20 últimos resolvidos.</summary>
+    Task<IReadOnlyList<PedidoDoOperadorDto>> PedidosAsync(CancellationToken ct);
+    Task RecusarPedidoAsync(long pedidoId, string? motivo, string? ip, CancellationToken ct);
+
     // ---- clínica (dono)
+    Task<VendaDePlanosDto> VendaAsync(CancellationToken ct);
+    Task<VendaDePlanosDto> PedirPlanoAsync(NovoPedidoDePlano pedido, string? ip, CancellationToken ct);
+    Task<VendaDePlanosDto> CancelarPedidoAsync(string? ip, CancellationToken ct);
     Task<PlanoDaClinicaDto> DaClinicaAsync(CancellationToken ct);
     /// <summary>Assina o plano pago no gateway; devolve a mensalidade em aberto, se já houver.</summary>
     Task<CobrancaDto?> AssinarAsync(string? ip, CancellationToken ct, string? periodicidade = null);

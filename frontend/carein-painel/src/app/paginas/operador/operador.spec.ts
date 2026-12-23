@@ -37,6 +37,7 @@ describe('OperadorPagina', () => {
     const planos = http.expectOne(`${API}/admin/operador/planos`);
     expect(planos.request.headers.get('X-Chave-Admin')).toBe('chave-secreta-do-operador');
     planos.flush([]);
+    http.expectOne(`${API}/admin/operador/pedidos`).flush([]);
     expect(JSON.stringify({ ...localStorage })).not.toContain('chave-secreta');
     expect(JSON.stringify({ ...sessionStorage })).not.toContain('chave-secreta');
     expect(f.componentInstance.chaveDigitada).toBe('');
@@ -48,6 +49,7 @@ describe('OperadorPagina', () => {
     f.componentInstance.entrar();
     http.expectOne(`${API}/admin/operador/clinicas`).flush({ erro: 'Chave inválida.' }, { status: 401, statusText: 'Unauthorized' });
     http.match(`${API}/admin/operador/planos`).forEach(r => r.flush({ erro: 'Chave inválida.' }, { status: 401, statusText: 'Unauthorized' }));
+    http.match(`${API}/admin/operador/pedidos`).forEach(r => r.flush({ erro: 'Chave inválida.' }, { status: 401, statusText: 'Unauthorized' }));
     expect(TestBed.inject(OperadorServico).temChave()).toBeFalse();
     expect(f.componentInstance.erroChave()).toBe('Chave inválida.');
   });
@@ -59,15 +61,21 @@ describe('OperadorPagina', () => {
     usuarios: 1, convitesPendentes: 0, ultimoAcessoEm: null, whatsapp, plano: resumo };
   const plano = (id: number, codigo: string, clinicas: number) => ({ id, codigo, nome: codigo, descricao: null, gratuito: codigo === 'piloto',
     precoMensalCentavos: codigo === 'piloto' ? null : 14900, whatsappOficial: false, limiteConexoes: 3, ativo: true, clinicas, limiteProfissionais: null,
-    profissionaisIncluidos: null, precoProfissionalAdicionalCentavos: null, precoAnualParcelaCentavos: null, precoAnualProfissionalAdicionalCentavos: null });
+    profissionaisIncluidos: null, precoProfissionalAdicionalCentavos: null, precoAnualParcelaCentavos: null, precoAnualProfissionalAdicionalCentavos: null, visivelNaVenda: true });
   const detalhe = { clinica, fusoHorario: 'America/Fortaleza', portalAtivo: false, usuarios: [], conexoes: [], ultimosEventosDoOperador: [],
     metricas: { de: '2026-11-23', ate: '2026-12-23', consultas: 0, taxaDeConfirmacao: null, taxaDeFalta: null, lembretesEnviados: 0, lembretesNaoSairam: 0, vagasReaproveitadas: 0, vagasAbertas: 0 } };
   const previa = { mudancas: [{ item: 'Plano', antes: 'Piloto', depois: 'Consultório' }], avisos: ['A cobrança está desligada no CareIn.'],
     acima: [{ clinicaId: 7, clinica: 'Clínica Sol', motivos: ['Usa 4 números e o limite passa a 1.'] }] };
 
+  const pedido = { id: 5, clinicaId: 7, clinica: 'Clínica Sol', planoAtual: 'Piloto', planoId: 2, plano: 'Consultório', valorMensalCentavos: 14900, profissionaisAtivos: 1,
+    quem: 'Ana', email: 'ana@exemplo.com', observacao: 'Começar em janeiro', situacao: 'pendente', criadoEm: '2026-12-23 09:00', resolvidoEm: null, resposta: null };
+  let pedidos: unknown[] = [];
+  beforeEach(() => { pedidos = []; });
+
   function listas() {
     http.expectOne(`${API}/admin/operador/clinicas`).flush([clinica]);
     http.expectOne(`${API}/admin/operador/planos`).flush([plano(1, 'piloto', 1), plano(2, 'consultorio', 3)]);
+    http.expectOne(`${API}/admin/operador/pedidos`).flush(pedidos);
   }
   async function entrar() {
     const f = TestBed.createComponent(OperadorPagina);
@@ -121,6 +129,31 @@ describe('OperadorPagina', () => {
     const r = http.expectOne(`${API}/admin/operador/planos/2`);
     expect(r.request.body.confirmarExcedente).toBeTrue();
     r.flush(plano(2, 'consultorio', 3)); listas();
+  });
+
+  it('pedido de plano: atender mostra a prévia e troca o plano; recusar pede motivo', async () => {
+    pedidos = [pedido];
+    const { f, el, clicar, botao } = await entrar();
+    expect(el.querySelector('#aba-pedidos')!.textContent).toContain('1');
+    await clicar('Pedidos');
+    const aba = el.querySelector('app-pedidos-operador')!;
+    expect(aba.textContent).toContain('Começar em janeiro');
+    await clicar('Recusar…', aba);
+    expect(botao('Recusar pedido', aba).disabled).toBeTrue();
+    await digitar(f, el, 'motivo-recusa', 'Combinado por telefone');
+    await clicar('Recusar pedido', aba);
+    const x = http.expectOne(`${API}/admin/operador/pedidos/5/recusa`);
+    expect(x.request.body).toEqual({ motivo: 'Combinado por telefone' });
+    x.flush(null); listas(); await f.whenStable();
+    await clicar('Ver o que muda', aba);
+    http.expectOne(`${API}/admin/operador/clinicas/7/plano/previa`).flush(previa); await f.whenStable();
+    await clicar('Trocar plano mesmo assim', aba);
+    const r = http.expectOne(`${API}/admin/operador/clinicas/7/plano`);
+    expect(r.request.body).toEqual({ planoId: 2, pilotoAte: null, confirmarExcedente: true });
+    pedidos = [{ ...pedido, situacao: 'atendido', resolvidoEm: '2026-12-23 10:00' }];
+    r.flush(resumo); listas(); await f.whenStable();
+    expect(aba.textContent).toContain('Nenhum pedido pendente');
+    expect(aba.textContent).toContain('Atendido');
   });
 
   it('o limite próprio pede motivo e pode voltar ao do plano', async () => {

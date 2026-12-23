@@ -37,6 +37,14 @@ h3 { font-size: 14.5px; margin: 22px 0 10px; }
 .form-grade .opcao-marcavel { align-self: center; }
 .conta-aba { display: inline-block; min-width: 20px; margin-left: 6px; padding: 1px 6px; border-radius: 10px; background: var(--cor-erro-area); color: var(--cor-erro);
   border: 1px solid var(--cor-erro-borda); font-size: 12px; font-weight: 600; text-align: center; }
+.conta-aba.neutra { background: var(--cor-primaria-suave); color: var(--cor-primaria); border-color: var(--cor-borda); }
+.pedido { padding: 16px 20px; border-top: 1px solid var(--cor-borda); display: flex; flex-direction: column; gap: 8px; }
+.cartao-topo + .pedido { border-top: 0; }
+.pedido-topo { display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; }
+.pedido blockquote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--cor-borda); background: var(--cor-fundo); border-radius: 4px; overflow-wrap: anywhere; }
+.pedido p { margin: 0; }
+.pedido .confirmar { max-width: 760px; margin-top: 0; }
+.pedido .confirmar input { min-height: 44px; }
 .direitos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 12px; margin-bottom: 12px; align-items: start; }
 .direito { border: 1px solid var(--cor-borda); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
 .direito .confirmar { margin-top: 0; }

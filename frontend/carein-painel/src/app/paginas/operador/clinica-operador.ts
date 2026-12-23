@@ -16,6 +16,7 @@ const ACOES: Record<string, string> = {
   clinica_criada: 'Clínica criada', clinica_bloqueada: 'Bloqueada', clinica_desbloqueada: 'Desbloqueada',
   convite_reenviado_operador: 'Convite reenviado', whatsapp_oficial_alterado: 'WhatsApp oficial alterado',
   limite_conexoes_alterado: 'Limite de números alterado', plano_alterado: 'Plano alterado',
+  plano_pedido: 'Pediu um plano', pedido_plano_cancelado: 'Cancelou o pedido de plano', pedido_plano_recusado: 'Pedido de plano recusado',
   cobranca_paga: 'Mensalidade paga', cobranca_recusada: 'Pagamento recusado (valor não confere)'
 };
 const STATUS: Record<string, string> = {

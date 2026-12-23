@@ -26,6 +26,7 @@
     <div class="abas" role="tablist" aria-label="Seções do operador">
       @for (a of abas; track a.id) {
         <button type="button" role="tab" [id]="'aba-' + a.id" [attr.aria-selected]="aba() === a.id" [attr.aria-controls]="'secao-' + a.id" (click)="irPara(a.id)">{{ a.nome }}
+          @if (a.id === 'pedidos' && totalPedidos()) { <span class="conta-aba neutra">{{ totalPedidos() }}<span class="so-leitor"> {{ totalPedidos() === 1 ? 'pendente' : 'pendentes' }}</span></span> }
           @if (a.id === 'alertas' && totalAlertas()) { <span class="conta-aba">{{ totalAlertas() }}<span class="so-leitor"> {{ totalAlertas() === 1 ? 'crítico' : 'críticos' }}</span></span> }</button>
       }
     </div>
@@ -73,6 +74,10 @@
     @if (aberta(); as id) {
       <app-clinica-operador [id]="id" [planos]="planos()" [(link)]="link" (mudou)="carregar()" />
     }
+    </div>
+
+    <div role="tabpanel" id="secao-pedidos" aria-labelledby="aba-pedidos" [hidden]="aba() !== 'pedidos'">
+      <app-pedidos-operador [pedidos]="pedidos()" [erro]="erroPedidos()" (recarregar)="aberta.set(null); carregar()" (abrirClinica)="abrir($event)" />
     </div>
 
     <div role="tabpanel" id="secao-planos" aria-labelledby="aba-planos" [hidden]="aba() !== 'planos'">

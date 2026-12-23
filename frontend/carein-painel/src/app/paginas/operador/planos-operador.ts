@@ -38,7 +38,7 @@ export class PlanosOperador {
     this.previa.set(null);
     this.precoReais = '';
     this.editando.set({ id: null, codigo: '', nome: '', descricao: null, gratuito: false, precoMensalCentavos: null, whatsappOficial: true, limiteConexoes: 5, ativo: true, limiteProfissionais: null,
-      profissionaisIncluidos: null, precoProfissionalAdicionalCentavos: null, precoAnualParcelaCentavos: null, precoAnualProfissionalAdicionalCentavos: null });
+      profissionaisIncluidos: null, precoProfissionalAdicionalCentavos: null, precoAnualParcelaCentavos: null, precoAnualProfissionalAdicionalCentavos: null, visivelNaVenda: true });
     this.adicionalReais = ''; this.anualReais = ''; this.adicionalAnualReais = '';
   }
 
@@ -49,7 +49,7 @@ export class PlanosOperador {
       whatsappOficial: p.whatsappOficial, limiteConexoes: p.limiteConexoes, ativo: p.ativo,
       limiteProfissionais: p.limiteProfissionais, profissionaisIncluidos: p.profissionaisIncluidos,
       precoProfissionalAdicionalCentavos: p.precoProfissionalAdicionalCentavos, precoAnualParcelaCentavos: p.precoAnualParcelaCentavos,
-      precoAnualProfissionalAdicionalCentavos: p.precoAnualProfissionalAdicionalCentavos });
+      precoAnualProfissionalAdicionalCentavos: p.precoAnualProfissionalAdicionalCentavos, visivelNaVenda: p.visivelNaVenda });
     this.adicionalReais = paraReais(p.precoProfissionalAdicionalCentavos); this.anualReais = paraReais(p.precoAnualParcelaCentavos);
     this.adicionalAnualReais = paraReais(p.precoAnualProfissionalAdicionalCentavos);
   }

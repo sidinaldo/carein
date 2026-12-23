@@ -108,6 +108,7 @@ public sealed partial class ServicoPlanos(
             throw new RegraDeNegocioException("O adicional do anual é maior que zero e precisa do anual e dos profissionais incluídos.");
         plano.PrecoAnualProfissionalAdicionalCentavos = d.PrecoAnualProfissionalAdicionalCentavos;
         plano.Ativo = d.Ativo;
+        plano.VisivelNaVenda = d.VisivelNaVenda;
         plano.AtualizadoEm = Agora;
     }
 
@@ -121,7 +122,7 @@ public sealed partial class ServicoPlanos(
 
     private static PlanoDto Dto(Plano p, int clinicas) =>
         new(p.Id, p.Codigo, p.Nome, p.Descricao, p.Gratuito, p.PrecoMensalCentavos, p.WhatsappOficial, p.LimiteConexoes, p.Ativo, clinicas, p.LimiteProfissionais,
-            p.ProfissionaisIncluidos, p.PrecoProfissionalAdicionalCentavos, p.PrecoAnualParcelaCentavos, p.PrecoAnualProfissionalAdicionalCentavos);
+            p.ProfissionaisIncluidos, p.PrecoProfissionalAdicionalCentavos, p.PrecoAnualParcelaCentavos, p.PrecoAnualProfissionalAdicionalCentavos, p.VisivelNaVenda);
 
     // ==================================================================== plano da clínica (operador)
     public async Task<PlanoDaClinicaResumo> DefinirPlanoDaClinicaAsync(
@@ -159,6 +160,7 @@ public sealed partial class ServicoPlanos(
         ServicoTrilha.Registrar(db, relogio, clinicaId, null, AcoesTrilha.PlanoDaClinicaAlterado,
             $"plano:{(antes == 0 ? "-" : antes.ToString(CultureInfo.InvariantCulture))}->{plano.Codigo}"
             + (pilotoAte is null ? "" : $";ate:{definicao.PilotoAte!.Trim()}"), ip);
+        await AtenderPedidoAsync(clinicaId, plano.Id, ct);
         await db.SaveChangesAsync(ct);
         return Resumo(assinatura, plano, clinica.FusoHorario);
     }
@@ -295,7 +297,7 @@ public sealed partial class ServicoPlanos(
         var ligados = await db.ConfiguracoesLembretes.AsNoTracking().AnyAsync(c => c.Ativo, ct);
 
         var oficialTexto = !liberado
-            ? "Desligado: o WhatsApp oficial não faz parte do seu plano. Para usar, fale com o CareIn."
+            ? "Desligado: o WhatsApp oficial não faz parte do seu plano. Para usar, escolha um plano que inclua o oficial."
             : oficiais == 0
                 ? "Liberado. Próximo passo: conectar o número oficial em WhatsApp › Conexão."
                 : oficiais == 1 ? "Ligado: 1 número oficial conectado." : $"Ligado: {oficiais} números oficiais conectados.";
@@ -389,7 +391,7 @@ public sealed partial class ServicoPlanos(
     private static string? Aviso(PlanoDaClinicaResumo r) => r.Estado switch
     {
         "piloto" when r.Avisar => $"O piloto termina em {DataBr(r.VenceEm)}. Depois disso, lembretes e mensagens automáticas param; a agenda, as conversas e o prontuário continuam.",
-        "piloto_vencido" => "O piloto terminou. Lembretes, ofertas da lista de espera e respostas automáticas pararam; a agenda, as conversas e o prontuário continuam. Fale com o CareIn para seguir.",
+        "piloto_vencido" => "O piloto terminou. Lembretes, ofertas da lista de espera e respostas automáticas pararam; a agenda, as conversas e o prontuário continuam. Para seguir, peça um plano no menu Plano.",
         "em_dia" when r.Avisar => $"O plano vale até {DataBr(r.VenceEm)}.",
         "em_atraso" => "O pagamento do plano está atrasado. Em poucos dias as mensagens automáticas param.",
         "vencido" => "O plano está vencido: lembretes e mensagens automáticas pararam. A agenda, as conversas e o prontuário continuam.",
@@ -803,7 +805,7 @@ public sealed partial class ServicoPlanos(
         int? PorMes(Plano p) => forma == Periodicidade.Mensal ? p.ValorMensalCentavos(ativos) : p.ValorParcelaAnualCentavos(ativos);
         if (PorMes(atual) is not { } hoje) return [];
         var valeEm = HorarioDaClinica.ParaLocal(fim, fuso).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var planos = await db.Planos.AsNoTracking().Where(p => p.Ativo && p.Id != atual.Id).OrderBy(p => p.Id).ToListAsync(ct);
+        var planos = await db.Planos.AsNoTracking().Where(p => p.Ativo && p.VisivelNaVenda && p.Id != atual.Id).OrderBy(p => p.Id).ToListAsync(ct);
         return planos
             .Where(p => p.Cobravel && (forma == Periodicidade.Mensal || p.PrecoAnualParcelaCentavos is not null))
             .Where(p => PorMes(p) is { } v && v <= hoje)
@@ -836,8 +838,8 @@ public sealed partial class ServicoPlanos(
         if (!CobrancaLigada) throw new RegraDeNegocioException(CobrancaDesligada, conflito: true);
         var (assinatura, antigo, fuso) = await DoContextoAsync(ct);
         if (assinatura.AssinaturaNoGateway is not { } sub)
-            throw new RegraDeNegocioException("Assine o plano atual primeiro, ou fale com o CareIn para trocar.", conflito: true);
-        var novo = await db.Planos.AsNoTracking().FirstOrDefaultAsync(p => p.Id == planoId && p.Ativo, ct)
+            throw new RegraDeNegocioException("Assine o plano atual primeiro, ou peça outro em Quero contratar.", conflito: true);
+        var novo = await db.Planos.AsNoTracking().FirstOrDefaultAsync(p => p.Id == planoId && p.Ativo && p.VisivelNaVenda, ct)
                    ?? throw new NaoEncontradoException("Plano não encontrado.");
         if (novo.Id == antigo.Id) return await DaClinicaAsync(ct);
         if (!novo.Cobravel) throw new RegraDeNegocioException(PlanoSemPreco, conflito: true);
@@ -909,7 +911,7 @@ public sealed partial class ServicoPlanos(
         int? PorMes(Plano p) => tipo == Periodicidade.Mensal ? p.ValorMensalCentavos(ativos) : p.ValorParcelaAnualCentavos(ativos);
         if (PorMes(atual) is not { } hoje) return [];
         var meses = AcertoDoAnual.MesesRestantes(Agora, assinatura.PagoAte);
-        var planos = await db.Planos.AsNoTracking().Where(p => p.Ativo && p.Id != atual.Id).OrderBy(p => p.Id).ToListAsync(ct);
+        var planos = await db.Planos.AsNoTracking().Where(p => p.Ativo && p.VisivelNaVenda && p.Id != atual.Id).OrderBy(p => p.Id).ToListAsync(ct);
         return planos
             .Where(p => p.Cobravel && (p.LimiteProfissionais is not { } teto || ativos <= teto))
             .Select(p => (p, porMes: PorMes(p)))

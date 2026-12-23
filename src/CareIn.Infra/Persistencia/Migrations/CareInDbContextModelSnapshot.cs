@@ -2674,6 +2674,71 @@ namespace CareIn.Infra.Persistencia.Migrations
                     b.ToTable("paineis_tv", (string)null);
                 });
 
+            modelBuilder.Entity("CareIn.Core.Entidades.PedidoDePlano", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ClinicaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Observacao")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("observacao");
+
+                    b.Property<long>("PlanoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("plano_id");
+
+                    b.Property<DateTime?>("ResolvidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolvido_em");
+
+                    b.Property<string>("Resposta")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("resposta");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("situacao");
+
+                    b.Property<long>("UsuarioId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicaId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_pedidos_de_plano_pendente")
+                        .HasFilter("situacao = 'pendente'");
+
+                    b.HasIndex("ClinicaId", "CriadoEm")
+                        .HasDatabaseName("ix_pedidos_de_plano_clinica");
+
+                    b.ToTable("pedidos_de_plano", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_pedidos_de_plano_resolvido", "(situacao = 'pendente') = (resolvido_em is null)");
+
+                            t.HasCheckConstraint("ck_pedidos_de_plano_situacao", "situacao IN ('pendente', 'atendido', 'recusado', 'cancelado')");
+                        });
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.Plano", b =>
                 {
                     b.Property<long>("Id")
@@ -2748,6 +2813,12 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("profissionais_incluidos");
 
+                    b.Property<bool>("VisivelNaVenda")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("visivel_na_venda");
+
                     b.Property<bool>("WhatsappOficial")
                         .HasColumnType("boolean")
                         .HasColumnName("whatsapp_oficial");
@@ -2787,6 +2858,7 @@ namespace CareIn.Infra.Persistencia.Migrations
                             Gratuito = true,
                             LimiteConexoes = 5,
                             Nome = "Piloto",
+                            VisivelNaVenda = true,
                             WhatsappOficial = false
                         });
                 });
@@ -4050,6 +4122,31 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_paineis_tv_clinica");
+                });
+
+            modelBuilder.Entity("CareIn.Core.Entidades.PedidoDePlano", b =>
+                {
+                    b.HasOne("CareIn.Core.Entidades.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_pedidos_de_plano_clinica");
+
+                    b.HasOne("CareIn.Core.Entidades.Plano", null)
+                        .WithMany()
+                        .HasForeignKey("PlanoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_pedidos_de_plano_plano");
+
+                    b.HasOne("CareIn.Core.Entidades.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_pedidos_de_plano_usuario");
                 });
 
             modelBuilder.Entity("CareIn.Core.Entidades.Profissional", b =>

@@ -6,7 +6,8 @@
       <tbody>
         @for (p of planos(); track p.id) {
           <tr>
-            <td data-rotulo="Plano"><strong>{{ p.nome }}</strong><span class="fraco pequeno"> · {{ p.codigo }}</span>@if (!p.ativo) { <app-situacao estado="tom_neutro" texto="Arquivado" modo="texto" /> }</td>
+            <td data-rotulo="Plano"><strong>{{ p.nome }}</strong><span class="fraco pequeno"> · {{ p.codigo }}</span>@if (!p.ativo) { <app-situacao estado="tom_neutro" texto="Arquivado" modo="texto" /> }
+              @else if (!p.gratuito && !p.visivelNaVenda) { <app-situacao estado="tom_info" texto="Fora da venda" modo="texto" /> }</td>
             <td data-rotulo="Preço">{{ p.gratuito ? 'Gratuito' : valor(p.precoMensalCentavos) }}</td>
             <td data-rotulo="WhatsApp oficial">{{ p.whatsappOficial ? 'Sim' : 'Não' }}</td>
             <td data-rotulo="Números">{{ p.limiteConexoes }}</td>
@@ -51,6 +52,9 @@
       @if (!e.gratuito) {
         <label class="campo"><span>Anual: valor de cada uma das 12 parcelas (R$)</span><input name="anual" [(ngModel)]="anualReais" placeholder="em branco = sem anual" />@if (avisoReais(anualReais); as a) { <span class="erro-campo">{{ a }}</span> }</label>
         <label class="campo"><span>Anual: profissional adicional por mês (R$)</span><input name="adicionalAnual" [(ngModel)]="adicionalAnualReais" placeholder="em branco = o mesmo do mensal" />@if (avisoReais(adicionalAnualReais); as a) { <span class="erro-campo">{{ a }}</span> }</label>
+      }
+      @if (!e.gratuito) {
+        <label class="opcao-marcavel"><input type="checkbox" name="venda" [ngModel]="e.visivelNaVenda" (ngModelChange)="campoPlano('visivelNaVenda', $event)" /> À venda (desmarcado = plano negociado: os donos não veem, só você põe a clínica nele)</label>
       }
       <label class="opcao-marcavel"><input type="checkbox" name="ativo" [ngModel]="e.ativo" (ngModelChange)="campoPlano('ativo', $event)" /> Ativo (desmarcado = arquivado: sai da escolha, quem já está continua)</label>
     </div>

@@ -90,7 +90,7 @@ public sealed partial class ServicoPlanos
         var avisos = new List<string>();
         if (trocou && a?.AssinaturaNoGateway is not null)
             avisos.Add("A assinatura atual no Asaas, a troca que estiver agendada e as cobranças em aberto são canceladas."
-                       + (novo.Cobravel ? $" Para pagar pelo {novo.Nome}, a clínica assina de novo em Clínica › Plano." : ""));
+                       + (novo.Cobravel ? $" Para pagar pelo {novo.Nome}, a clínica assina de novo no menu Plano." : ""));
         if (trocou && a?.PagoAte is { } pago && pago > agora)
             avisos.Add($"O que já foi pago continua valendo até {UltimoDia(pago, clinica.FusoHorario)}.");
         if (trocou && a is { CreditoCentavos: > 0 })
@@ -154,6 +154,7 @@ public sealed partial class ServicoPlanos
         Linha("Profissionais", Teto(antes), Teto(depois));
         Linha("WhatsApp oficial", Incluido(antes.WhatsappOficial), Incluido(depois.WhatsappOficial));
         var mudouDireito = mudancas.Any(m => m.Item is "Números de WhatsApp" or "Profissionais" or "WhatsApp oficial");
+        Linha("Aparece para os donos", antes.VisivelNaVenda ? "Sim" : "Não", depois.VisivelNaVenda ? "Sim" : "Não");
         Linha("Situação", antes.Ativo ? "Ativo" : "Arquivado", depois.Ativo ? "Ativo" : "Arquivado");
 
         var clinicas = await db.AssinaturasClinica.IgnoreQueryFilters().AsNoTracking().Where(a => a.PlanoId == planoId)

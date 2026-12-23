@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API } from '../api-base';
-import { CobrancaPlano, PlanoDaClinica, CancelamentoPlano, Periodicidade, OpcaoUpgrade, OpcaoDowngrade } from '../modelos';
+import { CobrancaPlano, PlanoDaClinica, CancelamentoPlano, Periodicidade, OpcaoUpgrade, OpcaoDowngrade, VendaDePlanos } from '../modelos';
 
 /** O plano da clínica (só o dono). O valor de qualquer cobrança vem do servidor: daqui nunca sai preço. */
 @Injectable({ providedIn: 'root' })
@@ -28,6 +28,13 @@ export class PlanoServico {
   downgrades(): Observable<OpcaoDowngrade[]> { return this.http.get<OpcaoDowngrade[]>(`${API}/plano/downgrades`); }
   /** Desfaz o plano menor agendado. */
   desfazerTroca(): Observable<PlanoDaClinica> { return this.http.delete<PlanoDaClinica>(`${API}/plano/troca`); }
+  /** Os planos à venda e o pedido em análise, para a clínica que ainda não assina. */
+  venda(): Observable<VendaDePlanos> { return this.http.get<VendaDePlanos>(`${API}/plano/venda`); }
+  /** "Quero contratar": só pede. Quem troca o plano é o operador. */
+  pedir(planoId: number, observacao: string | null): Observable<VendaDePlanos> {
+    return this.http.post<VendaDePlanos>(`${API}/plano/pedido`, { planoId, observacao });
+  }
+  cancelarPedido(): Observable<VendaDePlanos> { return this.http.delete<VendaDePlanos>(`${API}/plano/pedido`); }
   upgrades(): Observable<OpcaoUpgrade[]> { return this.http.get<OpcaoUpgrade[]>(`${API}/plano/upgrades`); }
   /** Plano maior: vale na hora, com a diferença dos meses que faltam numa cobrança à parte. Plano menor: fica agendado para o fim do período pago. */
   trocarPlano(planoId: number): Observable<PlanoDaClinica> { return this.http.put<PlanoDaClinica>(`${API}/plano/troca`, { planoId }); }

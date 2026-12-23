@@ -50,7 +50,7 @@
             <strong class="numero-uso">{{ u.numeros }} <span>de {{ u.limiteNumeros }}</span></strong>
             <span class="barra-uso" [class.cheia]="u.numeros >= u.limiteNumeros" role="img" [attr.aria-label]="u.numeros + ' de ' + u.limiteNumeros">
               <span [style.width.%]="pct(u.numeros, u.limiteNumeros)"></span></span>
-            <span class="nota-uso">{{ u.numeros >= u.limiteNumeros ? 'Limite atingido: para outro número, fale com o CareIn.' : 'Cabem mais ' + (u.limiteNumeros - u.numeros) + (u.limiteNumeros - u.numeros === 1 ? ' número.' : ' números.') }}
+            <span class="nota-uso">{{ u.numeros >= u.limiteNumeros ? 'Limite atingido: para outro número, escolha um plano com mais números.' : 'Cabem mais ' + (u.limiteNumeros - u.numeros) + (u.limiteNumeros - u.numeros === 1 ? ' número.' : ' números.') }}
               <a routerLink="/conexoes">Ver números</a></span>
           </li>
           <li class="card-uso">
@@ -213,6 +213,7 @@
           <button type="button" class="btn btn-neutro btn-pequeno" (click)="simularCancelamento()">Cancelar assinatura</button>
         }
       }
+      @if (!p.assinado) { <app-quero-contratar [profissionais]="p.profissionaisAtivos" [piloto]="p.resumo.gratuito" /> }
       @if (p.cobrancas.length) {
         <table class="tabela">
           <thead><tr><th>Vencimento</th><th>Valor</th><th>Situação</th><th></th></tr></thead>

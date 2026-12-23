@@ -79,6 +79,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<Plano> Planos => Set<Plano>();
     public DbSet<AssinaturaClinica> AssinaturasClinica => Set<AssinaturaClinica>();
     public DbSet<Cobranca> Cobrancas => Set<Cobranca>();
+    public DbSet<PedidoDePlano> PedidosDePlano => Set<PedidoDePlano>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder cfg)
     {
@@ -1190,6 +1191,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
             e.Ignore(x => x.Cobravel);
+            e.Ignore(x => x.AVenda);
+            e.Property(x => x.VisivelNaVenda).HasColumnName("visivel_na_venda").HasDefaultValue(true).HasSentinel(true);
             e.HasIndex(x => x.Codigo).IsUnique().HasDatabaseName("uq_planos_codigo");
             e.HasData(new Plano
             {
@@ -1305,6 +1308,34 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 .HasConstraintName("fk_cobrancas_assinatura").OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Plano>().WithMany().HasForeignKey(x => x.PlanoId)
                 .HasConstraintName("fk_cobrancas_plano").OnDelete(DeleteBehavior.Restrict);
+        });
+        mb.Entity<PedidoDePlano>(e =>
+        {
+            e.ToTable("pedidos_de_plano", t =>
+            {
+                t.HasCheckConstraint("ck_pedidos_de_plano_situacao", TextosPlanos.SituacaoPedido.Check("situacao"));
+                t.HasCheckConstraint("ck_pedidos_de_plano_resolvido", "(situacao = 'pendente') = (resolvido_em is null)");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.PlanoId).HasColumnName("plano_id");
+            e.Property(x => x.UsuarioId).HasColumnName("usuario_id");
+            e.Property(x => x.Observacao).HasColumnName("observacao").HasMaxLength(PedidoDePlano.MaxObservacao);
+            e.Property(x => x.Situacao).HasColumnName("situacao").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosPlanos.SituacaoPedido));
+            e.Property(x => x.Resposta).HasColumnName("resposta").HasMaxLength(PedidoDePlano.MaxResposta);
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.ResolvidoEm).HasColumnName("resolvido_em");
+            e.HasIndex(x => x.ClinicaId).IsUnique().HasFilter("situacao = 'pendente'").HasDatabaseName("uq_pedidos_de_plano_pendente");
+            e.HasIndex(x => new { x.ClinicaId, x.CriadoEm }).HasDatabaseName("ix_pedidos_de_plano_clinica");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_pedidos_de_plano_clinica").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => new { x.UsuarioId, x.ClinicaId })
+                .HasPrincipalKey(u => new { u.Id, u.ClinicaId })
+                .HasConstraintName("fk_pedidos_de_plano_usuario").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Plano>().WithMany().HasForeignKey(x => x.PlanoId)
+                .HasConstraintName("fk_pedidos_de_plano_plano").OnDelete(DeleteBehavior.Restrict);
         });
 
         // ==================================================================== LGPD (Fase 4, bloco 4)

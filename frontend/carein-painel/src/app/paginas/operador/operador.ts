@@ -2,18 +2,19 @@ import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { OperadorServico } from '../../nucleo/servicos/operador.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
-import { ClinicaCriada, ClinicaDoOperador, PlanoCatalogo } from '../../nucleo/modelos';
+import { ClinicaCriada, ClinicaDoOperador, PedidoDePlano, PlanoCatalogo } from '../../nucleo/modelos';
 import { ESTADOS_PLANO, diaBr } from '../../nucleo/servicos/plano.servico';
 import { dataBr, plural } from '../../nucleo/ui/texto';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { ClinicaOperador, LinkDeConvite, linkDoConvite } from './clinica-operador';
 import { PlanosOperador } from './planos-operador';
 import { NovaClinicaOperador } from './nova-clinica';
+import { PedidosOperador } from './pedidos-operador';
 import { AlertasOperador } from './alertas-operador';
 import { DocumentosOperador } from './documentos-operador';
 
 const ABAS = [
-  { id: 'clinicas', nome: 'Clínicas' }, { id: 'planos', nome: 'Planos' },
+  { id: 'clinicas', nome: 'Clínicas' }, { id: 'pedidos', nome: 'Pedidos' }, { id: 'planos', nome: 'Planos' },
   { id: 'alertas', nome: 'Alertas' }, { id: 'documentos', nome: 'Documentos legais' }
 ] as const;
 type Aba = (typeof ABAS)[number]['id'];
@@ -25,7 +26,7 @@ type Aba = (typeof ABAS)[number]['id'];
  *  As abas escondem, não destroem: um formulário pela metade continua lá ao voltar. */
 @Component({
   selector: 'app-operador',
-  imports: [FormsModule, Situacao, ClinicaOperador, PlanosOperador, NovaClinicaOperador, AlertasOperador, DocumentosOperador],
+  imports: [FormsModule, Situacao, ClinicaOperador, PlanosOperador, NovaClinicaOperador, PedidosOperador, AlertasOperador, DocumentosOperador],
   templateUrl: './operador.html',
   styleUrl: './operador.css'
 })
@@ -38,6 +39,7 @@ export class OperadorPagina {
   entrando = signal(false);
   clinicas = signal<ClinicaDoOperador[] | null>(null);
   planos = signal<PlanoCatalogo[]>([]);
+  pedidos = signal<PedidoDePlano[] | null>(null);
 
   readonly abas = ABAS;
   aba = signal<Aba>('clinicas');
@@ -46,6 +48,7 @@ export class OperadorPagina {
   criando = signal(false);
   aberta = signal<number | null>(null);
   link = signal<LinkDeConvite | null>(null);
+  totalPedidos = computed(() => (this.pedidos() ?? []).filter(p => p.situacao === 'pendente').length);
   totalAlertas = computed(() => (this.clinicas() ?? []).reduce((n, c) => n + c.whatsapp.alertasCriticos, 0));
 
   entrar() {
@@ -61,6 +64,7 @@ export class OperadorPagina {
     this.servico.esquecer();
     this.clinicas.set(null);
     this.planos.set([]);
+    this.pedidos.set(null);
     this.aberta.set(null);
     this.criando.set(false);
     this.link.set(null);
@@ -69,9 +73,10 @@ export class OperadorPagina {
   /** Falha ao carregar a lista: a tabela diz que não carregou, nunca "Nenhuma clínica ainda". */
   erroClinicas = signal('');
   erroPlanos = signal('');
+  erroPedidos = signal('');
   carregouPlanos = signal(false);
   carregar() {
-    this.erroClinicas.set(''); this.erroPlanos.set('');
+    this.erroClinicas.set(''); this.erroPlanos.set(''); this.erroPedidos.set('');
     this.servico.clinicas().subscribe({
       next: l => { this.clinicas.set(l); this.entrando.set(false); },
       error: e => this.erroClinicas.set(this.falhou(e, 'carregar as clínicas'))
@@ -79,6 +84,10 @@ export class OperadorPagina {
     this.servico.planos().subscribe({
       next: p => { this.planos.set(p); this.carregouPlanos.set(true); },
       error: e => this.erroPlanos.set(this.falhou(e, 'carregar os planos'))
+    });
+    this.servico.pedidos().subscribe({
+      next: p => this.pedidos.set(p),
+      error: e => this.erroPedidos.set(this.falhou(e, 'carregar os pedidos'))
     });
   }
 

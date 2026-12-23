@@ -49,6 +49,19 @@ public sealed class PlanoController(IServicoPlanos planos) : ControllerBase
     public Task<PlanoDaClinicaDto> Periodicidade(PedidoPeriodicidade corpo, CancellationToken ct) =>
         planos.TrocarPeriodicidadeAsync(corpo.Periodicidade, RateLimitingConfig.Ip(HttpContext), ct);
 
+    /// <summary>Os planos à venda e o pedido em aberto, para a clínica que ainda não assina.</summary>
+    [HttpGet("venda")]
+    public Task<VendaDePlanosDto> Venda(CancellationToken ct) => planos.VendaAsync(ct);
+
+    /// <summary>"Quero contratar": o pedido vai para o operador. Não muda o plano nem cobra nada.</summary>
+    [HttpPost("pedido")]
+    public Task<VendaDePlanosDto> Pedir(NovoPedidoDePlano corpo, CancellationToken ct) =>
+        planos.PedirPlanoAsync(corpo, RateLimitingConfig.Ip(HttpContext), ct);
+
+    [HttpDelete("pedido")]
+    public Task<VendaDePlanosDto> CancelarPedido(CancellationToken ct) =>
+        planos.CancelarPedidoAsync(RateLimitingConfig.Ip(HttpContext), ct);
+
     /// <summary>Planos maiores disponíveis para o upgrade, com a diferença de hoje.</summary>
     [HttpGet("upgrades")]
     public Task<IReadOnlyList<OpcaoUpgradeDto>> Upgrades(CancellationToken ct) => planos.UpgradesAsync(ct);
@@ -130,6 +143,26 @@ public sealed class OperadorPlanosController(
     {
         if (Barrar(chave) is { } barrado) return barrado;
         return await planos.DefinirPlanoDaClinicaAsync(id, definicao, RateLimitingConfig.Ip(HttpContext), ct);
+    }
+
+    /// <summary>Os pedidos dos donos. Atender = pôr a clínica no plano pedido (`PUT clinicas/{id}/plano`).</summary>
+    [HttpGet("pedidos")]
+    [EnableRateLimiting(RateLimitingConfig.PolAdminLeitura)]
+    public async Task<ActionResult<IReadOnlyList<PedidoDoOperadorDto>>> Pedidos(
+        [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave, CancellationToken ct)
+    {
+        if (Barrar(chave) is { } barrado) return barrado;
+        return Ok(await planos.PedidosAsync(ct));
+    }
+
+    [HttpPost("pedidos/{id:long}/recusa")]
+    [EnableRateLimiting(RateLimitingConfig.PolAdmin)]
+    public async Task<IActionResult> RecusarPedido(
+        long id, RecusaDePedido corpo, [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave, CancellationToken ct)
+    {
+        if (Barrar(chave) is { } barrado) return barrado;
+        await planos.RecusarPedidoAsync(id, corpo.Motivo, RateLimitingConfig.Ip(HttpContext), ct);
+        return NoContent();
     }
 
     private ActionResult? Barrar(string? chave)

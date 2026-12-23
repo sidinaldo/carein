@@ -1,0 +1,21 @@
+.venda { border-top: 1px solid var(--cor-borda); padding-top: 16px; margin-top: 16px; }
+.venda h2 { font-size: 16px; margin: 0 0 12px; }
+.planos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 12px; }
+.plano-venda { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; border: 1px solid var(--cor-borda); border-radius: 12px; background: var(--cor-superficie); }
+.plano-venda.pedido-aqui { border-color: var(--cor-primaria); }
+.plano-venda h3 { margin: 0; font-size: 15px; }
+.plano-venda p { margin: 0; }
+.plano-venda .fraco { font-size: 13px; }
+.preco strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.inclui { margin: 4px 0 8px; padding-left: 18px; font-size: 13.5px; line-height: 1.6; }
+.plano-venda .btn, .plano-venda .nao-cabe { margin-top: auto; }
+.nao-cabe { font-size: 13px; color: var(--cor-texto-suave); }
+.pedido { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; padding: 12px 14px;
+  border: 1px solid var(--cor-borda); border-radius: 10px; background: var(--cor-primaria-suave); }
+.pedido p { margin: 0; flex: 1 1 320px; }
+.pedido.recusado p { flex-basis: 100%; }
+.pedido.recusado { background: var(--cor-aviso-area); border-color: var(--cor-aviso-borda); }
+.confirmar { max-width: 640px; }
+.confirmar .campo { margin: 0; }
+.confirmar input { min-height: 44px; }
+.linha { display: flex; gap: 8px; flex-wrap: wrap; }

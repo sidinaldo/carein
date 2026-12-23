@@ -203,7 +203,7 @@ public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContex
     }
 
     public static string LimiteDeProfissionais(int limite) =>
-        $"O plano da clínica vai até {limite} profissionais ativos. Desative um profissional ou fale com o CareIn para mudar de plano.";
+        $"O plano da clínica vai até {limite} profissionais ativos. Desative um profissional ou mude de plano no menu Plano.";
 
     // ==================================================================== tipos de consulta
     public async Task<IReadOnlyList<TipoConsultaDto>> TiposConsultaAsync(bool incluirInativos, CancellationToken ct) =>

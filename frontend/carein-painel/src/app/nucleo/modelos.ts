@@ -613,12 +613,14 @@ export interface PlanoCatalogo {
   whatsappOficial: boolean; limiteConexoes: number; ativo: boolean; clinicas: number; limiteProfissionais: number | null;
   profissionaisIncluidos: number | null; precoProfissionalAdicionalCentavos: number | null; precoAnualParcelaCentavos: number | null;
   precoAnualProfissionalAdicionalCentavos: number | null;
+  /** Falso = plano negociado: só o operador põe uma clínica nele. */
+  visivelNaVenda: boolean;
 }
 export interface DadosPlano {
   codigo?: string; nome: string; descricao: string | null; gratuito: boolean; precoMensalCentavos: number | null;
   whatsappOficial: boolean; limiteConexoes: number; ativo: boolean; limiteProfissionais: number | null;
   profissionaisIncluidos: number | null; precoProfissionalAdicionalCentavos: number | null; precoAnualParcelaCentavos: number | null;
-  precoAnualProfissionalAdicionalCentavos: number | null; confirmarExcedente?: boolean;
+  precoAnualProfissionalAdicionalCentavos: number | null; visivelNaVenda: boolean; confirmarExcedente?: boolean;
 }
 export interface CobrancaPlano { id: number; valorCentavos: number; situacao: 'pendente' | 'paga' | 'cancelada'; criadaEm: string; pagaEm: string | null; urlPagamento: string | null; venceEm: string | null; }
 /** Cards de uso da tela Plano: os textos vêm prontos do servidor. */
@@ -641,6 +643,20 @@ export interface PlanoDaClinica {
   /** Troca de forma de pagamento agendada (a forma nova, quando começa e o valor) e downgrade agendado. */
   proximaPeriodicidade?: Periodicidade | null; trocaDePeriodicidadeEm?: string | null; proximoValorCentavos?: number | null;
   planoAgendado?: string | null; planoAgendadoEm?: string | null; planoAgendadoValorCentavos?: number | null;
+}
+/** Os planos à venda para quem ainda não assina, e o pedido em análise (ou recusado há pouco). */
+export interface VendaDePlanos { podePedir: boolean; planos: OpcaoDeVenda[]; pedido: PedidoDoDono | null; }
+export interface OpcaoDeVenda {
+  id: number; nome: string; descricao: string | null; valorMensalCentavos: number; valorParcelaAnualCentavos: number | null; whatsappOficial: boolean;
+  limiteConexoes: number; limiteProfissionais: number | null; profissionaisIncluidos: number | null; precoProfissionalAdicionalCentavos: number | null;
+  cabe: boolean; motivo: string | null;
+}
+export interface PedidoDoDono { planoId: number; plano: string; situacao: 'pendente' | 'recusado'; criadoEm: string; resposta: string | null; }
+/** O pedido de plano como o operador vê. */
+export interface PedidoDePlano {
+  id: number; clinicaId: number; clinica: string; planoAtual: string | null; planoId: number; plano: string; valorMensalCentavos: number | null;
+  profissionaisAtivos: number; quem: string; email: string; observacao: string | null;
+  situacao: 'pendente' | 'atendido' | 'recusado' | 'cancelado'; criadoEm: string; resolvidoEm: string | null; resposta: string | null;
 }
 /** Plano menor para agendar o downgrade: valor na forma de pagamento que valerá, a partir de `valeEm`. */
 export interface OpcaoDowngrade {

@@ -83,10 +83,17 @@ public class Plano
     /// <summary>Arquivar em vez de apagar: quem já está no plano continua nele.</summary>
     public bool Ativo { get; set; } = true;
 
+    /// <summary>Aparece para os donos escolherem (contratar, subir ou descer de plano). Desligado = plano
+    /// negociado: só o operador põe uma clínica nele, e quem já está continua.</summary>
+    public bool VisivelNaVenda { get; set; } = true;
+
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
 
     public bool Cobravel => !Gratuito && PrecoMensalCentavos is > 0;
+
+    /// <summary>O dono pode escolher este plano sozinho.</summary>
+    public bool AVenda => Ativo && VisivelNaVenda && Cobravel;
 
     /// <summary>Este plano com os preços que a clínica CONTRATOU no lugar dos do catálogo (cópia; os
     /// direitos seguem ao vivo). Sem preço contratado = o próprio catálogo. Contratou sem anual, e o
@@ -246,8 +253,35 @@ public class Cobranca : IPertenceAClinica
     public int CreditoAplicadoCentavos { get; set; }
 }
 
+public enum SituacaoPedidoPlano { Pendente, Atendido, Recusado, Cancelado }
+
+/// <summary>O "Quero contratar" do dono: a clínica no piloto (ou sem assinatura) não troca de plano
+/// sozinha, então pede, e o operador atende ou recusa. O pedido não muda plano nem cobra nada.
+/// No máximo UM pendente por clínica (índice único parcial).</summary>
+public class PedidoDePlano : IPertenceAClinica
+{
+    public const int MaxObservacao = 300;
+    public const int MaxResposta = 300;
+
+    public long Id { get; set; }
+    public long ClinicaId { get; set; }
+    public long PlanoId { get; set; }
+    /// <summary>Quem pediu.</summary>
+    public long UsuarioId { get; set; }
+    public string? Observacao { get; set; }
+    public SituacaoPedidoPlano Situacao { get; set; } = SituacaoPedidoPlano.Pendente;
+    /// <summary>O motivo da recusa, que o dono lê na tela do plano.</summary>
+    public string? Resposta { get; set; }
+    public DateTime CriadoEm { get; set; }
+    public DateTime? ResolvidoEm { get; set; }
+}
+
 public static class TextosPlanos
 {
+    public static readonly MapaDeTexto<SituacaoPedidoPlano> SituacaoPedido = new(
+        (SituacaoPedidoPlano.Pendente, "pendente"), (SituacaoPedidoPlano.Atendido, "atendido"),
+        (SituacaoPedidoPlano.Recusado, "recusado"), (SituacaoPedidoPlano.Cancelado, "cancelado"));
+
     public static readonly MapaDeTexto<SituacaoAssinatura> SituacaoAssinatura = new(
         (Entidades.SituacaoAssinatura.Piloto, "piloto"), (Entidades.SituacaoAssinatura.Ativa, "ativa"),
         (Entidades.SituacaoAssinatura.Cancelada, "cancelada"));

@@ -3,7 +3,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { PlanoClinica } from './plano';
-import { PlanoDaClinica } from '../../nucleo/modelos';
+import { PlanoDaClinica, VendaDePlanos } from '../../nucleo/modelos';
 import { API } from '../../nucleo/api-base';
 import { provideRouter } from '@angular/router';
 
@@ -20,9 +20,14 @@ describe('Plano da clínica', () => {
     f.detectChanges();
     http.expectOne(`${API}/plano`).flush(p);
     await f.whenStable(); f.detectChanges();
+    http.match(`${API}/plano/venda`).forEach(r => r.flush(venda));
+    await f.whenStable();
     fixture = f;
     return f.nativeElement as HTMLElement;
   }
+
+  let venda: VendaDePlanos = { podePedir: true, planos: [], pedido: null };
+  beforeEach(() => { venda = { podePedir: true, planos: [], pedido: null }; });
 
   const base: PlanoDaClinica = {
     resumo: { plano: 'Piloto', codigo: 'piloto', gratuito: true, estado: 'piloto_vencido', venceEm: '2027-03-31', enviaAutomatico: false, avisar: true },
@@ -43,6 +48,27 @@ describe('Plano da clínica', () => {
     expect(el.textContent).toContain('3 de 5');
     expect(el.textContent).toContain('Cabem mais 2 números.');
     expect(el.textContent).not.toContain('Assinar plano');
+  });
+
+  it('no piloto: mostra os planos à venda, pede com confirmação e pode cancelar', async () => {
+    const opcao = { descricao: null, valorParcelaAnualCentavos: null, whatsappOficial: false, limiteConexoes: 1, profissionaisIncluidos: null, precoProfissionalAdicionalCentavos: null };
+    venda.planos = [{ ...opcao, id: 2, nome: 'Consultório', valorMensalCentavos: 14900, limiteProfissionais: 2, cabe: false, motivo: 'Vai até 2 profissionais ativos, e a clínica tem 4.' },
+      { ...opcao, id: 3, nome: 'Clínica', valorMensalCentavos: 24900, limiteProfissionais: null, cabe: true, motivo: null }];
+    const el = await abrir(base);
+    const clicar = async (t: string) => { [...el.querySelectorAll('button')].find(b => b.textContent!.trim() === t)!.click(); await fixture.whenStable(); };
+    expect(el.textContent).toContain('a clínica tem 4');
+    expect([...el.querySelectorAll('button')].filter(b => b.textContent!.trim() === 'Quero contratar').length).toBe(1);
+    await clicar('Quero contratar');
+    http.expectNone(r => r.method === 'POST');
+    await clicar('Enviar pedido');
+    const r = http.expectOne(`${API}/plano/pedido`);
+    expect(r.request.body).toEqual({ planoId: 3, observacao: null });
+    r.flush({ ...venda, pedido: { planoId: 3, plano: 'Clínica', situacao: 'pendente', criadoEm: '2026-12-23 09:00', resposta: null } });
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Pedido do plano Clínica enviado em 23/12/2026');
+    expect(el.textContent).not.toContain('Quero contratar');
+    await clicar('Cancelar pedido');
+    http.expectOne(x => x.method === 'DELETE' && x.url === `${API}/plano/pedido`).flush(venda);
   });
 
   it('plano pago com cobrança ligada: botão de pagar e valor em reais', async () => {
