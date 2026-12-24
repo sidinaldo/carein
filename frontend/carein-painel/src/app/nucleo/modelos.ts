@@ -566,6 +566,7 @@ export interface SolicitacaoTitular {
 }
 export interface PrivacidadePaciente {
   naoQuerMensagem: boolean; historico: Consentimento[]; solicitacoes: SolicitacaoTitular[]; podeAnonimizar: boolean; motivoNaoAnonimiza: string | null;
+  autorizacaoLembrete: 'autorizado' | 'sem_autorizacao' | 'recusado'; origem: string | null;
 }
 export interface Encarregado { nome: string | null; contato: string | null; }
 /** Até quando responder um pedido registrado agora (servidor, fuso da clínica: "aaaa-mm-dd hh:mm"). */
@@ -627,6 +628,32 @@ export interface GuiaDaImplantacao {
   passos: PassoOnboarding[]; concluido: boolean; telefone: string | null; limite: LimiteDeQuemAtende; profissionais: ProfissionalNoGuia[];
   whatsapp: { conectado: boolean; numero: string | null; lembretes: SituacaoEnvio }; teste: ConsultaDeTeste | null;
 }
+// ----- importar contatos (etapa 3)
+export interface LinhaContato {
+  nome: string | null; telefone: string | null; dataNascimento: string | null; cpf: string | null; email: string | null;
+  /** sim, nao ou vazio; o que o servidor não reconheceu volta como veio. */
+  lembrete: string | null; incluir: boolean;
+}
+export interface PedidoDeContatos {
+  linhas: LinhaContato[]; dddPadrao: string | null; origem: string | null; origemDetalhe: string | null; regra: string | null; confirmo: boolean; fonte: string | null;
+}
+export interface ContatoConferido {
+  numero: number; linha: LinhaContato; situacao: 'novo' | 'ja_cadastrado' | 'repetido' | 'com_erro'; telefone: string | null;
+  erros: Partial<Record<keyof LinhaContato, string>>; avisos: string[]; recebeLembrete: boolean | null; semLembretePorque: string | null;
+}
+/** As contagens são só das linhas incluídas. */
+export interface ConferenciaDeContatos {
+  linhas: ContatoConferido[]; novos: number; jaCadastrados: number; repetidos: number; comErro: number; recebem: number; naoRecebem: number; colunasIgnoradas: string[];
+}
+export interface ContatosImportados { importacaoId: number | null; criados: number; jaCadastrados: number; repetidos: number; recebem: number; }
+export interface OpcaoDeOrigem { codigo: string; nome: string; aceitaTodos: boolean; }
+export interface ImportacaoFeita {
+  id: number; quando: string; por: string; origem: string; fonte: string; regra: string; criados: number;
+  desfeitaEm: string | null; desfeitaPor: string | null; apagados: number | null;
+}
+export interface TelaDeContatos { dddSugerido: string | null; maxContatos: number; origens: OpcaoDeOrigem[]; importacoes: ImportacaoFeita[]; }
+export interface EfeitoDeDesfazer { apagar: number; manter: number; motivos: string[]; }
+
 export interface LinhaQuemAtende {
   nome: string | null; especialidades: string | null; registro: string | null; duracao: string | null; email: string | null;
   acesso: 'sem' | 'convite' | 'meu' | string | null; papel: string | null;

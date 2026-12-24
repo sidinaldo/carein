@@ -64,6 +64,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<Bloqueio> Bloqueios => Set<Bloqueio>();
     public DbSet<Feriado> Feriados => Set<Feriado>();
     public DbSet<Paciente> Pacientes => Set<Paciente>();
+    public DbSet<ImportacaoContatos> ImportacoesContatos => Set<ImportacaoContatos>();
     public DbSet<Consulta> Consultas => Set<Consulta>();
     public DbSet<ConsultaEvento> ConsultasEventos => Set<ConsultaEvento>();
     public DbSet<Lembrete> Lembretes => Set<Lembrete>();
@@ -989,6 +990,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 t.HasCheckConstraint("ck_pacientes_telefone", "telefone IS NULL OR telefone ~ '^55[0-9]{10,11}$'");
                 t.HasCheckConstraint("ck_pacientes_cpf", "cpf IS NULL OR cpf ~ '^[0-9]{11}$'");
                 t.HasCheckConstraint("ck_pacientes_email", "email IS NULL OR email = lower(email)");
+                t.HasCheckConstraint("ck_pacientes_autorizacao_lembrete", TextosContatos.Autorizacao.Check("autorizacao_lembrete"));
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -1015,6 +1017,49 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.HasIndex("ClinicaId", "NomeChave").HasDatabaseName("ix_pacientes_nome");
             e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
                 .HasConstraintName("fk_pacientes_clinica").OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.AutorizacaoLembrete).HasColumnName("autorizacao_lembrete").IsRequired().HasMaxLength(20)
+                .HasConversion(Texto(TextosContatos.Autorizacao)).HasDefaultValue(AutorizacaoLembrete.Autorizado);
+            e.Property(x => x.ImportacaoId).HasColumnName("importacao_id");
+            e.HasIndex(x => new { x.ClinicaId, x.ImportacaoId }).HasDatabaseName("ix_pacientes_importacao").HasFilter("importacao_id IS NOT NULL");
+            e.HasOne<ImportacaoContatos>().WithMany().HasForeignKey(x => new { x.ImportacaoId, x.ClinicaId })
+                .HasPrincipalKey(i => new { i.Id, i.ClinicaId })
+                .HasConstraintName("fk_pacientes_importacao").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ==================================================================== importacoes_contatos
+        mb.Entity<ImportacaoContatos>(e =>
+        {
+            e.ToTable("importacoes_contatos", t =>
+            {
+                t.HasCheckConstraint("ck_importacoes_contatos_origem", TextosContatos.Origem.Check("origem"));
+                t.HasCheckConstraint("ck_importacoes_contatos_origem_detalhe", "origem <> 'outra' OR origem_detalhe IS NOT NULL");
+                t.HasCheckConstraint("ck_importacoes_contatos_regra", TextosContatos.Regra.Check("regra"));
+                t.HasCheckConstraint("ck_importacoes_contatos_desfeita",
+                    "(desfeita_em IS NULL) = (desfeita_por IS NULL) AND (desfeita_em IS NULL) = (apagados IS NULL)");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.Origem).HasColumnName("origem").IsRequired().HasMaxLength(30).HasConversion(Texto(TextosContatos.Origem));
+            e.Property(x => x.OrigemDetalhe).HasColumnName("origem_detalhe").HasMaxLength(ImportacaoContatos.MaxDetalhe);
+            e.Property(x => x.Fonte).HasColumnName("fonte").IsRequired().HasMaxLength(ImportacaoContatos.MaxFonte);
+            e.Property(x => x.Regra).HasColumnName("regra").IsRequired().HasMaxLength(20).HasConversion(Texto(TextosContatos.Regra));
+            e.Property(x => x.Criados).HasColumnName("criados");
+            e.Property(x => x.CriadoPor).HasColumnName("criado_por");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.DesfeitaEm).HasColumnName("desfeita_em");
+            e.Property(x => x.DesfeitaPor).HasColumnName("desfeita_por");
+            e.Property(x => x.Apagados).HasColumnName("apagados");
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_importacoes_contatos_id_clinica");
+            e.HasIndex(x => x.ClinicaId).HasDatabaseName("ix_importacoes_contatos_clinica");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_importacoes_contatos_clinica").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => new { x.CriadoPor, x.ClinicaId })
+                .HasPrincipalKey(u => new { u.Id, u.ClinicaId })
+                .HasConstraintName("fk_importacoes_contatos_criado_por").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => new { x.DesfeitaPor, x.ClinicaId })
+                .HasPrincipalKey(u => new { u.Id, u.ClinicaId })
+                .HasConstraintName("fk_importacoes_contatos_desfeita_por").OnDelete(DeleteBehavior.Restrict);
         });
 
         // ==================================================================== consultas

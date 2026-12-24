@@ -32,7 +32,7 @@ public class AceiteLegal : IPertenceAClinica
     public string? Ip { get; set; }
 }
 
-public enum AcaoConsentimento { NaoQuerMensagem, VoltouAReceber }
+public enum AcaoConsentimento { NaoQuerMensagem, VoltouAReceber, Autorizou }
 
 /// <summary>O histórico de consentimento para mensagem AUTOMÁTICA, por número. A lista negra diz o
 /// estado de agora; esta tabela diz quem mudou, quando e por quê — e nunca se apaga.</summary>
@@ -82,7 +82,8 @@ public static class TextosLgpd
         (TipoDocumentoLegal.ContratoOperador, "contrato_operador"), (TipoDocumentoLegal.RegistroDeOperacoes, "registro_operacoes"));
 
     public static readonly MapaDeTexto<AcaoConsentimento> Consentimento = new(
-        (AcaoConsentimento.NaoQuerMensagem, "nao_quer_mensagem"), (AcaoConsentimento.VoltouAReceber, "voltou_a_receber"));
+        (AcaoConsentimento.NaoQuerMensagem, "nao_quer_mensagem"), (AcaoConsentimento.VoltouAReceber, "voltou_a_receber"),
+        (AcaoConsentimento.Autorizou, "autorizou"));
 
     public static readonly MapaDeTexto<TipoSolicitacaoTitular> TipoSolicitacao = new(
         (TipoSolicitacaoTitular.Acesso, "acesso"), (TipoSolicitacaoTitular.Correcao, "correcao"),

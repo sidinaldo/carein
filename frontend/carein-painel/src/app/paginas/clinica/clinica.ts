@@ -68,6 +68,7 @@ const ACOES_PASSO: Record<string, { rotulo: string; rota?: string; query?: Recor
   profissional: { rotulo: 'Cadastrar', rota: '/cadastros' },
   grade: { rotulo: 'Montar a grade', rota: '/grade' },
   tipo_consulta: { rotulo: 'Usar um modelo', rota: '/modelo-da-clinica' },
+  contatos: { rotulo: 'Importar', rota: '/importar-contatos' },
   consulta_teste: { rotulo: 'Marcar o teste', rota: '/implantacao' }
 };
 

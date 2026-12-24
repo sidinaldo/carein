@@ -98,7 +98,7 @@ public sealed class ProcessadorLembretes(
                           && pac.ClinicaId == p.ClinicaId && prof.ClinicaId == p.ClinicaId
                     select new
                     {
-                        c.Estado, c.Inicio, Paciente = pac.Nome, pac.Telefone, Profissional = prof.Nome,
+                        c.Estado, c.Inicio, Paciente = pac.Nome, pac.Telefone, pac.AutorizacaoLembrete, Profissional = prof.Nome,
                         Clinica = cli.Nome, cli.FusoHorario, cli.Ativa
                     })
                 .AsNoTracking().FirstAsync(ct);
@@ -140,6 +140,11 @@ public sealed class ProcessadorLembretes(
             if (string.IsNullOrEmpty(dados.Telefone))
             {
                 await DescartarAsync(p, "O paciente não tem WhatsApp no cadastro.", ct);
+                return;
+            }
+            if (TextosContatos.Impedimento(dados.AutorizacaoLembrete) is { } semAutorizacao)
+            {
+                await DescartarAsync(p, semAutorizacao, ct);
                 return;
             }
 

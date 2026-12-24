@@ -1,4 +1,5 @@
 import { Component, effect, inject, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { LgpdServico } from '../../nucleo/servicos/lgpd.servico';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
@@ -13,7 +14,7 @@ import { ESTADOS_PEDIDO, TIPOS_PEDIDO, dataBr } from '../lgpd/lgpd';
  *  para o dono, exportar os dados e anonimizar — o servidor diz se pode e por quê. */
 @Component({
   selector: 'app-privacidade-paciente',
-  imports: [RouterLink, Situacao, TrazerParaVista],
+  imports: [FormsModule, RouterLink, Situacao, TrazerParaVista],
   template: `
     @if (dados(); as d) {
       <section class="cartao" aria-labelledby="tit-lgpd">
@@ -21,11 +22,27 @@ import { ESTADOS_PEDIDO, TIPOS_PEDIDO, dataBr } from '../lgpd/lgpd';
         <div class="cartao-corpo">
           <p class="linha-estado">Mensagens automáticas:
             @if (d.naoQuerMensagem) { <app-situacao estado="sem_mensagem" texto="pediu para não receber" /> }
+            @else if (d.autorizacaoLembrete === 'recusado') { <app-situacao estado="sem_mensagem" texto="não aceita receber" /> }
+            @else if (d.autorizacaoLembrete === 'sem_autorizacao') { <app-situacao estado="tom_atencao" texto="ainda sem autorização, nenhum lembrete sai" /> }
             @else { <app-situacao estado="confirmada" texto="recebe" /> }</p>
+          @if (d.origem) { <p class="pequeno fraco">{{ d.origem }}</p> }
+          @if (d.autorizacaoLembrete !== 'autorizado' && !d.naoQuerMensagem && auth.pode('gerenciar_pacientes')) {
+            @if (!autorizando()) { <button type="button" class="btn btn-neutro" (click)="autorizando.set(true)">Registrar autorização</button> }
+            @else {
+              <form class="autorizar" (ngSubmit)="autorizar()" novalidate>
+                <div class="campo"><label for="lgpd-como">Como a pessoa autorizou receber lembretes?</label>
+                  <input id="lgpd-como" name="como" maxlength="200" autocomplete="off" placeholder="Ex.: no balcão, por telefone" [ngModel]="como()" (ngModelChange)="como.set($event)" /></div>
+                <div class="em-linha">
+                  <button type="submit" class="btn" [disabled]="!como().trim() || gravando()">{{ gravando() ? 'Registrando…' : 'Registrar' }}</button>
+                  <button type="button" class="btn btn-neutro" (click)="autorizando.set(false)">Cancelar</button>
+                </div>
+              </form>
+            }
+          }
           @if (d.historico.length) {
             <ul class="hist">
               @for (h of d.historico; track $index) {
-                <li class="pequeno">{{ h.quando }} · {{ h.acao === 'nao_quer_mensagem' ? 'pediu para não receber' : 'voltou a receber' }}@if (h.usuario) { · por {{ h.usuario }} }@if (h.motivo) { · {{ h.motivo }} }</li>
+                <li class="pequeno">{{ h.quando }} · {{ acoes[h.acao] }}@if (h.usuario) { · por {{ h.usuario }} }@if (h.motivo) { · {{ h.motivo }} }</li>
               }
             </ul>
           }
@@ -62,7 +79,7 @@ import { ESTADOS_PEDIDO, TIPOS_PEDIDO, dataBr } from '../lgpd/lgpd';
         </div>
       </section>
     }`,
-  styles: [`.nao { color: var(--cor-erro); font-weight: 500; } .hist { margin: 4px 0 8px; padding-left: 18px; } .pequeno { font-size: 12.5px; }
+  styles: [`.nao { color: var(--cor-erro); font-weight: 500; } .autorizar { margin: 8px 0; max-width: 420px; } .hist { margin: 4px 0 8px; padding-left: 18px; } .pequeno { font-size: 12.5px; }
     .linha-estado { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
     .em-linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
     .confirmar { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--cor-erro-borda); background: var(--cor-erro-area); border-radius: 10px; font-size: 13.5px; }`]
@@ -77,10 +94,14 @@ export class PrivacidadePacienteSecao {
   mudou = input<() => void>(() => { });
   dados = signal<PrivacidadePaciente | null>(null);
   confirmando = signal(false);
+  autorizando = signal(false);
+  como = signal('');
+  gravando = signal(false);
+  readonly acoes: Record<string, string> = { nao_quer_mensagem: 'pediu para não receber', voltou_a_receber: 'voltou a receber', autorizou: 'autorizou receber lembretes' };
   /** Falha ao carregar: a seção aparece com o erro, nunca some em silêncio. */
   erro = signal('');
 
-  constructor() { effect(() => { const id = this.pacienteId(); this.confirmando.set(false); this.carregar(id); }); }
+  constructor() { effect(() => { const id = this.pacienteId(); this.confirmando.set(false); this.autorizando.set(false); this.como.set(''); this.carregar(id); }); }
 
   carregar(id = this.pacienteId()) {
     this.erro.set('');
@@ -89,6 +110,14 @@ export class PrivacidadePacienteSecao {
   tipo(t: string) { return TIPOS_PEDIDO[t] ?? t; }
   estado(e: string) { return ESTADOS_PEDIDO[e] ?? e; }
   br(s: string) { return dataBr(s); }
+  autorizar() {
+    if (!this.como().trim() || this.gravando()) return;
+    this.gravando.set(true);
+    this.servico.autorizarLembretes(this.pacienteId(), this.como().trim()).subscribe({
+      next: () => { this.gravando.set(false); this.autorizando.set(false); this.como.set(''); this.toast.sucesso('Autorização registrada. Os próximos lembretes saem.'); this.carregar(); },
+      error: e => { this.gravando.set(false); this.toast.erro(erroAo(e, 'registrar a autorização')); }
+    });
+  }
   exportar() {
     this.servico.exportar(this.pacienteId()).subscribe({
       next: b => {

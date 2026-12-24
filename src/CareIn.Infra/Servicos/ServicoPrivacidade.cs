@@ -37,7 +37,28 @@ public sealed class ServicoPrivacidade(CareInDbContext db, IContextoClinica cont
         var naoQuer = p.Telefone is { } t && await db.NumerosListaNegra.AnyAsync(n => n.TelefoneChave == t, ct);
         var motivo = await MotivoNaoAnonimizaAsync(p, ct);
         return new PrivacidadePaciente(naoQuer, await ConsentimentosAsync(p.Telefone, fuso, ct),
-            await SolicitacoesDtoAsync(db.SolicitacoesTitular.Where(s => s.PacienteId == pacienteId), fuso, ct), motivo is null, motivo);
+            await SolicitacoesDtoAsync(db.SolicitacoesTitular.Where(s => s.PacienteId == pacienteId), fuso, ct), motivo is null, motivo,
+            TextosContatos.Autorizacao.Texto(p.AutorizacaoLembrete), await OrigemAsync(p, fuso, ct));
+    }
+
+    /// <summary>De onde o cadastro veio, quando veio de uma importação: a declaração de quem importou.</summary>
+    private async Task<string?> OrigemAsync(Paciente p, string fuso, CancellationToken ct)
+    {
+        if (p.ImportacaoId is not { } id) return null;
+        var x = await db.ImportacoesContatos.AsNoTracking().Where(i => i.Id == id)
+            .Join(db.Usuarios, i => i.CriadoPor, u => u.Id, (i, u) => new { i, u.Nome }).FirstAsync(ct);
+        return $"Importado em {HorarioDaClinica.ParaLocal(x.i.CriadoEm, fuso):dd/MM/yyyy} por {x.Nome}. Origem: {ServicoContatos.NomeDaOrigem(x.i)}.";
+    }
+
+    public async Task AutorizarLembretesAsync(long pacienteId, NovaAutorizacaoLembrete autorizacao, CancellationToken ct)
+    {
+        var p = await db.Pacientes.FirstOrDefaultAsync(x => x.Id == pacienteId, ct) ?? throw new NaoEncontradoException();
+        var como = Opcional(autorizacao.Como, 200, "Como a pessoa autorizou") ?? throw new RegraDeNegocioException("Escreva como a pessoa autorizou. Ex.: no balcão.");
+        if (p.AutorizacaoLembrete == AutorizacaoLembrete.Autorizado) return;
+        if (p.Telefone is null) throw new RegraDeNegocioException("Cadastre o WhatsApp do paciente antes.");
+        await ServicoLembretes.AutorizarAsync(db, contexto.ClinicaId, contexto.UsuarioId, p, como, relogio.GetUtcNow().UtcDateTime, ct);
+        ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.LembreteAutorizado, $"paciente:{p.Id}");
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task<ExportacaoPaciente> ExportarAsync(long pacienteId, CancellationToken ct)
@@ -69,7 +90,7 @@ public sealed class ServicoPrivacidade(CareInDbContext db, IContextoClinica cont
 
         return new ExportacaoPaciente(Local(relogio.GetUtcNow().UtcDateTime, fuso), clinica,
             new ExportCadastro(p.Nome, p.Telefone is { } tel ? CanonicalizadorTelefone.Formatar(tel) : null, p.Email,
-                p.DataNascimento?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), p.Cpf, p.Observacao, Local(p.CriadoEm, fuso)),
+                p.DataNascimento?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), p.Cpf, p.Observacao, Local(p.CriadoEm, fuso), await OrigemAsync(p, fuso, ct)),
             consultas.Select(c => new ExportConsulta(Local(c.Inicio, fuso), c.Nome, c.Tipo, EstadosDaConsulta.Nome(c.Estado),
                 TextosConsulta.Canal.Texto(c.Canal))).ToList(),
             await ConsentimentosAsync(p.Telefone, fuso, ct),

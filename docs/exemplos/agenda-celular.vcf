@@ -1,0 +1,48 @@
+BEGIN:VCARD
+VERSION:3.0
+N:;Amanda Rocha;;;
+FN:Amanda Rocha
+item1.TEL;type=CELL:90000-4010
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:;Pizzaria da Esquina;;;
+FN:Pizzaria da Esquina
+item1.TEL;type=CELL:+55 84 90000-4011
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:;Beatriz Salles;;;
+FN:Beatriz Salles
+item1.TEL;type=CELL:90000-4012
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:;Eletricista Zeca;;;
+FN:Eletricista Zeca
+item1.TEL;type=CELL:+55 84 90000-4013
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:;Carlos Meira;;;
+FN:Carlos Meira
+item1.TEL;type=CELL:90000-4014
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:;Mãe;;;
+FN:Mãe
+item1.TEL;type=CELL:+55 84 90000-4015
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:;Denise Prates;;;
+FN:Denise Prates
+item1.TEL;type=CELL:90000-4016
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:;Oficina;;;
+FN:Oficina
+item1.TEL;type=CELL:+55 84 90000-4017
+END:VCARD

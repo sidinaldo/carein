@@ -276,6 +276,7 @@ public interface IServicoPrivacidade
     Task<PrivacidadePaciente> PacienteAsync(long pacienteId, CancellationToken ct);
     Task<ExportacaoPaciente> ExportarAsync(long pacienteId, CancellationToken ct);
     Task AnonimizarAsync(long pacienteId, CancellationToken ct);
+    Task AutorizarLembretesAsync(long pacienteId, NovaAutorizacaoLembrete autorizacao, CancellationToken ct);
     Task<IReadOnlyList<SolicitacaoTitularDto>> SolicitacoesAsync(string? estado, CancellationToken ct);
     Task<SolicitacaoTitularDto> RegistrarAsync(NovaSolicitacaoTitular nova, CancellationToken ct);
     Task<PrazoSolicitacaoDto> PrazoNovaSolicitacaoAsync(CancellationToken ct);

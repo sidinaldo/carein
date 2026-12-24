@@ -1128,7 +1128,7 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     b.ToTable("consentimentos_mensagem", null, t =>
                         {
-                            t.HasCheckConstraint("ck_consentimentos_mensagem_acao", "acao IN ('nao_quer_mensagem', 'voltou_a_receber')");
+                            t.HasCheckConstraint("ck_consentimentos_mensagem_acao", "acao IN ('nao_quer_mensagem', 'voltou_a_receber', 'autorizou')");
                         });
                 });
 
@@ -2038,6 +2038,88 @@ namespace CareIn.Infra.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CareIn.Core.Entidades.ImportacaoContatos", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<int?>("Apagados")
+                        .HasColumnType("integer")
+                        .HasColumnName("apagados");
+
+                    b.Property<long>("ClinicaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<long>("CriadoPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("criado_por");
+
+                    b.Property<int>("Criados")
+                        .HasColumnType("integer")
+                        .HasColumnName("criados");
+
+                    b.Property<DateTime?>("DesfeitaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("desfeita_em");
+
+                    b.Property<long?>("DesfeitaPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("desfeita_por");
+
+                    b.Property<string>("Fonte")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("fonte");
+
+                    b.Property<string>("Origem")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("origem");
+
+                    b.Property<string>("OrigemDetalhe")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("origem_detalhe");
+
+                    b.Property<string>("Regra")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("regra");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "ClinicaId")
+                        .HasName("uq_importacoes_contatos_id_clinica");
+
+                    b.HasIndex("ClinicaId")
+                        .HasDatabaseName("ix_importacoes_contatos_clinica");
+
+                    b.ToTable("importacoes_contatos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_importacoes_contatos_desfeita", "(desfeita_em IS NULL) = (desfeita_por IS NULL) AND (desfeita_em IS NULL) = (apagados IS NULL)");
+
+                            t.HasCheckConstraint("ck_importacoes_contatos_origem", "origem IN ('cadastro_da_clinica', 'sistema_anterior', 'agenda_do_celular', 'outra')");
+
+                            t.HasCheckConstraint("ck_importacoes_contatos_origem_detalhe", "origem <> 'outra' OR origem_detalhe IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_importacoes_contatos_regra", "regra IN ('todos', 'marcados', 'ninguem')");
+                        });
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.Lembrete", b =>
                 {
                     b.Property<long>("Id")
@@ -2734,6 +2816,14 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnName("atualizado_em")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<string>("AutorizacaoLembrete")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("autorizado")
+                        .HasColumnName("autorizacao_lembrete");
+
                     b.Property<long>("ClinicaId")
                         .HasColumnType("bigint")
                         .HasColumnName("clinica_id");
@@ -2757,6 +2847,10 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("email");
+
+                    b.Property<long?>("ImportacaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("importacao_id");
 
                     b.Property<string>("Nome")
                         .IsRequired()
@@ -2802,6 +2896,10 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasDatabaseName("uq_pacientes_cpf")
                         .HasFilter("cpf IS NOT NULL");
 
+                    b.HasIndex("ClinicaId", "ImportacaoId")
+                        .HasDatabaseName("ix_pacientes_importacao")
+                        .HasFilter("importacao_id IS NOT NULL");
+
                     b.HasIndex("ClinicaId", "NomeChave")
                         .HasDatabaseName("ix_pacientes_nome");
 
@@ -2815,6 +2913,8 @@ namespace CareIn.Infra.Persistencia.Migrations
 
                     b.ToTable("pacientes", null, t =>
                         {
+                            t.HasCheckConstraint("ck_pacientes_autorizacao_lembrete", "autorizacao_lembrete IN ('autorizado', 'sem_autorizacao', 'recusado')");
+
                             t.HasCheckConstraint("ck_pacientes_cpf", "cpf IS NULL OR cpf ~ '^[0-9]{11}$'");
 
                             t.HasCheckConstraint("ck_pacientes_email", "email IS NULL OR email = lower(email)");
@@ -4259,6 +4359,31 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasConstraintName("fk_grade_turnos_especialidade_do_profissional");
                 });
 
+            modelBuilder.Entity("CareIn.Core.Entidades.ImportacaoContatos", b =>
+                {
+                    b.HasOne("CareIn.Core.Entidades.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_importacoes_contatos_clinica");
+
+                    b.HasOne("CareIn.Core.Entidades.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("CriadoPor", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_importacoes_contatos_criado_por");
+
+                    b.HasOne("CareIn.Core.Entidades.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("DesfeitaPor", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_importacoes_contatos_desfeita_por");
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.Lembrete", b =>
                 {
                     b.HasOne("CareIn.Core.Entidades.Consulta", null)
@@ -4434,6 +4559,13 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_pacientes_clinica");
+
+                    b.HasOne("CareIn.Core.Entidades.ImportacaoContatos", null)
+                        .WithMany()
+                        .HasForeignKey("ImportacaoId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_pacientes_importacao");
                 });
 
             modelBuilder.Entity("CareIn.Core.Entidades.PainelTv", b =>

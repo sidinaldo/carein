@@ -47,6 +47,15 @@ public sealed class PrivacidadeController(IServicoPrivacidade privacidade) : Con
     [Authorize(Policy = nameof(Permissao.VerPacientes))]
     public Task<PrivacidadePaciente> Paciente(long id, CancellationToken ct) => privacidade.PacienteAsync(id, ct);
 
+    /// <summary>A recepção registra que o paciente autorizou receber lembretes.</summary>
+    [HttpPost("api/pacientes/{id:long}/autorizacao-lembrete")]
+    [Authorize(Policy = nameof(Permissao.GerenciarPacientes))]
+    public async Task<IActionResult> AutorizarLembretes(long id, NovaAutorizacaoLembrete autorizacao, CancellationToken ct)
+    {
+        await privacidade.AutorizarLembretesAsync(id, autorizacao, ct);
+        return NoContent();
+    }
+
     [HttpGet("api/pacientes/{id:long}/exportacao")]
     [Authorize(Policy = nameof(Permissao.ConfigurarClinica))]
     public async Task<IActionResult> Exportar(long id, CancellationToken ct)

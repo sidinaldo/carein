@@ -1,0 +1,53 @@
+.miolo { padding: 16px 20px; }
+.explica { margin: 0 0 14px; max-width: 68ch; line-height: 1.5; }
+.entradas { display: flex; flex-wrap: wrap; gap: 10px; }
+.ajuda-arquivo { margin: 8px 0 14px; font-size: 13px; line-height: 1.45; }
+.colar { max-width: 720px; }
+.colar textarea { width: 100%; }
+.colar .btn { margin-top: 10px; }
+.ddd { margin: 0; }
+.ddd input { width: 90px; min-height: 44px; }
+.feito { margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--cor-sucesso-borda); border-radius: 10px; background: var(--cor-sucesso-area); }
+.feito h3, .declaracao h3, .feitas h3 { margin: 0 0 6px; font-size: 15px; }
+.feito p { margin: 0 0 10px; }
+.resumo-acao { margin: 0; padding: 12px 20px; border-top: 1px solid var(--cor-borda); font-size: 13.5px; line-height: 1.5; }
+form { container-type: inline-size; }
+form > .erro-carga { margin: 0; border-radius: 0; }
+.aviso-ddd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.ferramentas { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 20px 0; border-top: 1px solid var(--cor-borda); }
+.procurar { flex: 1 1 220px; margin: 0; }
+.procurar input { width: 100%; min-height: 44px; }
+.selecao { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 6px 20px; font-size: 13.5px; }
+.contatos { list-style: none; margin: 0; padding: 0; }
+.contatos > li { padding: 4px 20px 6px; border-top: 1px solid var(--cor-borda); }
+.contato { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: 'caixa quem acao' '. estado estado'; align-items: center; min-height: 48px; }
+.caixa { grid-area: caixa; display: flex; align-items: center; min-height: 44px; margin: 0; cursor: pointer; }
+.caixa input { width: 18px; height: 18px; margin: 0; accent-color: var(--cor-primaria); }
+.quem { grid-area: quem; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
+.contato .quem .fraco { display: block; font-size: 13px; }
+.fora .quem strong { font-weight: 400; }
+.estado { grid-area: estado; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
+.contato .btn-texto { grid-area: acao; }
+.linha-aviso { margin: 4px 0 4px 44px; font-size: 13px; line-height: 1.4; }
+.campos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px 14px; margin: 6px 0 10px; align-items: start; }
+.campos .campo { margin: 0; min-width: 0; }
+.campos input, .campos select { width: 100%; min-height: 44px; }
+@container (min-width: 560px) { .campos { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: 44px; } }
+@container (min-width: 760px) {
+  .campos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .contato { grid-template-columns: 44px minmax(0, 1fr) minmax(220px, 36%) 84px; grid-template-areas: 'caixa quem estado acao'; }
+}
+.mais { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--cor-borda); font-size: 13px; }
+.declaracao { padding: 16px 20px; border-top: 1px solid var(--cor-borda); }
+.declaracao select, .declaracao input:not([type=radio], [type=checkbox]) { width: 100%; min-height: 44px; }
+fieldset { margin: 0 0 8px; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; font-size: 14px; font-weight: 500; }
+fieldset p { margin: 2px 0 6px; font-size: 13px; }
+.porque { padding-left: 28px; }
+.feitas { padding: 16px 20px; border-top: 1px solid var(--cor-borda); }
+.feitas ul { list-style: none; margin: 0; padding: 0; }
+.feitas li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; }
+.feitas li + li { border-top: 1px solid var(--cor-borda); }
+.feitas .quem { flex: 1 1 240px; }
+.linha-feita { display: block; font-size: 13px; }
+@media (max-width: 520px) { .miolo, .resumo-acao, .ferramentas, .selecao, .contatos > li, .mais, .declaracao, .feitas { padding-left: 14px; padding-right: 14px; } }

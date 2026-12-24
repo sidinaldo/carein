@@ -39,6 +39,10 @@ public class Paciente : IPertenceAClinica
     /// é teste: fica fora das métricas, não abre vaga na lista de espera e se apaga de uma vez.</summary>
     public bool Teste { get; set; }
     public const string NomeDeTeste = "Paciente de teste";
+
+    /// <summary>A importação de contatos que criou este cadastro. Nulo = nasceu na recepção, no portal ou na conversa.</summary>
+    public long? ImportacaoId { get; set; }
+    public AutorizacaoLembrete AutorizacaoLembrete { get; set; } = AutorizacaoLembrete.Autorizado;
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
 }

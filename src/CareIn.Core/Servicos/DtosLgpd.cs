@@ -34,9 +34,14 @@ public sealed record PrazoSolicitacaoDto(int Dias, string ResponderAte);
 public sealed record ConclusaoSolicitacao(bool Atendida, string? Resposta);
 
 /// <summary>A privacidade de um paciente, para a recepção: o consentimento para mensagem (estado e
-/// histórico) e os pedidos dele. `PodeAnonimizar` e o motivo vêm decididos do servidor.</summary>
+/// histórico) e os pedidos dele. `AutorizacaoLembrete`: autorizado, sem_autorizacao ou recusado. `Origem`: de
+/// qual importação o cadastro veio. `PodeAnonimizar` e o motivo vêm decididos do servidor.</summary>
 public sealed record PrivacidadePaciente(bool NaoQuerMensagem, IReadOnlyList<ConsentimentoDto> Historico,
-    IReadOnlyList<SolicitacaoTitularDto> Solicitacoes, bool PodeAnonimizar, string? MotivoNaoAnonimiza);
+    IReadOnlyList<SolicitacaoTitularDto> Solicitacoes, bool PodeAnonimizar, string? MotivoNaoAnonimiza,
+    string AutorizacaoLembrete = "autorizado", string? Origem = null);
+
+/// <summary>Como o paciente autorizou ("no balcão", "por telefone"). Fica no histórico.</summary>
+public sealed record NovaAutorizacaoLembrete(string? Como);
 
 public sealed record EncarregadoDto(string? Nome, string? Contato);
 
@@ -44,7 +49,7 @@ public sealed record EncarregadoDto(string? Nome, string? Contato);
 public sealed record ExportacaoPaciente(string GeradaEm, string Clinica, ExportCadastro Cadastro, IReadOnlyList<ExportConsulta> Consultas,
     IReadOnlyList<ConsentimentoDto> Consentimentos, IReadOnlyList<ExportListaEspera> ListaDeEspera,
     IReadOnlyList<ExportMensagem> Mensagens, IReadOnlyList<SolicitacaoTitularDto> Solicitacoes);
-public sealed record ExportCadastro(string Nome, string? Telefone, string? Email, string? DataNascimento, string? Cpf, string? Observacao, string CriadoEm);
+public sealed record ExportCadastro(string Nome, string? Telefone, string? Email, string? DataNascimento, string? Cpf, string? Observacao, string CriadoEm, string? Origem = null);
 public sealed record ExportConsulta(string Inicio, string Profissional, string? Tipo, string Estado, string Canal);
 public sealed record ExportListaEspera(string Estado, string CriadoEm);
 public sealed record ExportMensagem(string Quando, string Direcao, string? Texto, string? Midia);

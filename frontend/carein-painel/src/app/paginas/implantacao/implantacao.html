@@ -56,6 +56,7 @@
                     </div>
                   </div>
                 }
+                @case ('contatos') { <app-importar-contatos (salvou)="carregar()" /> }
                 @case ('equipe') {
                   <div class="so-texto">
                     <p>Quem fica na recepção entra com o próprio login: marca, remarca e responde as conversas. Se você faz tudo, pode pular.</p>

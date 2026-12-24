@@ -101,7 +101,7 @@ public sealed class ImplantacaoGuiadaHttpTests(ApiDeTeste api) : IClassFixture<A
         Assert.NotNull(teste.Lembrete);
         var guia = await GuiaAsync(dono);
         Assert.True(guia.Passos.Single(p => p.Codigo == "consulta_teste").Feito);
-        Assert.Equal(["tipo_consulta", "dados_clinica", "profissional", "grade", "whatsapp", "equipe", "consulta_teste"], guia.Passos.Select(p => p.Codigo));
+        Assert.Equal(["tipo_consulta", "dados_clinica", "profissional", "grade", "whatsapp", "contatos", "equipe", "consulta_teste"], guia.Passos.Select(p => p.Codigo));
         // Falta só o telefone da clínica: a recepção é opcional e não segura a conclusão.
         Assert.Equal("dados_clinica", Assert.Single(guia.Passos, p => !p.Feito && !p.Opcional).Codigo);
         Assert.False(guia.Concluido);

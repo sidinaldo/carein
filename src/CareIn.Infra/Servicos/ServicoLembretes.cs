@@ -77,6 +77,9 @@ public sealed class ServicoLembretes(CareInDbContext db, IContextoClinica contex
     {
         var cfg = await ConfiguracaoAsync(db, ct);
         var inicioLocal = HorarioDaClinica.ParaLocal(c.Inicio, fuso);
+        // Sem autorização, o lembrete já nasce descartado: a tela não promete o que não vai sair.
+        var impedimento = TextosContatos.Impedimento(await db.Pacientes.AsNoTracking().Where(p => p.Id == c.PacienteId)
+            .Select(p => p.AutorizacaoLembrete).FirstAsync(ct));
         foreach (var tipo in new[] { TipoLembrete.D1, TipoLembrete.H2 })
         {
             if (AgendaDeLembretes.Planejar(tipo, inicioLocal, cfg.JanelaInicio, cfg.JanelaFim) is not { } local) continue;
@@ -85,8 +88,32 @@ public sealed class ServicoLembretes(CareInDbContext db, IContextoClinica contex
             db.Lembretes.Add(new Lembrete
             {
                 ClinicaId = c.ClinicaId, ConsultaId = c.Id, Tipo = tipo, AgendadoPara = utc, ProximaTentativaEm = utc,
+                Estado = impedimento is null ? EstadoLembrete.Pendente : EstadoLembrete.Descartado, Motivo = impedimento,
                 CriadoEm = agoraUtc, AtualizadoEm = agoraUtc
             });
+        }
+    }
+
+    /// <summary>O paciente autorizou: a autorização entra no histórico do número, e os lembretes das consultas
+    /// futuras que só esperavam por ela voltam para a fila. Quem chama grava.</summary>
+    internal static async Task AutorizarAsync(CareInDbContext db, long clinicaId, long? usuarioId, Paciente p, string? como, DateTime agora,
+        CancellationToken ct)
+    {
+        var motivos = new[] { TextosContatos.Impedimento(AutorizacaoLembrete.SemAutorizacao), TextosContatos.Impedimento(AutorizacaoLembrete.Recusado) };
+        p.AutorizacaoLembrete = AutorizacaoLembrete.Autorizado;
+        p.AtualizadoEm = agora;
+        db.ConsentimentosMensagem.Add(new ConsentimentoMensagem
+        {
+            ClinicaId = clinicaId, TelefoneChave = p.Telefone!, Acao = AcaoConsentimento.Autorizou, Motivo = como, UsuarioId = usuarioId, Quando = agora
+        });
+        var parados = await db.Lembretes.Where(l => l.Estado == EstadoLembrete.Descartado && motivos.Contains(l.Motivo) && l.AgendadoPara > agora
+            && db.Consultas.Any(c => c.Id == l.ConsultaId && c.PacienteId == p.Id
+                                     && (c.Estado == EstadoConsulta.Agendada || c.Estado == EstadoConsulta.Confirmada))).ToListAsync(ct);
+        foreach (var l in parados)
+        {
+            l.Estado = EstadoLembrete.Pendente;
+            l.Motivo = null;
+            l.AtualizadoEm = agora;
         }
     }
 

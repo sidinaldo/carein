@@ -558,7 +558,17 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         var chaveNome = nome.ToLower();
         async Task<Paciente?> Achar() => await db.Pacientes.AsNoTracking()
             .FirstOrDefaultAsync(x => x.Telefone == telefoneChave && EF.Property<string>(x, "NomeChave") == chaveNome, ct);
-        if (await Achar() is { } existente) return existente;
+        if (await Achar() is { } existente)
+        {
+            // Importado sem autorização: ao marcar por aqui, a pessoa é avisada de que os lembretes chegam no WhatsApp.
+            if (existente.AutorizacaoLembrete != AutorizacaoLembrete.Autorizado)
+            {
+                var p0 = await db.Pacientes.FirstAsync(x => x.Id == existente.Id, ct);
+                await ServicoLembretes.AutorizarAsync(db, contexto.ClinicaId, null, p0, "Marcou pela agenda online", Agora(), ct);
+                await db.SaveChangesAsync(ct);
+            }
+            return existente;
+        }
 
         var p = new Paciente { Nome = nome, Telefone = telefoneChave, CriadoEm = Agora(), AtualizadoEm = Agora() };
         db.Pacientes.Add(p);

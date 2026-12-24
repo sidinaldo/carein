@@ -38,6 +38,7 @@ public static class LeituraDaImplantacao
                 HorarioEm = db.EventosAcesso.Where(e => e.ClinicaId == c.Id && e.Acao == AcoesTrilha.GradeAlterada).Min(e => (DateTime?)e.Quando),
                 WhatsappEm = db.Conexoes.Where(x => x.ClinicaId == c.Id && x.Status == StatusConexao.Conectado && x.ProblemaConferencia == null)
                     .Min(x => (DateTime?)x.CriadoEm),
+                ContatosEm = db.ImportacoesContatos.Where(i => i.ClinicaId == c.Id && i.DesfeitaEm == null).Min(i => (DateTime?)i.CriadoEm),
                 EquipeEm = db.Usuarios.Where(u => u.ClinicaId == c.Id && u.Ativo && u.Papel == PapelUsuario.Recepcionista).Min(u => (DateTime?)u.CriadoEm),
                 ConsultaEm = db.Consultas.Where(x => x.ClinicaId == c.Id).Min(x => (DateTime?)x.CriadoEm),
                 // Apagar o teste não desfaz o passo: ele já foi feito.
@@ -54,6 +55,7 @@ public static class LeituraDaImplantacao
                 (new("profissional", "Cadastrar quem atende", l.QuemAtendeEm is not null, "Quem atende"), l.QuemAtendeEm),
                 (new("grade", "Montar os horários de quem atende", horarios, "Horários"), l.HorarioEm),
                 (new("whatsapp", "Conectar o WhatsApp da clínica", l.WhatsappEm is not null, "WhatsApp"), l.WhatsappEm),
+                (new("contatos", "Importar os contatos dos pacientes", l.ContatosEm is not null, "Contatos", Opcional: true), l.ContatosEm),
                 (new("equipe", "Convidar a recepção", l.EquipeEm is not null, "Recepção", Opcional: true), l.EquipeEm),
                 (new("consulta_teste", "Marcar uma consulta de teste", l.ConsultaEm is not null || l.TesteEm is not null, "Consulta de teste"), l.TesteEm ?? l.ConsultaEm)
             ];

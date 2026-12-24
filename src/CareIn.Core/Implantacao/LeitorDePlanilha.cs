@@ -71,7 +71,7 @@ public static class LeitorDePlanilha
         return primeira.Count(c => c == ';') >= Math.Max(1, primeira.Count(c => c == ',')) ? ';' : ',';
     }
 
-    private static string Decodificar(byte[] bytes)
+    internal static string Decodificar(byte[] bytes)
     {
         try { return new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes); }
         catch (DecoderFallbackException) { return Encoding.Latin1.GetString(bytes); } // o CSV do Excel em português

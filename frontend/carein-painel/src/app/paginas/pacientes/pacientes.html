@@ -4,7 +4,9 @@
       <h1>Pacientes</h1>
       <p class="sub fraco">Busque por nome (com ou sem acento), por um pedaço do telefone ou pelo CPF.</p>
     </div>
-    @if (podeEditar()) { <div class="acoes"><button type="button" class="btn" (click)="pedirNovo()">Novo paciente</button></div> }
+    @if (podeEditar()) { <div class="acoes">
+      @if (auth.pode('configurar_clinica')) { <a class="btn btn-neutro" routerLink="/importar-contatos">Importar contatos</a> }
+      <button type="button" class="btn" (click)="pedirNovo()">Novo paciente</button></div> }
   </header>
 
   <div class="duas-colunas" [class.com-detalhe]="temDetalhe()" [class.editando]="!!form()">
@@ -45,6 +47,7 @@
           } @else {
             <strong>Nenhum paciente cadastrado ainda.</strong>
             @if (podeEditar()) { <button type="button" class="btn" (click)="pedirNovo()">Novo paciente</button> }
+            @if (auth.pode('configurar_clinica')) { <a class="btn btn-neutro" routerLink="/importar-contatos">Importar contatos</a> }
           }
         </div>
       }

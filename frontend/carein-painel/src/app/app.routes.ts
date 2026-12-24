@@ -77,6 +77,10 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/prontuario/prontuario').then(m => m.ProntuarioPagina)
       },
       {
+        path: 'importar-contatos', canActivate: [guardaGesto('configurar_clinica')], canDeactivate: [guardaAlteracoes],
+        loadComponent: () => import('./paginas/importar-contatos/importar-contatos-pagina').then(m => m.ImportarContatosPagina)
+      },
+      {
         path: 'pacientes', canActivate: [guardaGesto('ver_pacientes')], canDeactivate: [guardaAlteracoes],
         loadComponent: () => import('./paginas/pacientes/pacientes').then(m => m.Pacientes)
       },

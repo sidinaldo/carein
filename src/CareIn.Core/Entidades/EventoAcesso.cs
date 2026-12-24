@@ -129,5 +129,8 @@ public static class AcoesTrilha
     public const string ModeloDeClinicaAplicado = "modelo_clinica_aplicado";
     public const string ConsultaDeTesteMarcada = "consulta_teste_marcada";
     public const string ConsultaDeTesteApagada = "consulta_teste_apagada";
+    public const string ContatosImportados = "contatos_importados";
+    public const string ImportacaoDesfeita = "contatos_importacao_desfeita";
+    public const string LembreteAutorizado = "lembrete_autorizado";
     public const string PedidoDePlanoRecusado = "pedido_plano_recusado";
 }

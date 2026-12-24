@@ -189,10 +189,11 @@ public sealed class ServicoListaEspera(
                 join prof in db.Profissionais on v.ProfissionalId equals prof.Id
                 join cli in db.Clinicas on p.ClinicaId equals cli.Id
                 where p.Id == entrada.PacienteId
-                select new { Paciente = p.Nome, p.Telefone, Profissional = prof.Nome, Clinica = cli.Nome, cli.FusoHorario })
+                select new { Paciente = p.Nome, p.Telefone, p.AutorizacaoLembrete, Profissional = prof.Nome, Clinica = cli.Nome, cli.FusoHorario })
             .AsNoTracking().FirstAsync(ct);
         if (string.IsNullOrEmpty(dados.Telefone))
             return await NaoSaiuAsync(oferta.Id, "O paciente não tem WhatsApp no cadastro.", ct);
+        if (TextosContatos.Impedimento(dados.AutorizacaoLembrete) is { } semAutorizacao) return await NaoSaiuAsync(oferta.Id, semAutorizacao, ct);
 
         var conexoes = await db.Conexoes.AsNoTracking().ToListAsync(ct);
         var conexao = ServicoLembretes.Escolhida(cfg.ConexaoId, conexoes);

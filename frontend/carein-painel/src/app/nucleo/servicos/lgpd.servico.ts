@@ -17,6 +17,10 @@ export class LgpdServico {
   privacidade(pacienteId: number): Observable<PrivacidadePaciente> {
     return this.http.get<PrivacidadePaciente>(`${API}/pacientes/${pacienteId}/privacidade`);
   }
+  /** `como`: no balcão, por telefone. Fica no histórico do paciente. */
+  autorizarLembretes(pacienteId: number, como: string): Observable<void> {
+    return this.http.post<void>(`${API}/pacientes/${pacienteId}/autorizacao-lembrete`, { como });
+  }
   exportar(pacienteId: number): Observable<Blob> { return this.http.get(`${API}/pacientes/${pacienteId}/exportacao`, { responseType: 'blob' }); }
   anonimizar(pacienteId: number): Observable<void> { return this.http.post<void>(`${API}/pacientes/${pacienteId}/anonimizar`, null); }
 
