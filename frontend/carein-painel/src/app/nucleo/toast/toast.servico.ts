@@ -27,6 +27,8 @@ export class ToastServico {
   private proximoId = 1;
 
   info(texto: string) { this.mostrar('info', texto); }
+  /** Informação que precisa de tempo para ler: a pessoa foi levada a outra tela e quer saber o porquê. */
+  aviso(texto: string) { this.mostrar('info', texto, 8000); }
   sucesso(texto: string) { this.mostrar('sucesso', texto); }
   erro(texto: string) { this.mostrar('erro', texto, 8000); }
 

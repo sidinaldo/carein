@@ -1,16 +1,25 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
-import { catchError, map, of } from 'rxjs';
+import { CanActivateFn, NavigationEnd, NavigationSkipped, Router } from '@angular/router';
+import { catchError, filter, map, of, take } from 'rxjs';
 import { AuthServico } from '../servicos/auth.servico';
 import { ConexaoServico } from '../servicos/conexao.servico';
 import { LgpdServico } from '../servicos/lgpd.servico';
+import { ToastServico } from '../toast/toast.servico';
 import { Gesto } from '../modelos';
 
+export const SEM_ACESSO = 'Você não tem acesso a essa tela. Se precisar dela, fale com o dono da clínica.';
+
 /** A tela de um gesto: só abre para quem o servidor diz que pode. Quem recusa de verdade é a
- *  política da rota na API. */
+ *  política da rota na API. Quem não pode volta para o Início com um aviso do porquê. */
 export const guardaGesto = (gesto: Gesto): CanActivateFn => () => {
-  const auth = inject(AuthServico);
-  return auth.pode(gesto) ? true : inject(Router).createUrlTree(['/inicio']);
+  if (inject(AuthServico).pode(gesto)) return true;
+  const router = inject(Router);
+  const toast = inject(ToastServico);
+  // Só depois de chegar: pelo endereço direto, o painel ainda está carregando e o tempo do aviso
+  // correria sem ninguém ver. Quem já estava no Início não navega (`NavigationSkipped`).
+  router.events.pipe(filter(e => e instanceof NavigationEnd || e instanceof NavigationSkipped), take(1))
+    .subscribe(() => { if (router.url.startsWith('/inicio')) toast.aviso(SEM_ACESSO); });
+  return router.createUrlTree(['/inicio']);
 };
 
 /** Sem sessão, não entra. */
