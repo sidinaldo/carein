@@ -56,12 +56,25 @@ public sealed class AgendaDeLembretesTests
     public void TEXTO_LIVRE_SO_COM_NOME_CLINICA_PROFISSIONAL_DATA_E_HORA()
     {
         var dados = new DadosDoModelo("Maria", "Clínica Sol", "Dra. Ana", new DateTime(2030, 3, 5, 14, 30, 0));
-        var vespera = AgendaDeLembretes.TextoLivre(TipoLembrete.D1, dados);
+        var vespera = AgendaDeLembretes.TextoLivre(TipoLembrete.D1, dados, new DateTime(2030, 3, 4, 9, 0, 0));
         Assert.Contains("Maria", vespera);
         Assert.Contains("Dra. Ana", vespera);
         Assert.Contains("Clínica Sol", vespera);
         Assert.Contains("14:30", vespera);
         Assert.DoesNotContain("{{", vespera);
-        Assert.DoesNotContain("{{", AgendaDeLembretes.TextoLivre(TipoLembrete.H2, dados));
+        Assert.DoesNotContain("{{", AgendaDeLembretes.TextoLivre(TipoLembrete.H2, dados, new DateTime(2030, 3, 5, 12, 0, 0)));
+    }
+
+    /// <summary>"Amanhã" só na véspera: o lembrete de teste sai dias antes, e o atrasado pode virar o dia.</summary>
+    [Theory]
+    [InlineData("2030-03-04T23:59", "consulta amanhã, ")]
+    [InlineData("2030-03-05T00:01", "consulta hoje, ")]
+    [InlineData("2030-03-01T09:00", "consulta na terça-feira, 05/03, às 14:30")]
+    public void O_DIA_DITO_NO_LEMBRETE_E_O_DIA_DA_CONSULTA(string envio, string trecho)
+    {
+        var dados = new DadosDoModelo("Maria", "Clínica Sol", "Dra. Ana", new DateTime(2030, 3, 5, 14, 30, 0));
+        Assert.Contains(trecho, AgendaDeLembretes.TextoLivre(TipoLembrete.D1, dados, DateTime.Parse(envio, System.Globalization.CultureInfo.InvariantCulture)));
+        var sabado = dados with { Horario = new DateTime(2030, 3, 9, 8, 0, 0) };
+        Assert.Contains("consulta no sábado, 09/03, às 08:00", AgendaDeLembretes.TextoLivre(TipoLembrete.D1, sabado, new DateTime(2030, 3, 1)));
     }
 }

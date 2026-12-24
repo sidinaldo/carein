@@ -41,6 +41,12 @@ export class LembretesClinica implements OnInit {
   }
   /** Ligado no que está SALVO (não no que se marcou agora). */
   ligadoSalvo = computed(() => !!this.original()?.ativo);
+  /** Acompanha o interruptor e diz o que vale até salvar. Se sai de fato, quem diz é a situação no topo. */
+  ajudaEnvio = computed(() => {
+    const ligado = !!this.cfg()?.ativo;
+    if (ligado === this.ligadoSalvo()) return ligado ? 'Os lembretes estão ligados.' : 'Os lembretes estão desligados e nenhum sai. Ligue e salve para começar.';
+    return ligado ? 'Ligado, mas falta salvar: até lá nenhum lembrete sai.' : 'Desligado, mas falta salvar: até lá os lembretes continuam ligados.';
+  });
   situacaoSalva = computed(() => this.original()?.situacao ?? null);
   sujo = computed(() => mudou(this.editavel(this.cfg()), this.editavel(this.original())));
   v = new Validacao<'inicio' | 'fim'>(() => {

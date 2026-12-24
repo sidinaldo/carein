@@ -167,7 +167,7 @@ public sealed class ProcessadorLembretes(
 
             chamouWhatsapp = true;
             var feito = await enviador.EnviarAutomaticaAsync(pedido, conversa.Id, conexao.InstanceName,
-                AgendaDeLembretes.TextoLivre(l.Tipo, modelo), ct);
+                AgendaDeLembretes.TextoLivre(l.Tipo, modelo, HorarioDaClinica.ParaLocal(agora, dados.FusoHorario)), ct);
 
             switch (feito.Resultado)
             {

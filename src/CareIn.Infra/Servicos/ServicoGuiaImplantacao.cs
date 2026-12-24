@@ -92,7 +92,7 @@ public sealed class ServicoGuiaImplantacao(CareInDbContext db, IContextoClinica 
         return (await TesteAsync(ct))!;
     }
 
-    /// <summary>O primeiro horário livre de amanhã em diante: o texto do lembrete fala da véspera.</summary>
+    /// <summary>O primeiro horário livre de amanhã em diante: o lembrete sai antes da consulta, como na vida real.</summary>
     private async Task<(long ProfissionalId, string Inicio)> PrimeiroHorarioAsync(long? escolhido, CancellationToken ct)
     {
         var ids = escolhido is { } id ? [id]

@@ -49,6 +49,21 @@ describe('Lembretes da clínica', () => {
     expect((f.nativeElement as HTMLElement).querySelector('.cartao-topo')!.textContent).toContain('Ligados, mas não enviando: número desconectado');
   });
 
+  it('a descrição do interruptor acompanha ligado e desligado, antes e depois de salvar', async () => {
+    const f = await abrir(cfg({ ativo: false }));
+    const el: HTMLElement = f.nativeElement, sw = el.querySelector<HTMLInputElement>('input[name="ativo"], input[role="switch"]')!;
+    const de = (a: string) => el.querySelector('#' + sw.getAttribute(a))!.textContent!.trim();
+    expect(de('aria-labelledby')).toBe('Mandar lembrete das consultas');
+    expect(de('aria-describedby')).toContain('estão desligados');
+    sw.click(); await f.whenStable(); f.detectChanges();
+    expect(de('aria-describedby')).toContain('falta salvar');
+    f.componentInstance.salvar();
+    http.expectOne(r => r.method === 'PUT').flush(cfg()); await f.whenStable(); f.detectChanges();
+    expect(de('aria-describedby')).toBe('Os lembretes estão ligados.');
+    sw.click(); await f.whenStable(); f.detectChanges();
+    expect(de('aria-describedby')).toContain('continuam ligados');
+  });
+
   it('no número oficial oferece os templates dele e salva a escolha', async () => {
     const f = await abrir(cfg({ conexaoId: 2 }));
     const el: HTMLElement = f.nativeElement;

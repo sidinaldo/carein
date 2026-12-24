@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { GuiaDaImplantacao } from '../../nucleo/modelos';
 import { ImplantacaoServico } from '../../nucleo/servicos/implantacao.servico';
+import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { erroAo } from '../../nucleo/erros';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
@@ -52,7 +53,7 @@ const RELER_MS = 4000, RELEITURAS = 15;
         </div>
         <label class="opcao-marcavel"><input type="checkbox" name="enviar" id="tst-enviar" [disabled]="!podeEnviar()" [ngModel]="podeEnviar() && enviar()" (ngModelChange)="enviar.set($event)" aria-describedby="tst-dica" /> Mandar o lembrete agora</label>
         <div class="dica" id="tst-dica">
-          @if (podeEnviar()) { <span class="fraco pequeno">É o texto da véspera, então ele diz "amanhã" mesmo que o horário livre seja em outro dia. Sem marcar, ele sai na véspera de verdade.</span> }
+          @if (podeEnviar()) { <span class="fraco pequeno">Ele sai em seguida, com o dia e a hora da consulta. Sem marcar, sai na véspera.</span> }
           @else { <span class="pequeno">O lembrete não sairia agora.</span> <app-estado-envio [de]="guia().whatsapp.lembretes" /> <span class="fraco pequeno">Você pode marcar mesmo assim, só para ver a agenda.</span> }
         </div>
         @if (v.invalido()) { <p class="motivo-desabilitado" id="tst-motivo">Para marcar: {{ v.impedimento() }}</p> }
@@ -79,9 +80,11 @@ export class ConsultaTeste {
   guia = input.required<GuiaDaImplantacao>();
   mudou = output<void>();
 
-  telefone = signal('');
-  profissional = signal<number | null>(null);
-  enviar = signal(true);
+  /** O que já foi preenchido volta quando se sai para ligar os lembretes e se retorna. */
+  private rascunho = this.servico.rascunhoDoTeste(inject(AuthServico).usuario()?.id);
+  telefone = signal(this.rascunho?.telefone ?? '');
+  profissional = signal(this.rascunho?.profissionalId ?? null);
+  enviar = signal(this.rascunho?.enviarLembrete ?? true);
   ocupado = signal(false);
   private releituras = 0;
   private relogio?: ReturnType<typeof setTimeout>;
@@ -111,6 +114,8 @@ export class ConsultaTeste {
   });
 
   constructor() {
+    const dono = inject(AuthServico).usuario()?.id;
+    effect(() => this.servico.guardarRascunhoDoTeste(dono, { telefone: this.telefone(), profissionalId: this.profissional(), enviarLembrete: this.enviar() }));
     inject(DestroyRef).onDestroy(() => clearTimeout(this.relogio));
     effect(() => {
       this.guia();
@@ -130,7 +135,7 @@ export class ConsultaTeste {
     if (this.ocupado() || !this.v.conferir()) return;
     this.ocupado.set(true);
     this.servico.marcarTeste({ telefone: this.telefone(), profissionalId: this.profissional(), enviarLembrete: this.podeEnviar() && this.enviar() }).subscribe({
-      next: t => { this.ocupado.set(false); this.toast.sucesso(`Consulta de teste marcada para ${quandoBr(t.inicio)}.`); this.mudou.emit(); },
+      next: t => { this.ocupado.set(false); this.telefone.set(''); this.profissional.set(null); this.enviar.set(true); this.toast.sucesso(`Consulta de teste marcada para ${quandoBr(t.inicio)}.`); this.mudou.emit(); },
       error: e => { this.ocupado.set(false); this.toast.erro(erroAo(e, 'marcar a consulta de teste')); this.mudou.emit(); }
     });
   }

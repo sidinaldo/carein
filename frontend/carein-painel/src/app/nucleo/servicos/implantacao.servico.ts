@@ -7,6 +7,8 @@ import {
   QuemAtendeGravado, SemanaAplicada, SemanaSugerida
 } from '../modelos';
 
+export interface DadosDoTeste { telefone: string; profissionalId: number | null; enviarLembrete: boolean }
+
 /** A implantação da própria clínica: o modelo do tipo dela contra o que já está cadastrado. */
 @Injectable({ providedIn: 'root' })
 export class ImplantacaoServico {
@@ -33,7 +35,12 @@ export class ImplantacaoServico {
   semana(): Observable<SemanaSugerida> { return this.http.get<SemanaSugerida>(`${this.base}/semana`); }
   aplicarSemana(s: AplicacaoDaSemana): Observable<SemanaAplicada> { return this.http.put<SemanaAplicada>(`${this.base}/semana`, s); }
 
-  marcarTeste(t: { telefone: string; profissionalId: number | null; enviarLembrete: boolean }): Observable<ConsultaDeTeste> {
+  /** Só na memória da aba e só para quem digitou: outro login na mesma aba não vê o telefone. */
+  private rascunho: { dono: number | undefined; teste: DadosDoTeste } | null = null;
+  rascunhoDoTeste(dono: number | undefined): DadosDoTeste | null { return this.rascunho && this.rascunho.dono === dono ? this.rascunho.teste : null; }
+  guardarRascunhoDoTeste(dono: number | undefined, teste: DadosDoTeste) { this.rascunho = { dono, teste }; }
+
+  marcarTeste(t: DadosDoTeste): Observable<ConsultaDeTeste> {
     return this.http.post<ConsultaDeTeste>(`${this.base}/teste`, t);
   }
   apagarTeste(): Observable<void> { return this.http.delete<void>(`${this.base}/teste`); }

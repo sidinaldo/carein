@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { ImplantacaoPagina } from './implantacao';
 import { ConferenciaQuemAtende, GuiaDaImplantacao, LinhaQuemAtende, PassoOnboarding, SemanaSugerida } from '../../nucleo/modelos';
+import { ImplantacaoServico } from '../../nucleo/servicos/implantacao.servico';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 import { API } from '../../nucleo/api-base';
 import { erroDaSemana, semanaDe, semanaEmTexto, turnosDa } from './editor-semana';
@@ -131,6 +132,18 @@ describe('Implantação guiada', () => {
     pergunta.and.resolveTo(true);
     await clicar('Apagar o teste'); http.expectOne(r => r.method === 'DELETE').flush(null);
     http.expectOne(`${B}/guia`).flush(g); await pronto();
+  });
+
+  it('consulta de teste: sair para ligar os lembretes e voltar mantém o que foi digitado', async () => {
+    const g = guia(['profissional', 'grade', 'whatsapp'], { profissionais: [beto] });
+    const { f, el, pronto } = await abrir(g);
+    const fone = el.querySelector<HTMLInputElement>('#tst-fone')!;
+    fone.value = '84999112233'; fone.dispatchEvent(new Event('input')); await pronto();
+    f.destroy();
+    const volta = TestBed.createComponent(ImplantacaoPagina);
+    volta.detectChanges(); http.expectOne(`${B}/guia`).flush(g); await volta.whenStable(); volta.detectChanges(); await volta.whenStable();
+    expect((volta.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#tst-fone')!.value).toBe('(84) 99911-2233');
+    expect(TestBed.inject(ImplantacaoServico).rascunhoDoTeste(99)).toBeNull();
   });
 
   it('a semana simples vai e volta, e aponta o turno impossível', () => {

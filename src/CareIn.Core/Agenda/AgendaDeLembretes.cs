@@ -1,3 +1,4 @@
+using System.Globalization;
 using CareIn.Core.Entidades;
 using CareIn.Core.Whatsapp;
 
@@ -46,13 +47,27 @@ public static class AgendaDeLembretes
         TimeSpan.FromMinutes(EsperaMinutos[Math.Clamp(tentativas - 1, 0, EsperaMinutos.Length - 1)]);
 
     /// <summary>O texto livre (QR, ou oficial com a janela de 24h aberta). FIXO e sem dado clínico:
-    /// nome, clínica, profissional, data e hora — nunca especialidade, motivo ou exame.</summary>
-    public static string TextoLivre(TipoLembrete tipo, DadosDoModelo dados) => PreenchedorModelo.Preencher(
+    /// nome, clínica, profissional, data e hora — nunca especialidade, motivo ou exame.
+    /// `hojeLocal` é o dia do ENVIO no fuso da clínica: "amanhã" só quando a consulta é mesmo amanhã (o
+    /// lembrete de teste sai dias antes, e o da véspera pode atrasar e virar o dia).</summary>
+    public static string TextoLivre(TipoLembrete tipo, DadosDoModelo dados, DateTime hojeLocal) => PreenchedorModelo.Preencher(
         tipo == TipoLembrete.D1
-            ? "Olá, {{nome}}! Passando para lembrar da sua consulta amanhã, {{data}}, às {{hora}}, com {{profissional}}, na {{clinica}}."
+            ? "Olá, {{nome}}! Passando para lembrar da sua consulta " + Quando(dados.Horario, hojeLocal) + ", às {{hora}}, com {{profissional}}, na {{clinica}}."
               + Opcoes
             : "Olá, {{nome}}! Sua consulta com {{profissional}} é hoje às {{hora}}, na {{clinica}}." + Opcoes,
         dados);
+
+    private static string Quando(DateTime? inicioLocal, DateTime hojeLocal)
+    {
+        if (inicioLocal is not { } inicio) return "em {{data}}";
+        return (inicio.Date - hojeLocal.Date).Days switch
+        {
+            0 => "hoje, {{data}}",
+            1 => "amanhã, {{data}}",
+            _ => (inicio.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "no " : "na ")
+                 + inicio.ToString("dddd, dd/MM", CultureInfo.GetCultureInfo("pt-BR"))
+        };
+    }
 
     /// <summary>O que o paciente pode responder (bloco 3, `InterpretadorResposta`).</summary>
     public const string Opcoes = "\n\nResponda 1 para confirmar, 2 para cancelar ou 3 para remarcar.";

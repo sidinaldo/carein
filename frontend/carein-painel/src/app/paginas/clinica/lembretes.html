@@ -15,10 +15,10 @@
     <section class="linha-config" aria-labelledby="sec-envio">
       <div class="linha-texto"><h3 id="sec-envio">Envio</h3><p>Liga ou desliga todos os lembretes da clínica.</p></div>
       <div class="linha-campos">
-        <label class="chave"><span>Mandar lembrete das consultas
-            @if (!ligadoSalvo()) { <small>Hoje nenhum lembrete sai. Ligue e salve para começar.</small> }</span>
+        <label class="chave"><span><span id="lenvio-nome">Mandar lembrete das consultas</span>
+            <small id="lenvio-ajuda">{{ ajudaEnvio() }}</small></span>
           <span class="chave-estado" aria-hidden="true">{{ c.ativo ? 'Ligados' : 'Desligados' }}</span>
-          <input type="checkbox" role="switch" name="ativo" [ngModel]="c.ativo" (ngModelChange)="campo('ativo', $event)" /></label>
+          <input type="checkbox" role="switch" name="ativo" aria-labelledby="lenvio-nome" aria-describedby="lenvio-ajuda" [ngModel]="c.ativo" (ngModelChange)="campo('ativo', $event)" /></label>
       </div>
     </section>
 
