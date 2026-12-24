@@ -120,8 +120,8 @@
                       [queryParams]="{ novo: 1, telefone: a.conversa.telefoneFormatado, nome: a.conversa.nomePerfil ?? '' }">Cadastrar paciente</a>
                   } @else { <span class="fraco">Sem paciente cadastrado com este número</span> }
                 }
-                <label class="opt-out" title="O paciente pediu para não receber lembretes e avisos automáticos">
-                  <input type="checkbox" [checked]="a.conversa.optOut" (change)="alternarOptOut()" />
+                <label class="opt-out" [title]="a.conversa.optOut ? 'O paciente pediu para não receber lembretes e avisos automáticos' : 'Marque se o paciente pedir para não receber lembretes e avisos automáticos'">
+                  <input type="checkbox" [checked]="a.conversa.optOut" (change)="alternarOptOut($any($event.target))" />
                   Não enviar mensagens automáticas
                 </label>
               </div>

@@ -449,20 +449,23 @@ export class Conversas implements OnInit, OnDestroy {
     else if (resultado === 'incerta') this.toast.info(erro ?? 'Não deu para confirmar o envio.');
   }
 
-  alternarOptOut() {
+  alternarOptOut(caixa: HTMLInputElement) {
     const atual = this.aberta();
     if (!atual) return;
     const ativo = !atual.conversa.optOut;
     this.servico.alterarOptOut(atual.conversa.id, ativo).subscribe({
       next: () => {
-        const conversa = { ...atual.conversa, optOut: ativo };
-        this.aberta.set({ ...atual, conversa });
-        this.lista.update(l => l.map(i => i.id === conversa.id ? { ...i, optOut: ativo } : i));
+        const id = atual.conversa.id;
+        this.aberta.update(a => a?.conversa.id === id ? { ...a, conversa: { ...a.conversa, optOut: ativo } } : a);
+        this.lista.update(l => l.map(i => i.id === id ? { ...i, optOut: ativo } : i));
         this.toast.sucesso(ativo
           ? 'Este número não recebe mais mensagens automáticas.'
           : 'Este número volta a receber mensagens automáticas.');
       },
-      error: e => this.toast.erro(erroAo(e, 'alterar as mensagens automáticas'))
+      error: e => {
+        caixa.checked = !ativo; // não gravou: a caixa volta ao que está salvo
+        this.toast.erro(erroAo(e, 'alterar as mensagens automáticas'));
+      }
     });
   }
 

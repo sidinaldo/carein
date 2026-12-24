@@ -146,6 +146,7 @@ sealed class SemSessoes : IEsquecerSessao
 sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opcoes)
 {
     private readonly Random sorte = new(opcoes.Semente);
+    private readonly Random sorteCadastro = new(opcoes.Semente + 1); // à parte: a agenda de cada semente não muda
     private string fuso = Clinica.FusoPadrao;
     private string dominio = "";
     private readonly List<long> pacientes = [];
@@ -572,6 +573,11 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
             }
             catch (RegraDeNegocioException) { /* já existe (rodada anterior): segue */ }
         }
+        // Cadastro mais antigo que o histórico de consultas: ninguém tem consulta antes de existir na clínica.
+        var bd = Servico<CareInDbContext>(escopo);
+        foreach (var p in await bd.Pacientes.Where(p => pacientes.Contains(p.Id)).ToListAsync())
+            p.CriadoEm = DateTime.UtcNow.AddDays(-opcoes.DiasPassados - sorteCadastro.Next(5, 600));
+        await bd.SaveChangesAsync();
         // Um paciente inativo, para o filtro da busca.
         try
         {

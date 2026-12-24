@@ -57,6 +57,25 @@ describe('Conversas (caixa da recepção)', () => {
 
   afterEach(() => http.verify());
 
+  it('mensagens automáticas: a dica acompanha a caixa, e a caixa volta se não gravar', async () => {
+    const f = await abrirFixture({ textoLivre: true, motivo: null, janela: null, modelos: [] });
+    f.componentInstance.ngOnDestroy();
+    const rotulo = f.nativeElement.querySelector('.opt-out') as HTMLLabelElement, caixa = rotulo.querySelector('input')!;
+    const responder = async (ok: boolean) => {
+      caixa.click();
+      const r = http.expectOne(x => x.url.startsWith(`${API}/conversas/7/`));
+      if (ok) r.flush(null); else r.flush({ erro: 'Fora do ar.' }, { status: 500, statusText: 'Erro' });
+      await f.whenStable(); f.detectChanges();
+    };
+    expect(rotulo.title).toContain('Marque se o paciente pedir');
+    await responder(false);
+    expect(caixa.checked).toBeFalse();
+    expect(rotulo.title).toContain('Marque se o paciente pedir');
+    await responder(true);
+    expect(caixa.checked).toBeTrue();
+    expect(rotulo.title).toContain('O paciente pediu');
+  });
+
   it('com texto livre liberado, mostra a caixa de resposta', async () => {
     const el = await abrir({ textoLivre: true, motivo: null, janela: null, modelos: [] });
     expect(el.querySelector('textarea[name="texto"]')).not.toBeNull();
