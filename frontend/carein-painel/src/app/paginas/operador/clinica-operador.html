@@ -36,8 +36,12 @@
 
       @if (link(); as l) {
       <div class="link" [trazerParaVista]="l.url">
+        @if (l.novaSenha) {
+        <span>Link de nova senha de <strong>{{ l.nome }}</strong> (uso único, vence {{ br(l.expiraEm) }}). Confirme que está falando com a própria pessoa: quem abrir cria a senha do dono. A senha de antes vale até o link ser usado. Ele não aparece de novo.</span>
+        } @else {
         <span>Link de convite de <strong>{{ l.nome }}</strong> (uso único, vence {{ br(l.expiraEm) }}). Copie agora e entregue só a essa pessoa: ele não aparece de novo.</span>
-        <div class="linha"><input readonly [value]="l.url" aria-label="Link do convite" (focus)="$any($event.target).select()" />
+        }
+        <div class="linha"><input readonly [value]="l.url" [attr.aria-label]="l.novaSenha ? 'Link de nova senha' : 'Link do convite'" (focus)="$any($event.target).select()" />
           <button type="button" class="btn" (click)="copiar(l.url)">Copiar link</button></div>
       </div>
     }
@@ -93,6 +97,9 @@
               <td class="acoes">
                 @if (u.ativo && u.convitePendente && !d.clinica.bloqueada) {
                   <button type="button" class="btn btn-neutro" (click)="convite(u)">Gerar novo convite</button>
+                }
+                @if (u.ativo && !u.convitePendente && u.papel === 'dono' && !d.clinica.bloqueada) {
+                  <button type="button" class="btn btn-neutro" [disabled]="ocupado()" (click)="novaSenha(u)">Gerar nova senha</button>
                 }
               </td>
             </tr>

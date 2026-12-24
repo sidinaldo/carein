@@ -19,7 +19,8 @@ namespace CareIn.Infra.Servicos;
 /// O que o operador NÃO vê: paciente (nome, telefone, CPF), conversa, mensagem, prontuário. Só a
 /// clínica como cliente: cadastro, equipe, WhatsApp e números agregados.
 ///
-/// O que o operador NÃO faz: trocar senha. Convite só para quem ainda não aceitou.
+/// O que o operador NÃO faz: definir ou ver senha. Convite só para quem ainda não aceitou; link de nova
+/// senha só para um dono (`ServicoNovaSenha`), que é quem cria a senha.
 /// Bloquear não apaga nada: `ativa = false` fecha login e sessões e para tudo que sai.
 /// ==========================================================================================</summary>
 public sealed class ServicoOperador(
@@ -32,7 +33,7 @@ public sealed class ServicoOperador(
     private static readonly string[] AcoesDoOperador =
     [
         AcoesTrilha.ClinicaCriada, AcoesTrilha.ClinicaBloqueada, AcoesTrilha.ClinicaDesbloqueada,
-        AcoesTrilha.ConviteReenviadoPeloOperador, AcoesTrilha.WhatsappOficialAlterado, AcoesTrilha.LimiteConexoesAlterado,
+        AcoesTrilha.ConviteReenviadoPeloOperador, AcoesTrilha.LinkNovaSenhaGerado, AcoesTrilha.WhatsappOficialAlterado, AcoesTrilha.LimiteConexoesAlterado,
         AcoesTrilha.PlanoDaClinicaAlterado, AcoesTrilha.CobrancaPaga, AcoesTrilha.CobrancaRecusada,
         AcoesTrilha.PedidoDePlanoRecusado, AcoesTrilha.DemonstracaoAlterada,
         AcoesTrilha.DescontoConcedido, AcoesTrilha.DescontoEncerrado
@@ -159,9 +160,9 @@ public sealed class ServicoOperador(
         var usuario = await db.Usuarios.IgnoreQueryFilters()
                           .FirstOrDefaultAsync(u => u.Id == usuarioId && u.ClinicaId == clinicaId, ct)
                       ?? throw new NaoEncontradoException("Pessoa não encontrada nesta clínica.");
-        // O operador nunca troca senha de ninguém: quem já entrou recupera o acesso pela própria clínica.
+        // O convite não serve para trocar a senha de quem já entrou: para isso há o link de nova senha.
         if (!usuario.ConvitePendente)
-            throw new RegraDeNegocioException("Esta pessoa já aceitou o convite. O operador não troca senha.", conflito: true);
+            throw new RegraDeNegocioException("Esta pessoa já aceitou o convite. Se esqueceu a senha, precisa de um link de nova senha.", conflito: true);
         if (!usuario.Ativo) throw new RegraDeNegocioException("Esta pessoa está desativada na clínica.", conflito: true);
         if (!clinica.Ativa) throw new RegraDeNegocioException("A clínica está bloqueada: desbloqueie antes de reenviar.", conflito: true);
 

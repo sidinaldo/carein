@@ -1,4 +1,5 @@
 using CareIn.Api.Seguranca;
+using CareIn.Core.Seguranca;
 using CareIn.Core.Servicos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,7 +19,7 @@ namespace CareIn.Api.Controllers;
 [Route("api/admin/operador/clinicas")]
 [AllowAnonymous]
 public sealed class OperadorController(
-    IServicoOperador operador, OpcoesCadastro opcoes, ILogger<OperadorController> log) : ControllerBase
+    IServicoOperador operador, IServicoNovaSenha novaSenha, OpcoesCadastro opcoes, ILogger<OperadorController> log) : ControllerBase
 {
     [HttpGet]
     [EnableRateLimiting(RateLimitingConfig.PolAdminLeitura)]
@@ -76,6 +77,19 @@ public sealed class OperadorController(
         if (Barrar(chave) is { } barrado) return barrado;
         Response.Headers.CacheControl = "no-store";
         return await operador.ReenviarConviteAsync(id, usuarioId, RateLimitingConfig.Ip(HttpContext), ct);
+    }
+
+    /// <summary>Link de nova senha para um DONO que esqueceu a dele: uso único e prazo curto. O token sai uma
+    /// vez só; o operador não vê nem define a senha.</summary>
+    [HttpPost("{id:long}/usuarios/{usuarioId:long}/nova-senha")]
+    [EnableRateLimiting(RateLimitingConfig.PolAdmin)]
+    public async Task<ActionResult<ConviteDoOperador>> GerarNovaSenha(
+        long id, long usuarioId, [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave, CancellationToken ct)
+    {
+        if (Barrar(chave) is { } barrado) return barrado;
+        Response.Headers.CacheControl = "no-store";
+        return await novaSenha.GerarParaDonoAsync(id, usuarioId, RateLimitingConfig.Ip(HttpContext),
+            NomeDoNavegador.De(Request.Headers.UserAgent), ct);
     }
 
     /// <summary>Sem chave configurada, a rota "não existe"; chave errada = 401 sem eco.</summary>

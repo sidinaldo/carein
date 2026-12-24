@@ -290,6 +290,20 @@ describe('OperadorPagina', () => {
     expect(sugerirEndereco('  Ótica & Visão!  ')).toBe('otica-visao');
   });
 
+  it('nova senha: só o dono com senha tem o botão, e o link aponta para a tela certa', async () => {
+    const { f, el, clicar } = await entrar();
+    const u = { ativo: true, convitePendente: false, conviteExpiraEm: null, ultimoAcessoEm: null, email: 'x@exemplo.com' };
+    const comEquipe = { ...detalhe, usuarios: [{ ...u, id: 1, nome: 'Ana', papel: 'dono' }, { ...u, id: 2, nome: 'Rita', papel: 'recepcionista' },
+      { ...u, id: 3, nome: 'Davi', papel: 'dono', convitePendente: true }] };
+    await clicar('Clínica Sol'); http.expectOne(`${API}/admin/operador/clinicas/7`).flush(comEquipe); await f.whenStable();
+    expect([...el.querySelectorAll('button')].filter(b => b.textContent!.includes('Gerar nova senha')).length).toBe(1);
+    await clicar('Gerar nova senha');
+    http.expectOne(`${API}/admin/operador/clinicas/7/usuarios/1/nova-senha`).flush({ usuarioId: 1, token: 'tok', expiraEm: '2026-12-24 11:46' });
+    listas(); http.expectOne(`${API}/admin/operador/clinicas/7`).flush(comEquipe); await f.whenStable();
+    expect(el.querySelector<HTMLInputElement>('[aria-label="Link de nova senha"]')!.value).toContain('/nova-senha#tok');
+    expect(el.querySelector('.link')!.textContent).toContain('24/12/2026 11:46');
+  });
+
   it('alertas e documentos só buscam ao abrir a aba, e publicar pede confirmação', async () => {
     const { f, el, clicar } = await entrar();
     await clicar('Alertas');

@@ -13,6 +13,7 @@ public sealed class NovaSenhaHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTest
 {
     private const string Nova = "senha-criada-pelo-link";
     private sealed record Link(long UsuarioId, string Token, DateTime ExpiraEm);
+    private sealed record LinkDoOperador(long UsuarioId, string Token, string ExpiraEm);
     private sealed record Acesso(long UsuarioId, string Situacao, string Texto, DateTime Quando, DateTime? FimEm);
     private sealed record Historico(List<Acesso> Acessos);
 
@@ -63,6 +64,63 @@ public sealed class NovaSenhaHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTest
 
         await using var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Id });
         Assert.NotEqual(link.Token, (await db.LinksNovaSenha.SingleAsync()).TokenHash);
+    }
+
+    [Fact]
+    public async Task OPERADOR_GERA_SO_PARA_O_DONO_E_O_HISTORICO_DIZ_QUE_FOI_O_SUPORTE()
+    {
+        var c = await Semente.ClinicaAsync("NovaOper");
+        var outra = await Semente.ClinicaAsync("NovaOper2");
+        var aberta = await api.ComoAsync(c.Dono.Email);
+        async Task<HttpResponseMessage> Gerar(long clinica, long usuario, string? chave = ApiDeTeste.ChaveAdmin)
+        {
+            var p = new HttpRequestMessage(HttpMethod.Post, $"/api/admin/operador/clinicas/{clinica}/usuarios/{usuario}/nova-senha");
+            if (chave is not null) p.Headers.Add("X-Chave-Admin", chave);
+            return await api.CreateClient().SendAsync(p);
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Gerar(c.Id, c.Dono.Id, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Gerar(c.Id, c.Dono.Id, "errada")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Gerar(c.Id, c.Recepcionista.Id)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Gerar(c.Id, c.Medico.Id)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Gerar(c.Id, outra.Dono.Id)).StatusCode);
+
+        var primeiro = (await (await Gerar(c.Id, c.Dono.Id)).Content.ReadFromJsonAsync<LinkDoOperador>())!;
+        var r = await Gerar(c.Id, c.Dono.Id);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.True(r.Headers.CacheControl!.NoStore);
+        var link = (await r.Content.ReadFromJsonAsync<LinkDoOperador>())!;
+        Assert.Equal(HttpStatusCode.NotFound, await ConsultarAsync(primeiro.Token)); // gerar outro cancela o anterior
+        Assert.Equal(HttpStatusCode.OK, (await aberta.GetAsync("/api/auth/eu")).StatusCode); // gerar não derruba
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Id }))
+        {
+            var pendente = await db.LinksNovaSenha.SingleAsync(l => l.CanceladoEm == null);
+            Assert.Null(pendente.CriadoPor);
+            Assert.InRange(pendente.ExpiraEm, DateTime.UtcNow.AddMinutes(55), DateTime.UtcNow.AddMinutes(61));
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, (await UsarAsync(link.Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await UsarAsync(link.Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await aberta.GetAsync("/api/auth/eu")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.LoginAsync(c.Dono.Email, Semente.SenhaPadrao)).StatusCode);
+
+        var h = (await api.ComToken(await api.TokenAsync(c.Dono.Email, Nova)).GetFromJsonAsync<Historico>("/api/acessos"))!;
+        Assert.Contains(h.Acessos, a => a.Situacao == "link_gerado" && a.Texto.Contains("pelo suporte do CareIn: usado"));
+        Assert.Contains(h.Acessos, a => a.Situacao == "link_usado" && a.Texto.Contains("o suporte do CareIn gerou"));
+
+        var detalhe = new HttpRequestMessage(HttpMethod.Get, $"/api/admin/operador/clinicas/{c.Id}");
+        detalhe.Headers.Add("X-Chave-Admin", ApiDeTeste.ChaveAdmin);
+        var corpo = await (await api.CreateClient().SendAsync(detalhe)).Content.ReadAsStringAsync();
+        Assert.Contains("link_nova_senha_gerado", corpo);
+        Assert.DoesNotContain(link.Token, corpo);
+
+        // Clínica bloqueada: nem gera, nem usa.
+        var preso = (await (await Gerar(outra.Id, outra.Dono.Id)).Content.ReadFromJsonAsync<LinkDoOperador>())!;
+        var bloqueio = new HttpRequestMessage(HttpMethod.Post, $"/api/admin/operador/clinicas/{outra.Id}/bloqueio") { Content = JsonContent.Create(new { motivo = "teste" }) };
+        bloqueio.Headers.Add("X-Chave-Admin", ApiDeTeste.ChaveAdmin);
+        (await api.CreateClient().SendAsync(bloqueio)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await Gerar(outra.Id, outra.Dono.Id)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await UsarAsync(preso.Token)).StatusCode);
     }
 
     [Fact]

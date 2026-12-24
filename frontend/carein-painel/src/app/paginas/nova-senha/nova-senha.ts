@@ -8,7 +8,7 @@ import { erroAo } from '../../nucleo/erros';
 
 const TAMANHO_MINIMO = 10;
 
-/** O LINK DE NOVA SENHA que o dono gerou: público. O token vem no fragmento (`/nova-senha#...`), que o
+/** O LINK DE NOVA SENHA que o dono (ou o operador, para um dono) gerou: público. O token vem no fragmento (`/nova-senha#...`), que o
  *  navegador não manda a servidor nenhum; daqui ele vai só no corpo do POST. */
 @Component({
   selector: 'app-nova-senha',
@@ -37,7 +37,7 @@ export class NovaSenha implements OnInit {
     this.token = decodeURIComponent(location.hash.replace(/^#/, ''));
     // Tira o token da barra de endereço (e do histórico) assim que ele foi lido.
     history.replaceState(null, '', location.pathname);
-    if (!this.token) { this.erro.set('Link incompleto. Peça um novo ao dono da clínica.'); this.carregando.set(false); return; }
+    if (!this.token) { this.erro.set('Link incompleto. Peça um novo a quem enviou.'); this.carregando.set(false); return; }
     this.servico.consultarNovaSenha(this.token).subscribe({
       next: p => { this.pessoa.set(p); this.carregando.set(false); },
       error: e => { this.erro.set(erroAo(e, 'abrir o link')); this.carregando.set(false); }

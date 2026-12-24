@@ -15,6 +15,8 @@ public sealed class ServicoAcessos(CareInDbContext db, IContextoClinica contexto
     public const int PorPagina = 50;
     private const int UltimaPagina = 100;
     private const string AlvoInativo = "inativo";
+    /// <summary>Como a clínica conhece o operador (link sem `CriadoPor`).</summary>
+    private const string Suporte = "suporte do CareIn";
 
     public async Task<HistoricoDeAcessos> HistoricoAsync(long? usuarioId, int pagina, int? versaoAtual, CancellationToken ct)
     {
@@ -57,11 +59,14 @@ public sealed class ServicoAcessos(CareInDbContext db, IContextoClinica contexto
             .Concat(gerados.Select(l =>
             {
                 var (texto, fim) = SituacaoDoLink(l, agora);
-                return new AcessoDto($"g{l.Id}", l.UsuarioId, nomes[l.UsuarioId], l.CriadoEm, l.CriadoNavegador, l.CriadoIp,
-                    "link_gerado", $"Link de nova senha gerado por {nomes[l.CriadoPor]}: {texto}", fim, false);
+                // O IP do operador fica no banco, para auditoria: não é uma conexão da clínica.
+                var doOperador = l.CriadoPor is null;
+                return new AcessoDto($"g{l.Id}", l.UsuarioId, nomes[l.UsuarioId], l.CriadoEm,
+                    doOperador ? "Painel do CareIn" : l.CriadoNavegador, doOperador ? null : l.CriadoIp,
+                    "link_gerado", $"Link de nova senha gerado {(l.CriadoPor is { } quem ? $"por {nomes[quem]}" : $"pelo {Suporte}")}: {texto}", fim, false);
             }))
             .Concat(usados.Select(l => new AcessoDto($"u{l.Id}", l.UsuarioId, nomes[l.UsuarioId], l.UsadoEm!.Value, l.UsadoNavegador, l.UsadoIp,
-                "link_usado", $"Senha nova criada pelo link que {nomes[l.CriadoPor]} gerou", null, false)))
+                "link_usado", $"Senha nova criada pelo link que {(l.CriadoPor is { } quem ? nomes[quem] : $"o {Suporte}")} gerou", null, false)))
             .OrderByDescending(a => a.Quando).Skip(pular).Take(PorPagina + 1).ToList();
 
         return new HistoricoDeAcessos(tudo.Take(PorPagina).ToList(), tudo.Count > PorPagina && pagina < UltimaPagina, pessoas);

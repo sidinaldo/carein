@@ -46,6 +46,9 @@ export class OperadorServico {
     return this.http.post<ConviteDoOperador>(`${this.base}/${id}/usuarios/${usuarioId}/convite`, null, this.opcoes);
   }
 
+  novaSenha(id: number, usuarioId: number): Observable<ConviteDoOperador> {
+    return this.http.post<ConviteDoOperador>(`${this.base}/${id}/usuarios/${usuarioId}/nova-senha`, null, this.opcoes);
+  }
   planos(): Observable<PlanoCatalogo[]> { return this.http.get<PlanoCatalogo[]>(`${API}/admin/operador/planos`, this.opcoes); }
   criarPlano(d: DadosPlano): Observable<PlanoCatalogo> { return this.http.post<PlanoCatalogo>(`${API}/admin/operador/planos`, d, this.opcoes); }
   alterarPlano(id: number, d: DadosPlano): Observable<PlanoCatalogo> { return this.http.put<PlanoCatalogo>(`${API}/admin/operador/planos/${id}`, d, this.opcoes); }

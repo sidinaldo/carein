@@ -44,7 +44,7 @@ public sealed record DetalheClinicaOperador(
 public sealed record BloqueioDeClinica(string? Motivo);
 public sealed record MarcaDeDemonstracao(bool Demonstracao);
 
-/// <summary>O link do convite sai uma vez só, para o operador entregar ao dono.</summary>
+/// <summary>O token do convite, ou o do link de nova senha do dono: sai uma vez só, para o operador entregar.</summary>
 public sealed record ConviteDoOperador(long UsuarioId, string Token, string ExpiraEm);
 
 public interface IServicoOperador

@@ -1,7 +1,9 @@
+using System.Globalization;
 using CareIn.Core;
 using CareIn.Core.Entidades;
 using CareIn.Core.Seguranca;
 using CareIn.Core.Servicos;
+using CareIn.Core.Tempo;
 using CareIn.Infra.Persistencia;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,6 +13,7 @@ namespace CareIn.Infra.Servicos;
 ///
 /// O dono GERA o link (rota de `GerenciarEquipe`, dentro da clínica do token) e entrega à pessoa; ela o
 /// USA sem login, e aí não há clínica no contexto: o link é achado pelo hash, com `IgnoreQueryFilters`.
+/// O OPERADOR CareIn gera só para um DONO (que não tem quem gere para ele), com a clínica explícita.
 /// Usar troca a senha, destrava o login e encerra a sessão aberta da pessoa.
 ///
 /// Gerar, usar e encerrar sessão travam primeiro a linha do usuário, sempre nessa ordem.
@@ -22,7 +25,7 @@ public sealed class ServicoNovaSenha(CareInDbContext db, IContextoClinica contex
 
     /// <summary>Uma frase só para inexistente, usado, cancelado e vencido: quem tem um link velho não
     /// descobre nada sobre a conta.</summary>
-    private const string Invalido = "Este link não vale mais: ele já foi usado, foi trocado por outro ou passou do prazo. Peça um novo ao dono da clínica.";
+    private const string Invalido = "Este link não vale mais: ele já foi usado, foi trocado por outro ou passou do prazo. Peça um novo a quem enviou.";
 
     private DateTime Agora => relogio.GetUtcNow().UtcDateTime;
 
@@ -33,6 +36,32 @@ public sealed class ServicoNovaSenha(CareInDbContext db, IContextoClinica contex
         var usuario = await db.Usuarios.AsNoTracking().FirstOrDefaultAsync(u => u.Id == usuarioId, ct) ?? throw new NaoEncontradoException();
         if (usuario.Id == contexto.UsuarioId)
             throw new RegraDeNegocioException("Para trocar a sua própria senha, use Minha conta.", conflito: true);
+        var (token, expiraEm) = await CriarAsync(usuario, contexto.UsuarioId, ip, navegador, ct);
+        await tx.CommitAsync(ct);
+        return new LinkNovaSenhaGerado(usuario.Id, token, expiraEm);
+    }
+
+    public async Task<ConviteDoOperador> GerarParaDonoAsync(long clinicaId, long usuarioId, string? ip, string? navegador, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await TravarAsync(usuarioId, ct);
+        var usuario = await db.Usuarios.IgnoreQueryFilters().AsNoTracking().Include(u => u.Clinica)
+                          .FirstOrDefaultAsync(u => u.Id == usuarioId && u.ClinicaId == clinicaId, ct)
+                      ?? throw new NaoEncontradoException("Pessoa não encontrada nesta clínica.");
+        if (usuario.Papel != PapelUsuario.Dono)
+            throw new RegraDeNegocioException("O operador só gera link de nova senha para o dono. Para o resto da equipe, o dono gera em Equipe.", conflito: true);
+        if (!usuario.Clinica.Ativa)
+            throw new RegraDeNegocioException("A clínica está bloqueada: desbloqueie antes de gerar o link.", conflito: true);
+
+        var (token, expiraEm) = await CriarAsync(usuario, null, ip, navegador, ct);
+        await tx.CommitAsync(ct);
+        return new ConviteDoOperador(usuario.Id, token,
+            HorarioDaClinica.ParaLocal(expiraEm, usuario.Clinica.FusoHorario).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>As regras que valem para quem quer que gere. `criadoPor` nulo = o operador.</summary>
+    private async Task<(string Token, DateTime ExpiraEm)> CriarAsync(Usuario usuario, long? criadoPor, string? ip, string? navegador, CancellationToken ct)
+    {
         if (usuario.ConvitePendente)
             throw new RegraDeNegocioException("Esta pessoa ainda não criou a primeira senha: gere um novo link de convite.", conflito: true);
         if (!usuario.Ativo)
@@ -42,14 +71,13 @@ public sealed class ServicoNovaSenha(CareInDbContext db, IContextoClinica contex
         var token = ServicoEquipe.TokenAleatorio();
         var link = new LinkNovaSenha
         {
-            UsuarioId = usuario.Id, TokenHash = ServicoEquipe.HashDoToken(token), CriadoPor = contexto.UsuarioId,
+            ClinicaId = usuario.ClinicaId, UsuarioId = usuario.Id, TokenHash = ServicoEquipe.HashDoToken(token), CriadoPor = criadoPor,
             CriadoEm = Agora, CriadoIp = ip, CriadoNavegador = navegador, ExpiraEm = Agora + Validade
         };
         db.LinksNovaSenha.Add(link);
-        ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.LinkNovaSenhaGerado, $"usuario:{usuario.Id}", ip);
+        ServicoTrilha.Registrar(db, relogio, usuario.ClinicaId, criadoPor, AcoesTrilha.LinkNovaSenhaGerado, $"usuario:{usuario.Id}", ip);
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return new LinkNovaSenhaGerado(usuario.Id, token, link.ExpiraEm);
+        return (token, link.ExpiraEm);
     }
 
     public async Task<NovaSenhaParaCriar> ObterAsync(string? token, CancellationToken ct)

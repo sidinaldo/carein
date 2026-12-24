@@ -2130,7 +2130,7 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("criado_navegador");
 
-                    b.Property<long>("CriadoPor")
+                    b.Property<long?>("CriadoPor")
                         .HasColumnType("bigint")
                         .HasColumnName("criado_por");
 
@@ -4259,7 +4259,6 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasForeignKey("CriadoPor", "ClinicaId")
                         .HasPrincipalKey("Id", "ClinicaId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_links_nova_senha_criado_por");
 
                     b.HasOne("CareIn.Core.Entidades.Usuario", null)

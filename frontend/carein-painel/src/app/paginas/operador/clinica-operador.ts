@@ -15,7 +15,7 @@ import { PreviaPlano } from './previa-plano';
 const PAPEIS: Record<string, string> = { dono: 'Dono', recepcionista: 'Recepção', medico: 'Profissional' };
 const ACOES: Record<string, string> = {
   clinica_criada: 'Clínica criada', clinica_bloqueada: 'Bloqueada', clinica_desbloqueada: 'Desbloqueada',
-  convite_reenviado_operador: 'Convite reenviado', whatsapp_oficial_alterado: 'WhatsApp oficial alterado',
+  convite_reenviado_operador: 'Convite reenviado', link_nova_senha_gerado: 'Link de nova senha gerado', whatsapp_oficial_alterado: 'WhatsApp oficial alterado',
   limite_conexoes_alterado: 'Limite de números alterado', plano_alterado: 'Plano alterado',
   desconto_concedido: 'Desconto dado', desconto_encerrado: 'Desconto encerrado',
   demonstracao_alterada: 'Selo de demonstração',
@@ -26,7 +26,7 @@ const STATUS: Record<string, string> = {
   conectado: 'Conectado', conectando: 'Conectando', desconectado: 'Desconectado', offline: 'Fora do ar', nao_criada: 'Não criada'
 };
 
-export interface LinkDeConvite { nome: string; url: string; expiraEm: string; }
+export interface LinkDeConvite { nome: string; url: string; expiraEm: string; novaSenha?: boolean; }
 /** O token vai depois do `#`: não chega ao servidor nem ao log de acesso. */
 export function linkDoConvite(nome: string, token: string, expiraEm: string): LinkDeConvite {
   return { nome, url: `${location.origin}/convite#${token}`, expiraEm };
@@ -117,6 +117,14 @@ export class ClinicaOperador {
         this.toast.sucesso('Link novo gerado. O anterior deixou de valer.');
       },
       error: e => this.falhou(e, 'gerar o convite')
+    });
+  }
+
+  /** Só para o dono que esqueceu a senha: o resto da equipe pede ao dono. Quem recusa é o servidor. */
+  novaSenha(u: UsuarioDoOperador) {
+    this.fazer(this.servico.novaSenha(this.id(), u.id), 'gerar o link de nova senha', l => {
+      this.link.set({ nome: u.nome, url: `${location.origin}/nova-senha#${l.token}`, expiraEm: l.expiraEm, novaSenha: true });
+      this.pronto('Link de nova senha gerado.');
     });
   }
 

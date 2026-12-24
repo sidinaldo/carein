@@ -10,7 +10,7 @@ namespace CareIn.Tests.Http;
 ///
 /// O operador SoftIO enxerga as clínicas como cliente (equipe, WhatsApp, números do piloto) e nunca
 /// dado de paciente; bloqueia e desbloqueia com motivo e trilha; reenvia convite só para quem não
-/// aceitou, e nunca troca senha.
+/// aceitou, e gera link de nova senha só para o dono.
 /// ==========================================================================================</summary>
 [Collection("banco")]
 public sealed class OperadorHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>

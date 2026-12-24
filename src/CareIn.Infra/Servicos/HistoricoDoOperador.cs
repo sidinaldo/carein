@@ -36,7 +36,7 @@ public static class HistoricoDoOperador
             {
                 "ligado" => "liberado para esta clínica", "desligado" => "liberação retirada", _ => null
             },
-            AcoesTrilha.ConviteReenviadoPeloOperador when Numero("usuario") is { } id => pessoas.GetValueOrDefault(id) is { } nome ? $"para {nome}" : null,
+            AcoesTrilha.ConviteReenviadoPeloOperador or AcoesTrilha.LinkNovaSenhaGerado when Numero("usuario") is { } id => pessoas.GetValueOrDefault(id) is { } nome ? $"para {nome}" : null,
             AcoesTrilha.CobrancaPaga => Reais("valor"),
             AcoesTrilha.CobrancaRecusada when Reais("esperado") is { } e && Reais("veio") is { } v => $"esperado {e}, recebido {v}",
             AcoesTrilha.DemonstracaoAlterada => alvo is "marcada" or "desmarcada" ? alvo : null,

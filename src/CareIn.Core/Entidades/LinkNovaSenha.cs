@@ -1,6 +1,6 @@
 namespace CareIn.Core.Entidades;
 
-/// <summary>O link que o dono gera para alguém da equipe que esqueceu a senha. Vale uma vez e por pouco
+/// <summary>O link para quem esqueceu a senha, gerado pelo dono (para a equipe) ou pelo operador CareIn (só para um dono). Vale uma vez e por pouco
 /// tempo. O banco guarda só o hash do token; a senha de antes continua valendo até o link ser usado.
 /// A linha fica depois de usada: é ela que conta no histórico quem gerou e quando foi usado.</summary>
 public class LinkNovaSenha : IPertenceAClinica
@@ -12,7 +12,8 @@ public class LinkNovaSenha : IPertenceAClinica
     /// <summary>SHA-256 (hex) do token.</summary>
     public string TokenHash { get; set; } = null!;
 
-    public long CriadoPor { get; set; }
+    /// <summary>Quem da clínica gerou. Nulo = o operador CareIn, que não é usuário de clínica.</summary>
+    public long? CriadoPor { get; set; }
     public DateTime CriadoEm { get; set; }
     public string? CriadoIp { get; set; }
     public string? CriadoNavegador { get; set; }
