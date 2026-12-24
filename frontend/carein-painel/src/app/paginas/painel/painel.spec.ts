@@ -61,6 +61,31 @@ describe('Painel da recepção', () => {
     expect(el.querySelector('.numeros')?.textContent).toContain('75%');
   });
 
+  it('consulta que terminou sem registro: Atendida num toque, Faltou pergunta antes; as de outro dia abrem no dia delas', async () => {
+    const f = await abrir(['ver_agenda', 'agendar']);
+    const el: HTMLElement = f.nativeElement;
+    const vencida = (id: number, inicio: string) => ({ ...fila.itens[0], consultaId: id, paciente: `Pac ${id}`, inicio, situacao: 'sem_registro', precisaAgir: true, passou: true, acao: 'registrar' });
+    const resposta = { ...fila, itens: [], resumo: [], vencidas: [vencida(71, '2026-12-10T08:30'), vencida(72, '2026-12-09T08:30')], totalVencidas: 5 };
+    http.expectOne(r => r.url === `${API}/painel/fila-do-dia`).flush(resposta);
+    http.expectOne(r => r.url === `${API}/painel/metricas`).flush(metricas);
+    await f.whenStable(); f.detectChanges();
+    expect(el.querySelector('.contagem-acao')!.textContent).toContain('5');
+    expect(el.textContent).toContain('Mais 3 consultas de outros dias');
+    expect(el.querySelector<HTMLAnchorElement>('li.agir a[href*="consulta=71"]')!.href).toContain('data=2026-12-10');
+    const botao = (t: string) => [...el.querySelectorAll<HTMLButtonElement>('li.agir button')].find(b => b.textContent!.trim() === t)!;
+    botao('Faltou').click(); f.detectChanges();
+    http.expectNone(`${API}/consultas/71/estado`);
+    expect(el.textContent).toContain('Não dá para desfazer');
+    botao('Marcar falta').click();
+    const falta = http.expectOne(`${API}/consultas/71/estado`);
+    expect(falta.request.body.estado).toBe('faltou');
+    falta.flush({});
+    http.expectOne(r => r.url === `${API}/painel/fila-do-dia`).flush({ ...resposta, vencidas: [resposta.vencidas[1]], totalVencidas: 1 });
+    await f.whenStable(); f.detectChanges();
+    botao('Atendida').click();
+    expect(http.expectOne(`${API}/consultas/72/estado`).request.body.estado).toBe('atendida');
+  });
+
   it('o médico abre nas suas e alterna para a clínica; trocar rápido fica com a última resposta', async () => {
     const f = await abrir(['ver_agenda']);
     const el: HTMLElement = f.nativeElement;

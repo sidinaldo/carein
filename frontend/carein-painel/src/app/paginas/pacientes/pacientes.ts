@@ -203,6 +203,11 @@ export class Pacientes implements OnInit, OnDestroy, ComAlteracoes {
   salvar() {
     const f = this.form();
     if (!f) return;
+    // Campo com erro: a frase fica só nele, com o foco; nem vai ao servidor, que repetiria a recusa num aviso.
+    const campos = [['nome', 'pnome'], ['telefone', 'pfone'], ['email', 'pemail'], ['cpf', 'pcpf']] as const;
+    this.tocados.set(new Set(campos.map(([c]) => c)));
+    const comErro = campos.find(([c]) => this.aviso(c));
+    if (comErro) { document.getElementById(comErro[1])?.focus(); return; }
     const vazio = (s: string) => s.trim() === '' ? null : s.trim();
     const dados: DadosPaciente = {
       nome: f.nome, telefone: vazio(f.telefone), email: vazio(f.email), dataNascimento: vazio(f.dataNascimento),

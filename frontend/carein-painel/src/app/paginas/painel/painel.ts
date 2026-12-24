@@ -56,26 +56,34 @@ export class Painel implements OnInit {
   readonly rotulosAcao: Record<string, string> = { chegou: 'Chegou', chamar: 'Chamar', encerrar: 'Encerrar', aprovar: 'Aprovar', confirmar: 'Confirmar' };
 
   /** Um toque: faz a ação na própria linha e relê a fila (o servidor confere a regra de novo). */
-  agir1(i: ItemFilaDoDia) {
-    const a = i.acao;
+  agir1(i: ItemFilaDoDia, a: string | null | undefined = i.acao) {
     if (!a || this.ocupado() !== null) return;
     const pedidos: Record<string, () => Observable<unknown>> = {
       chegou: () => this.consultas.checkIn(i.consultaId),
       chamar: () => this.consultas.chamar(i.consultaId),
       encerrar: () => this.consultas.finalizar(i.consultaId),
       aprovar: () => this.consultas.mudarEstado(i.consultaId, 'agendada', null),
-      confirmar: () => this.consultas.mudarEstado(i.consultaId, 'confirmada', null)
+      confirmar: () => this.consultas.mudarEstado(i.consultaId, 'confirmada', null),
+      atendida: () => this.consultas.mudarEstado(i.consultaId, 'atendida', null),
+      faltou: () => this.consultas.mudarEstado(i.consultaId, 'faltou', null)
     };
     const feito: Record<string, string> = {
       chegou: `${i.paciente} chegou.`, chamar: `Chamando ${i.paciente}.`, encerrar: `Atendimento de ${i.paciente} encerrado.`,
-      aprovar: `Pedido de ${i.paciente} aprovado.`, confirmar: `Consulta de ${i.paciente} confirmada.`
+      aprovar: `Pedido de ${i.paciente} aprovado.`, confirmar: `Consulta de ${i.paciente} confirmada.`,
+      atendida: `${i.paciente}: consulta atendida.`, faltou: `Falta de ${i.paciente} registrada.`
     };
+    this.confirmandoFalta.set(null);
     this.ocupado.set(i.consultaId);
     pedidos[a]().subscribe({
       next: () => { this.ocupado.set(null); this.toast.sucesso(feito[a]); this.carregarFila(); },
       error: e => { this.ocupado.set(null); this.toast.erro(erroAo(e, 'fazer isso agora')); this.carregarFila(); }
     });
   }
+
+  /** A falta não se desfaz: pergunta na própria linha, como na sala de espera. */
+  confirmandoFalta = signal<number | null>(null);
+  pedirFalta(i: ItemFilaDoDia) { this.confirmandoFalta.set(i.consultaId); setTimeout(() => document.getElementById('falta-sim-' + i.consultaId)?.focus()); }
+  voltarDaFalta(i: ItemFilaDoDia) { this.confirmandoFalta.set(null); setTimeout(() => document.getElementById('falta-' + i.consultaId)?.focus()); }
 
   dia = signal(hojeLocal());
   hoje = signal(hojeLocal());
@@ -89,7 +97,10 @@ export class Painel implements OnInit {
   erroMetricas = signal('');
 
   /** Precisam de você: o que a recepção resolve (inclui sala, atendimento e esquecidos de outros dias). */
-  agir = computed(() => [...(this.fila()?.itens ?? []).filter(i => i.precisaAgir), ...(this.fila()?.esquecidos ?? [])]);
+  agir = computed(() => [...(this.fila()?.itens ?? []).filter(i => i.precisaAgir), ...(this.fila()?.esquecidos ?? []), ...(this.fila()?.vencidas ?? [])]);
+  /** Vencidas que ficaram fora da lista (ela traz só as mais recentes), e a conta do que precisa de ação. */
+  vencidasFora = computed(() => Math.max(0, (this.fila()?.totalVencidas ?? 0) - (this.fila()?.vencidas?.length ?? 0)));
+  totalAgir = computed(() => this.agir().length + this.vencidasFora());
   resto = computed(() => (this.fila()?.itens ?? []).filter(i => !i.precisaAgir));
   /** O resto começa da próxima consulta; o que já passou fica recolhido. */
   proximas = computed(() => this.resto().filter(i => !i.passou));
@@ -151,6 +162,8 @@ export class Painel implements OnInit {
 
   rotulo(s: string) { return rotuloSituacao(s); }
   contagem(n: number, s: string) { return contagemSituacao(n, s); }
+  /** Vencidas e esquecidos são de outro dia: a agenda abre no dia da consulta. */
+  diaDe(i: ItemFilaDoDia) { return i.inicio.slice(0, 10); }
   hora(i: ItemFilaDoDia) { return i.inicio.split('T')[1]?.slice(0, 5) ?? ''; }
   taxa(v: number | null) { return v === null ? '—' : `${v}%`; }
   /** Link de discagem: só os dígitos, com +55 quando o número veio sem o país. */

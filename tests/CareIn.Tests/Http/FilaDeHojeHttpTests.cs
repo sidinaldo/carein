@@ -15,7 +15,7 @@ namespace CareIn.Tests.Http;
 public sealed class FilaDeHojeHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
 {
     private sealed record Item(long ConsultaId, string Situacao, string? Detalhe, bool PrecisaAgir, bool Passou, string? Acao);
-    private sealed record Fila(string Data, List<Item> Itens, List<Item>? Esquecidos, string? Escopo = null);
+    private sealed record Fila(string Data, List<Item> Itens, List<Item>? Esquecidos, string? Escopo = null, List<Item>? Vencidas = null, int TotalVencidas = 0);
     private sealed record Prof(long Id);
 
     private async Task<(Semente.ClinicaSemeada Clinica, HttpClient Dono, long Prof)> PreparaAsync(string marca)
@@ -47,6 +47,47 @@ public sealed class FilaDeHojeHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTes
         db.Consultas.Add(c);
         await db.SaveChangesAsync();
         return c.Id;
+    }
+
+    [Fact]
+    public async Task CONSULTA_QUE_TERMINOU_SEM_REGISTRO_PEDE_PARA_DIZER_SE_O_PACIENTE_VEIO()
+    {
+        var (c, dono, prof) = await PreparaAsync("FilaVencida");
+        var agendadaHoje = await ConsultaAsync(c.Id, prof, -120, EstadoConsulta.Agendada);
+        var confirmadaHoje = await ConsultaAsync(c.Id, prof, -90, EstadoConsulta.Confirmada);
+        var emCurso = await ConsultaAsync(c.Id, prof, -5, EstadoConsulta.Confirmada);
+        var deOntem = await ConsultaAsync(c.Id, prof, -26 * 60, EstadoConsulta.Agendada);
+        await ConsultaAsync(c.Id, prof, -27 * 60, EstadoConsulta.Atendida);
+        for (var i = 0; i < 11; i++) await ConsultaAsync(c.Id, prof, -(50 + i) * 60, EstadoConsulta.Confirmada);
+        var (outra, _, profOutra) = await PreparaAsync("FilaVencidaOutra");
+        await ConsultaAsync(outra.Id, profOutra, -26 * 60, EstadoConsulta.Agendada);
+
+        var fila = (await dono.GetFromJsonAsync<Fila>("/api/painel/fila-do-dia"))!;
+        foreach (var id in new[] { agendadaHoje, confirmadaHoje })
+        {
+            var i = fila.Itens.Single(x => x.ConsultaId == id);
+            Assert.Equal(("sem_registro", true, "registrar"), (i.Situacao, i.PrecisaAgir, i.Acao));
+        }
+        Assert.Equal("chegou", fila.Itens.Single(i => i.ConsultaId == emCurso).Acao); // ainda no horário dela
+        Assert.Equal((10, 12), (fila.Vencidas!.Count, fila.TotalVencidas));
+        Assert.Equal((deOntem, "registrar"), (fila.Vencidas[0].ConsultaId, fila.Vencidas[0].Acao));
+
+        // Quem não agenda não registra: não vê as de outros dias, nem é cobrado pelas de hoje.
+        var doMedico = (await (await api.ComoAsync(c.Medico.Email)).GetFromJsonAsync<Fila>("/api/painel/fila-do-dia"))!;
+        Assert.Null(doMedico.Vencidas);
+        Assert.All(doMedico.Itens, i => Assert.False(i.PrecisaAgir));
+
+        // Registradas, saem da fila; no dia delas, as antigas também pedem.
+        (await dono.PostAsJsonAsync($"/api/consultas/{deOntem}/estado", new { estado = "atendida" })).EnsureSuccessStatusCode();
+        (await dono.PostAsJsonAsync($"/api/consultas/{agendadaHoje}/estado", new { estado = "faltou" })).EnsureSuccessStatusCode();
+        fila = (await dono.GetFromJsonAsync<Fila>("/api/painel/fila-do-dia"))!;
+        Assert.Equal(11, fila.TotalVencidas);
+        Assert.False(fila.Itens.Single(i => i.ConsultaId == agendadaHoje).PrecisaAgir);
+        var antes = DateOnly.Parse(fila.Data).AddDays(-2).ToString("yyyy-MM-dd");
+        var antiga = (await dono.GetFromJsonAsync<Fila>($"/api/painel/fila-do-dia?data={antes}"))!;
+        Assert.NotEmpty(antiga.Itens);
+        Assert.All(antiga.Itens, i => Assert.Equal("registrar", i.Acao));
+        Assert.Null(antiga.Vencidas);
     }
 
     [Fact]

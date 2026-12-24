@@ -499,13 +499,15 @@ export interface ItemFilaDoDia {
   /** A consulta já terminou (o fim é antes de agora). */
   passou?: boolean;
   /** A ação de um toque que o servidor libera ali mesmo; null = só abrir. */
-  acao?: 'chegou' | 'chamar' | 'encerrar' | 'aprovar' | 'confirmar' | null;
+  acao?: 'chegou' | 'chamar' | 'encerrar' | 'aprovar' | 'confirmar' | 'registrar' | null;
 }
 export type EscopoDaFila = 'minhas' | 'clinica';
 export interface FilaDoDia {
   data: string; resumo: { situacao: string; quantidade: number }[]; itens: ItemFilaDoDia[];
   /** Só na fila de hoje: quem chegou ou foi chamado em outro dia e ninguém encerrou. */
   esquecidos?: ItemFilaDoDia[] | null;
+  /** Só na fila de hoje, para quem agenda: as mais recentes de outros dias sem dizer se o paciente veio. */
+  vencidas?: ItemFilaDoDia[] | null; totalVencidas?: number;
   /** O médico que atende alterna entre as suas e a clínica; nulo = sem alternância, a clínica inteira. */
   escopo?: EscopoDaFila | null;
 }

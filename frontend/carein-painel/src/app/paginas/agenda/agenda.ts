@@ -21,7 +21,7 @@ import { erroAo } from '../../nucleo/erros';
 import { Situacao, rotuloSituacao } from '../../nucleo/ui/situacao';
 import { CampoData, CampoHora } from '../../nucleo/ui/campos-data-hora';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
-import { linkTel, preferenciaLegivel, quandoBr, telefoneBr } from '../../nucleo/ui/texto';
+import { avisoTelefone, linkTel, preferenciaLegivel, quandoBr, telefoneBr } from '../../nucleo/ui/texto';
 import { teclaDeAtalho } from '../../nucleo/ui/atalhos';
 import { PrenderFoco } from '../../nucleo/ui/prender-foco';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
@@ -569,7 +569,7 @@ export class Agenda implements OnInit, OnDestroy {
   clicarCelula(col: Coluna, minutos: number) { this.abrirMarcacao(col, deMin(minutos)); }
 
   /** Erros de preenchimento, mostrados colados no campo (o servidor ainda decide conflito e regra). */
-  errosMarcacao = signal<{ paciente?: string; nome?: string; hora?: string }>({});
+  errosMarcacao = signal<{ paciente?: string; nome?: string; telefone?: string; hora?: string }>({});
   nomeDaMarcacao(m: Marcacao) { return m.novo ? m.novoNome.trim() : m.paciente?.nome ?? ''; }
   nomeEspecialidade(id: number | null) { return id == null ? '' : this.especialidadesDaClinica().find(e => e.id === id)?.nome ?? ''; }
   nomeTipo(id: number | null) { return id == null ? 'Consulta (duração padrão)' : this.tipos().find(t => t.id === id)?.nome ?? 'Consulta'; }
@@ -583,6 +583,7 @@ export class Agenda implements OnInit, OnDestroy {
   }
   campoMarcacao<K extends keyof Marcacao>(campo: K, valor: Marcacao[K]) {
     if (campo === 'hora') this.errosMarcacao.update(e => ({ ...e, hora: undefined }));
+    if (campo === 'novoTelefone' || campo === 'novo') this.errosMarcacao.update(e => ({ ...e, telefone: undefined }));
     if (campo === 'novoNome' || campo === 'novo') this.errosMarcacao.update(e => ({ ...e, nome: undefined, paciente: undefined }));
     const p = this.painel();
     if (p?.tipo !== 'marcar') return;
@@ -622,10 +623,11 @@ export class Agenda implements OnInit, OnDestroy {
     const erros = {
       paciente: !m.novo && !m.paciente ? 'Escolha o paciente na busca ou cadastre um novo.' : undefined,
       nome: m.novo && !m.novoNome.trim() ? 'Digite o nome do paciente.' : undefined,
+      telefone: (m.novo && avisoTelefone(m.novoTelefone)) || undefined,
       hora: !m.hora ? 'Escolha um horário livre ou digite a hora.' : undefined
     };
     this.errosMarcacao.set(erros);
-    const primeiro = erros.paciente ? 'mbusca' : erros.nome ? 'mnome' : erros.hora ? 'mhora' : null;
+    const primeiro = erros.paciente ? 'mbusca' : erros.nome ? 'mnome' : erros.telefone ? 'mtel' : erros.hora ? 'mhora' : null;
     if (primeiro) { setTimeout(() => document.getElementById(primeiro)?.focus()); return; }
     const pedido: NovaConsulta = {
       profissionalId: m.coluna.profissionalId,

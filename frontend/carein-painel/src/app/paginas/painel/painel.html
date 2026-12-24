@@ -76,7 +76,7 @@
           </div>
 
           <div class="secao-fila agir-secao">
-            <h3>Precisam de você @if (agir().length) { <span class="contagem-acao">{{ agir().length }}</span> }</h3>
+            <h3>Precisam de você @if (agir().length) { <span class="contagem-acao">{{ totalAgir() }}</span> }</h3>
             @if (agir().length) {
               <ul class="lista-linhas">
                 @for (i of agir(); track i.consultaId) {
@@ -96,21 +96,38 @@
                         <a class="btn-texto" routerLink="/sala-de-espera"
                            [attr.aria-label]="'Ver ' + i.paciente + ' na sala de espera'">Sala</a>
                       } @else {
-                        <a class="btn-texto" routerLink="/agenda" [queryParams]="{ data: dia(), consulta: i.consultaId }"
+                        <a class="btn-texto" routerLink="/agenda" [queryParams]="{ data: diaDe(i), consulta: i.consultaId }"
                            [attr.aria-label]="'Abrir a consulta de ' + i.paciente">Abrir</a>
                       }
                       <!-- a ação de um toque fica sempre no mesmo canto (direita) -->
-                      <span class="acao-um-toque">
-                        @if (i.acao; as a) {
+                      <span class="acao-um-toque" [class.duas]="i.acao === 'registrar'">
+                        @if (i.acao === 'registrar') {
+                          <button type="button" class="btn btn-neutro btn-pequeno" [id]="'falta-' + i.consultaId" [disabled]="ocupado() === i.consultaId"
+                                  (click)="pedirFalta(i)" [attr.aria-label]="'Marcar falta de ' + i.paciente">Faltou</button>
+                          <button type="button" class="btn btn-pequeno" [disabled]="ocupado() === i.consultaId" (click)="agir1(i, 'atendida')"
+                                  [attr.aria-label]="'Marcar como atendida: ' + i.paciente">Atendida</button>
+                        } @else if (i.acao; as a) {
                           <button type="button" class="btn btn-pequeno" [class.btn-neutro]="a === 'encerrar' || a === 'confirmar'"
                                   [disabled]="ocupado() === i.consultaId" (click)="agir1(i)"
                                   [attr.aria-label]="rotulosAcao[a] + ': ' + i.paciente">{{ rotulosAcao[a] }}</button>
                         }
                       </span>
                     </div>
+                    @if (confirmandoFalta() === i.consultaId) {
+                      <div class="confirmar confirmar-falta" role="group" [attr.aria-label]="'Confirmar falta de ' + i.paciente" (keydown.escape)="voltarDaFalta(i)">
+                        <span>Marcar falta de <strong>{{ i.paciente }}</strong>? Não dá para desfazer.</span>
+                        <div class="linha-acoes">
+                          <button type="button" class="btn btn-neutro btn-pequeno" (click)="voltarDaFalta(i)">Voltar</button>
+                          <button type="button" class="btn btn-pequeno" [id]="'falta-sim-' + i.consultaId" (click)="agir1(i, 'faltou')">Marcar falta</button>
+                        </div>
+                      </div>
+                    }
                   </li>
                 }
               </ul>
+              @if (vencidasFora(); as n) {
+                <p class="fraco sem-proximas">{{ n === 1 ? 'Mais 1 consulta' : 'Mais ' + n + ' consultas' }} de outros dias sem registro. As mais antigas aparecem conforme estas forem resolvidas.</p>
+              }
             } @else {
               <p class="tudo-certo">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
@@ -151,7 +168,7 @@
               </div>
               <div class="acoes-linha">
                 <app-situacao [estado]="i.situacao" />
-                <a class="btn btn-neutro btn-pequeno" routerLink="/agenda" [queryParams]="{ data: dia(), consulta: i.consultaId }"
+                <a class="btn btn-neutro btn-pequeno" routerLink="/agenda" [queryParams]="{ data: diaDe(i), consulta: i.consultaId }"
                    [attr.aria-label]="'Abrir a consulta de ' + i.paciente">Abrir</a>
               </div>
             </li>

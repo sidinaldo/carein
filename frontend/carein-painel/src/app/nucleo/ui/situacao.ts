@@ -5,7 +5,7 @@ export const ROTULOS_SITUACAO: Record<string, string> = {
   agendada: 'Agendada', confirmada: 'Confirmada', cancelada: 'Cancelada', remarcada: 'Remarcada', faltou: 'Faltou',
   atendida: 'Atendida', solicitada: 'Pedido online', aguardando: 'Na sala de espera', em_atendimento: 'Em atendimento',
   // situações da fila do dia (o servidor decide; aqui só o nome)
-  nao_respondeu: 'Não respondeu', sem_lembrete: 'Sem lembrete', aguardando_aprovacao: 'Pedido online',
+  sem_registro: 'Falta registrar', nao_respondeu: 'Não respondeu', sem_lembrete: 'Sem lembrete', aguardando_aprovacao: 'Pedido online',
   aguardando_lembrete: 'Lembrete ainda vai sair', confirmou: 'Confirmou', cancelou: 'Cancelou', remarcou: 'Remarcou',
   chegou: 'Na sala de espera', atrasado: 'Atrasado', espera_longa: 'Espera longa',
   // prontuário e cadastro
@@ -50,6 +50,7 @@ const ICONES: Record<string, string> = {
 };
 // Mesmos desenhos para os nomes da fila que equivalem a um da consulta.
 ICONES['aguardando_aprovacao'] = ICONES['solicitada'];
+ICONES['sem_registro'] = ICONES['nao_respondeu'].replace('M4 5h16v11H9l-5 4V5Z', 'M6 4h12v16H6V4Z');
 ICONES['confirmou'] = ICONES['confirmada'];
 ICONES['cancelou'] = ICONES['cancelada'];
 ICONES['remarcou'] = ICONES['remarcada'];

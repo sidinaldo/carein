@@ -875,7 +875,7 @@ select, input:where(:not([type=checkbox], [type=radio], [type=range], [type=file
 [data-estado=aguardando], [data-estado=em_atendimento] { --sit: var(--cor-info); }
 [data-estado=faltou] { --sit: var(--cor-erro); }
 /* fila do dia e sala de espera: precisa da recepção = âmbar; deu certo = verde; na casa = azul; problema = vermelho */
-[data-estado=nao_respondeu], [data-estado=sem_lembrete], [data-estado=aguardando_aprovacao], [data-estado=atrasado] { --sit: var(--cor-aviso); }
+[data-estado=sem_registro], [data-estado=nao_respondeu], [data-estado=sem_lembrete], [data-estado=aguardando_aprovacao], [data-estado=atrasado] { --sit: var(--cor-aviso); }
 [data-estado=confirmou] { --sit: var(--cor-sucesso); }
 [data-estado=chegou] { --sit: var(--cor-info); }
 [data-estado=espera_longa] { --sit: var(--cor-erro); }

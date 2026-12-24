@@ -7,6 +7,7 @@ import { Pacientes } from './pacientes';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { API } from '../../nucleo/api-base';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
+import { ToastServico } from '../../nucleo/toast/toast.servico';
 
 /** A tela de pacientes só desenha o que o servidor manda: a busca vai inteira para a API, e o
  *  cadastro novo pode vir já preenchido da conversa do WhatsApp. */
@@ -155,6 +156,20 @@ describe('Pacientes', () => {
       f.componentInstance.campo('observacao', '');
       f.detectChanges();
       expect(salvar().disabled).toBeTrue();
+    });
+
+    it('telefone inválido: o erro fica só no campo, com o foco, e nada vai ao servidor', async () => {
+      const f = await editando();
+      const el = f.nativeElement as HTMLElement;
+      document.body.appendChild(el);
+      f.componentInstance.campo('telefone', '123');
+      f.componentInstance.salvar();
+      f.detectChanges();
+      http.expectNone(r => r.method !== 'GET');
+      expect(el.querySelectorAll('.erro-campo').length).toBe(1);
+      expect(el.querySelector('#pfone-erro')!.textContent).toContain('Falta número');
+      expect(document.activeElement?.id).toBe('pfone');
+      expect(TestBed.inject(ToastServico).toasts().length).toBe(0);
     });
 
     it('trocar de paciente com alteração pergunta antes; "Continuar editando" mantém o formulário', async () => {

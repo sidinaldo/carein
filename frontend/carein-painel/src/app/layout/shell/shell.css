@@ -100,11 +100,23 @@
   .grupo-nome { padding-top: 2px; }
   .grupo a { min-height: 34px; }
 }
-@media (pointer: fine) and (max-height: 740px) {
+/* Janela comum em notebook (de 620 a 840 de altura útil): cabe até o grupo Conta, sem rolar, mesmo com Modelos no menu. */
+@media (pointer: fine) and (max-height: 840px) {
+  .lateral { padding: 10px 12px 8px; }
+  .marca { padding-bottom: 6px; }
+  .marca strong { font-size: 18px; line-height: 1.2; }
+  .atalhos-botao { top: -8px; }
+  .grupos { gap: 2px; padding-bottom: 4px; }
+  .grupo-nome { padding-top: 0; padding-bottom: 0; line-height: 1.35; }
+  .grupo ul { gap: 0; }
   .grupo a { min-height: 32px; }
-  .grupos { gap: 4px; }
-  .rodape { padding-top: 6px; }
+  .rodape { padding-top: 4px; }
+  .rodape .quem { min-height: 36px; }
   .sair { min-height: 34px; }
+}
+@media (pointer: fine) and (max-height: 670px) {
+  .grupo a { min-height: 27px; font-size: 13.5px; }
+  .grupo-nome { font-size: 10.5px; line-height: 1.25; }
 }
 
 /* Contador do menu: só o que pede ação (conversas aguardando, pacientes na sala). Âmbar com texto escuro (AA). */

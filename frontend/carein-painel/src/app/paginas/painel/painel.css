@@ -69,11 +69,15 @@
 /* Ação de um toque: coluna de largura fixa à direita, para o botão cair sempre no mesmo lugar. */
 .acao-um-toque { display: inline-flex; justify-content: flex-end; min-width: 104px; }
 .acao-um-toque .btn { min-width: 104px; min-height: 44px; }
+.acao-um-toque.duas { gap: 8px; }
+.confirmar-falta { flex-basis: 100%; grid-column: 1 / -1; margin: 6px 0; }
+.confirmar-falta .btn { min-height: 44px; }
 .acoes-linha .btn-texto { min-height: 44px; display: inline-flex; align-items: center; padding: 0 6px; }
 /* Celular: situação e o botão numa linha só (o link Abrir/Sala sai quando já há a ação de um toque). */
 @media (max-width: 700px) {
   .acao-um-toque, .acao-um-toque .btn { min-width: 0; }
   .acao-um-toque { margin-left: auto; }
+  .acao-um-toque.duas { gap: 6px; }
   li.tem-acao .acoes-linha { flex-wrap: nowrap; justify-content: space-between; }
   li.tem-acao .acoes-linha > .btn-texto { display: none; }
 }
