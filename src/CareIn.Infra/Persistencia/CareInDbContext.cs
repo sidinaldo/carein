@@ -65,6 +65,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<Feriado> Feriados => Set<Feriado>();
     public DbSet<Paciente> Pacientes => Set<Paciente>();
     public DbSet<ImportacaoContatos> ImportacoesContatos => Set<ImportacaoContatos>();
+    public DbSet<ImportacaoAgenda> ImportacoesAgenda => Set<ImportacaoAgenda>();
     public DbSet<Consulta> Consultas => Set<Consulta>();
     public DbSet<ConsultaEvento> ConsultasEventos => Set<ConsultaEvento>();
     public DbSet<Lembrete> Lembretes => Set<Lembrete>();
@@ -1024,6 +1025,11 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.HasOne<ImportacaoContatos>().WithMany().HasForeignKey(x => new { x.ImportacaoId, x.ClinicaId })
                 .HasPrincipalKey(i => new { i.Id, i.ClinicaId })
                 .HasConstraintName("fk_pacientes_importacao").OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.ImportacaoAgendaId).HasColumnName("importacao_agenda_id");
+            e.HasIndex(x => new { x.ClinicaId, x.ImportacaoAgendaId }).HasDatabaseName("ix_pacientes_importacao_agenda").HasFilter("importacao_agenda_id IS NOT NULL");
+            e.HasOne<ImportacaoAgenda>().WithMany().HasForeignKey(x => new { x.ImportacaoAgendaId, x.ClinicaId })
+                .HasPrincipalKey(i => new { i.Id, i.ClinicaId })
+                .HasConstraintName("fk_pacientes_importacao_agenda").OnDelete(DeleteBehavior.Restrict);
         });
 
         // ==================================================================== importacoes_contatos
@@ -1060,6 +1066,43 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.HasOne<Usuario>().WithMany().HasForeignKey(x => new { x.DesfeitaPor, x.ClinicaId })
                 .HasPrincipalKey(u => new { u.Id, u.ClinicaId })
                 .HasConstraintName("fk_importacoes_contatos_desfeita_por").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ==================================================================== importacoes_agenda
+        mb.Entity<ImportacaoAgenda>(e =>
+        {
+            e.ToTable("importacoes_agenda", t =>
+            {
+                t.HasCheckConstraint("ck_importacoes_agenda_liberada", "(liberada_em IS NULL) = (liberada_por IS NULL)");
+                t.HasCheckConstraint("ck_importacoes_agenda_desfeita",
+                    "(desfeita_em IS NULL) = (desfeita_por IS NULL) AND (desfeita_em IS NULL) = (apagadas IS NULL)");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.Fonte).HasColumnName("fonte").IsRequired().HasMaxLength(ImportacaoAgenda.MaxFonte);
+            e.Property(x => x.Consultas).HasColumnName("consultas");
+            e.Property(x => x.Pacientes).HasColumnName("pacientes");
+            e.Property(x => x.CriadoPor).HasColumnName("criado_por");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
+            e.Property(x => x.LiberadaEm).HasColumnName("liberada_em");
+            e.Property(x => x.LiberadaPor).HasColumnName("liberada_por");
+            e.Property(x => x.DesfeitaEm).HasColumnName("desfeita_em");
+            e.Property(x => x.DesfeitaPor).HasColumnName("desfeita_por");
+            e.Property(x => x.Apagadas).HasColumnName("apagadas");
+            e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_importacoes_agenda_id_clinica");
+            e.HasIndex(x => x.ClinicaId).HasDatabaseName("ix_importacoes_agenda_clinica");
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_importacoes_agenda_clinica").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => new { x.CriadoPor, x.ClinicaId })
+                .HasPrincipalKey(u => new { u.Id, u.ClinicaId })
+                .HasConstraintName("fk_importacoes_agenda_criado_por").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => new { x.LiberadaPor, x.ClinicaId })
+                .HasPrincipalKey(u => new { u.Id, u.ClinicaId })
+                .HasConstraintName("fk_importacoes_agenda_liberada_por").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => new { x.DesfeitaPor, x.ClinicaId })
+                .HasPrincipalKey(u => new { u.Id, u.ClinicaId })
+                .HasConstraintName("fk_importacoes_agenda_desfeita_por").OnDelete(DeleteBehavior.Restrict);
         });
 
         // ==================================================================== consultas
@@ -1119,6 +1162,11 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.HasOne<Consulta>().WithMany().HasForeignKey(x => new { x.RetornoDeId, x.ClinicaId })
                 .HasPrincipalKey(p => new { p.Id, p.ClinicaId })
                 .HasConstraintName("fk_consultas_retorno_de").OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.ImportacaoAgendaId).HasColumnName("importacao_agenda_id");
+            e.HasIndex(x => new { x.ClinicaId, x.ImportacaoAgendaId }).HasDatabaseName("ix_consultas_importacao_agenda").HasFilter("importacao_agenda_id IS NOT NULL");
+            e.HasOne<ImportacaoAgenda>().WithMany().HasForeignKey(x => new { x.ImportacaoAgendaId, x.ClinicaId })
+                .HasPrincipalKey(i => new { i.Id, i.ClinicaId })
+                .HasConstraintName("fk_consultas_importacao_agenda").OnDelete(DeleteBehavior.Restrict);
         });
 
         // ==================================================================== consultas_eventos

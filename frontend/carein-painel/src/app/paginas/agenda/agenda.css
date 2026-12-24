@@ -45,6 +45,7 @@
 .item-legenda.livres { color: var(--cor-sucesso); font-weight: 600; --sit: var(--cor-sucesso); --sit-texto: var(--cor-sucesso); }
 .marca-livre { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; border: 1.5px dashed currentColor; font-size: 11px; line-height: 1; }
 .dica-grade { margin-left: auto; }
+.legenda .dica-grade + .importar-agenda { margin-left: 0; }
 .vazio { padding: 32px; text-align: center; }
 
 /* ---------------------------------------------------------------- grade */
@@ -295,3 +296,6 @@ app-ficha-rapida.sobre-painel ::ng-deep .fundo-painel { z-index: 22; }
 .candidatos-vaga .quem { display: grid; min-width: 0; }
 .candidatos-vaga .quem small { color: var(--cor-texto-fraco); }
 .candidatos-vaga .btn { flex: none; min-height: 44px; }
+
+.agenda-parada { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 10px; padding: 8px 14px; border: 1px solid var(--cor-aviso-borda); border-radius: 10px; background: var(--cor-aviso-area); font-size: 14px; }
+.legenda .importar-agenda { display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 0 auto; white-space: nowrap; }

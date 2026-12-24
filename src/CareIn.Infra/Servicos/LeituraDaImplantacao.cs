@@ -40,7 +40,11 @@ public static class LeituraDaImplantacao
                     .Min(x => (DateTime?)x.CriadoEm),
                 ContatosEm = db.ImportacoesContatos.Where(i => i.ClinicaId == c.Id && i.DesfeitaEm == null).Min(i => (DateTime?)i.CriadoEm),
                 EquipeEm = db.Usuarios.Where(u => u.ClinicaId == c.Id && u.Ativo && u.Papel == PapelUsuario.Recepcionista).Min(u => (DateTime?)u.CriadoEm),
-                ConsultaEm = db.Consultas.Where(x => x.ClinicaId == c.Id).Min(x => (DateTime?)x.CriadoEm),
+                AgendaParada = db.ImportacoesAgenda.Any(i => i.ClinicaId == c.Id && i.DesfeitaEm == null && i.LiberadaEm == null),
+                // Só fica feito depois que o dono confere: até lá os lembretes dela estão parados.
+                AgendaEm = db.ImportacoesAgenda.Where(i => i.ClinicaId == c.Id && i.DesfeitaEm == null).Min(i => i.LiberadaEm),
+                // A consulta importada não prova o caminho de marcar e lembrar.
+                ConsultaEm = db.Consultas.Where(x => x.ClinicaId == c.Id && x.ImportacaoAgendaId == null).Min(x => (DateTime?)x.CriadoEm),
                 // Apagar o teste não desfaz o passo: ele já foi feito.
                 TesteEm = db.EventosAcesso.Where(e => e.ClinicaId == c.Id && e.Acao == AcoesTrilha.ConsultaDeTesteMarcada).Min(e => (DateTime?)e.Quando)
             }).ToListAsync(ct);
@@ -56,6 +60,8 @@ public static class LeituraDaImplantacao
                 (new("grade", "Montar os horários de quem atende", horarios, "Horários"), l.HorarioEm),
                 (new("whatsapp", "Conectar o WhatsApp da clínica", l.WhatsappEm is not null, "WhatsApp"), l.WhatsappEm),
                 (new("contatos", "Importar os contatos dos pacientes", l.ContatosEm is not null, "Contatos", Opcional: true), l.ContatosEm),
+                (new("agenda_marcada", "Importar a agenda já marcada", l.AgendaEm is not null && !l.AgendaParada, "Agenda marcada", Opcional: true,
+                    Pendencia: l.AgendaParada ? "Falta conferir" : null), l.AgendaEm),
                 (new("equipe", "Convidar a recepção", l.EquipeEm is not null, "Recepção", Opcional: true), l.EquipeEm),
                 (new("consulta_teste", "Marcar uma consulta de teste", l.ConsultaEm is not null || l.TesteEm is not null, "Consulta de teste"), l.TesteEm ?? l.ConsultaEm)
             ];

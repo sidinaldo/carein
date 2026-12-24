@@ -89,7 +89,13 @@
       @if (temEncaixe()) { <span class="item-legenda"><span class="marca-encaixe-legenda" aria-hidden="true"></span>Encaixe</span> }
       @if (resumo().livres) { <span class="item-legenda livres"><span class="marca-livre">+</span>Livres<strong>{{ resumo().livres }}</strong></span> }
       @if (podeAgendar()) { <span class="dica-grade fraco pequeno">Clique num horário para marcar · arraste uma consulta para remarcar</span> }
+      @if (podeImportar) { <a class="btn-texto importar-agenda" routerLink="/importar-agenda">Importar agenda</a> }
     </div>
+  }
+
+  @if (agendaParada(); as n) {
+    <p class="agenda-parada"><span><strong>Lembretes parados.</strong> {{ n === 1 ? '1 consulta importada espera' : n + ' consultas importadas esperam' }} você conferir.</span>
+      <a class="btn btn-neutro" routerLink="/importar-agenda">Conferir e liberar</a></p>
   }
 
   @if (erroCarga()) {

@@ -9,6 +9,7 @@ import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
 import { GradeServico } from '../../nucleo/servicos/grade.servico';
 import { PacientesServico } from '../../nucleo/servicos/pacientes.servico';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
+import { AgendaImportadaServico } from '../../nucleo/servicos/agenda-importada.servico';
 import { AoVivoServico } from '../../nucleo/servicos/ao-vivo.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import {
@@ -131,6 +132,10 @@ export class Agenda implements OnInit, OnDestroy {
   arrastando = signal<Consulta | null>(null);
   alvoArraste = signal<{ chave: string; minutos: number } | null>(null);
 
+  private importada = inject(AgendaImportadaServico);
+  readonly podeImportar = this.auth.pode('configurar_clinica');
+  /** Consultas importadas cujos lembretes esperam o dono conferir. */
+  agendaParada = signal(0);
   podeAgendar = computed(() => this.auth.pode('agendar'));
   aoVivoLigado = computed(() => this.aoVivo.conectado());
   podeEncaixe = computed(() => this.auth.pode('forcar_encaixe'));
@@ -319,6 +324,9 @@ export class Agenda implements OnInit, OnDestroy {
         error: () => { }
       });
     };
+    if (this.podeImportar) this.importada.tela().subscribe({
+      next: t => this.agendaParada.set(t.importacoes.filter(i => i.situacao === 'aguardando').reduce((n, i) => n + i.consultas, 0)), error: () => { }
+    });
     this.relogio = setInterval(() => { this.agora.set(minutoAgora()); this.hojeIso.set(hojeLocal()); }, 60_000);
     this.cadastros.profissionais(false).subscribe({
       next: p => { this.profissionais.set(p); if (!this.profissionalId() && this.visao() === 'semana' && p.length) this.profissionalId.set(p[0].id); this.carregar(); },

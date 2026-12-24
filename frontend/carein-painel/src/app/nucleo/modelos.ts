@@ -77,7 +77,7 @@ export interface DadosClinica {
   tipoNome?: string | null;
 }
 /** `nome` é o curto; `opcional` não segura a conclusão. */
-export interface PassoOnboarding { codigo: string; titulo: string; feito: boolean; nome?: string; opcional?: boolean; }
+export interface PassoOnboarding { codigo: string; titulo: string; feito: boolean; nome?: string; opcional?: boolean; pendencia?: string | null; }
 export interface Onboarding { passos: PassoOnboarding[]; concluido: boolean; }
 
 export interface RespostaToken {
@@ -789,3 +789,37 @@ export interface CancelamentoPlano {
   periodicidade: Periodicidade; mesesUsados: number; valorCheioCentavos: number; valorPagoCentavos: number;
   cobrarCentavos: number; devolverCentavos: number; usaAte: string | null; cancelado: boolean;
 }
+
+// ----- importar a agenda já marcada (etapa 4)
+export interface LinhaAgenda {
+  paciente: string | null; telefone: string | null; data: string | null; hora: string | null; profissional: string | null; tipo: string | null; duracao: string | null;
+  /** Escolhas feitas na tela: vencem o texto da planilha. */
+  pacienteId: number | null; profissionalId: number | null; tipoConsultaId: number | null;
+  aceitar: boolean; incluir: boolean;
+}
+export interface PedidoDeAgenda { linhas: LinhaAgenda[]; dddPadrao: string | null; regra: string | null; confirmo: boolean; fonte: string | null; }
+export type SituacaoNaAgenda = 'nova' | 'para_decidir' | 'ja_na_agenda' | 'repetida' | 'passada' | 'com_erro';
+export interface ConsultaConferida {
+  numero: number; linha: LinhaAgenda; situacao: SituacaoNaAgenda; telefone: string | null; inicio: string | null; duracaoMinutos: number | null;
+  profissional: string | null; tipo: string | null; pacienteNovo: boolean; parecido: { id: number; nome: string } | null;
+  erros: Partial<Record<keyof LinhaAgenda, string>>; avisos: string[]; conflitos: string[];
+}
+export interface NomeSemPar { texto: string; linhas: number; }
+/** As contagens são só das linhas incluídas. */
+export interface ConferenciaDeAgenda {
+  linhas: ConsultaConferida[]; novas: number; paraDecidir: number; jaNaAgenda: number; repetidas: number; passadas: number; comErro: number; pacientesNovos: number;
+  primeiroDia: string | null; ultimoDia: string | null; profissionaisSemPar: NomeSemPar[]; tiposSemPar: NomeSemPar[]; colunasIgnoradas: string[];
+}
+export interface AgendaImportada { importacaoId: number | null; consultas: number; pacientes: number; jaNaAgenda: number; passadas: number; }
+export interface OpcaoDaAgenda { id: number; nome: string; }
+export interface ImportacaoDeAgendaFeita {
+  id: number; situacao: 'aguardando' | 'liberada' | 'desfeita'; quando: string; por: string; fonte: string; consultas: number; pacientes: number;
+  liberadaEm: string | null; liberadaPor: string | null; desfeitaEm: string | null; desfeitaPor: string | null; apagadas: number | null;
+}
+export interface TelaDeAgenda { dddSugerido: string | null; maxConsultas: number; profissionais: OpcaoDaAgenda[]; tipos: OpcaoDaAgenda[]; importacoes: ImportacaoDeAgendaFeita[]; }
+export interface ConsultaParaConferir { id: number; hora: string; paciente: string; profissional: string; tipo: string | null; encaixe: boolean; semLembretePorque: string | null; }
+export interface AgendaParaConferir {
+  id: number; liberada: boolean; consultas: number; comLembrete: number; aviso: string | null; dias: { data: string; consultas: ConsultaParaConferir[] }[];
+}
+export interface LembretesLiberados { consultas: number; lembretes: number; }
+export interface EfeitoNaAgenda { apagar: number; manter: number; pacientesQueSaem: number; motivos: string[]; }

@@ -80,6 +80,8 @@ public sealed class ServicoLembretes(CareInDbContext db, IContextoClinica contex
         // Sem autorização, o lembrete já nasce descartado: a tela não promete o que não vai sair.
         var impedimento = TextosContatos.Impedimento(await db.Pacientes.AsNoTracking().Where(p => p.Id == c.PacienteId)
             .Select(p => p.AutorizacaoLembrete).FirstAsync(ct));
+        if (c.ImportacaoAgendaId is { } i && !await db.ImportacoesAgenda.AnyAsync(x => x.Id == i && x.LiberadaEm != null, ct))
+            impedimento ??= ImportacaoAgenda.LembreteParado;
         foreach (var tipo in new[] { TipoLembrete.D1, TipoLembrete.H2 })
         {
             if (AgendaDeLembretes.Planejar(tipo, inicioLocal, cfg.JanelaInicio, cfg.JanelaFim) is not { } local) continue;
@@ -109,11 +111,19 @@ public sealed class ServicoLembretes(CareInDbContext db, IContextoClinica contex
         var parados = await db.Lembretes.Where(l => l.Estado == EstadoLembrete.Descartado && motivos.Contains(l.Motivo) && l.AgendadoPara > agora
             && db.Consultas.Any(c => c.Id == l.ConsultaId && c.PacienteId == p.Id
                                      && (c.Estado == EstadoConsulta.Agendada || c.Estado == EstadoConsulta.Confirmada))).ToListAsync(ct);
+        var daAgendaParada = await db.Consultas.Where(c => c.PacienteId == p.Id
+            && db.ImportacoesAgenda.Any(i => i.Id == c.ImportacaoAgendaId && i.LiberadaEm == null)).Select(c => c.Id).ToListAsync(ct);
         foreach (var l in parados)
         {
+            l.AtualizadoEm = agora;
+            // Já pode receber, mas a agenda importada ainda espera o dono: troca o motivo e continua parado.
+            if (daAgendaParada.Contains(l.ConsultaId))
+            {
+                l.Motivo = ImportacaoAgenda.LembreteParado;
+                continue;
+            }
             l.Estado = EstadoLembrete.Pendente;
             l.Motivo = null;
-            l.AtualizadoEm = agora;
         }
     }
 

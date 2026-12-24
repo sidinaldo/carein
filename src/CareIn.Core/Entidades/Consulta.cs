@@ -42,6 +42,8 @@ public class Paciente : IPertenceAClinica
 
     /// <summary>A importação de contatos que criou este cadastro. Nulo = nasceu na recepção, no portal ou na conversa.</summary>
     public long? ImportacaoId { get; set; }
+    /// <summary>A importação da agenda já marcada que criou este cadastro.</summary>
+    public long? ImportacaoAgendaId { get; set; }
     public AutorizacaoLembrete AutorizacaoLembrete { get; set; } = AutorizacaoLembrete.Autorizado;
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
@@ -91,6 +93,10 @@ public class Consulta : IPertenceAClinica
 
     /// <summary>Quando foi chamado da sala de espera para o atendimento.</summary>
     public DateTime? ChamadoEm { get; set; }
+
+    /// <summary>A importação que trouxe esta consulta da agenda antiga. Enquanto o dono não confere, os lembretes
+    /// dela ficam parados.</summary>
+    public long? ImportacaoAgendaId { get; set; }
 
     public DateTime CriadoEm { get; set; }
     public long? CriadoPor { get; set; }

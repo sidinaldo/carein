@@ -623,7 +623,8 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
 
     // ==================================================================== apoio
     /// <summary>Trava da agenda do profissional até o fim da transação (advisory lock do Postgres).</summary>
-    private Task TravarAgendaAsync(long profissionalId, CancellationToken ct) =>
+    private Task TravarAgendaAsync(long profissionalId, CancellationToken ct) => TravarAgendaAsync(db, profissionalId, ct);
+    internal static Task TravarAgendaAsync(CareInDbContext db, long profissionalId, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({"carein:agenda:" + profissionalId}, 0))", ct);
 

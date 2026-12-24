@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using CareIn.Core;
 using CareIn.Core.Entidades;
 using CareIn.Core.Implantacao;
@@ -324,7 +323,10 @@ public sealed class ServicoContatos(CareInDbContext db, IContextoClinica context
             || db.RegistrosClinicos.Any(r => r.PacienteId == p.Id) || db.DocumentosClinicos.Any(d => d.PacienteId == p.Id)
             || db.SolicitacoesTitular.Any(s => s.PacienteId == p.Id)));
 
-    private IQueryable<Paciente> SemUso(long importacaoId) => db.Pacientes.Where(p => p.ImportacaoId == importacaoId && p.AtualizadoEm == p.CriadoEm
+    private IQueryable<Paciente> SemUso(long importacaoId) => SemUso(db, db.Pacientes.Where(p => p.ImportacaoId == importacaoId));
+
+    /// <summary>Destes cadastros, os que ninguém usou nem alterou depois de criados: podem ser apagados.</summary>
+    internal static IQueryable<Paciente> SemUso(CareInDbContext db, IQueryable<Paciente> de) => de.Where(p => p.AtualizadoEm == p.CriadoEm
         && !db.Consultas.Any(c => c.PacienteId == p.Id) && !db.ListaEspera.Any(e => e.PacienteId == p.Id)
         && !db.RegistrosClinicos.Any(r => r.PacienteId == p.Id) && !db.DocumentosClinicos.Any(d => d.PacienteId == p.Id)
         && !db.SolicitacoesTitular.Any(s => s.PacienteId == p.Id));
@@ -345,12 +347,7 @@ public sealed class ServicoContatos(CareInDbContext db, IContextoClinica context
     public async Task<TelaDeContatos> TelaAsync(CancellationToken ct)
     {
         var fuso = await leitor.FusoAsync(ct);
-        var telefone = new string((await db.Clinicas.AsNoTracking().Select(c => c.Telefone).FirstAsync(ct) ?? "").Where(char.IsAsciiDigit).ToArray());
-        if (telefone.Length is 12 or 13 && telefone.StartsWith("55", StringComparison.Ordinal)) telefone = telefone[2..];
-        var ddd = telefone.Length is 10 or 11 && TelefoneDeContato.DddExiste(telefone[..2]) ? telefone[..2]
-            // Sem telefone na clínica, o DDD mais comum entre os pacientes.
-            : await db.Pacientes.Where(p => p.Telefone != null && p.Telefone.Length == 13 && p.Telefone.StartsWith("55"))
-                .GroupBy(p => p.Telefone!.Substring(2, 2)).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => g.Key).FirstOrDefaultAsync(ct);
+        var ddd = await DddSugeridoAsync(db, ct);
         var feitas = await (
                 from i in db.ImportacoesContatos
                 join u in db.Usuarios on i.CriadoPor equals u.Id
@@ -365,10 +362,22 @@ public sealed class ServicoContatos(CareInDbContext db, IContextoClinica context
     }
 
     // ==================================================================== apoio
+    internal static async Task<string?> DddSugeridoAsync(CareInDbContext db, CancellationToken ct)
+    {
+        var telefone = new string((await db.Clinicas.AsNoTracking().Select(c => c.Telefone).FirstAsync(ct) ?? "").Where(char.IsAsciiDigit).ToArray());
+        if (telefone.Length is 12 or 13 && telefone.StartsWith("55", StringComparison.Ordinal)) telefone = telefone[2..];
+        return telefone.Length is 10 or 11 && TelefoneDeContato.DddExiste(telefone[..2]) ? telefone[..2]
+            // Sem telefone na clínica, o DDD mais comum entre os pacientes.
+            : await db.Pacientes.Where(p => p.Telefone != null && p.Telefone.Length == 13 && p.Telefone.StartsWith("55"))
+                .GroupBy(p => p.Telefone!.Substring(2, 2)).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => g.Key).FirstOrDefaultAsync(ct);
+    }
+
     internal static string NomeDaOrigem(ImportacaoContatos i) =>
         TextosContatos.NomeDaOrigem(i.Origem) + (i.OrigemDetalhe is { } d ? $": {d}" : "");
 
-    private Task TravarAsync(CancellationToken ct) => db.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(7303, {(int)contexto.ClinicaId})", ct);
+    private Task TravarAsync(CancellationToken ct) => TravarAsync(db, contexto.ClinicaId, ct);
+    /// <summary>Uma importação por vez na clínica, de contatos ou de agenda: as duas criam paciente.</summary>
+    internal static Task TravarAsync(CareInDbContext db, long clinicaId, CancellationToken ct) => db.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(7303, {(int)clinicaId})", ct);
     private void Trilha(string acao, string alvo) => ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, acao, alvo);
     private DateTime Agora => relogio.GetUtcNow().UtcDateTime;
 
@@ -409,7 +418,5 @@ public sealed class ServicoContatos(CareInDbContext db, IContextoClinica context
     private static string? Vazio(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
     private static string Local(DateTime utc, string fuso) => HorarioDaClinica.ParaLocal(utc, fuso).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
 
-    /// <summary>Para comparar nomes e títulos: sem acento, em minúsculas e com um espaço só.</summary>
-    private static string SemAcento(string s) => string.Join(' ', new string(s.ToLowerInvariant().Normalize(NormalizationForm.FormD)
-        .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray()).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    private static string SemAcento(string s) => TextoSemAcento.De(s);
 }

@@ -1,0 +1,187 @@
+<div class="miolo">
+  @for (i of paradas(); track i.id) { <app-conferir-agenda [de]="i" [focar]="recente() === i.id" (liberou)="mudou()" (desfazer)="desfazer(i)" /> }
+  @if (erroTela()) {
+    <div class="erro-carga" role="alert"><span>{{ erroTela() }}</span><button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar(true)">Tentar de novo</button></div>
+  }
+  @if (tela() && !tela()!.profissionais.length) {
+    <p class="sem-quem">Antes da agenda, cadastre quem atende e os horários. <a routerLink="/cadastros">Cadastrar quem atende</a></p>
+  }
+  <p class="explica">Traga as consultas que já estavam marcadas. O que já está na agenda não duplica, o que já passou não entra, e <strong>os lembretes ficam parados até você conferir</strong>.</p>
+  <div class="entradas">
+    <button type="button" class="btn" [class.btn-neutro]="linhas().length || paradas().length" [disabled]="lendo()" (click)="arquivo.click()">{{ lendo() ? 'Lendo…' : 'Enviar planilha' }}</button>
+    <input #arquivo type="file" hidden accept=".xlsx,.csv,.txt" aria-label="Planilha da agenda" (change)="escolherArquivo(arquivo)" />
+    <button type="button" class="btn btn-neutro" [attr.aria-expanded]="colando()" (click)="colando.set(!colando())">Colar uma lista</button>
+    <button type="button" class="btn-texto" (click)="baixarModelo()">Baixar planilha modelo</button>
+  </div>
+  <p class="ajuda-arquivo fraco">Planilha .xlsx ou .csv, uma consulta por linha, com paciente, telefone, data, hora e quem atende.</p>
+  @if (colando()) {
+    <div class="colar campo">
+      <label for="ia-texto">Cole do Excel ou do Google Planilhas, uma consulta por linha</label>
+      <textarea id="ia-texto" rows="5" placeholder="Maria Lima; (84) 98888-7777; 15/01/2027; 14:30; Dra. Ana" aria-describedby="ia-texto-dica" [ngModel]="texto()" (ngModelChange)="texto.set($event)"></textarea>
+      <span class="ajuda" id="ia-texto-dica">Ordem: paciente, telefone, data, hora, quem atende, tipo. Se a primeira linha tiver os títulos, a ordem pode ser outra.</span>
+      <button type="button" class="btn" [disabled]="lendo() || !texto().trim()" (click)="ler(texto())">{{ lendo() ? 'Lendo…' : 'Conferir a lista' }}</button>
+    </div>
+  }
+  @if (erroLeitura()) { <p class="erro-campo" role="alert">{{ erroLeitura() }}</p> }
+  <div class="campo ddd">
+    <label for="ia-ddd">DDD para número que vier sem</label>
+    <input #campoDdd id="ia-ddd" name="ddd" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="Ex.: 84" [ngModel]="ddd()" (ngModelChange)="mudarDdd($event)"
+      [attr.aria-invalid]="!!erroDdd() || null" [attr.aria-describedby]="erroDdd() ? 'ia-e-ddd' : null" />
+    @if (erroDdd()) { <p class="erro-campo" role="alert" id="ia-e-ddd">{{ erroDdd() }}</p> }
+  </div>
+</div>
+
+@if (linhas().length) {
+  <form (ngSubmit)="importar()" novalidate>
+    @if (ignoradas().length) { <p class="resumo-acao">Colunas que não importamos: {{ ignoradas().join(', ') }}. Observação fica de fora porque pode ter dado de saúde.</p> }
+    @if (erroConferencia()) {
+      <div class="erro-carga" role="alert"><span>{{ erroConferencia() }}</span><button type="button" class="btn btn-neutro btn-pequeno" (click)="conferir()">Tentar de novo</button></div>
+    }
+    @if (!ddd() && semDdd(); as n) {
+      <p class="resumo-acao aviso-ddd"><span>{{ plural(n, 'número veio', 'números vieram') }} sem DDD. Informe o DDD da clínica e {{ n === 1 ? 'ele se completa' : 'todos se completam' }}.</span>
+        <button type="button" class="btn btn-neutro" (click)="campoDdd.focus()">Informar o DDD</button></p>
+    }
+    @if (profissionais().length) {
+      <div class="pares" role="group" aria-labelledby="ia-pares-quem">
+        <h3 id="ia-pares-quem">Quem é quem na planilha</h3>
+        <p class="fraco">Estes nomes não estão em quem atende. A escolha vale para todas as linhas com o mesmo nome.</p>
+        @for (p of profissionais(); track p.texto) {
+          <div class="par"><label [for]="'ia-prof-' + $index"><strong>{{ p.texto }}</strong>&ngsp;<span class="fraco">em {{ plural(p.linhas, 'consulta', 'consultas') }}</span></label>
+            <select [id]="'ia-prof-' + $index" [name]="'prof-' + $index" [ngModel]="p.id" (ngModelChange)="escolherPar('profissional', p.texto, $event)">
+              <option [ngValue]="null">Escolha quem atende</option>
+              @for (o of tela()?.profissionais ?? []; track o.id) { <option [ngValue]="o.id">{{ o.nome }}</option> }
+            </select></div>
+        }
+      </div>
+    }
+    @if (tipos().length) {
+      <div class="pares" role="group" aria-labelledby="ia-pares-tipo">
+        <h3 id="ia-pares-tipo">Tipos de consulta da planilha</h3>
+        <p class="fraco">Escolha o tipo para usar a duração dele. Sem escolha, vale a duração padrão de quem atende e o nome vai para a observação.</p>
+        @for (p of tipos(); track p.texto) {
+          <div class="par"><label [for]="'ia-tipo-' + $index"><strong>{{ p.texto }}</strong>&ngsp;<span class="fraco">em {{ plural(p.linhas, 'consulta', 'consultas') }}</span></label>
+            <select [id]="'ia-tipo-' + $index" [name]="'tipo-' + $index" [ngModel]="p.id" (ngModelChange)="escolherPar('tipo', p.texto, $event)">
+              <option [ngValue]="null">Sem tipo</option>
+              @for (o of tela()?.tipos ?? []; track o.id) { <option [ngValue]="o.id">{{ o.nome }}</option> }
+            </select></div>
+        }
+      </div>
+    }
+    <div class="declaracao">
+      <h3>Sobre esta agenda</h3>
+      @if (resultado()?.pacientesNovos; as n) {
+        <fieldset>
+          <legend>{{ n === 1 ? '1 paciente ainda não está no cadastro e entra junto. Ele pode' : n + ' pacientes ainda não estão no cadastro e entram junto. Eles podem' }} receber lembrete?</legend>
+          <label class="opcao-marcavel"><input type="radio" name="regra" value="todos" [checked]="regra() === 'todos'" (change)="regra.set('todos')" /><span>Sim: a clínica já tem a autorização {{ n === 1 ? 'dele' : 'deles' }}</span></label>
+          <label class="opcao-marcavel"><input type="radio" name="regra" value="ninguem" [checked]="regra() === 'ninguem'" (change)="regra.set('ninguem')" /><span>Ainda não: autorizo depois, na ficha de cada paciente</span></label>
+          <p class="fraco">Quem já é paciente continua com a autorização que tem.</p>
+        </fieldset>
+      }
+      <label class="opcao-marcavel"><input type="checkbox" name="confirmo" [checked]="confirmo()" (change)="confirmo.set($any($event.target).checked)" /><span>Confirmo que a clínica pode guardar estes dados para o atendimento.</span></label>
+    </div>
+
+    @if (resultado(); as r) {
+      <p class="resumo-acao" role="status">{{ plural(r.novas, 'consulta pronta', 'consultas prontas') }}@if (r.novas && r.primeiroDia) {, {{ r.primeiroDia === r.ultimoDia ? quando(r.primeiroDia) : 'de ' + quando(r.primeiroDia) + ' a ' + quando(r.ultimoDia!) }}}@if (r.jaNaAgenda) {, {{ plural(r.jaNaAgenda, 'já está na agenda', 'já estão na agenda') }}}@if (r.repetidas) {, {{ plural(r.repetidas, 'repetida', 'repetidas') }}}@if (r.passadas) {, {{ plural(r.passadas, 'já passou', 'já passaram') }}}@if (r.comErro) {, {{ r.comErro }} para corrigir}@if (r.paraDecidir) {, {{ r.paraDecidir }} com conflito}.
+        @if (r.comErro || r.paraDecidir) { Nada é importado enquanto houver marcada com erro ou conflito. }</p>
+      @if (emDia() && r.paraDecidir) {
+        <div class="resumo-acao decidir"><span>{{ plural(r.paraDecidir, 'consulta cai', 'consultas caem') }} em horário ocupado, feriado, bloqueio ou fora da grade. Se for assim mesmo, {{ r.paraDecidir === 1 ? 'ela entra' : 'elas entram' }} como encaixe.</span>
+          <button type="button" class="btn btn-neutro" (click)="filtrar('para_decidir')">Ver {{ r.paraDecidir === 1 ? 'o conflito' : 'os conflitos' }}</button>
+          <button type="button" class="btn btn-neutro" (click)="aceitarConflitos()">Marcar assim mesmo</button>
+          <button type="button" class="btn-texto" (click)="deixarConflitosDeFora()">Deixar de fora</button></div>
+      }
+    }
+
+    <div class="ferramentas">
+      <div class="campo procurar"><label class="so-leitor" for="ia-busca">Procurar na lista</label>
+        <input id="ia-busca" name="busca" type="search" placeholder="Procurar paciente, data ou quem atende" autocomplete="off" [ngModel]="busca()" (ngModelChange)="procurar($event)" (keydown.enter)="$event.preventDefault()" /></div>
+      <div class="segmentado" role="group" aria-label="Mostrar">
+        @for (f of filtros; track f.codigo) {
+          <button type="button" [attr.aria-pressed]="filtro() === f.codigo" (click)="filtrar(f.codigo)">{{ f.nome }} <span class="numero">{{ contagem()[f.codigo] }}</span></button>
+        }
+      </div>
+    </div>
+    <div class="selecao">
+      <label class="opcao-marcavel"><input type="checkbox" name="todas" [checked]="todasMarcadas()" [indeterminate]="algumasMarcadas()" [disabled]="!filtradas().length" (change)="marcarFiltradas($any($event.target).checked)" />
+        {{ filtro() === 'todas' && !busca() ? 'Marcar todas' : 'Marcar as ' + filtradas().length + ' mostradas' }}</label>
+      <span class="fraco" role="status">{{ marcadas() }} de {{ plural(linhas().length, 'consulta marcada', 'consultas marcadas') }}</span>
+      @if (emDia() && resultado()?.comErro) { <button type="button" class="btn-texto" (click)="desmarcarComErro()">Desmarcar as que têm erro</button> }
+    </div>
+
+    <ul class="contatos">
+      @for (l of visiveis(); track l.id) {
+        @let c = conferida(l);
+        @let nome = l.paciente || 'consulta sem paciente';
+        <li [class.fora]="!l.incluir">
+          <div class="contato">
+            <label class="caixa"><input type="checkbox" [name]="'incluir-' + l.id" [checked]="l.incluir" (change)="mudar(l.id, { incluir: $any($event.target).checked })" />
+              <span class="so-leitor">Importar {{ nome }}, {{ quandoDe(l) }}</span></label>
+            <span class="quem"><strong>{{ quandoDe(l) }}</strong> {{ l.paciente || 'Sem paciente' }}
+              <span class="fraco">{{ c?.profissional || l.profissional || 'sem quem atende' }}@if (c?.tipo || l.tipo) {, {{ c?.tipo || l.tipo }}}@if (c?.duracaoMinutos) {, {{ c?.duracaoMinutos }} min}. {{ c?.telefone || l.telefone || 'Sem telefone' }}</span></span>
+            <span class="estado">@let s = situacao(l); <app-situacao [estado]="s.estado" [texto]="s.texto" modo="texto" />
+              @if (l.incluir && c?.pacienteNovo) { <span class="fraco">Paciente novo</span> }</span>
+            @if (c?.situacao !== 'ja_na_agenda' || editando() === l.id) {
+              <button type="button" class="btn-texto" [id]="'ia-editar-' + l.id" [attr.aria-expanded]="editando() === l.id" [attr.aria-label]="(editando() === l.id ? 'Fechar ' : c?.situacao === 'com_erro' ? 'Corrigir ' : 'Editar ') + nome" (click)="editar(l.id)">{{ editando() === l.id ? 'Fechar' : c?.situacao === 'com_erro' ? 'Corrigir' : 'Editar' }}</button>
+            }
+          </div>
+          @if (editando() === l.id) {
+            <div class="campos" role="group" [attr.aria-label]="'Dados de ' + nome">
+              @for (f of campos; track f.campo) {
+                <div class="campo"><label [for]="'ia-' + f.campo + '-' + l.id">{{ f.rotulo }}</label>
+                  <input [id]="'ia-' + f.campo + '-' + l.id" [name]="f.campo + '-' + l.id" [type]="f.tipo" autocomplete="off" [placeholder]="f.campo === 'duracao' && c?.duracaoMinutos ? c!.duracaoMinutos + ' (padrão)' : f.exemplo" [ngModel]="l[f.campo]" (ngModelChange)="escrever(l.id, f.campo, $event)" (keydown.enter)="$event.preventDefault(); editar(l.id)"
+                    [attr.aria-invalid]="!!erro(l, f.campo) || null" [attr.aria-describedby]="erro(l, f.campo) ? 'ia-e-' + f.campo + '-' + l.id : null" />
+                  @if (erro(l, f.campo); as e) { <p class="erro-campo" [id]="'ia-e-' + f.campo + '-' + l.id">{{ e }}</p> }</div>
+              }
+              <div class="campo"><label [for]="'ia-profissional-' + l.id">Quem atende</label>
+                <select [id]="'ia-profissional-' + l.id" [name]="'profissional-' + l.id" [ngModel]="l.profissionalId" (ngModelChange)="mudar(l.id, { profissionalId: $event, aceitar: false })" [attr.aria-invalid]="!!erro(l, 'profissional') || null" [attr.aria-describedby]="erro(l, 'profissional') ? 'ia-e-profissional-' + l.id : null">
+                  <option [ngValue]="null">{{ !l.profissionalId && c?.profissional ? c!.profissional + ' (da planilha)' : 'Escolha' }}</option>
+                  @for (o of tela()?.profissionais ?? []; track o.id) { <option [ngValue]="o.id">{{ o.nome }}</option> }
+                </select>
+                @if (erro(l, 'profissional'); as e) { <p class="erro-campo" [id]="'ia-e-profissional-' + l.id">{{ e }}</p> }</div>
+              <div class="campo"><label [for]="'ia-tipo-de-' + l.id">Tipo de consulta</label>
+                <select [id]="'ia-tipo-de-' + l.id" [name]="'tipo-de-' + l.id" [ngModel]="l.tipoConsultaId" (ngModelChange)="mudar(l.id, { tipoConsultaId: $event, aceitar: false })">
+                  <option [ngValue]="null">{{ !l.tipoConsultaId && c?.tipo ? c!.tipo + ' (da planilha)' : 'Sem tipo' }}</option>
+                  @for (o of tela()?.tipos ?? []; track o.id) { <option [ngValue]="o.id">{{ o.nome }}</option> }
+                </select></div>
+            </div>
+          } @else {
+            @for (e of erros(l); track e) { <p class="erro-campo linha-aviso">{{ e }}</p> }
+          }
+          @for (x of c?.conflitos ?? []; track x) { <p class="linha-aviso conflito">{{ x }}</p> }
+          @for (a of c?.avisos ?? []; track a) { <p class="fraco linha-aviso">{{ a }}</p> }
+          @if (l.incluir && c?.parecido; as p) {
+            <p class="linha-acao"><button type="button" class="btn-texto" (click)="mudar(l.id, { pacienteId: p.id })">É a mesma pessoa: usar o cadastro de {{ p.nome }}</button></p>
+          }
+          @if (l.incluir && c?.conflitos?.length) {
+            <label class="opcao-marcavel linha-acao"><input type="checkbox" [name]="'aceitar-' + l.id" [checked]="l.aceitar" (change)="mudar(l.id, { aceitar: $any($event.target).checked })" /><span>Marcar assim mesmo, como encaixe<span class="so-leitor">: {{ nome }}, {{ quandoDe(l) }}</span></span></label>
+          }
+        </li>
+      } @empty { <li class="fraco">Nenhuma consulta neste filtro.</li> }
+    </ul>
+    @if (filtradas().length > visiveis().length) {
+      <div class="mais"><button type="button" class="btn btn-neutro" (click)="mostrarMais()">Mostrar mais</button><span class="fraco">{{ visiveis().length }} de {{ filtradas().length }}</span></div>
+    }
+
+    <app-acoes-formulario [sujo]="true" [impedimento]="impedimento()" [salvando]="salvando()" [textoSalvar]="textoSalvar()" textoSujo="Agenda ainda não importada" textoDescartar="Limpar a lista" (descartar)="limpar()" />
+  </form>
+}
+
+@if (tela()?.importacoes?.length) {
+  <section class="feitas" aria-labelledby="ia-feitas">
+    <h3 id="ia-feitas">Importações feitas</h3>
+    <ul>
+      @for (i of tela()!.importacoes; track i.id) {
+        <li>
+          <span class="quem"><strong>{{ plural(i.consultas, 'consulta', 'consultas') }}</strong>&ngsp;<span class="fraco">{{ quando(i.quando) }}, por {{ i.por }}</span>
+            <span class="fraco linha-feita">{{ i.fonte }}. {{ i.pacientes ? plural(i.pacientes, 'paciente novo', 'pacientes novos') : 'Nenhum paciente novo' }}.</span>
+            <span class="linha-feita">
+              @switch (i.situacao) {
+                @case ('aguardando') { <app-situacao estado="tom_atencao" texto="Lembretes parados: falta conferir" modo="texto" /> }
+                @case ('liberada') { <app-situacao estado="tom_ok" [texto]="'Conferida ' + quando(i.liberadaEm!) + ', por ' + i.liberadaPor" modo="texto" /> }
+                @default { <app-situacao estado="desativado" [texto]="'Desfeita ' + quando(i.desfeitaEm!) + ', por ' + i.desfeitaPor + ': ' + plural(i.apagadas ?? 0, 'consulta saiu', 'consultas saíram')" modo="texto" /> }
+              }</span></span>
+          @if (i.situacao !== 'desfeita') { <button type="button" class="btn btn-neutro" [attr.aria-busy]="desfazendo() === i.id" [attr.aria-label]="'Desfazer a importação de ' + plural(i.consultas, 'consulta', 'consultas') + ', ' + quando(i.quando)" (click)="desfazer(i)">{{ desfazendo() === i.id ? 'Desfazendo…' : 'Desfazer' }}</button> }
+        </li>
+      }
+    </ul>
+  </section>
+}

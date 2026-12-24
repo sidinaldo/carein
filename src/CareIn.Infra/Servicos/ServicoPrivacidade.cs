@@ -44,6 +44,12 @@ public sealed class ServicoPrivacidade(CareInDbContext db, IContextoClinica cont
     /// <summary>De onde o cadastro veio, quando veio de uma importação: a declaração de quem importou.</summary>
     private async Task<string?> OrigemAsync(Paciente p, string fuso, CancellationToken ct)
     {
+        if (p.ImportacaoAgendaId is { } agenda)
+        {
+            var a = await db.ImportacoesAgenda.AsNoTracking().Where(i => i.Id == agenda)
+                .Join(db.Usuarios, i => i.CriadoPor, u => u.Id, (i, u) => new { i.CriadoEm, u.Nome }).FirstAsync(ct);
+            return $"Veio com a agenda já marcada, importada em {HorarioDaClinica.ParaLocal(a.CriadoEm, fuso):dd/MM/yyyy} por {a.Nome}.";
+        }
         if (p.ImportacaoId is not { } id) return null;
         var x = await db.ImportacoesContatos.AsNoTracking().Where(i => i.Id == id)
             .Join(db.Usuarios, i => i.CriadoPor, u => u.Id, (i, u) => new { i, u.Nome }).FirstAsync(ct);

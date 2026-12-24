@@ -7,6 +7,7 @@ import { EstadoEnvio } from '../../nucleo/ui/estado-envio';
 import { ComAlteracoes } from '../../nucleo/ui/formulario';
 import { Situacao } from '../../nucleo/ui/situacao';
 import { plural } from '../../nucleo/ui/texto';
+import { ImportarAgenda } from '../importar-agenda/importar-agenda';
 import { ImportarContatos } from '../importar-contatos/importar-contatos';
 import { ConsultaTeste } from './consulta-teste';
 import { QuemAtendeEmLote } from './quem-atende';
@@ -21,7 +22,7 @@ import { TelefoneDaClinica } from './telefone-clinica';
  *  ================================================================ */
 @Component({
   selector: 'app-implantacao',
-  imports: [RouterLink, Situacao, EstadoEnvio, TelefoneDaClinica, QuemAtendeEmLote, SemanaDaClinica, ImportarContatos, ConsultaTeste],
+  imports: [RouterLink, Situacao, EstadoEnvio, TelefoneDaClinica, QuemAtendeEmLote, SemanaDaClinica, ImportarContatos, ImportarAgenda, ConsultaTeste],
   templateUrl: './implantacao.html',
   styleUrl: './implantacao.css'
 })
@@ -39,6 +40,7 @@ export class ImplantacaoPagina implements OnInit, ComAlteracoes {
   private quemAtende = viewChild(QuemAtendeEmLote);
   private semana = viewChild(SemanaDaClinica);
   private contatos = viewChild(ImportarContatos);
+  private agenda = viewChild(ImportarAgenda);
 
   readonly plural = plural;
   readonly voltar = { de: 'implantacao' };
@@ -46,7 +48,7 @@ export class ImplantacaoPagina implements OnInit, ComAlteracoes {
   obrigatorios = computed(() => this.guia()?.passos.filter(p => !p.opcional) ?? []);
   feitos = computed(() => this.obrigatorios().filter(p => p.feito).length);
   semHorario = computed(() => this.guia()?.profissionais.filter(p => !p.temHorario) ?? []);
-  temAlteracoes() { return [this.telefone(), this.quemAtende(), this.semana(), this.contatos()].some(c => c?.temAlteracoes()); }
+  temAlteracoes() { return [this.telefone(), this.quemAtende(), this.semana(), this.contatos(), this.agenda()].some(c => c?.temAlteracoes()); }
 
   ngOnInit() { this.carregar(true); }
 

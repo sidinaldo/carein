@@ -69,6 +69,7 @@ const ACOES_PASSO: Record<string, { rotulo: string; rota?: string; query?: Recor
   grade: { rotulo: 'Montar a grade', rota: '/grade' },
   tipo_consulta: { rotulo: 'Usar um modelo', rota: '/modelo-da-clinica' },
   contatos: { rotulo: 'Importar', rota: '/importar-contatos' },
+  agenda_marcada: { rotulo: 'Importar', rota: '/importar-agenda' },
   consulta_teste: { rotulo: 'Marcar o teste', rota: '/implantacao' }
 };
 

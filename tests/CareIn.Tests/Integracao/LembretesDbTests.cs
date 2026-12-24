@@ -178,6 +178,27 @@ public sealed class LembretesDbTests
     }
 
     [Fact]
+    public async Task CONSULTA_DA_AGENDA_IMPORTADA_NAO_MANDA_NADA_ATE_O_DONO_CONFERIR()
+    {
+        var c = await CenarioAsync("LemAgenda");
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Clinica.Id }))
+        {
+            var i = new ImportacaoAgenda { ClinicaId = c.Clinica.Id, Fonte = "agenda.xlsx", Consultas = 1, CriadoPor = c.Clinica.Dono.Id, CriadoEm = DateTime.UtcNow };
+            db.ImportacoesAgenda.Add(i);
+            await db.SaveChangesAsync();
+            await db.Consultas.Where(x => x.Id == c.Consulta.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ImportacaoAgendaId, i.Id));
+        }
+        // Mesmo com o lembrete na fila (por engano), a rodada confere de novo.
+        await using (var r = Montar(c))
+        {
+            await r.RodarAsync();
+            Assert.Equal(0, r.Evolution.Envios);
+        }
+        var d1 = (await LembretesAsync(c))[0];
+        Assert.Equal((EstadoLembrete.Descartado, ImportacaoAgenda.LembreteParado), (d1.Estado, d1.Motivo));
+    }
+
+    [Fact]
     public async Task NO_OFICIAL_FORA_DA_JANELA_SAI_O_TEMPLATE_APROVADO()
     {
         var c = await CenarioAsync("LemTpl", porOficial: true);

@@ -99,7 +99,9 @@ public sealed class ProcessadorLembretes(
                     select new
                     {
                         c.Estado, c.Inicio, Paciente = pac.Nome, pac.Telefone, pac.AutorizacaoLembrete, Profissional = prof.Nome,
-                        Clinica = cli.Nome, cli.FusoHorario, cli.Ativa
+                        Clinica = cli.Nome, cli.FusoHorario, cli.Ativa,
+                        AgendaParada = db.ImportacoesAgenda.IgnoreQueryFilters()
+                            .Any(i => i.Id == c.ImportacaoAgendaId && i.ClinicaId == p.ClinicaId && i.LiberadaEm == null)
                     })
                 .AsNoTracking().FirstAsync(ct);
             var cfg = await db.ConfiguracoesLembretes.IgnoreQueryFilters().AsNoTracking()
@@ -145,6 +147,11 @@ public sealed class ProcessadorLembretes(
             if (TextosContatos.Impedimento(dados.AutorizacaoLembrete) is { } semAutorizacao)
             {
                 await DescartarAsync(p, semAutorizacao, ct);
+                return;
+            }
+            if (dados.AgendaParada)
+            {
+                await DescartarAsync(p, ImportacaoAgenda.LembreteParado, ct);
                 return;
             }
 

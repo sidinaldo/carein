@@ -24,7 +24,7 @@
             <span class="numero" [class.feito]="p.feito" aria-hidden="true">
               @if (p.feito) { <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> } @else { {{ i + 1 }} }</span>
             <span class="nome">{{ p.nome }} @if (resumo(p, g); as r) { <span class="fraco">{{ r }}</span> }</span>
-            <app-situacao [estado]="p.feito ? 'feito' : p.opcional ? 'tom_neutro' : 'falta'" [texto]="p.feito ? 'Feito' : p.opcional ? 'Opcional' : 'Falta'" modo="texto" />
+            <app-situacao [estado]="p.feito ? 'feito' : p.pendencia ? 'tom_atencao' : p.opcional ? 'tom_neutro' : 'falta'" [texto]="p.feito ? 'Feito' : p.pendencia ? p.pendencia : p.opcional ? 'Opcional' : 'Falta'" modo="texto" />
             <svg class="seta" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </button></h2>
           <div class="corpo" [id]="'corpo-' + p.codigo" role="region" [attr.aria-labelledby]="'passo-' + p.codigo" [hidden]="aberto() !== p.codigo">
@@ -57,6 +57,7 @@
                   </div>
                 }
                 @case ('contatos') { <app-importar-contatos (salvou)="carregar()" /> }
+                @case ('agenda_marcada') { <app-importar-agenda (salvou)="carregar()" /> }
                 @case ('equipe') {
                   <div class="so-texto">
                     <p>Quem fica na recepção entra com o próprio login: marca, remarca e responde as conversas. Se você faz tudo, pode pular.</p>

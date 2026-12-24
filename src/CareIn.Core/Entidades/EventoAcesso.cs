@@ -131,6 +131,9 @@ public static class AcoesTrilha
     public const string ConsultaDeTesteApagada = "consulta_teste_apagada";
     public const string ContatosImportados = "contatos_importados";
     public const string ImportacaoDesfeita = "contatos_importacao_desfeita";
+    public const string AgendaImportada = "agenda_importada";
+    public const string AgendaImportadaLiberada = "agenda_importada_liberada";
+    public const string AgendaImportadaDesfeita = "agenda_importada_desfeita";
     public const string LembreteAutorizado = "lembrete_autorizado";
     public const string PedidoDePlanoRecusado = "pedido_plano_recusado";
 }

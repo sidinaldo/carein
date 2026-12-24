@@ -1,0 +1,14 @@
+.pares { margin: 0; padding: 14px 20px; border-top: 1px solid var(--cor-borda); }
+.pares h3 { margin: 0 0 4px; font-size: 15px; }
+.pares > p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.5; }
+.par { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0 0 10px; }
+.par label { margin: 0; overflow-wrap: anywhere; }
+.par select { width: 100%; min-height: 44px; }
+@container (min-width: 560px) { .par { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; max-width: 720px; } }
+.conflito { color: var(--cor-texto); font-weight: 500; }
+.linha-acao { margin: 0 0 4px 44px; }
+.linha-acao .btn-texto { min-height: 44px; padding-left: 0; }
+.decidir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.decidir span { flex: 1 1 260px; }
+.sem-quem { margin: 0 0 14px; }
+@media (max-width: 520px) { .pares { padding-left: 14px; padding-right: 14px; } }

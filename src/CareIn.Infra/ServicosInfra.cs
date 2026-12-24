@@ -32,6 +32,7 @@ public static class ServicosInfra
         services.AddScoped<IServicoGuiaImplantacao, ServicoGuiaImplantacao>();
         services.AddScoped<IServicoQuemAtende, ServicoQuemAtende>();
         services.AddScoped<IServicoContatos, ServicoContatos>();
+        services.AddScoped<IServicoAgendaImportada, ServicoAgendaImportada>();
         services.AddScoped<IServicoCadastro, ServicoCadastro>();
         services.AddScoped<IServicoCadastrosClinicos, ServicoCadastrosClinicos>();
         services.AddScoped<LeitorDeAgenda>();
