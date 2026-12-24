@@ -1,7 +1,7 @@
 using CareIn.Infra.Persistencia;
 using Microsoft.EntityFrameworkCore;
 
-/// <summary>Troca os nomes deixados por testes ("TV teste…", modelo "teste_qa_…", número "QA oficial")
+/// <summary>Troca os nomes deixados por testes ("TV teste…", "Teste … (Claude)", modelo "teste_qa_…", número "QA oficial")
 /// por nomes de exemplo, em UMA clínica de demonstração. Só muda nome: não apaga nem desliga nada.
 /// Sem `aplicar`, apenas mostra o que mudaria.</summary>
 static class RotularExemplos
@@ -23,7 +23,7 @@ static class RotularExemplos
         var tvs = await db.PaineisTv.IgnoreQueryFilters().Where(t => t.ClinicaId == clinica.Id)
             .Select(t => new { t.Id, t.Nome }).OrderBy(t => t.Id).ToListAsync();
         var nomes = tvs.Select(t => t.Nome).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var t in tvs.Where(t => t.Nome.StartsWith("TV teste", StringComparison.OrdinalIgnoreCase)))
+        foreach (var t in tvs.Where(t => DeTeste(t.Nome)))
         {
             var novo = Livre(nomes, n => n == 1 ? "TV da recepção (exemplo)" : $"TV da recepção {n} (exemplo)");
             Mostrar("TV", t.Nome, novo);
@@ -61,6 +61,10 @@ static class RotularExemplos
 
         void Mostrar(string tipo, string de, string para) { mudancas++; Console.WriteLine($"  {tipo}: '{de}' vira '{para}'"); }
     }
+
+    /// <summary>"TV teste…" e as que o Claude deixou ("Teste PR15 (Claude)").</summary>
+    private static bool DeTeste(string tv) => tv.StartsWith("TV teste", StringComparison.OrdinalIgnoreCase)
+        || (tv.StartsWith("Teste ", StringComparison.OrdinalIgnoreCase) && tv.EndsWith("(Claude)", StringComparison.OrdinalIgnoreCase));
 
     private static string Livre(HashSet<string> usados, Func<int, string> nome)
     {
