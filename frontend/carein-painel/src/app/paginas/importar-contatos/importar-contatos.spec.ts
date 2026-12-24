@@ -87,6 +87,9 @@ describe('Importar contatos', () => {
     const ls = ['Ana Paciente', 'Bia Paciente', 'Pizzaria'].map(n => linha(n, { incluir: false }));
     await colar(...ls); await conferir(...ls.map(l => conferido(l)));
     expect(el.textContent).toContain('ninguém vem marcado');
+    // A base pode ter milhares: origem, regra e confirmação se respondem sem rolar a lista.
+    const antes = el.querySelector('.declaracao')!.compareDocumentPosition(el.querySelector('.contatos')!);
+    expect(antes & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(c.impedimento()).toContain('marque ao menos um');
     c.procurar('paciente'); await pronto();
     el.querySelector<HTMLInputElement>('.selecao input')!.click(); await pronto();

@@ -46,6 +46,33 @@
       <p class="resumo-acao aviso-ddd"><span>{{ plural(n, 'número veio', 'números vieram') }} sem DDD. Informe o DDD da clínica e {{ n === 1 ? 'ele se completa' : 'todos se completam' }}.</span>
         <button type="button" class="btn btn-neutro" (click)="campoDdd.focus()">Informar o DDD</button></p>
     }
+    <div class="declaracao">
+      <h3>Sobre esta lista</h3>
+      <div class="campo medio"><label for="ic-origem">De onde vêm estes contatos?</label>
+        <select id="ic-origem" name="origem" [ngModel]="origem()" (ngModelChange)="mudarOrigem($event)">
+          <option value="">Escolha</option>
+          @for (o of tela()?.origens ?? []; track o.codigo) { <option [value]="o.codigo">{{ o.nome }}</option> }
+        </select></div>
+      @if (origem() === 'outra') {
+        <div class="campo medio"><label for="ic-detalhe">Qual origem?</label>
+          <input id="ic-detalhe" name="detalhe" maxlength="200" autocomplete="off" placeholder="Ex.: feira de saúde de março" [ngModel]="detalhe()" (ngModelChange)="detalhe.set($event)" /></div>
+      }
+      <fieldset>
+        <legend>Quem pode receber lembrete de consulta?</legend>
+        <label class="opcao-marcavel"><input type="radio" name="regra" value="todos" [checked]="regra() === 'todos'" [disabled]="!aceitaTodos()" (change)="mudarRegra('todos')" /><span>Todos: a clínica já tem a autorização deles</span></label>
+        @if (!aceitaTodos()) { <p class="fraco porque">Não vale para contato de outra origem: falta o Sim de cada pessoa.</p> }
+        <label class="opcao-marcavel"><input type="radio" name="regra" value="marcados" [checked]="regra() === 'marcados'" (change)="mudarRegra('marcados')" /><span>Só quem está com Sim em “Aceita lembrete?”</span></label>
+        <label class="opcao-marcavel"><input type="radio" name="regra" value="ninguem" [checked]="regra() === 'ninguem'" (change)="mudarRegra('ninguem')" /><span>Ninguém por enquanto: autorizo depois, na ficha de cada paciente</span></label>
+        <p class="fraco">Quem está com Não, ou já pediu para não receber, nunca recebe.</p>
+      </fieldset>
+      <label class="opcao-marcavel"><input type="checkbox" name="confirmo" [checked]="confirmo()" (change)="confirmo.set($any($event.target).checked)" /><span>Confirmo que a clínica pode guardar estes contatos para o atendimento.</span></label>
+    </div>
+
+    @if (resultado(); as r) {
+      <p class="resumo-acao" role="status">{{ plural(r.novos, 'paciente novo', 'pacientes novos') }}@if (r.jaCadastrados) {, {{ plural(r.jaCadastrados, 'já é paciente e fica como está', 'já são pacientes e ficam como estão') }}}@if (r.repetidos) {, {{ plural(r.repetidos, 'repetido', 'repetidos') }}}@if (r.comErro) {, {{ r.comErro }} para corrigir. Nada é importado enquanto houver marcado com erro}.
+        @if (regra() && emDia() && r.novos) { {{ r.recebem ? plural(r.recebem, 'pode receber lembrete', 'podem receber lembrete') : 'Nenhum recebe lembrete' }}{{ r.recebem && r.naoRecebem ? ' e ' + r.naoRecebem + ' não' : '' }}. }</p>
+    }
+
     <div class="ferramentas">
       <div class="campo procurar"><label class="so-leitor" for="ic-busca">Procurar na lista</label>
         <input id="ic-busca" name="busca" type="search" placeholder="Procurar nome ou telefone" autocomplete="off" [ngModel]="busca()" (ngModelChange)="procurar($event)" (keydown.enter)="$event.preventDefault()" /></div>
@@ -105,32 +132,6 @@
       <div class="mais"><button type="button" class="btn btn-neutro" (click)="mostrarMais()">Mostrar mais</button><span class="fraco">{{ visiveis().length }} de {{ filtradas().length }}</span></div>
     }
 
-    <div class="declaracao">
-      <h3>Sobre esta lista</h3>
-      <div class="campo medio"><label for="ic-origem">De onde vêm estes contatos?</label>
-        <select id="ic-origem" name="origem" [ngModel]="origem()" (ngModelChange)="mudarOrigem($event)">
-          <option value="">Escolha</option>
-          @for (o of tela()?.origens ?? []; track o.codigo) { <option [value]="o.codigo">{{ o.nome }}</option> }
-        </select></div>
-      @if (origem() === 'outra') {
-        <div class="campo medio"><label for="ic-detalhe">Qual origem?</label>
-          <input id="ic-detalhe" name="detalhe" maxlength="200" autocomplete="off" placeholder="Ex.: feira de saúde de março" [ngModel]="detalhe()" (ngModelChange)="detalhe.set($event)" /></div>
-      }
-      <fieldset>
-        <legend>Quem pode receber lembrete de consulta?</legend>
-        <label class="opcao-marcavel"><input type="radio" name="regra" value="todos" [checked]="regra() === 'todos'" [disabled]="!aceitaTodos()" (change)="mudarRegra('todos')" /><span>Todos: a clínica já tem a autorização deles</span></label>
-        @if (!aceitaTodos()) { <p class="fraco porque">Não vale para contato de outra origem: falta o Sim de cada pessoa.</p> }
-        <label class="opcao-marcavel"><input type="radio" name="regra" value="marcados" [checked]="regra() === 'marcados'" (change)="mudarRegra('marcados')" /><span>Só quem está com Sim em “Aceita lembrete?”</span></label>
-        <label class="opcao-marcavel"><input type="radio" name="regra" value="ninguem" [checked]="regra() === 'ninguem'" (change)="mudarRegra('ninguem')" /><span>Ninguém por enquanto: autorizo depois, na ficha de cada paciente</span></label>
-        <p class="fraco">Quem está com Não, ou já pediu para não receber, nunca recebe.</p>
-      </fieldset>
-      <label class="opcao-marcavel"><input type="checkbox" name="confirmo" [checked]="confirmo()" (change)="confirmo.set($any($event.target).checked)" /><span>Confirmo que a clínica pode guardar estes contatos para o atendimento.</span></label>
-    </div>
-
-    @if (resultado(); as r) {
-      <p class="resumo-acao" role="status">{{ plural(r.novos, 'paciente novo', 'pacientes novos') }}@if (r.jaCadastrados) {, {{ plural(r.jaCadastrados, 'já é paciente e fica como está', 'já são pacientes e ficam como estão') }}}@if (r.repetidos) {, {{ plural(r.repetidos, 'repetido', 'repetidos') }}}@if (r.comErro) {, {{ r.comErro }} para corrigir. Nada é importado enquanto houver marcado com erro}.
-        @if (regra() && emDia() && r.novos) { {{ r.recebem ? plural(r.recebem, 'pode receber lembrete', 'podem receber lembrete') : 'Nenhum recebe lembrete' }}{{ r.recebem && r.naoRecebem ? ' e ' + r.naoRecebem + ' não' : '' }}. }</p>
-    }
     <app-acoes-formulario [sujo]="true" [impedimento]="impedimento()" [salvando]="salvando()" [textoSalvar]="textoSalvar()" textoSujo="Lista ainda não importada" textoDescartar="Limpar a lista" (descartar)="limpar()" />
   </form>
 }
