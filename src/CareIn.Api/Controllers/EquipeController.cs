@@ -1,3 +1,4 @@
+using CareIn.Api.Seguranca;
 using CareIn.Core.Entidades;
 using CareIn.Core.Seguranca;
 using CareIn.Core.Servicos;
@@ -7,12 +8,14 @@ using Microsoft.AspNetCore.Mvc;
 namespace CareIn.Api.Controllers;
 
 /// <summary>A equipe da clínica do token. Id de outra clínica = 404, igual a id inexistente. Mexer na
-/// equipe é `GerenciarEquipe` — indelegável, só o dono.</summary>
+/// equipe é `GerenciarEquipe` — indelegável, só o dono. A lista também serve a quem tem
+/// `GerenciarCadastros`, sem e-mail nem acesso das pessoas.</summary>
 [ApiController]
 [Route("api/equipe")]
 public sealed class EquipeController(IServicoEquipe equipe) : ControllerBase
 {
     [HttpGet]
+    [Authorize(Policy = Politicas.ListarEquipe)]
     public Task<IReadOnlyList<MembroEquipe>> Listar(CancellationToken ct) => equipe.ListarAsync(ct);
 
     /// <summary>O que cada papel pode por padrão, da MESMA tabela que decide as rotas: a tela explica
@@ -23,6 +26,7 @@ public sealed class EquipeController(IServicoEquipe equipe) : ControllerBase
             .Select(p => new PapelExplicado(CareIn.Core.Entidades.Papeis.Texto(p), CareIn.Core.Seguranca.Permissoes.NaApiPara(p))).ToList();
 
     [HttpGet("{id:long}")]
+    [Authorize(Policy = nameof(Permissao.GerenciarEquipe))]
     public Task<MembroEquipe> Obter(long id, CancellationToken ct) => equipe.ObterAsync(id, ct);
 
     [HttpPost]

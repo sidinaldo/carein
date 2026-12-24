@@ -99,7 +99,7 @@ public sealed class AuthHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         var a = await Semente.ClinicaAsync("Papel");
         var recepcao = await api.ComoAsync(a.Recepcionista.Email);
 
-        Assert.Equal(HttpStatusCode.OK, (await recepcao.GetAsync("/api/equipe")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await recepcao.GetAsync("/api/equipe")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await recepcao.GetAsync("/api/trilha")).StatusCode);
         var criar = await recepcao.PostAsJsonAsync("/api/equipe",
             new { nome = "X", email = $"x{Guid.NewGuid():N}@teste.local", papel = "dono", senhaInicial = "senha-longa-123" });
@@ -112,13 +112,13 @@ public sealed class AuthHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         var a = await Semente.ClinicaAsync("Sessao");
         var tokenDoMedico = await api.TokenAsync(a.Medico.Email);
         var medico = api.ComToken(tokenDoMedico);
-        Assert.Equal(HttpStatusCode.OK, (await medico.GetAsync("/api/equipe")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await medico.GetAsync("/api/auth/eu")).StatusCode);
 
         var dono = await api.ComoAsync(a.Dono.Email);
         var mudou = await dono.PutAsJsonAsync($"/api/equipe/{a.Medico.Id}/papel", new { papel = "recepcionista" });
         Assert.Equal(HttpStatusCode.OK, mudou.StatusCode);
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await medico.GetAsync("/api/equipe")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await medico.GetAsync("/api/auth/eu")).StatusCode);
     }
 
     [Fact]

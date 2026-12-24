@@ -24,8 +24,15 @@ public sealed class ServicoEquipe(
 {
     public static readonly TimeSpan ValidadeConvite = TimeSpan.FromDays(7);
 
-    public async Task<IReadOnlyList<MembroEquipe>> ListarAsync(CancellationToken ct) =>
-        (await db.Usuarios.AsNoTracking().OrderBy(u => u.Nome).ToListAsync(ct)).Select(Dto).ToList();
+    /// <summary>Quem só cuida dos cadastros precisa do nome e da situação para ligar o profissional ao
+    /// login: não recebe e-mail, último acesso nem convite dos colegas.</summary>
+    public async Task<IReadOnlyList<MembroEquipe>> ListarAsync(CancellationToken ct)
+    {
+        var membros = (await db.Usuarios.AsNoTracking().OrderBy(u => u.Nome).ToListAsync(ct)).Select(Dto);
+        if (!contexto.Pode(Permissao.GerenciarEquipe))
+            membros = membros.Select(m => m with { Email = null, UltimoAcessoEm = null, ConviteExpiraEm = null });
+        return membros.ToList();
+    }
 
     public async Task<MembroEquipe> ObterAsync(long id, CancellationToken ct) =>
         Dto(await db.Usuarios.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct)

@@ -17,8 +17,9 @@ namespace CareIn.Infra.Servicos;
 ///   • confirmou / cancelou / remarcou: o paciente (ou a recepção) já decidiu, com o canal;
 ///   • nao_respondeu: o lembrete saiu (ou talvez tenha saído) e a consulta segue só agendada, ou o
 ///     paciente respondeu algo que ninguém entendeu;
-///   • sem_lembrete: nada saiu (lembretes desligados, sem WhatsApp, número fora...);
-///   • aguardando_lembrete: ainda vai sair um lembrete;
+///   • sem_lembrete: nada saiu (lembretes desligados, sem WhatsApp, número fora, hora de envio que já
+///     passou...);
+///   • aguardando_lembrete: ainda vai sair um lembrete, com a hora pela frente;
 ///   • aguardando_aprovacao: pedido do portal esperando a recepção;
 ///   • chegou (na sala de espera) / em_atendimento (chamado) / atendida / faltou.
 /// A recepção age em `PrecisaAgir`: não respondeu, sem lembrete, pedido esperando.
@@ -29,6 +30,10 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
 {
     public const int MaxDiasMetricas = 366;
     public const int DiasPadraoMetricas = 30;
+
+    /// <summary>Quanto a hora do lembrete pode ter passado e ele ainda contar como "vai sair": folga
+    /// para a rodada de envio, que roda a cada poucos segundos, e para a fila dela.</summary>
+    public static readonly TimeSpan FolgaDoLembrete = TimeSpan.FromMinutes(5);
 
     public static readonly string[] OrdemSituacoes =
     [
@@ -93,7 +98,7 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
         var itens = consultas.Select(x =>
         {
             var (situacao, detalhe) = Situacao(x.c, lembretes[x.c.Id].ToList(), eventos[x.c.Id].LastOrDefault(),
-                ambiguas.Contains(x.c.Id), remarcadasPara.TryGetValue(x.c.Id, out var para) ? para : null, fuso);
+                ambiguas.Contains(x.c.Id), remarcadasPara.TryGetValue(x.c.Id, out var para) ? para : null, agora, fuso);
             if (x.c.Estado == EstadoConsulta.Aguardando && travadas.TryGetValue(x.c.ProfissionalId, out var atual))
                 detalhe = $"{detalhe} O profissional ainda está com {atual}.".TrimStart();
             return new ItemFilaDoDia(x.c.Id, HoraLocal(x.c.Inicio, fuso), HoraLocal(x.c.Fim, fuso), x.c.ProfissionalId, x.Profissional,
@@ -125,7 +130,7 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
     }
 
     private static (string, string?) Situacao(Consulta c, List<Lembrete> lembretes, ConsultaEvento? ultimo, bool ambigua,
-        DateTime? remarcadaPara, string fuso)
+        DateTime? remarcadaPara, DateTime agora, string fuso)
     {
         var canal = ultimo is null ? "" : ultimo.Canal switch
         {
@@ -162,8 +167,12 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
         if (naoSaiu is not null) return ("sem_lembrete", naoSaiu.Motivo is { } m ? $"O lembrete não saiu: {m}" : "O lembrete não saiu.");
         var vaiSair = lembretes.Where(l => l.Estado is EstadoLembrete.Pendente or EstadoLembrete.Enviando)
             .OrderBy(l => l.ProximaTentativaEm).FirstOrDefault();
-        if (vaiSair is not null) return ("aguardando_lembrete", $"Lembrete sai {Curta(vaiSair.ProximaTentativaEm, fuso)}.");
-        return ("sem_lembrete", null);
+        if (vaiSair is null) return ("sem_lembrete", null);
+        // A hora passou e nada saiu (envio desligado ou parado): prometer que "vai sair" deixaria a
+        // recepção esperando um lembrete que o paciente não recebeu.
+        return vaiSair.ProximaTentativaEm < agora - FolgaDoLembrete
+            ? ("sem_lembrete", $"O lembrete era para sair {Curta(vaiSair.ProximaTentativaEm, fuso)} e ainda não saiu.")
+            : ("aguardando_lembrete", $"Lembrete sai {Curta(vaiSair.ProximaTentativaEm, fuso)}.");
     }
 
     public async Task<MetricasDto> MetricasAsync(string? de, string? ate, CancellationToken ct)

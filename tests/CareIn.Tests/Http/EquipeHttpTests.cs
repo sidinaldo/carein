@@ -14,6 +14,7 @@ public sealed class EquipeHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
 {
     private sealed record Convite(long UsuarioId, string Token, DateTime ExpiraEm);
     private sealed record Membro(long Id, string Nome, string Email, string Papel, bool Ativo, string Situacao);
+    private sealed record MembroNaLista(long Id, string Nome, string? Email, DateTime? UltimoAcessoEm, string Situacao);
     private sealed record Gesto(string Permissao, bool DoPapel, bool Efetiva, bool? Excecao);
     private sealed record PermissoesMembro(long UsuarioId, string Papel, bool Editavel, List<Gesto> Gestos);
     private sealed record Eu(long Id, string Papel, List<string> Permissoes);
@@ -280,5 +281,32 @@ public sealed class EquipeHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         var passos = await dono.GetStringAsync("/api/clinica/primeiros-passos");
         Assert.Contains("\"codigo\":\"dados_clinica\",\"titulo\":\"Preencher o telefone de contato da clínica\",\"feito\":true", passos);
         Assert.Equal(HttpStatusCode.Forbidden, (await recepcao.GetAsync("/api/clinica/primeiros-passos")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_LISTA_DA_EQUIPE_NAO_ENTREGA_DADOS_DOS_COLEGAS_A_QUEM_NAO_PRECISA()
+    {
+        var c = await Semente.ClinicaAsync("EquipeLista");
+        var dono = await api.ComoAsync(c.Dono.Email);
+        var recepcao = await api.ComoAsync(c.Recepcionista.Email);
+        var medico = await api.ComoAsync(c.Medico.Email);
+
+        foreach (var cliente in new[] { recepcao, medico })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync("/api/equipe")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync($"/api/equipe/{c.Dono.Id}")).StatusCode);
+        }
+
+        // O dono vê tudo.
+        var doDono = (await dono.GetFromJsonAsync<List<MembroNaLista>>("/api/equipe"))!;
+        Assert.Contains(doDono, m => m.Id == c.Dono.Id && m.Email == c.Dono.Email && m.UltimoAcessoEm != null);
+
+        // Quem recebeu os cadastros vê os nomes, para ligar o profissional ao login, e só.
+        (await dono.PutAsJsonAsync($"/api/equipe/{c.Recepcionista.Id}/permissoes",
+            new { permissao = "gerenciar_cadastros", concedida = true })).EnsureSuccessStatusCode();
+        var dosCadastros = (await recepcao.GetFromJsonAsync<List<MembroNaLista>>("/api/equipe"))!;
+        Assert.Equal(doDono.Select(m => (m.Id, m.Nome, m.Situacao)), dosCadastros.Select(m => (m.Id, m.Nome, m.Situacao)));
+        Assert.All(dosCadastros, m => { Assert.Null(m.Email); Assert.Null(m.UltimoAcessoEm); });
+        Assert.Equal(HttpStatusCode.Forbidden, (await recepcao.GetAsync($"/api/equipe/{c.Dono.Id}")).StatusCode);
     }
 }

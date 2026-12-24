@@ -21,8 +21,9 @@ public enum ResultadoLogin { Ok, CredenciaisInvalidas, Bloqueado }
 
 public sealed record RespostaLogin(ResultadoLogin Resultado, UsuarioAutenticado? Usuario = null);
 
-/// <summary>`Situacao`: ativo, inativo, convite_pendente ou convite_expirado.</summary>
-public sealed record MembroEquipe(long Id, string Nome, string Email, string Papel, bool Ativo, DateTime? UltimoAcessoEm,
+/// <summary>`Situacao`: ativo, inativo, convite_pendente ou convite_expirado. E-mail, último
+/// acesso e validade do convite só vão para quem gerencia a equipe; para os demais saem nulos.</summary>
+public sealed record MembroEquipe(long Id, string Nome, string? Email, string Papel, bool Ativo, DateTime? UltimoAcessoEm,
     string Situacao = "ativo", DateTime? ConviteExpiraEm = null);
 
 /// <summary>Um papel e os gestos que ele tem por padrão (nomes da API).</summary>

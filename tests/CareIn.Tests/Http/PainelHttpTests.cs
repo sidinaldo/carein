@@ -144,6 +144,29 @@ public sealed class PainelHttpTests(ApiComWhatsappDeTeste api) : IClassFixture<A
     }
 
     [Fact]
+    public async Task LEMBRETE_COM_HORA_JA_PASSADA_NAO_DIZ_QUE_AINDA_VAI_SAIR()
+    {
+        var c = await DiaCheioAsync("PainelAtraso");
+        async Task<Item> EvaComLembreteEm(DateTime quando)
+        {
+            await using (var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Clinica.Id }))
+                await db.Lembretes.Where(l => l.ConsultaId == c.Ids["pendente"] && l.Tipo == TipoLembrete.D1)
+                    .ExecuteUpdateAsync(s => s.SetProperty(l => l.ProximaTentativaEm, quando));
+            var fila = (await c.Dono.GetFromJsonAsync<Fila>($"/api/painel/fila-do-dia?data={Dia}"))!;
+            return fila.Itens.Single(i => i.ConsultaId == c.Ids["pendente"]);
+        }
+
+        // Venceu agora há pouco: a rodada ainda está a caminho.
+        Assert.Equal("aguardando_lembrete", (await EvaComLembreteEm(DateTime.UtcNow.AddMinutes(-1))).Situacao);
+
+        var atrasada = await EvaComLembreteEm(DateTime.UtcNow.AddHours(-2));
+        Assert.Equal("sem_lembrete", atrasada.Situacao);
+        Assert.StartsWith("O lembrete era para sair", atrasada.Detalhe);
+        Assert.EndsWith("ainda não saiu.", atrasada.Detalhe);
+        Assert.True(atrasada.PrecisaAgir);
+    }
+
+    [Fact]
     public async Task METRICAS_CONTAM_CONFIRMACOES_CANCELAMENTOS_REMARCACOES_FALTAS_E_VAGAS()
     {
         var c = await DiaCheioAsync("PainelMetricas");
