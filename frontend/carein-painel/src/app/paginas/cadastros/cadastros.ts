@@ -5,6 +5,7 @@ import { CurrencyPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FecharComEscape } from '../../nucleo/ui/fechar-com-escape';
 import { CadastrosServico } from '../../nucleo/servicos/cadastros.servico';
+import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { EquipeServico } from '../../nucleo/servicos/equipe.servico';
 import { ToastServico } from '../../nucleo/toast/toast.servico';
 import { Especialidade, MembroEquipe, OpcoesProfissional, Profissional, TipoConsulta } from '../../nucleo/modelos';
@@ -37,6 +38,8 @@ export class Cadastros implements OnInit, ComAlteracoes {
   private servico = inject(CadastrosServico);
   private equipe = inject(EquipeServico);
   private toast = inject(ToastServico);
+  /** O modelo muda o tipo da clínica: só quem configura a clínica o vê. */
+  readonly usaModelo = inject(AuthServico).pode('configurar_clinica');
 
   aba = signal<Aba>('profissionais');
   carregando = signal(true);

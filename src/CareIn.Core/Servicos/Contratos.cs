@@ -48,6 +48,14 @@ public interface IServicoClinica
     Task<OnboardingDto> OnboardingAsync(CancellationToken ct);
 }
 
+/// <summary>O modelo da clínica do token: conferir o que ele traz e aplicar as escolhas do dono.</summary>
+public interface IServicoImplantacao
+{
+    /// <summary>Sem `tipo`, confere o que está salvo na clínica.</summary>
+    Task<ConferenciaDoModelo> ConferirModeloAsync(string? tipo, IReadOnlyList<string>? areas, CancellationToken ct);
+    Task<ModeloAplicado> AplicarModeloAsync(AplicacaoDoModelo pedido, CancellationToken ct);
+}
+
 public interface IServicoCadastro
 {
     Task<ClinicaCriada> CriarClinicaAsync(NovaClinica nova, string? ip, CancellationToken ct);

@@ -6,7 +6,7 @@
   <section class="cartao" [trazerParaVista]="d.clinica.id">
     <div class="cartao-topo">
       <h2>{{ d.clinica.nome }} @if (d.clinica.demonstracao) { <span class="selo-demo">Demonstração</span> }</h2>
-      <span class="fraco pequeno">criada em {{ br(d.clinica.criadaEm) }} · {{ d.fusoHorario }} · portal {{ d.portalAtivo ? 'ligado' : 'desligado' }}</span>
+      <span class="fraco pequeno">{{ d.clinica.tipoNome ?? 'Tipo não escolhido' }} · criada em {{ br(d.clinica.criadaEm) }} · {{ d.fusoHorario }} · portal {{ d.portalAtivo ? 'ligado' : 'desligado' }}</span>
     </div>
     <div class="cartao-corpo">
       @if (d.clinica.bloqueada) {

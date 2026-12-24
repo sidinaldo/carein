@@ -1,6 +1,7 @@
 using CareIn.Api.Seguranca;
 using CareIn.Core.Seguranca;
 using CareIn.Core.Servicos;
+using CareIn.Infra.Servicos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -91,6 +92,19 @@ public sealed class OperadorController(
         return await novaSenha.GerarParaDonoAsync(id, usuarioId, RateLimitingConfig.Ip(HttpContext),
             NomeDoNavegador.De(Request.Headers.UserAgent), ct);
     }
+
+    /// <summary>Os tipos de clínica para a escolha em Nova clínica.</summary>
+    [HttpGet("~/api/admin/operador/modelos")]
+    [EnableRateLimiting(RateLimitingConfig.PolAdminLeitura)]
+    public ActionResult<IReadOnlyList<OpcaoDeTipoDeClinica>> TiposDeClinica([FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave) =>
+        Barrar(chave) ?? Ok(ServicoImplantacao.Opcoes);
+
+    /// <summary>O que a clínica ganha ao nascer com este tipo. Só mostra: nada é gravado.</summary>
+    [HttpGet("~/api/admin/operador/modelos/previa")]
+    [EnableRateLimiting(RateLimitingConfig.PolAdminLeitura)]
+    public ActionResult<PreviaDoModelo> PreviaDoModelo([FromQuery] string? tipo, [FromQuery] string[]? areas,
+        [FromHeader(Name = ChaveAdmin.Cabecalho)] string? chave) =>
+        Barrar(chave) ?? Ok(ServicoImplantacao.Previa(tipo, areas));
 
     /// <summary>Sem chave configurada, a rota "não existe"; chave errada = 401 sem eco.</summary>
     private ActionResult? Barrar(string? chave)

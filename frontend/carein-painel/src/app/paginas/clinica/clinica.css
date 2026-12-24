@@ -125,3 +125,6 @@
 .estado-modelo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; font-size: 13px; }
 .estado-modelo .ajuda { margin: 0; }
 .motivo-secao { margin: 0 0 8px; }
+
+/* ---- o tipo da clínica, com a ida ao modelo ---- */
+.tipo-clinica { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }

@@ -1,0 +1,72 @@
+<div class="pagina">
+  <header class="cabecalho-pagina">
+    <div>
+      <h1>Modelo da clínica</h1>
+      <p class="sub fraco">Comece com especialidades e tipos de consulta prontos e ajuste ao seu jeito. Nada é apagado: o que você desmarcar fica desativado e pode voltar.</p>
+    </div>
+    <div class="acoes"><a class="btn btn-neutro" routerLink="/cadastros">Ver cadastros</a></div>
+  </header>
+
+  @if (erro()) {
+    <div class="erro-carga" role="alert"><span>{{ erro() }}</span>
+      <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar()">Tentar de novo</button></div>
+  }
+  @if (dados(); as d) {
+    <section class="cartao bloco" aria-labelledby="mc-tipo">
+      <div class="cartao-topo topo-tipo">
+        <div><h2 id="mc-tipo">Tipo de clínica</h2>
+          @if (!trocando()) { <span><strong>{{ nomeDoTipo() }}</strong>@if (nomesDasAreas()) { <span class="fraco">: {{ nomesDasAreas() }}</span> }</span> }
+          @else if (!d.tipoSalvo) { <span class="fraco">Escolha o que mais parece com a sua clínica.</span> }</div>
+        @if (!trocando()) { <button type="button" class="btn btn-neutro" (click)="trocando.set(true)">Trocar o tipo</button> }
+      </div>
+      @if (trocando()) {
+        <div class="cartao-corpo"><app-escolha-tipo-clinica rotulo="Qual é o tipo da clínica?" [opcoes]="d.opcoes" [tipo]="tipo()" [areas]="areas()" (escolher)="escolher($event)" /></div>
+      }
+    </section>
+
+    @if (faltamAreas()) {
+      <div class="cartao estado-vazio"><strong>Marque as áreas que a clínica atende</strong><span>O modelo junta as especialidades e os tipos de consulta de cada uma.</span></div>
+    } @else if (carregando() && !emDia()) {
+      <p class="carregando-linha" role="status">Montando o modelo…</p>
+    } @else if (emDia()) {
+      <form class="cartao" (ngSubmit)="aplicar()" novalidate>
+        <div class="colunas">
+          <section aria-labelledby="mc-esp">
+            <h2 id="mc-esp">Especialidades</h2>
+            <p class="fraco pequeno">Marque as que a clínica atende. O paciente escolhe por elas na agenda online.</p>
+            <ul class="itens">
+              @for (e of especialidades(); track e.id; let i = $index) {
+                <li><label class="opcao-marcavel"><input type="checkbox" [name]="'esp-' + i" [id]="'esp-' + i" [ngModel]="e.agora" (ngModelChange)="ajustar(e.id, { marcada: $event })" /> <span>{{ e.nome }}</span></label>
+                  @let s = situacao(e); <app-situacao [estado]="s.estado" [texto]="s.texto" modo="texto" /></li>
+              } @empty { <li class="fraco vazio">Este tipo não traz especialidades. Cadastre as suas em Cadastros.</li> }
+            </ul>
+          </section>
+          <section aria-labelledby="mc-tipos">
+            <h2 id="mc-tipos">Tipos de consulta</h2>
+            <p class="fraco pequeno">A duração reserva o tempo na agenda. O preço você informa em Cadastros.</p>
+            <ul class="itens">
+              @for (t of tipos(); track t.id; let i = $index) {
+                <li class="com-duracao"><label class="opcao-marcavel"><input type="checkbox" [name]="'tc-' + i" [id]="'tc-' + i" [ngModel]="t.agora" (ngModelChange)="ajustar(t.id, { marcada: $event })" /> <span>{{ t.nome }}</span></label>
+                  <span class="duracao"><input type="number" min="5" max="480" step="5" inputmode="numeric" [name]="'dur-' + i" [id]="'dur-' + i" [attr.aria-label]="'Duração de ' + t.nome + ', em minutos'"
+                    [valida]="v" [campo]="t.id" [disabled]="!t.agora" [ngModel]="t.duracao" (ngModelChange)="ajustar(t.id, { duracao: $event })" /> min</span>
+                  @let s = situacao(t); <app-situacao [estado]="s.estado" [texto]="s.texto" modo="texto" />
+                  <app-erro-campo [de]="v" [campo]="t.id" /></li>
+              }
+            </ul>
+          </section>
+        </div>
+        @if (d.foraDoModelo.length || mudancas().saem || mudancas().duracoes) {
+          <div class="notas">
+            @if (mudancas().saem) { <p>O que for desativado sai das opções. As consultas marcadas e os profissionais que já usam continuam como estão.</p> }
+            @if (mudancas().duracoes) { <p>A duração nova vale para as próximas marcações. As consultas já marcadas não mudam.</p> }
+            @if (d.foraDoModelo.length) { <p class="fraco">Também ativos na clínica, fora deste modelo: {{ d.foraDoModelo.join(', ') }}. Aplicar o modelo não mexe neles.</p> }
+          </div>
+        }
+        @if (sujo()) { <p class="resumo-modelo" role="status"><strong>Ao aplicar:</strong> {{ resumo() || 'só o tipo da clínica muda' }}.</p> }
+        <app-acoes-formulario [sujo]="sujo()" [impedimento]="impedimento()" [salvando]="salvando()" [salvoEm]="salvoEm()" textoSalvar="Aplicar modelo" (descartar)="descartar()" />
+      </form>
+    } @else if (!tipo()) {
+      <div class="cartao estado-vazio"><strong>Escolha o tipo para ver o modelo</strong><span>Você confere tudo antes de aplicar. Se nenhum combinar, use Outro.</span></div>
+    }
+  } @else if (carregando()) { <p class="carregando-linha" role="status">Carregando o modelo…</p> }
+</div>

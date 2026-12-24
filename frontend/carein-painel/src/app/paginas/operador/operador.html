@@ -74,7 +74,7 @@
             @for (c of filtradas(); track c.id) {
               <tr (click)="abrir(c.id)" [class.escolhida]="aberta() === c.id">
                 <td data-rotulo="Clínica"><button type="button" class="nome-clinica" [attr.aria-pressed]="aberta() === c.id" (click)="$event.stopPropagation(); abrir(c.id)">{{ c.nome }}</button>
-                  <div class="fraco pequeno">{{ c.slug }}@if (c.demonstracao) { <span class="selo-demo">Demonstração</span> }</div></td>
+                  <div class="fraco pequeno">{{ c.slug }}@if (c.tipoNome) { · {{ c.tipoNome }} }@if (c.demonstracao) { <span class="selo-demo">Demonstração</span> }</div></td>
                 <td data-rotulo="Situação">@if (c.bloqueada) { <app-situacao estado="tom_perigo" texto="Bloqueada" /> } @else { <app-situacao estado="tom_ok" texto="Ativa" /> }</td>
                 <td data-rotulo="Plano">@if (c.plano; as p) {
                   <div class="plano-linha">{{ p.plano }} @if (estadoPlano(p.estado) !== p.plano) { <app-situacao [estado]="tomPlano(p.estado, p.avisar)" [texto]="estadoPlano(p.estado)" modo="texto" /> }</div>

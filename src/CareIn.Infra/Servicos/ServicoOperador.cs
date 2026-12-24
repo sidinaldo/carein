@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using CareIn.Core;
 using CareIn.Core.Entidades;
+using CareIn.Core.Implantacao;
 using CareIn.Core.Servicos;
 using CareIn.Core.Tempo;
 using CareIn.Infra.Persistencia;
@@ -244,7 +245,7 @@ public sealed class ServicoOperador(
                     doPlano, c.LimiteConexoes is not null, d?.WhatsappOficial == true, c.WhatsappOficialLiberado),
                 planosDasClinicas.GetValueOrDefault(c.Id),
                 Ativacao(c, u?.Ativos ?? 0, x?.Primeira, primeiras.GetValueOrDefault(c.Id), planosDasClinicas.GetValueOrDefault(c.Id)),
-                c.Demonstracao);
+                c.Demonstracao, c.Tipo is { } t ? ModelosDeClinica.Nome(t) : null);
         }).ToList();
     }
 

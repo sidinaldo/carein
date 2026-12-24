@@ -1,4 +1,5 @@
 using CareIn.Core.Entidades;
+using CareIn.Core.Implantacao;
 using CareIn.Core.Seguranca;
 using CareIn.Core.Servicos;
 using CareIn.Core.Tempo;
@@ -22,6 +23,8 @@ public sealed class ServicoCadastro(CareInDbContext db, TimeProvider relogio) : 
         var emailDono = Validacao.Email(nova.EmailDono);
         var senha = nova.SenhaDono is null ? null : Validacao.Senha(nova.SenhaDono);
 
+        var modelo = nova.Tipo is null ? ((TipoClinica Tipo, TipoClinica[] Areas)?)null : ModelosDeClinica.Ler(nova.Tipo, nova.Areas);
+
         if (await db.Clinicas.IgnoreQueryFilters().AnyAsync(c => c.Slug == slug, ct))
             throw new RegraDeNegocioException("Já existe uma clínica com este endereço.", conflito: true);
         if (await db.Usuarios.IgnoreQueryFilters().AnyAsync(u => u.Email == emailDono, ct))
@@ -31,8 +34,20 @@ public sealed class ServicoCadastro(CareInDbContext db, TimeProvider relogio) : 
         await using var transacao = await db.Database.BeginTransactionAsync(ct);
 
         var clinica = new Clinica { Nome = nome, Slug = slug, FusoHorario = fuso, Ativa = true, CriadoEm = agora };
+        if (modelo is { } m) (clinica.Tipo, clinica.Areas) = (m.Tipo, m.Areas.Select(TextosClinica.Tipo.Texto).ToArray());
         db.Clinicas.Add(clinica);
         await db.SaveChangesAsync(ct);
+
+        // Os cadastros do modelo, na mesma transação: ou a clínica nasce pronta, ou não nasce.
+        if (modelo is { } escolhido)
+        {
+            var pronto = ModelosDeClinica.Montar(escolhido.Tipo, escolhido.Areas);
+            db.Especialidades.AddRange(pronto.Especialidades.Select(e => new Especialidade { ClinicaId = clinica.Id, Nome = e, CriadoEm = agora }));
+            db.TiposConsulta.AddRange(pronto.TiposConsulta.Select(t => new TipoConsulta
+            {
+                ClinicaId = clinica.Id, Nome = t.Nome, DuracaoMinutos = t.DuracaoMinutos, CriadoEm = agora, AtualizadoEm = agora
+            }));
+        }
 
         // Toda clínica nasce no plano piloto (gratuito), sem prazo até o operador definir.
         var piloto = await db.Planos.Where(p => p.Codigo == Plano.CodigoPiloto).Select(p => p.Id).FirstAsync(ct);
@@ -60,7 +75,7 @@ public sealed class ServicoCadastro(CareInDbContext db, TimeProvider relogio) : 
         db.Usuarios.Add(dono);
         await db.SaveChangesAsync(ct);
 
-        ServicoTrilha.Registrar(db, relogio, clinica.Id, null, AcoesTrilha.ClinicaCriada, $"clinica:{slug}", ip);
+        ServicoTrilha.Registrar(db, relogio, clinica.Id, null, AcoesTrilha.ClinicaCriada, $"clinica:{slug}{(nova.Tipo is null ? "" : $";tipo:{TextosClinica.Tipo.Texto(clinica.Tipo!.Value)}")}", ip);
         await db.SaveChangesAsync(ct);
         await transacao.CommitAsync(ct);
 

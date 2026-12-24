@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using CareIn.Core;
 using CareIn.Core.Entidades;
+using CareIn.Core.Implantacao;
 using CareIn.Core.Seguranca;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
@@ -105,6 +106,10 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                     $"antecedencia_minima_minutos between 0 and {Clinica.AntecedenciaMaximaMinutos}");
                 t.HasCheckConstraint("ck_clinicas_portal_dias",
                     $"portal_dias_a_frente between 1 and {Clinica.PortalDiasMaximo}");
+                t.HasCheckConstraint("ck_clinicas_tipo", TextosClinica.Tipo.Check("tipo"));
+                t.HasCheckConstraint("ck_clinicas_areas",
+                    $"areas <@ ARRAY[{string.Join(", ", ModelosDeClinica.Areas.Select(a => $"'{TextosClinica.Tipo.Texto(a)}'"))}]::text[] "
+                    + "AND (cardinality(areas) = 0) = (coalesce(tipo, '') <> 'multiprofissional')");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -129,6 +134,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
                 .HasDefaultValue(Clinica.PortalDiasPadrao);
             e.Property(x => x.TravaChamada).HasColumnName("trava_chamada").HasDefaultValue(false);
             e.Property(x => x.Demonstracao).HasColumnName("demonstracao").HasDefaultValue(false);
+            e.Property(x => x.Tipo).HasColumnName("tipo").HasMaxLength(30).HasConversion(Texto(TextosClinica.Tipo));
+            e.Property(x => x.Areas).HasColumnName("areas").HasColumnType("text[]").HasDefaultValueSql("'{}'::text[]");
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.HasIndex(x => x.Slug).IsUnique().HasDatabaseName("uq_clinicas_slug");
 

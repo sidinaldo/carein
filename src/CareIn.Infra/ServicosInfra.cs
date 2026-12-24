@@ -28,6 +28,7 @@ public static class ServicosInfra
         services.AddScoped<IServicoConvite, ServicoConvite>();
         services.AddScoped<IServicoNovaSenha, ServicoNovaSenha>();
         services.AddScoped<IServicoClinica, ServicoClinica>();
+        services.AddScoped<IServicoImplantacao, ServicoImplantacao>();
         services.AddScoped<IServicoCadastro, ServicoCadastro>();
         services.AddScoped<IServicoCadastrosClinicos, ServicoCadastrosClinicos>();
         services.AddScoped<LeitorDeAgenda>();

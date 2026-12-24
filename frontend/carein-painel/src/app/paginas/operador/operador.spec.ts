@@ -275,13 +275,23 @@ describe('OperadorPagina', () => {
   });
 
   it('clínica nova: sugere o endereço, abre o detalhe e mostra o link do dono', async () => {
-    const { f, el, clicar } = await entrar();
+    const { f, el, clicar, botao } = await entrar();
     await clicar('Nova clínica');
     await digitar(f, el, 'nc-nome', 'Clínica São José'); await digitar(f, el, 'nc-dono', 'Ana'); await digitar(f, el, 'nc-email', 'ana@exemplo.com');
     expect(el.querySelector<HTMLInputElement>('#nc-slug')!.value).toBe('clinica-sao-jose');
+    http.expectOne(`${API}/admin/operador/modelos`).flush([{ tipo: 'odontologia', nome: 'Odontologia', descricao: '', pedeAreas: false, ehArea: true }]);
+    await f.whenStable();
+    // Sem o tipo não cria, e o motivo está escrito perto do botão.
+    expect(botao('Criar clínica').disabled).toBeTrue();
+    expect(el.textContent).toContain('Para criar clínica: Escolha o tipo de clínica.');
+    el.querySelector<HTMLInputElement>('#tipo-odontologia')!.click(); await f.whenStable();
+    http.expectOne(r => r.url === `${API}/admin/operador/modelos/previa` && r.params.get('tipo') === 'odontologia' && r.headers.has('X-Chave-Admin'))
+      .flush({ especialidades: ['Ortodontia'], tiposConsulta: [{ nome: 'Limpeza', duracaoMinutos: 40 }] });
+    await f.whenStable();
+    expect(el.querySelector('.previa-modelo')!.textContent).toContain('Limpeza (40 min)');
     await clicar('Criar clínica');
     const r = http.expectOne(`${API}/admin/clinicas`);
-    expect(r.request.body).toEqual({ nome: 'Clínica São José', slug: 'clinica-sao-jose', nomeDono: 'Ana', emailDono: 'ana@exemplo.com', fusoHorario: 'America/Fortaleza' });
+    expect(r.request.body).toEqual({ nome: 'Clínica São José', slug: 'clinica-sao-jose', nomeDono: 'Ana', emailDono: 'ana@exemplo.com', fusoHorario: 'America/Fortaleza', tipo: 'odontologia', areas: [] });
     r.flush({ clinicaId: 7, slug: 'clinica-sao-jose', donoId: 1, conviteToken: 'tok', conviteExpiraEm: '2026-12-30T10:00:00Z' });
     listas(); await f.whenStable();
     http.expectOne(`${API}/admin/operador/clinicas/7`).flush(detalhe); await f.whenStable();

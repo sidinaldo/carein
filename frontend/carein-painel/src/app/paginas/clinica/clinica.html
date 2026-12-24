@@ -89,6 +89,10 @@
                           @for (f of fusos; track f.id) { <option [value]="f.id">{{ f.rotulo }}</option> }
                         </select>
                       </div>
+                      <div class="campo inteiro tipo-clinica">
+                        <span><span class="fraco">Tipo de clínica:</span>&ngsp;<strong>{{ d.tipoNome ?? 'ainda não escolhido' }}</strong></span>
+                        <a class="btn btn-neutro" routerLink="/modelo-da-clinica">{{ d.tipoNome ? 'Conferir modelo' : 'Escolher o tipo' }}</a>
+                      </div>
                     </div>
                   </section>
                   <section class="linha-config" aria-labelledby="sec-contato">

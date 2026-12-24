@@ -5,7 +5,7 @@ import { API } from '../api-base';
 import { erroAo } from '../erros';
 import { DescontoDoOperador, NovoDesconto, PreviaDeDesconto,
   AlertasWhatsapp, AlteracaoLimite, ClinicaCriada, ClinicaDoOperador, ConviteDoOperador, DadosPlano, DetalheClinicaOperador, DocumentoLegal,
-  DocumentoPublicado, NovaClinica, PedidoDePlano, PlanoCatalogo, PlanoDaClinicaResumo, PreviaDePlano
+  DocumentoPublicado, NovaClinica, OpcaoDeTipoDeClinica, PedidoDePlano, PreviaDoModelo, PlanoCatalogo, PlanoDaClinicaResumo, PreviaDePlano
 } from '../modelos';
 
 /** A área do operador SoftIO. A chave (X-Chave-Admin) é digitada ao abrir a tela e fica SÓ nesta
@@ -77,6 +77,10 @@ export class OperadorServico {
 
   // As rotas da área admin que ficam fora de /operador.
   criarClinica(c: NovaClinica): Observable<ClinicaCriada> { return this.http.post<ClinicaCriada>(`${API}/admin/clinicas`, c, this.opcoes); }
+  tiposDeClinica(): Observable<OpcaoDeTipoDeClinica[]> { return this.http.get<OpcaoDeTipoDeClinica[]>(`${API}/admin/operador/modelos`, this.opcoes); }
+  previaDoModelo(tipo: string, areas: string[]): Observable<PreviaDoModelo> {
+    return this.http.get<PreviaDoModelo>(`${API}/admin/operador/modelos/previa`, { ...this.opcoes, params: { tipo, areas } });
+  }
   mudarLimite(clinicaId: number, a: AlteracaoLimite): Observable<{ limite: number; emUso: number; doPlano: boolean }> {
     return this.http.put<{ limite: number; emUso: number; doPlano: boolean }>(`${API}/admin/clinicas/${clinicaId}/limite-conexoes`, a, this.opcoes);
   }

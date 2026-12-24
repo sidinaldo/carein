@@ -47,7 +47,7 @@ export class ClinicaServico {
   private readonly base = `${API}/clinica`;
 
   obter(): Observable<DadosClinica> { return this.http.get<DadosClinica>(this.base); }
-  alterar(d: Omit<DadosClinica, 'id' | 'slug'>): Observable<DadosClinica> { return this.http.put<DadosClinica>(this.base, d); }
+  alterar(d: Omit<DadosClinica, 'id' | 'slug' | 'tipoNome'>): Observable<DadosClinica> { return this.http.put<DadosClinica>(this.base, d); }
   primeirosPassos(): Observable<Onboarding> { return this.http.get<Onboarding>(`${this.base}/primeiros-passos`); }
 }
 

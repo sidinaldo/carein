@@ -126,5 +126,6 @@ public static class AcoesTrilha
     public const string DemonstracaoAlterada = "demonstracao_alterada";
     public const string PlanoPedido = "plano_pedido";
     public const string PedidoDePlanoCancelado = "pedido_plano_cancelado";
+    public const string ModeloDeClinicaAplicado = "modelo_clinica_aplicado";
     public const string PedidoDePlanoRecusado = "pedido_plano_recusado";
 }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using CareIn.Core.Entidades;
+using CareIn.Core.Implantacao;
 
 namespace CareIn.Infra.Servicos;
 
@@ -30,6 +31,7 @@ public static class HistoricoDoOperador
                 $"{p}% em {Plural(n, "cobrança", "cobranças")}",
             AcoesTrilha.DescontoEncerrado when Numero("percentual") is { } p && Numero("restavam") is { } n =>
                 $"era de {p}%, {(n == 1 ? "faltava" : "faltavam")} {Plural(n, "cobrança", "cobranças")}",
+            AcoesTrilha.ClinicaCriada when TextosClinica.Tipo.DoTexto(Campo("tipo")) is { } tipo => $"modelo {ModelosDeClinica.Nome(tipo)}",
             AcoesTrilha.PlanoDaClinicaAlterado => Plano(Campo("plano"), Campo("ate"), planos),
             AcoesTrilha.LimiteConexoesAlterado => Limite(Campo("limite_conexoes"), campos.ContainsKey("do_plano")),
             AcoesTrilha.WhatsappOficialAlterado => Campo("whatsapp_oficial") switch

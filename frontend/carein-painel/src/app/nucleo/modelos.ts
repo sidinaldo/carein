@@ -73,6 +73,8 @@ export interface DadosClinica {
   portalAtivo: boolean; portalExigeAprovacao: boolean; portalDiasAFrente: number;
   /** Ligada: o próximo só é chamado depois de encerrar o atendimento anterior do mesmo profissional. */
   travaChamada: boolean;
+  /** O tipo da clínica, para ler; muda na tela Modelo da clínica. Nulo = ainda não escolhido. */
+  tipoNome?: string | null;
 }
 export interface PassoOnboarding { codigo: string; titulo: string; feito: boolean; }
 export interface Onboarding { passos: PassoOnboarding[]; concluido: boolean; }
@@ -581,6 +583,8 @@ export interface ClinicaDoOperador {
   /** O passo que falta (`etapa`) e o que pede atenção, decididos no servidor. */
   ativacao: { etapa: EtapaDeAtivacao | 'ativa'; paradaHaDias: number | null; primeiraMensagemEm: string | null; diasAteMensagem: number | null; atencao: AtencaoDaClinica[] };
   demonstracao: boolean;
+  /** Nulo = clínica criada antes dos modelos. */
+  tipoNome?: string | null;
 }
 export type EtapaDeAtivacao = 'convite' | 'whatsapp' | 'mensagem';
 export type AtencaoDaClinica = EtapaDeAtivacao | 'piloto_terminando' | 'piloto_encerrado';
@@ -599,7 +603,21 @@ export interface DescontoDoOperador { percentual: number; total: number; restant
 /** `planos` vem preenchida quando o plano da clínica não tem preço: o seletor é só para simular. */
 export interface PreviaDeDesconto { linhas: string[]; planos: { id: number; nome: string; valorMensalCentavos: number }[]; planoSimuladoId: number | null; }
 export interface NovoDesconto { percentual: number; cobrancas: number; motivo: string; }
-export interface NovaClinica { nome: string; slug: string; fusoHorario: string; nomeDono: string; emailDono: string; }
+export interface NovaClinica { nome: string; slug: string; fusoHorario: string; nomeDono: string; emailDono: string; tipo: string; areas: string[]; }
+/** ---- implantação: o tipo de clínica e o modelo de cadastros dele (o catálogo é do servidor) ---- */
+export interface OpcaoDeTipoDeClinica { tipo: string; nome: string; descricao: string; pedeAreas: boolean; ehArea: boolean; }
+export interface PreviaDoModelo { especialidades: string[]; tiposConsulta: { nome: string; duracaoMinutos: number }[]; }
+export type SituacaoNoModelo = 'nova' | 'ativa' | 'desativada';
+export interface EspecialidadeNaConferencia { nome: string; situacao: SituacaoNoModelo; marcada: boolean; }
+export interface TipoConsultaNaConferencia extends EspecialidadeNaConferencia { duracaoMinutos: number; duracaoSugerida: number; }
+export interface ConferenciaDoModelo {
+  tipoSalvo: string | null; areasSalvas: string[]; tipo: string | null; areas: string[]; opcoes: OpcaoDeTipoDeClinica[];
+  especialidades: EspecialidadeNaConferencia[]; tiposConsulta: TipoConsultaNaConferencia[]; foraDoModelo: string[];
+}
+export interface AplicacaoDoModelo {
+  tipo: string; areas: string[]; especialidades: { nome: string; marcada: boolean }[]; tiposConsulta: { nome: string; marcada: boolean; duracaoMinutos: number }[];
+}
+export interface ModeloAplicado { criados: number; reativados: number; desativados: number; duracoesAlteradas: number; conferencia: ConferenciaDoModelo; }
 export interface ClinicaCriada { clinicaId: number; slug: string; donoId: number; conviteToken: string | null; conviteExpiraEm: string | null; }
 export interface AlteracaoLimite { limite?: number; motivo?: string; voltarAoPlano?: boolean; }
 export interface AlertasWhatsapp {

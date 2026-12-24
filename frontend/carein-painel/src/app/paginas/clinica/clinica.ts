@@ -67,7 +67,7 @@ const ACOES_PASSO: Record<string, { rotulo: string; rota?: string; query?: Recor
   whatsapp: { rotulo: 'Conectar', rota: '/conexoes' },
   profissional: { rotulo: 'Cadastrar', rota: '/cadastros' },
   grade: { rotulo: 'Montar a grade', rota: '/grade' },
-  tipo_consulta: { rotulo: 'Cadastrar', rota: '/cadastros', query: { aba: 'tipos' } }
+  tipo_consulta: { rotulo: 'Usar um modelo', rota: '/modelo-da-clinica' }
 };
 
 /** A TELA DA CLÍNICA: menu de seções à esquerda, cada uma com o estado SALVO escrito embaixo do nome

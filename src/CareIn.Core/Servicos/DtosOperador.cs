@@ -10,7 +10,7 @@ public sealed record ClinicaDoOperador(
     long Id, string Nome, string Slug, bool Bloqueada, string? BloqueadaEm, string? MotivoBloqueio, string CriadaEm,
     int Usuarios, int ConvitesPendentes, string? UltimoAcessoEm,
     WhatsappDaClinicaOperador Whatsapp, PlanoDaClinicaResumo? Plano = null,
-    AtivacaoDaClinica? Ativacao = null, bool Demonstracao = false);
+    AtivacaoDaClinica? Ativacao = null, bool Demonstracao = false, string? TipoNome = null);
 
 /// <summary>Até onde a clínica chegou: `Etapa` é o que FALTA ("convite", "whatsapp", "mensagem") ou "ativa".
 /// `ParadaHaDias` conta desde o passo anterior; `DiasAteMensagem`, da criação à primeira mensagem enviada.

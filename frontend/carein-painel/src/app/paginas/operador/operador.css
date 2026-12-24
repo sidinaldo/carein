@@ -79,3 +79,11 @@ h3 { font-size: 14.5px; margin: 22px 0 10px; }
 .cabeca { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 /* O topo desta página é fixo: o que entra na vista para abaixo dele. */
 .traz-para-vista { scroll-margin-top: 76px; }
+/* Nova clínica: a barra de Criar acompanha o cartão inteiro; os campos é que ficam na largura de leitura. */
+.form-secao.nova > * { max-width: none; }
+.form-secao.nova .form-grade { max-width: 860px; }
+.previa-modelo { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--cor-borda); border-radius: 10px; background: var(--cor-fundo); }
+.previa-modelo dl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px 14px; margin: 8px 0; line-height: 1.5; }
+.previa-modelo dt { color: var(--cor-texto-suave); }
+.previa-modelo dd { margin: 0; }
+@media (max-width: 520px) { .previa-modelo dl { grid-template-columns: minmax(0, 1fr); gap: 0; } .previa-modelo dd { margin-bottom: 8px; } }

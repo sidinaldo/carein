@@ -69,7 +69,8 @@ public sealed record PermissoesDoMembro(long UsuarioId, string Papel, bool Edita
 
 public sealed record DadosClinica(long Id, string Nome, string Slug, string FusoHorario,
     string? Telefone, string? EmailContato, string? Endereco, int AntecedenciaMinimaMinutos,
-    bool PortalAtivo = false, bool PortalExigeAprovacao = false, int PortalDiasAFrente = 30, bool TravaChamada = false);
+    bool PortalAtivo = false, bool PortalExigeAprovacao = false, int PortalDiasAFrente = 30, bool TravaChamada = false,
+    string? TipoNome = null);
 /// <summary>Campo nulo = mantém o atual (antecedência, as chaves do portal e a trava da chamada).</summary>
 public sealed record AlteracaoClinica(string Nome, string FusoHorario, string? Telefone, string? EmailContato, string? Endereco,
     int? AntecedenciaMinimaMinutos = null, bool? PortalAtivo = null, bool? PortalExigeAprovacao = null, int? PortalDiasAFrente = null,
@@ -83,8 +84,12 @@ public sealed record NovoMembro(string Nome, string Email, string Papel, string 
 public sealed record NovoPapel(string Papel);
 
 /// <summary>Sem `SenhaDono`, o dono nasce com convite pendente e o link sai uma vez só em `ClinicaCriada`
-/// (Fase 4, bloco 6): o operador não precisa escolher a senha de ninguém.</summary>
-public sealed record NovaClinica(string Nome, string Slug, string? FusoHorario, string NomeDono, string EmailDono, string? SenhaDono = null);
+/// (Fase 4, bloco 6): o operador não precisa escolher a senha de ninguém.
+///
+/// Com `Tipo`, a clínica já nasce com as especialidades e os tipos de consulta do modelo; `Areas` só vale na
+/// multiprofissional. Sem `Tipo`, nasce vazia.</summary>
+public sealed record NovaClinica(string Nome, string Slug, string? FusoHorario, string NomeDono, string EmailDono, string? SenhaDono = null,
+    string? Tipo = null, IReadOnlyList<string>? Areas = null);
 
 public sealed record ClinicaCriada(long ClinicaId, string Slug, long DonoId, string? ConviteToken = null, DateTime? ConviteExpiraEm = null);
 

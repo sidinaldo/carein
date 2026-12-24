@@ -480,6 +480,13 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("antecedencia_minima_minutos");
 
+                    b.PrimitiveCollection<string[]>("Areas")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("areas")
+                        .HasDefaultValueSql("'{}'::text[]");
+
                     b.Property<bool>("Ativa")
                         .HasColumnType("boolean")
                         .HasColumnName("ativa");
@@ -572,6 +579,11 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("telefone");
 
+                    b.Property<string>("Tipo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo");
+
                     b.Property<bool>("TravaChamada")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -592,11 +604,15 @@ namespace CareIn.Infra.Persistencia.Migrations
                         {
                             t.HasCheckConstraint("ck_clinicas_antecedencia", "antecedencia_minima_minutos between 0 and 10080");
 
+                            t.HasCheckConstraint("ck_clinicas_areas", "areas <@ ARRAY['consultorio_medico', 'odontologia', 'psicologia', 'fisioterapia', 'nutricao', 'estetica']::text[] AND (cardinality(areas) = 0) = (coalesce(tipo, '') <> 'multiprofissional')");
+
                             t.HasCheckConstraint("ck_clinicas_limite_conexoes", "limite_conexoes between 1 and 50");
 
                             t.HasCheckConstraint("ck_clinicas_portal_dias", "portal_dias_a_frente between 1 and 120");
 
                             t.HasCheckConstraint("ck_clinicas_slug", "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");
+
+                            t.HasCheckConstraint("ck_clinicas_tipo", "tipo IN ('consultorio_medico', 'odontologia', 'psicologia', 'fisioterapia', 'nutricao', 'estetica', 'multiprofissional', 'outro')");
                         });
                 });
 

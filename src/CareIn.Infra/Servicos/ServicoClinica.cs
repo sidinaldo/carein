@@ -1,6 +1,7 @@
 using CareIn.Core.Whatsapp;
 using CareIn.Core;
 using CareIn.Core.Entidades;
+using CareIn.Core.Implantacao;
 using CareIn.Core.Servicos;
 using CareIn.Core.Tempo;
 using CareIn.Infra.Persistencia;
@@ -105,5 +106,6 @@ public sealed partial class ServicoClinica(CareInDbContext db, IContextoClinica 
 
     private static DadosClinica Dto(Clinica c) =>
         new(c.Id, c.Nome, c.Slug, c.FusoHorario, c.Telefone, c.EmailContato, c.Endereco, c.AntecedenciaMinimaMinutos,
-            c.PortalAtivo, c.PortalExigeAprovacao, c.PortalDiasAFrente, c.TravaChamada);
+            c.PortalAtivo, c.PortalExigeAprovacao, c.PortalDiasAFrente, c.TravaChamada,
+            c.Tipo is { } t ? ModelosDeClinica.Nome(t) : null);
 }

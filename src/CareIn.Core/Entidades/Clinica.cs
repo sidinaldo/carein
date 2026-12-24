@@ -26,6 +26,12 @@ public class Clinica
     /// no painel do operador e não entra na contagem de quem está travado na ativação. Só o operador marca.</summary>
     public bool Demonstracao { get; set; }
 
+    /// <summary>O tipo escolhido na criação, ou depois pelo dono. NULO = clínica criada antes dos modelos.</summary>
+    public TipoClinica? Tipo { get; set; }
+
+    /// <summary>Só na multiprofissional: as áreas que ela atende (textos de `TextosClinica.Tipo`).</summary>
+    public string[] Areas { get; set; } = [];
+
     /// <summary>LGPD (Fase 4): o encarregado indicado pela CLÍNICA (a controladora) e como falar com ele.</summary>
     public string? EncarregadoNome { get; set; }
     public string? EncarregadoContato { get; set; }

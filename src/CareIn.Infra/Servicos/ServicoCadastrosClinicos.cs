@@ -340,7 +340,7 @@ public sealed partial class ServicoCadastrosClinicos(CareInDbContext db, IContex
         return limpo;
     }
 
-    private static int Duracao(int minutos)
+    internal static int Duracao(int minutos)
     {
         if (minutos < Profissional.DuracaoMinima || minutos > Profissional.DuracaoMaxima || minutos % 5 != 0)
             throw new RegraDeNegocioException(
