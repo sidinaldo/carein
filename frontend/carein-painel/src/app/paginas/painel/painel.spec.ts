@@ -61,6 +61,27 @@ describe('Painel da recepção', () => {
     expect(el.querySelector('.numeros')?.textContent).toContain('75%');
   });
 
+  it('o médico abre nas suas e alterna para a clínica; trocar rápido fica com a última resposta', async () => {
+    const f = await abrir(['ver_agenda']);
+    const el: HTMLElement = f.nativeElement;
+    const botao = (t: string) => [...el.querySelectorAll<HTMLButtonElement>('.escopo button')].find(b => b.textContent!.includes(t))!;
+    const abriu = http.expectOne(r => r.url === `${API}/painel/fila-do-dia`);
+    expect(abriu.request.params.has('escopo')).toBeFalse();
+    abriu.flush({ ...fila, itens: [], resumo: [], escopo: 'minhas' });
+    http.expectOne(r => r.url === `${API}/painel/metricas`).flush(metricas);
+    await f.whenStable(); f.detectChanges();
+    expect(el.textContent).toContain('Nenhuma consulta sua hoje');
+    expect(botao('Minhas consultas').getAttribute('aria-pressed')).toBe('true');
+    botao('Toda a clínica').click();
+    const primeira = http.expectOne(r => r.params.get('escopo') === 'clinica');
+    f.componentInstance.andar(1);
+    http.expectOne(r => r.params.get('escopo') === 'clinica').flush({ ...fila, escopo: 'clinica' });
+    primeira.flush({ ...fila, itens: [], escopo: 'clinica' });
+    await f.whenStable(); f.detectChanges();
+    expect(botao('Toda a clínica').getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelectorAll('li.agir').length).toBe(1);
+  });
+
   it('sem número de WhatsApp conectado, avisa só quem pode conectar', async () => {
     TestBed.inject(ConexaoServico).semNumero.set(true);
     const avisos: boolean[] = [];

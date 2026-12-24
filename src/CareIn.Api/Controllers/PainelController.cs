@@ -13,7 +13,8 @@ namespace CareIn.Api.Controllers;
 public sealed class PainelController(IServicoPainel painel) : ControllerBase
 {
     [HttpGet("fila-do-dia")]
-    public Task<FilaDoDiaDto> FilaDoDia([FromQuery] string? data, CancellationToken ct) => painel.FilaDoDiaAsync(data, ct);
+    public Task<FilaDoDiaDto> FilaDoDia([FromQuery] string? data, [FromQuery] string? escopo, CancellationToken ct) =>
+        painel.FilaDoDiaAsync(data, escopo, ct);
 
     [HttpGet("metricas")]
     public Task<MetricasDto> Metricas([FromQuery] string? de, [FromQuery] string? ate, CancellationToken ct) =>

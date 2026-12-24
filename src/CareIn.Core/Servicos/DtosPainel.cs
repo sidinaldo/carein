@@ -15,9 +15,11 @@ public sealed record ItemFilaDoDia(long ConsultaId, string Inicio, string Fim, l
 public sealed record ContagemSituacao(string Situacao, int Quantidade);
 
 /// <summary>`Esquecidos` (só na fila de hoje): quem chegou ou foi chamado em outro dia e ninguém
-/// encerrou. Também precisam da recepção.</summary>
+/// encerrou. Também precisam da recepção.
+/// `Escopo`: "minhas" ou "clinica" para o médico que atende, que pode alternar; nulo para os outros,
+/// que veem sempre a clínica inteira.</summary>
 public sealed record FilaDoDiaDto(string Data, IReadOnlyList<ContagemSituacao> Resumo, IReadOnlyList<ItemFilaDoDia> Itens,
-    IReadOnlyList<ItemFilaDoDia>? Esquecidos = null);
+    IReadOnlyList<ItemFilaDoDia>? Esquecidos = null, string? Escopo = null);
 
 /// <summary>As métricas do piloto, pelas consultas com início no período (datas locais, inclusive).
 /// Taxas em porcentagem inteira; nulas quando não há base.</summary>

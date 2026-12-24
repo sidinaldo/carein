@@ -232,7 +232,7 @@ public interface IServicoListaEspera
 /// <summary>O painel da recepção (Fase 3, bloco 5): a fila do dia e as métricas do piloto.</summary>
 public interface IServicoPainel
 {
-    Task<FilaDoDiaDto> FilaDoDiaAsync(string? data, CancellationToken ct);
+    Task<FilaDoDiaDto> FilaDoDiaAsync(string? data, string? escopo, CancellationToken ct);
     Task<MetricasDto> MetricasAsync(string? de, string? ate, CancellationToken ct);
 }
 

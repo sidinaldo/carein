@@ -6,7 +6,7 @@ import { ClinicaServico } from '../../nucleo/servicos/equipe.servico';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { ConexaoServico } from '../../nucleo/servicos/conexao.servico';
 import { PainelServico } from '../../nucleo/servicos/painel.servico';
-import { FilaDoDia, ItemFilaDoDia, MetricasPainel, Onboarding } from '../../nucleo/modelos';
+import { EscopoDaFila, FilaDoDia, ItemFilaDoDia, MetricasPainel, Onboarding } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao, contagemSituacao, rotuloSituacao } from '../../nucleo/ui/situacao';
 import { CampoData } from '../../nucleo/ui/campos-data-hora';
@@ -118,11 +118,18 @@ export class Painel implements OnInit {
     this.carregarMetricas();
   }
 
+  /** O que o médico escolheu ver; nulo = o servidor decide como abrir. Vale também ao trocar de dia. */
+  private escopo = signal<EscopoDaFila | null>(null);
+  soMinhas = computed(() => this.fila()?.escopo === 'minhas');
+  mostrar(e: EscopoDaFila) { if (this.fila()?.escopo !== e) { this.escopo.set(e); this.carregarFila(); } }
+
+  private pedido = 0;
   carregarFila() {
+    const este = ++this.pedido; // trocar rápido de dia ou de escopo: só a última resposta vale
     this.carregandoFila.set(true);
-    this.servico.filaDoDia(this.dia()).subscribe({
-      next: f => { this.fila.set(f); this.erroFila.set(''); this.carregandoFila.set(false); },
-      error: e => { this.fila.set(null); this.erroFila.set(erroAo(e, 'carregar a fila do dia')); this.carregandoFila.set(false); }
+    this.servico.filaDoDia(this.dia(), this.escopo()).subscribe({
+      next: f => { if (este !== this.pedido) return; this.fila.set(f); this.erroFila.set(''); this.carregandoFila.set(false); },
+      error: e => { if (este !== this.pedido) return; this.fila.set(null); this.erroFila.set(erroAo(e, 'carregar a fila do dia')); this.carregandoFila.set(false); }
     });
   }
 

@@ -24,6 +24,9 @@ namespace CareIn.Infra.Servicos;
 ///   • chegou (na sala de espera) / em_atendimento (chamado) / atendida / faltou.
 /// A recepção age em `PrecisaAgir`: não respondeu, sem lembrete, pedido esperando.
 ///
+/// O MÉDICO abre em "minhas" e pode ver a clínica inteira. Para quem não agenda, só precisa dele o
+/// paciente dele que está na sala ou em atendimento: o resto é com a recepção.
+///
 /// As MÉTRICAS contam as consultas com início no período: são a matéria-prima da prova do piloto.
 /// ======================================================================</summary>
 public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, TimeProvider relogio, IContextoClinica contexto) : IServicoPainel
@@ -45,9 +48,10 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
     /// <summary>A ação de um toque da fila, com as mesmas regras das rotas (check-in só no dia; chamar
     /// quem está na sala; encerrar quem foi chamado ou ficou esquecido; aprovar pedido do portal;
     /// confirmar quem ainda não confirmou). Chegou vale a partir de 30 min antes do horário.</summary>
-    private string? Acao(Consulta c, bool eHoje, DateTime agora, IReadOnlyDictionary<long, string> travadas)
+    private string? Acao(Consulta c, bool eHoje, DateTime agora, IReadOnlyDictionary<long, string> travadas, bool minha)
     {
-        if (!contexto.Pode(Permissao.Agendar)) return null;
+        // Chamar e encerrar também são do próprio profissional, como na sala de espera.
+        if (!contexto.Pode(Permissao.Agendar) && !(minha && NaSala(c))) return null;
         return c.Estado switch
         {
             EstadoConsulta.Solicitada => "aprovar",
@@ -59,12 +63,21 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
         };
     }
 
+    private static bool NaSala(Consulta c) => c.Estado is EstadoConsulta.Aguardando or EstadoConsulta.EmAtendimento;
+
     private static readonly HashSet<string> PrecisamAgir = ["nao_respondeu", "sem_lembrete", "aguardando_aprovacao", "chegou", "em_atendimento"];
 
     public const int MaxEsquecidos = ServicoSalaDeEspera.MaxEsquecidos;
 
-    public async Task<FilaDoDiaDto> FilaDoDiaAsync(string? data, CancellationToken ct)
+    public async Task<FilaDoDiaDto> FilaDoDiaAsync(string? data, string? escopo, CancellationToken ct)
     {
+        if (escopo is not (null or "minhas" or "clinica")) throw new RegraDeNegocioException("Escolha minhas consultas ou toda a clínica.");
+        var usuario = contexto.UsuarioId;
+        var meus = usuario == 0 ? [] : await db.Profissionais.AsNoTracking().Where(p => p.UsuarioId == usuario).Select(p => p.Id).ToListAsync(ct);
+        // Só o médico que atende alterna: para a recepção e o dono, "você" é a clínica inteira.
+        var alterna = contexto.Papel == PapelUsuario.Medico && meus.Count > 0;
+        var soMinhas = alterna && escopo != "clinica";
+        var agenda = contexto.Pode(Permissao.Agendar);
         var fuso = await leitor.FusoAsync(ct);
         var agora = relogio.GetUtcNow().UtcDateTime;
         var hoje = DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(agora, fuso));
@@ -75,7 +88,7 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
                 from c in db.Consultas
                 join p in db.Pacientes on c.PacienteId equals p.Id
                 join prof in db.Profissionais on c.ProfissionalId equals prof.Id
-                where c.Inicio >= iniUtc && c.Inicio < fimUtc
+                where c.Inicio >= iniUtc && c.Inicio < fimUtc && (!soMinhas || meus.Contains(c.ProfissionalId))
                 orderby c.Inicio, prof.Nome, c.Id
                 select new { c, Paciente = p.Nome, p.Telefone, Profissional = prof.Nome })
             .AsNoTracking().ToListAsync(ct);
@@ -103,11 +116,13 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
                 detalhe = $"{detalhe} O profissional ainda está com {atual}.".TrimStart();
             return new ItemFilaDoDia(x.c.Id, HoraLocal(x.c.Inicio, fuso), HoraLocal(x.c.Fim, fuso), x.c.ProfissionalId, x.Profissional,
                 x.c.PacienteId, x.Paciente, x.Telefone is { } t ? CanonicalizadorTelefone.Formatar(t) : null,
-                EstadosDaConsulta.Nome(x.c.Estado), situacao, detalhe, PrecisamAgir.Contains(situacao),
-                x.c.Fim <= agora || EstadosDaConsulta.Final(x.c.Estado), Acao(x.c, dia == hoje, agora, travadas));
+                EstadosDaConsulta.Nome(x.c.Estado), situacao, detalhe, PrecisamAgir.Contains(situacao) && (agenda || (meus.Contains(x.c.ProfissionalId) && NaSala(x.c))),
+                x.c.Fim <= agora || EstadosDaConsulta.Final(x.c.Estado), Acao(x.c, dia == hoje, agora, travadas, meus.Contains(x.c.ProfissionalId)));
         }).ToList();
 
         // Esquecidos de outros dias (só na fila de hoje): nada se encerra sozinho, a recepção vê e encerra.
+        // Quem não agenda só vê os seus, que é o que consegue encerrar.
+        var soMeusEsquecidos = soMinhas || !agenda;
         List<ItemFilaDoDia>? esquecidos = null;
         if (dia == hoje)
             esquecidos = (await (
@@ -115,18 +130,20 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
                     join p in db.Pacientes on c.PacienteId equals p.Id
                     join prof in db.Profissionais on c.ProfissionalId equals prof.Id
                     where c.Inicio < iniUtc && (c.Estado == EstadoConsulta.Aguardando || c.Estado == EstadoConsulta.EmAtendimento)
+                        && (!soMeusEsquecidos || meus.Contains(c.ProfissionalId))
                     orderby c.Inicio descending
                     select new { c, Paciente = p.Nome, p.Telefone, Profissional = prof.Nome })
                 .AsNoTracking().Take(MaxEsquecidos).ToListAsync(ct))
                 .Select(x => new ItemFilaDoDia(x.c.Id, HoraLocal(x.c.Inicio, fuso), HoraLocal(x.c.Fim, fuso), x.c.ProfissionalId, x.Profissional,
                     x.c.PacienteId, x.Paciente, x.Telefone is { } t ? CanonicalizadorTelefone.Formatar(t) : null,
                     EstadosDaConsulta.Nome(x.c.Estado), x.c.Estado == EstadoConsulta.EmAtendimento ? "em_atendimento" : "chegou",
-                    $"De {Curta(x.c.Inicio, fuso)} e ninguém encerrou.", true, true, Acao(x.c, false, agora, travadas)))
+                    $"De {Curta(x.c.Inicio, fuso)} e ninguém encerrou.", true, true, Acao(x.c, false, agora, travadas, meus.Contains(x.c.ProfissionalId))))
                 .ToList();
 
         var resumo = OrdemSituacoes.Select(s => new ContagemSituacao(s, itens.Count(i => i.Situacao == s)))
             .Where(c => c.Quantidade > 0).ToList();
-        return new FilaDoDiaDto(dia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), resumo, itens, esquecidos);
+        return new FilaDoDiaDto(dia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), resumo, itens, esquecidos,
+            alterna ? soMinhas ? "minhas" : "clinica" : null);
     }
 
     private static (string, string?) Situacao(Consulta c, List<Lembrete> lembretes, ConsultaEvento? ultimo, bool ambigua,

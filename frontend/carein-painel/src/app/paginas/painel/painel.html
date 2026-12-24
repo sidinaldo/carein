@@ -52,9 +52,15 @@
       } @else if (!fila()) {
         <p class="carregando-linha" role="status">Carregando a fila…</p>
       } @else if (fila(); as f) {
-        @if (f.itens.length === 0) {
+        @if (f.escopo) {
+          <div class="escopo"><div class="segmentado" role="group" aria-label="Quais consultas mostrar">
+            <button type="button" [attr.aria-pressed]="f.escopo === 'minhas'" (click)="mostrar('minhas')">Minhas consultas</button>
+            <button type="button" [attr.aria-pressed]="f.escopo === 'clinica'" (click)="mostrar('clinica')">Toda a clínica</button>
+          </div></div>
+        }
+        @if (f.itens.length === 0 && !agir().length) {
           <div class="estado-vazio">
-            <strong>Nenhuma consulta {{ ehHoje() ? 'hoje' : 'neste dia' }}.</strong>
+            <strong>Nenhuma consulta {{ soMinhas() ? 'sua ' : '' }}{{ ehHoje() ? 'hoje' : 'neste dia' }}.</strong>
             <span>Quando houver consultas, as que precisam de alguma ação sua aparecem primeiro.</span>
             @if (auth.pode('agendar')) {
               <a routerLink="/agenda" [queryParams]="{ data: dia(), marcar: 1 }" class="btn">Marcar consulta</a>

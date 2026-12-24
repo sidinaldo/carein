@@ -15,7 +15,7 @@ namespace CareIn.Tests.Http;
 public sealed class FilaDeHojeHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
 {
     private sealed record Item(long ConsultaId, string Situacao, string? Detalhe, bool PrecisaAgir, bool Passou, string? Acao);
-    private sealed record Fila(string Data, List<Item> Itens, List<Item>? Esquecidos);
+    private sealed record Fila(string Data, List<Item> Itens, List<Item>? Esquecidos, string? Escopo = null);
     private sealed record Prof(long Id);
 
     private async Task<(Semente.ClinicaSemeada Clinica, HttpClient Dono, long Prof)> PreparaAsync(string marca)
@@ -47,6 +47,54 @@ public sealed class FilaDeHojeHttpTests(ApiDeTeste api) : IClassFixture<ApiDeTes
         db.Consultas.Add(c);
         await db.SaveChangesAsync();
         return c.Id;
+    }
+
+    [Fact]
+    public async Task O_MEDICO_ABRE_NAS_SUAS_E_SO_O_QUE_E_DELE_PRECISA_DELE()
+    {
+        var (c, dono, outroProf) = await PreparaAsync("FilaMedico");
+        long meuProf;
+        await using (var db = BancoTeste.NovoContexto(new ContextoMutavel { ClinicaId = c.Id }))
+        {
+            var p = new Profissional { ClinicaId = c.Id, Nome = "Dr. Caio", Cor = "#0f766e", UsuarioId = c.Medico.Id, CriadoEm = DateTime.UtcNow, AtualizadoEm = DateTime.UtcNow };
+            db.Profissionais.Add(p);
+            await db.SaveChangesAsync();
+            meuProf = p.Id;
+        }
+        var minhaNaSala = await ConsultaAsync(c.Id, meuProf, -10, EstadoConsulta.Aguardando);
+        var minhaSemLembrete = await ConsultaAsync(c.Id, meuProf, 60, EstadoConsulta.Agendada);
+        var minhaEsquecida = await ConsultaAsync(c.Id, meuProf, -26 * 60, EstadoConsulta.EmAtendimento);
+        var alheiaNaSala = await ConsultaAsync(c.Id, outroProf, -10, EstadoConsulta.Aguardando);
+        var alheiaEsquecida = await ConsultaAsync(c.Id, outroProf, -26 * 60, EstadoConsulta.EmAtendimento);
+        var medico = await api.ComoAsync(c.Medico.Email);
+
+        var minhas = (await medico.GetFromJsonAsync<Fila>("/api/painel/fila-do-dia"))!;
+        Assert.Equal("minhas", minhas.Escopo);
+        Assert.Equal([minhaNaSala, minhaSemLembrete], minhas.Itens.Select(i => i.ConsultaId));
+        Assert.Equal("chamar", minhas.Itens[0].Acao);
+        // Lembrete que não saiu é com a recepção.
+        Assert.Equal([true, false], minhas.Itens.Select(i => i.PrecisaAgir));
+        Assert.Null(minhas.Itens[1].Acao);
+        Assert.Equal(minhaEsquecida, Assert.Single(minhas.Esquecidos!).ConsultaId);
+
+        var todas = (await medico.GetFromJsonAsync<Fila>("/api/painel/fila-do-dia?escopo=clinica"))!;
+        Assert.Equal("clinica", todas.Escopo);
+        Assert.Equal(3, todas.Itens.Count);
+        var alheia = todas.Itens.Single(i => i.ConsultaId == alheiaNaSala);
+        Assert.False(alheia.PrecisaAgir);
+        Assert.Null(alheia.Acao);
+        Assert.Equal(minhaEsquecida, Assert.Single(todas.Esquecidos!).ConsultaId);
+
+        // O que a tela oferece, a rota aceita; e o que é de outro, recusa.
+        Assert.False((await medico.PostAsync($"/api/consultas/{alheiaNaSala}/chamar", null)).IsSuccessStatusCode);
+        (await medico.PostAsync($"/api/consultas/{minhaNaSala}/chamar", null)).EnsureSuccessStatusCode();
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, (await medico.GetAsync("/api/painel/fila-do-dia?escopo=tudo")).StatusCode);
+
+        // Para o dono, nada muda: a clínica inteira, sem alternância, mesmo pedindo as próprias.
+        var doDono = (await dono.GetFromJsonAsync<Fila>("/api/painel/fila-do-dia?escopo=minhas"))!;
+        Assert.Null(doDono.Escopo);
+        Assert.Equal(3, doDono.Itens.Count);
+        Assert.Equal([alheiaEsquecida, minhaEsquecida], doDono.Esquecidos!.Select(i => i.ConsultaId).OrderDescending());
     }
 
     [Fact]

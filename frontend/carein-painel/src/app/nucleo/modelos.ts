@@ -501,10 +501,13 @@ export interface ItemFilaDoDia {
   /** A ação de um toque que o servidor libera ali mesmo; null = só abrir. */
   acao?: 'chegou' | 'chamar' | 'encerrar' | 'aprovar' | 'confirmar' | null;
 }
+export type EscopoDaFila = 'minhas' | 'clinica';
 export interface FilaDoDia {
   data: string; resumo: { situacao: string; quantidade: number }[]; itens: ItemFilaDoDia[];
   /** Só na fila de hoje: quem chegou ou foi chamado em outro dia e ninguém encerrou. */
   esquecidos?: ItemFilaDoDia[] | null;
+  /** O médico que atende alterna entre as suas e a clínica; nulo = sem alternância, a clínica inteira. */
+  escopo?: EscopoDaFila | null;
 }
 export interface MetricasPainel {
   de: string; ate: string; consultas: number; confirmacoes: number; confirmacoesPeloPaciente: number; taxaDeConfirmacao: number | null;

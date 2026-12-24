@@ -3,6 +3,7 @@
 .btn.icone { min-width: 44px; padding: 0; font-size: 20px; line-height: 1; }
 .carregando { opacity: .6; transition: opacity .15s; }
 
+.escopo { padding: 14px 20px 0; }
 .resumo-dia { padding-bottom: 6px; }
 .secao-fila { padding: 6px 0 10px; }
 .secao-fila + .secao-fila { border-top: 1px solid var(--cor-borda); }
@@ -39,7 +40,7 @@
   .cartao-topo { padding: 10px 12px; }
   .secao-fila h3 { margin-inline: 12px; }
   .lista-linhas > li { padding-left: 10px; }
-  .periodo app-campo-data { width: 140px; }
+  .periodo app-campo-data { width: 164px; } /* letra de 16px: com menos, o ano corta */
 }
 @media (max-width: 480px) {
   .numeros { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
@@ -48,6 +49,7 @@
 }
 /* celular: o resumo quebra em linhas (nada escondido na lateral) */
 @media (max-width: 860px) {
+  .escopo { padding: 12px 12px 0; }
   .resumo-dia { padding: 10px 12px 6px; }
 }
 .fila .barra-ferramentas app-campo-data { width: 170px; }
