@@ -31,8 +31,9 @@ public class Usuario : IPertenceAClinica
     public short FalhasLogin { get; set; }
     public DateTime? BloqueadoAte { get; set; }
 
-    /// <summary>Versão da sessão. Vai no token (claim `sv`) e cada requisição confere; sobe quando
-    /// o acesso muda (papel, desativação, senha) e derruba os logins abertos da pessoa.</summary>
+    /// <summary>Versão da sessão. Vai no token (claim `sv`) e cada requisição confere; sobe a
+    /// cada login, saída, troca de senha ou mudança de acesso, e derruba o login aberto antes. Só muda
+    /// por `Sessoes.SubirVersaoAsync`.</summary>
     public int VersaoSessao { get; set; }
 
     public DateTime? UltimoAcessoEm { get; set; }

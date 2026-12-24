@@ -31,10 +31,14 @@ export class AoVivoServico {
       .build();
     c.on('agenda', (p: { profissionalId: number | null }) => this.agenda$.next(p?.profissionalId ?? null));
     c.on('conversas', () => this.conversas$.next());
-    c.onreconnecting(() => this.conectado.set(false));
+    // O servidor corta a conexão quando a sessão acaba: pergunta na hora se ela ainda vale. Se não vale, o
+    // 401 leva ao login; se foi só a rede, nada muda.
+    const conferir = () => { if (this.conexao === c && this.auth.autenticado()) this.auth.atualizar().subscribe({ error: () => { } }); };
+    c.onreconnecting(() => { this.conectado.set(false); conferir(); });
     c.onreconnected(() => { this.conectado.set(true); this.reconectou$.next(); });
     c.onclose(() => {
       this.conectado.set(false);
+      conferir();
       // O automático desiste depois da última espera (API fora por uns 2 min): recomeça do zero, senão
       // a tela ficaria sem aviso nenhum até alguém recarregar. `parar()` zera a conexão antes de fechar.
       if (this.conexao === c) setTimeout(() => { if (this.conexao === c) this.conectar(c); }, 5000);

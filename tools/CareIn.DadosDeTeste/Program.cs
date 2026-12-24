@@ -139,6 +139,7 @@ sealed class ContextoSemente : IContextoClinica
 sealed class SemSessoes : IEsquecerSessao
 {
     public void Esquecer(long usuarioId) { }
+    public void Encerrar(long usuarioId, int versaoAtual) { }
 }
 
 sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opcoes)

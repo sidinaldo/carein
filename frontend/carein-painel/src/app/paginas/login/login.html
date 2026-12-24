@@ -4,6 +4,7 @@
       <h1 class="logotipo"><span class="logotipo-ponto" aria-hidden="true"></span>CareIn</h1>
       <p class="fraco sub">Entre para cuidar da agenda da clínica.</p>
 
+      @if (auth.avisoDeSaida(); as aviso) { <div class="aviso-sessao" role="alert">{{ aviso }}</div> }
       @if (erro()) { <div class="erro" role="alert">{{ erro() }}</div> }
 
       <div class="campo">

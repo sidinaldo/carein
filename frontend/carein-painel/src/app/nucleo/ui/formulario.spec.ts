@@ -1,3 +1,6 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
+import { AuthServico } from '../servicos/auth.servico';
 import { TestBed } from '@angular/core/testing';
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { AcoesFormulario, guardaAlteracoes, mudou } from './formulario';
@@ -10,7 +13,7 @@ import { Dialogo, DialogoServico } from './dialogo';
 class Hospede { sujo = signal(false); salvoEm = signal<string | null>(null); descartou = false; }
 
 describe('Sistema de formulários', () => {
-  beforeEach(() => TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] }));
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideHttpClient(), provideRouter([])] }));
 
   it('mudou compara o formulário com o original', () => {
     expect(mudou({ a: 1, b: [1, 2] }, { a: 1, b: [1, 2] })).toBeFalse();
@@ -37,6 +40,7 @@ describe('Sistema de formulários', () => {
 
   it('a guarda só pergunta com alteração, e a resposta decide', async () => {
     const dialogo = TestBed.inject(DialogoServico);
+    TestBed.inject(AuthServico).usuario.set({ id: 1 } as never);
     const rodar = (c: { temAlteracoes(): boolean }) =>
       TestBed.runInInjectionContext(() => guardaAlteracoes(c, null as never, null as never, null as never));
     expect(rodar({ temAlteracoes: () => false })).toBeTrue();

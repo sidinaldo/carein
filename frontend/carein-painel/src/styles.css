@@ -1107,6 +1107,7 @@ a.logotipo { min-height: 44px; }
 .caixa-publica .logotipo { margin-bottom: 2px; }
 .caixa-publica .largo { width: 100%; justify-content: center; }
 .caixa-publica .erro { margin-bottom: 14px; }
+.aviso-sessao { margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--cor-aviso-borda); background: var(--cor-aviso-area); border-radius: 10px; font-size: 14px; line-height: 1.45; }
 .caixa-publica .rodape-publico { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--cor-borda); font-size: 13px; color: var(--cor-texto-suave); }
 .caixa-publica .rodape-publico p { margin: 0 0 6px; }
 .links-legais { display: flex; flex-wrap: wrap; gap: 4px 16px; }

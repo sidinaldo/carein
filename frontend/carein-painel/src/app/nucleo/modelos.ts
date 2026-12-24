@@ -27,6 +27,22 @@ export type Gesto =
   | 'atender_conversas' | 'gerenciar_cadastros' | 'gerenciar_grade' | 'ver_agenda' | 'agendar'
   | 'forcar_encaixe' | 'ver_pacientes' | 'gerenciar_pacientes' | 'ler_prontuario' | 'escrever_prontuario';
 
+/** Uma linha do histórico de acessos. `texto` vem pronto do servidor; `fimEm` = quando a sessão acabou. */
+export interface Acesso {
+  id: string;
+  usuarioId: number;
+  pessoa: string;
+  quando: string;
+  navegador: string | null;
+  ip: string | null;
+  situacao: string;
+  texto: string;
+  fimEm: string | null;
+  estaSessao: boolean;
+}
+export interface PessoaDoHistorico { id: number; nome: string; }
+export interface HistoricoDeAcessos { acessos: Acesso[]; temMais: boolean; pessoas: PessoaDoHistorico[]; }
+
 export interface MembroEquipe {
   id: number;
   nome: string;

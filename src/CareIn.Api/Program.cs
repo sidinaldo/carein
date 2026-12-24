@@ -112,6 +112,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         o.Events = new JwtBearerEvents
         {
             OnTokenValidated = ConferenciaDeSessao.AoValidarTokenAsync,
+            // O 401 diz por que a sessão acabou, para a tela de login avisar.
+            OnChallenge = ConferenciaDeSessao.AoRecusarAsync,
             // O SignalR (Fase 2: recepção e painel) não manda Authorization no WebSocket — o token
             // vem na query string. Fica pronto aqui porque é a parte que se esquece.
             OnMessageReceived = ctx =>
@@ -127,6 +129,8 @@ builder.Services.AddAuthorization(Politicas.Registrar);
 builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, AvaliadorDeGesto>();
 builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, AvaliadorDeUmDosGestos>();
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<GuardaDeSessoes>();
+builder.Services.AddSingleton<CareIn.Api.AoVivo.RegistroDeConexoes>();
 builder.Services.AddScoped<ConferenciaDeSessao>();
 builder.Services.AddScoped<IEsquecerSessao>(sp => sp.GetRequiredService<ConferenciaDeSessao>());
 

@@ -4,7 +4,8 @@ import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { AuthServico } from '../servicos/auth.servico';
 
-/** Anexa o token e trata o 401 (sessão vencida): derruba a sessão e manda para o login.
+/** Anexa o token e trata o 401 (sessão encerrada ou vencida): apaga a sessão deste navegador e
+ *  manda para o login com o motivo que o servidor deu.
  *
  *  O login não leva token: mandar um token velho faria a API recusar por expiração, e o 401 de
  *  senha errada é resposta de FORMULÁRIO, não de sessão. */
@@ -23,10 +24,10 @@ export const interceptorToken: HttpInterceptorFn = (req, next) => {
 
   return next(requisicao).pipe(
     catchError((e: HttpErrorResponse) => {
-      if (e.status === 401 && !ehPublico) {
-        auth.limpar();
-        router.navigate(['/entrar']);
-      }
+      // Só quando o token recusado ainda é o deste navegador: a resposta atrasada de um token antigo não
+      // derruba quem já entrou de novo em outra aba.
+      if (e.status === 401 && !ehPublico && !req.url.includes('/auth/sair') && token === auth.token)
+        auth.encerrar(typeof e.error?.erro === 'string' ? e.error.erro : 'Sua sessão foi encerrada. Entre de novo.');
       // LGPD: versão nova dos termos publicada no meio da sessão. A API recusa tudo até o aceite.
       if (e.status === 403 && e.error?.aceitePendente === true) router.navigate(['/aceite']);
       return throwError(() => e);

@@ -7,6 +7,8 @@ import { Gesto, RespostaToken, UsuarioLogado } from '../modelos';
 
 export const CHAVE_TOKEN = 'carein.token';
 export const CHAVE_USUARIO = 'carein.usuario';
+/** Por que a sessão acabou, para a tela de login dizer. Vale até o próximo login (sobrevive ao F5). */
+export const CHAVE_AVISO = 'carein.aviso-sessao';
 
 /** A sessão do painel: o token e quem entrou. Quem pode o quê é decidido pela API em cada rota;
  *  aqui a lista de gestos que o SERVIDOR mandou (`permissoes`) só escolhe o que DESENHAR. A tela
@@ -17,6 +19,18 @@ export class AuthServico {
   private router = inject(Router);
 
   readonly usuario = signal<UsuarioLogado | null>(this.usuarioSalvo());
+  readonly avisoDeSaida = signal(localStorage.getItem(CHAVE_AVISO) ?? '');
+
+  constructor() {
+    // As abas do mesmo navegador dividem a sessão: quando uma cai (ou sai), as outras caem junto.
+    addEventListener('storage', e => {
+      if (e.key !== CHAVE_TOKEN || e.newValue || !this.usuario()) return;
+      this.avisoDeSaida.set(localStorage.getItem(CHAVE_AVISO) ?? '');
+      this.limpar();
+      this.router.navigate(['/entrar']);
+    });
+  }
+
   readonly autenticado = computed(() => this.usuario() !== null);
   private readonly gestos = computed(() => new Set(this.usuario()?.permissoes ?? []));
   pode(gesto: Gesto): boolean { return this.gestos().has(gesto); }
@@ -33,10 +47,14 @@ export class AuthServico {
   /** Confere a sessão com o servidor (`api/auth/eu`) e atualiza o que a tela mostra — o estado
    *  do WhatsApp oficial muda pelo operador, sem novo login. */
   atualizar(): Observable<UsuarioLogado> {
-    return this.http.get<UsuarioLogado>(`${API}/auth/eu`).pipe(tap(u => this.guardar(u)));
+    const token = this.token;
+    // Resposta que chega depois de sair não pode trazer a pessoa de volta para a tela.
+    return this.http.get<UsuarioLogado>(`${API}/auth/eu`).pipe(tap(u => { if (this.token === token) this.guardar(u); }));
   }
 
   private aplicarLogin(r: RespostaToken): void {
+    localStorage.removeItem(CHAVE_AVISO);
+    this.avisoDeSaida.set('');
     localStorage.setItem(CHAVE_TOKEN, r.token);
     this.guardar(r.usuario);
   }
@@ -46,12 +64,27 @@ export class AuthServico {
     this.usuario.set(u);
   }
 
-  sair(): void {
+  /** Sair: a tela pergunta antes se houver algo por salvar; confirmado, o servidor encerra a sessão. */
+  async sair(): Promise<void> {
+    if (await this.router.navigate(['/entrar']) === false) return;
+    // O pedido leva o token no momento do envio. Sem internet, ao menos este navegador esquece a sessão.
+    if (this.token) this.http.post(`${API}/auth/sair`, {}).subscribe({ error: () => { } });
     this.limpar();
-    this.router.navigate(['/entrar']);
   }
 
-  /** Chamado pelo interceptor quando a API devolve 401 (token expirado ou sessão revogada). */
+  trocarSenha(senhaAtual: string, novaSenha: string): Observable<unknown> {
+    return this.http.post(`${API}/auth/senha`, { senhaAtual, novaSenha }).pipe(
+      tap(() => this.encerrar('Senha trocada. Entre com a nova senha.')));
+  }
+
+  /** A sessão acabou no servidor (401): apaga tudo deste navegador e leva ao login com o porquê. */
+  encerrar(aviso: string): void {
+    localStorage.setItem(CHAVE_AVISO, aviso); // antes do token: as outras abas leem ao ver o token sair
+    this.avisoDeSaida.set(aviso);
+    this.limpar();
+    this.router.navigate(['/entrar'], { replaceUrl: true });
+  }
+
   limpar(): void {
     localStorage.removeItem(CHAVE_TOKEN);
     localStorage.removeItem(CHAVE_USUARIO);

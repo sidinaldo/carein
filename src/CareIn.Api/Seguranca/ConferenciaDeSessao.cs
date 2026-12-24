@@ -1,9 +1,11 @@
+using CareIn.Api.AoVivo;
+using CareIn.Core.Entidades;
 using CareIn.Core.Seguranca;
 using CareIn.Core.Servicos;
 using CareIn.Infra.Persistencia;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.IdentityModel.Tokens;
 
 namespace CareIn.Api.Seguranca;
 
@@ -17,17 +19,18 @@ namespace CareIn.Api.Seguranca;
 ///   • a versão de sessão do token é a do banco (ela sobe quando o acesso muda).
 ///
 /// A resposta fica 30 s em memória para não custar uma consulta por requisição; quem muda o acesso
-/// chama <see cref="Esquecer"/> e a mudança vale na hora.
+/// chama <see cref="Esquecer"/> ou <see cref="Encerrar"/> e a mudança vale na hora.
 /// ======================================================================</summary>
-public sealed class ConferenciaDeSessao(CareInDbContext db, IMemoryCache cache) : IEsquecerSessao
+public sealed class ConferenciaDeSessao(CareInDbContext db, GuardaDeSessoes guarda, RegistroDeConexoes conexoes) : IEsquecerSessao
 {
-    public static readonly TimeSpan Guarda = TimeSpan.FromSeconds(30);
-
     /// <summary>A chave em `HttpContext.Items` onde ficam as exceções de permissão da sessão
     /// conferida — o `ContextoClinicaHttp` e a política de rota leem dali, sem outra ida ao banco.</summary>
     public const string ItemExcecoes = "carein.excecoes";
 
-    private sealed record Estado(long ClinicaId, int Versao, bool Ativo,
+    /// <summary>Onde fica o motivo do fim da sessão até o 401 ser escrito.</summary>
+    private const string ItemFim = "carein.fim-de-sessao";
+
+    internal sealed record Estado(long ClinicaId, int Versao, bool Ativo,
         IReadOnlyDictionary<Permissao, bool>? Excecoes);
 
     public async Task<bool> ValeAsync(long usuarioId, long clinicaId, int versao, CancellationToken ct) =>
@@ -37,7 +40,7 @@ public sealed class ConferenciaDeSessao(CareInDbContext db, IMemoryCache cache) 
     /// ser nulas: sem exceção nenhuma).</summary>
     private async Task<Estado?> ConferirAsync(long usuarioId, long clinicaId, int versao, CancellationToken ct)
     {
-        if (!cache.TryGetValue(Chave(usuarioId), out Estado? estado))
+        if (!guarda.TryObter(usuarioId, out var estado, out var senha))
         {
             // Sem clínica no contexto ainda (é isto que a estabelece): filtro explícito por id.
             var basico = await db.Usuarios.IgnoreQueryFilters().AsNoTracking()
@@ -57,7 +60,7 @@ public sealed class ConferenciaDeSessao(CareInDbContext db, IMemoryCache cache) 
                     .ToDictionary(l => l.Gesto!.Value, l => l.Concedida);
                 estado = new Estado(basico.ClinicaId, basico.VersaoSessao, basico.Ativo,
                     excecoes.Count == 0 ? null : excecoes);
-                cache.Set(Chave(usuarioId), estado, Guarda);
+                guarda.Guardar(usuarioId, estado, senha);
             }
         }
 
@@ -65,9 +68,49 @@ public sealed class ConferenciaDeSessao(CareInDbContext db, IMemoryCache cache) 
             ? estado : null;
     }
 
-    public void Esquecer(long usuarioId) => cache.Remove(Chave(usuarioId));
+    public void Esquecer(long usuarioId) => guarda.Esquecer(usuarioId);
 
-    private static string Chave(long usuarioId) => $"sessao:{usuarioId}";
+    public void Encerrar(long usuarioId, int versaoAtual)
+    {
+        guarda.Esquecer(usuarioId);
+        conexoes.Cortar(usuarioId, versaoAtual);
+    }
+
+    /// <summary>Por que a sessão desta versão acabou. Sem linha própria (login de antes desta tabela), a
+    /// versão seguinte ter nascido de um login diz que foi ele. Nulo = não sabemos.</summary>
+    private async Task<MotivoFimSessao?> MotivoDoFimAsync(long usuarioId, long clinicaId, int versao, CancellationToken ct)
+    {
+        var linhas = await db.Sessoes.IgnoreQueryFilters().AsNoTracking()
+            .Where(s => s.UsuarioId == usuarioId && s.ClinicaId == clinicaId && (s.Versao == versao || s.Versao == versao + 1))
+            .Select(s => new { s.Versao, s.Motivo }).ToListAsync(ct);
+        var propria = linhas.FirstOrDefault(l => l.Versao == versao);
+        if (propria is not null) return propria.Motivo;
+        return linhas.Count > 0 ? MotivoFimSessao.OutroLogin : null;
+    }
+
+    /// <summary>O corpo do 401: `{ erro, motivo }`. Só um token com assinatura nossa chega a ter motivo;
+    /// token inventado ou ausente recebe a frase genérica.</summary>
+    public static async Task AoRecusarAsync(JwtBearerChallengeContext ctx)
+    {
+        if (ctx.Response.HasStarted) return;
+        var motivo = ctx.AuthenticateFailure is SecurityTokenExpiredException ? MotivoFimSessao.Expirou
+            : ctx.HttpContext.Items.TryGetValue(ItemFim, out var m) ? m as MotivoFimSessao? : null;
+        ctx.HandleResponse();
+        ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        ctx.Response.Headers.WWWAuthenticate = JwtBearerDefaults.AuthenticationScheme;
+        await ctx.Response.WriteAsJsonAsync(new
+        {
+            erro = motivo switch
+            {
+                MotivoFimSessao.OutroLogin => "Sua sessão foi encerrada porque este login entrou em outro lugar. Se não foi você, entre de novo e troque a senha.",
+                MotivoFimSessao.SenhaTrocada => "Sua sessão foi encerrada porque a senha foi trocada. Entre com a nova senha.",
+                MotivoFimSessao.AcessoAlterado => "Sua sessão foi encerrada porque o seu acesso foi alterado. Entre de novo.",
+                MotivoFimSessao.Expirou => "Sua sessão passou do tempo limite. Entre de novo.",
+                _ => "Sua sessão foi encerrada. Entre de novo."
+            },
+            motivo = motivo is { } x ? MotivosFimSessao.Texto(x) : null
+        });
+    }
 
     public static async Task AoValidarTokenAsync(TokenValidatedContext ctx)
     {
@@ -88,6 +131,7 @@ public sealed class ConferenciaDeSessao(CareInDbContext db, IMemoryCache cache) 
         if (estado is null)
         {
             log.LogInformation("Sessão encerrada (acesso mudou) para o usuário {Usuario}.", usuario);
+            ctx.HttpContext.Items[ItemFim] = await conferencia.MotivoDoFimAsync(usuario, clinica, versao.Value, ctx.HttpContext.RequestAborted);
             ctx.Fail("Sessão encerrada.");
             return;
         }

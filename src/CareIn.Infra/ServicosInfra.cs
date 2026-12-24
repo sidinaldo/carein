@@ -38,6 +38,7 @@ public static class ServicosInfra
         services.AddScoped<IServicoGrade, ServicoGrade>();
         services.AddScoped<IServicoHorarios, ServicoHorarios>();
         services.AddScoped<IServicoTrilha, ServicoTrilha>();
+        services.AddScoped<IServicoAcessos, ServicoAcessos>();
         return services;
     }
 

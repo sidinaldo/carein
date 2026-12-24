@@ -100,13 +100,15 @@ public sealed class ServicoOperador(
         var clinica = await ClinicaAsync(clinicaId, ct);
         if (!clinica.Ativa) throw new RegraDeNegocioException("A clínica já está bloqueada.", conflito: true);
 
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         clinica.Ativa = false;
         clinica.BloqueadaEm = Agora;
         clinica.MotivoBloqueio = texto;
         var usuarios = await DerrubarSessoesAsync(clinicaId, ct);
         ServicoTrilha.Registrar(db, relogio, clinicaId, null, AcoesTrilha.ClinicaBloqueada, $"motivo:{texto}", ip);
         await db.SaveChangesAsync(ct);
-        foreach (var id in usuarios) sessoes.Esquecer(id);
+        await tx.CommitAsync(ct);
+        foreach (var u in usuarios) sessoes.Encerrar(u.Id, u.VersaoSessao);
 
         return (await LinhasAsync([clinicaId], ct))[0];
     }
@@ -130,11 +132,11 @@ public sealed class ServicoOperador(
 
     /// <summary>A versão de sessão sobe: o token de antes do bloqueio não volta a valer no desbloqueio
     /// (todo mundo entra de novo), e a conexão ao vivo que tentar reconectar é recusada.</summary>
-    private async Task<List<long>> DerrubarSessoesAsync(long clinicaId, CancellationToken ct)
+    private async Task<List<Usuario>> DerrubarSessoesAsync(long clinicaId, CancellationToken ct)
     {
-        var usuarios = await db.Usuarios.IgnoreQueryFilters().Where(u => u.ClinicaId == clinicaId).ToListAsync(ct);
-        foreach (var u in usuarios) u.VersaoSessao++;
-        return usuarios.Select(u => u.Id).ToList();
+        var usuarios = await db.Usuarios.IgnoreQueryFilters().Where(u => u.ClinicaId == clinicaId).OrderBy(u => u.Id).ToListAsync(ct);
+        foreach (var u in usuarios) await Sessoes.SubirVersaoAsync(db, u, MotivoFimSessao.AcessoAlterado, Agora, ct);
+        return usuarios;
     }
 
     /// <summary>O selo de demonstração não muda nada na clínica: só tira ela das contas de ativação.</summary>

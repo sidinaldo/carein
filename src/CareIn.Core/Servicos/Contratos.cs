@@ -2,8 +2,14 @@ namespace CareIn.Core.Servicos;
 
 public interface IServicoAutenticacao
 {
-    Task<RespostaLogin> EntrarAsync(PedidoLogin pedido, string? ip, CancellationToken ct);
+    Task<RespostaLogin> EntrarAsync(PedidoLogin pedido, OrigemDoAcesso origem, CancellationToken ct);
     Task<UsuarioLogado> EuAsync(CancellationToken ct);
+
+    /// <summary>Encerra no servidor a sessão que pediu (`versao` é a do token dela).</summary>
+    Task SairAsync(int versao, string? ip, CancellationToken ct);
+
+    /// <summary>A própria pessoa troca a senha. Toda sessão dela cai, inclusive a que pediu.</summary>
+    Task TrocarSenhaAsync(TrocaDeSenha troca, string? ip, CancellationToken ct);
 }
 
 public interface IServicoEquipe
@@ -53,11 +59,21 @@ public interface IServicoTrilha
     Task<IReadOnlyList<EventoTrilha>> RecentesAsync(int quantidade, CancellationToken ct);
 }
 
-/// <summary>Quem muda o acesso de alguém (papel, desativação) avisa aqui para a guarda de sessão
-/// em memória da Api esquecer a pessoa, e a mudança valer na hora.</summary>
+/// <summary>O histórico de acessos da clínica (`VerTrilha`): cada login e cada tentativa recusada.</summary>
+public interface IServicoAcessos
+{
+    Task<HistoricoDeAcessos> HistoricoAsync(long? usuarioId, int pagina, int? versaoAtual, CancellationToken ct);
+}
+
+/// <summary>Quem muda o acesso de alguém avisa aqui, DEPOIS de gravar, para a mudança valer na hora.</summary>
 public interface IEsquecerSessao
 {
+    /// <summary>A guarda em memória da Api relê a pessoa na próxima requisição; a sessão continua.</summary>
     void Esquecer(long usuarioId);
+
+    /// <summary>A sessão acabou: além de esquecer, corta as conexões ao vivo da pessoa abertas com
+    /// versão menor que `versaoAtual`.</summary>
+    void Encerrar(long usuarioId, int versaoAtual);
 }
 
 /// <summary>Profissionais, especialidades e tipos de consulta (Fase 2, bloco 2). Ler é de toda a

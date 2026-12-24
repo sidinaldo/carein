@@ -118,11 +118,13 @@ public sealed class ServicoEquipe(
         if (usuario.Papel == papel) return Dto(usuario);
         if (usuario.Papel == PapelUsuario.Dono) await GarantirOutroDonoAsync(id, ct);
 
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         usuario.Papel = papel;
-        usuario.VersaoSessao++;
+        await Sessoes.SubirVersaoAsync(db, usuario, MotivoFimSessao.AcessoAlterado, Agora, ct);
         Trilha(AcoesTrilha.PapelAlterado, $"usuario:{usuario.Id}:{Papeis.Texto(papel)}");
         await db.SaveChangesAsync(ct);
-        sessoes.Esquecer(usuario.Id);
+        await tx.CommitAsync(ct);
+        sessoes.Encerrar(usuario.Id, usuario.VersaoSessao);
         return Dto(usuario);
     }
 
@@ -138,11 +140,13 @@ public sealed class ServicoEquipe(
             if (usuario.Papel == PapelUsuario.Dono) await GarantirOutroDonoAsync(id, ct);
         }
 
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         usuario.Ativo = alteracao.Ativo;
-        usuario.VersaoSessao++;
+        await Sessoes.SubirVersaoAsync(db, usuario, MotivoFimSessao.AcessoAlterado, Agora, ct);
         Trilha(alteracao.Ativo ? AcoesTrilha.UsuarioReativado : AcoesTrilha.UsuarioDesativado, $"usuario:{usuario.Id}");
         await db.SaveChangesAsync(ct);
-        sessoes.Esquecer(usuario.Id);
+        await tx.CommitAsync(ct);
+        sessoes.Encerrar(usuario.Id, usuario.VersaoSessao);
         return Dto(usuario);
     }
 

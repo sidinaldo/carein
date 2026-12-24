@@ -25,7 +25,7 @@
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></button>
   }
   <div class="rodape">
-    <span class="quem">{{ auth.usuario()?.nome }}</span>
+    <a class="quem" routerLink="/minha-conta" routerLinkActive="ativo" title="Minha conta e senha"><span>{{ auth.usuario()?.nome }}</span><small>Minha conta</small></a>
     <button type="button" class="sair" (click)="auth.sair()">Sair</button>
   </div>
 </ng-template>
@@ -35,10 +35,11 @@
     <ng-container [ngTemplateOutlet]="menu" [ngTemplateOutletContext]="{ gaveta: false }" />
   </nav>
   <main class="conteudo">
-    @if (avisoPlano(); as a) {
+    @if (auth.autenticado() && avisoPlano(); as a) {
       <div class="faixa-plano" [class.ruim]="a.ruim">{{ a.texto }} <a routerLink="/plano">Ver o plano</a></div>
     }
-    <router-outlet />
+    <!-- sem sessão, a página some na hora, sem esperar a tela de login carregar -->
+    @if (auth.autenticado()) { <router-outlet /> }
   </main>
 </div>
 

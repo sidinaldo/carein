@@ -1,5 +1,6 @@
 import { Component, HostListener, computed, inject, input, output } from '@angular/core';
 import { CanDeactivateFn } from '@angular/router';
+import { AuthServico } from '../servicos/auth.servico';
 import { DialogoServico } from './dialogo';
 
 /** ===================== O SISTEMA DE FORMULÁRIOS =====================
@@ -37,7 +38,8 @@ export const PERGUNTA_DESCARTAR = {
 
 /** `canDeactivate` das rotas com formulário: pergunta só quando há o que perder. */
 export const guardaAlteracoes: CanDeactivateFn<ComAlteracoes> = c =>
-  !c?.temAlteracoes?.() || inject(DialogoServico).confirmar(PERGUNTA_SAIR);
+  // Sessão encerrada: não há mais como salvar, e a pergunta deixaria os dados na tela.
+  !inject(AuthServico).autenticado() || !c?.temAlteracoes?.() || inject(DialogoServico).confirmar(PERGUNTA_SAIR);
 
 let totalDeRodapes = 0;
 

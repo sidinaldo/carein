@@ -1,5 +1,5 @@
 import { PrenderFoco } from '../../nucleo/ui/prender-foco';
-import { Dialogo } from '../../nucleo/ui/dialogo';
+import { Dialogo, DialogoServico } from '../../nucleo/ui/dialogo';
 import { Component, ElementRef, Injector, OnDestroy, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
@@ -36,6 +36,7 @@ const I = {
   conexao: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM11 18h2',
   modelos: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5',
   plano: 'M3 6h18v12H3zM3 10h18M7 15h4',
+  acessos: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3.5 2',
   lgpd: 'M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3Z'
 };
 
@@ -54,6 +55,7 @@ export class Shell implements OnInit, OnDestroy {
   conexoes = inject(ConexaoServico);
   aoVivo = inject(AoVivoServico);
   private plano = inject(PlanoServico);
+  private dialogo = inject(DialogoServico);
   private router = inject(Router);
   private injector = inject(Injector);
   /** Faixa do plano (só para o dono): piloto acabando, vencido ou em atraso. O texto é do servidor. */
@@ -139,6 +141,7 @@ export class Shell implements OnInit, OnDestroy {
       ] },
       { nome: 'Conta', itens: [
         ...ou(pode('configurar_clinica'), { rota: '/plano', rotulo: 'Plano', icone: I.plano }),
+        ...ou(pode('ver_trilha'), { rota: '/acessos', rotulo: 'Acessos', icone: I.acessos }),
         ...ou(pode('ver_pacientes'), { rota: '/privacidade-lgpd', rotulo: 'LGPD', icone: I.lgpd })
       ] }
     ];
@@ -169,7 +172,7 @@ export class Shell implements OnInit, OnDestroy {
     this.navegacao = this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => this.fecharGaveta(false));
   }
 
-  ngOnDestroy() { this.aoVivo.parar(); this.navegacao?.unsubscribe(); this.vivo?.unsubscribe(); clearInterval(this.relogioContadores); }
+  ngOnDestroy() { this.dialogo.responder(false); this.aoVivo.parar(); this.navegacao?.unsubscribe(); this.vivo?.unsubscribe(); clearInterval(this.relogioContadores); }
 
   abrirGaveta() {
     this.gavetaAberta.set(true);

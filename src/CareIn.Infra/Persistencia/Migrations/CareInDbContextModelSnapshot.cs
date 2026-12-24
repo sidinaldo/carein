@@ -3223,6 +3223,77 @@ namespace CareIn.Infra.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CareIn.Core.Entidades.SessaoAcesso", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ClinicaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<DateTime?>("EncerradaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("encerrada_em");
+
+                    b.Property<DateTime>("ExpiraEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expira_em");
+
+                    b.Property<DateTime>("InicioEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("inicio_em");
+
+                    b.Property<string>("Ip")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ip");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("Navegador")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("navegador");
+
+                    b.Property<long>("UsuarioId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<int>("Versao")
+                        .HasColumnType("integer")
+                        .HasColumnName("versao");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_sessoes_acesso_aberta")
+                        .HasFilter("encerrada_em IS NULL");
+
+                    b.HasIndex("ClinicaId", "InicioEm")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_sessoes_acesso_clinica_inicio");
+
+                    b.HasIndex("UsuarioId", "Versao")
+                        .IsUnique()
+                        .HasDatabaseName("uq_sessoes_acesso_usuario_versao");
+
+                    b.ToTable("sessoes_acesso", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_sessoes_acesso_fim", "(encerrada_em IS NULL) = (motivo IS NULL)");
+
+                            t.HasCheckConstraint("ck_sessoes_acesso_motivo", "motivo IN ('outro_login', 'saiu', 'senha_trocada', 'acesso_alterado', 'expirou')");
+                        });
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.SolicitacaoTitular", b =>
                 {
                     b.Property<long>("Id")
@@ -4374,6 +4445,24 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasPrincipalKey("Id", "ClinicaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_respostas_paciente_oferta");
+                });
+
+            modelBuilder.Entity("CareIn.Core.Entidades.SessaoAcesso", b =>
+                {
+                    b.HasOne("CareIn.Core.Entidades.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_sessoes_acesso_clinica");
+
+                    b.HasOne("CareIn.Core.Entidades.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_sessoes_acesso_usuario");
                 });
 
             modelBuilder.Entity("CareIn.Core.Entidades.SolicitacaoTitular", b =>

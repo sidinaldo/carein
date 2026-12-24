@@ -6,6 +6,21 @@ namespace CareIn.Core.Servicos;
 
 public sealed record PedidoLogin(string Email, string Senha);
 
+/// <summary>De onde veio o login: o IP, o navegador em texto ("Chrome no Windows") e por quanto tempo
+/// o token vai valer.</summary>
+public sealed record OrigemDoAcesso(string? Ip, string? Navegador, TimeSpan Validade);
+
+public sealed record TrocaDeSenha(string SenhaAtual, string NovaSenha);
+
+/// <summary>Uma linha do histórico de acessos. `Situacao`: aberta, outro_login, saiu, senha_trocada,
+/// acesso_alterado, expirou (entradas) ou senha_errada, bloqueado, desativado (tentativas que não entraram).
+/// `Texto` é a frase pronta. `EstaSessao` = é a de quem está olhando.</summary>
+public sealed record AcessoDto(string Id, long UsuarioId, string Pessoa, DateTime Quando, string? Navegador, string? Ip,
+    string Situacao, string Texto, DateTime? FimEm, bool EstaSessao);
+
+public sealed record PessoaDoHistorico(long Id, string Nome);
+public sealed record HistoricoDeAcessos(IReadOnlyList<AcessoDto> Acessos, bool TemMais, IReadOnlyList<PessoaDoHistorico> Pessoas);
+
 /// <summary>`WhatsappOficialLiberado`: a clínica ENXERGA o estado, mas não o muda (só o operador).</summary>
 public sealed record ClinicaResumo(long Id, string Nome, string Slug, string FusoHorario, bool WhatsappOficialLiberado);
 

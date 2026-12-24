@@ -30,6 +30,10 @@ public static class AcoesTrilha
     public const string LoginOk = "login_ok";
     public const string LoginFalhou = "login_falhou";
     public const string LoginBloqueado = "login_bloqueado";
+    public const string SessaoSubstituida = "sessao_substituida";
+    public const string Logout = "logout";
+    public const string SenhaTrocada = "senha_trocada";
+    public const string SenhaTrocaRecusada = "senha_troca_recusada";
     public const string ClinicaCriada = "clinica_criada";
     public const string UsuarioCriado = "usuario_criado";
     public const string PapelAlterado = "papel_alterado";

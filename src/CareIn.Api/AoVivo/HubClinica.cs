@@ -17,7 +17,7 @@ namespace CareIn.Api.AoVivo;
 /// nada nesse meio-tempo.
 /// ======================================================================</summary>
 [Authorize]
-public sealed class HubClinica : Hub
+public sealed class HubClinica(RegistroDeConexoes registro, ConferenciaDeSessao conferencia) : Hub
 {
     public const string Caminho = "/hub/clinica";
     public const string EventoAgenda = "agenda";
@@ -35,6 +35,15 @@ public sealed class HubClinica : Hub
             Context.Abort();
             return;
         }
+        // Registra ANTES de conferir de novo: se a sessão acabar entre a conferência do token e aqui, ou o
+        // corte acha esta conexão no registro, ou a conferência abaixo a recusa.
+        registro.Ligar(Context);
+        if (!await conferencia.ValeAsync(ClaimsDoToken.UsuarioDe(usuario), clinica, ClaimsDoToken.VersaoSessaoDe(usuario) ?? -1, Context.ConnectionAborted))
+        {
+            registro.Desligar(Context.ConnectionId);
+            Context.Abort();
+            return;
+        }
         var papel = ClaimsDoToken.PapelDe(usuario);
         // No long polling o HttpContext do hub é uma cópia, e o indexador de Items lança se a chave falta.
         IReadOnlyDictionary<Permissao, bool>? excecoes = null;
@@ -46,6 +55,12 @@ public sealed class HubClinica : Hub
         if (Permissoes.Pode(papel, Permissao.AtenderConversas, excecoes))
             await Groups.AddToGroupAsync(Context.ConnectionId, GrupoConversas(clinica));
         await base.OnConnectedAsync();
+    }
+
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        registro.Desligar(Context.ConnectionId);
+        return base.OnDisconnectedAsync(exception);
     }
 }
 

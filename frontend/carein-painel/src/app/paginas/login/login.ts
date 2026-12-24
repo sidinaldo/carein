@@ -10,7 +10,7 @@ import { erroAo } from '../../nucleo/erros';
   templateUrl: './login.html'
 })
 export class Login {
-  private auth = inject(AuthServico);
+  protected auth = inject(AuthServico);
   private router = inject(Router);
 
   // CAMPOS VAZIOS: nada de e-mail ou senha de teste pré-preenchidos, nem "só em dev".

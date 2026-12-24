@@ -154,5 +154,6 @@ public static class RateLimitingConfig
 
     /// <summary>IP real. Atrás do proxy já vem corrigido pelo ForwardedHeaders (só quando
     /// ConfiarProxyReverso = true); em dev é o do socket.</summary>
-    public static string Ip(HttpContext ctx) => ctx.Connection.RemoteIpAddress?.ToString() ?? "sem-ip";
+    public static string Ip(HttpContext ctx) => ctx.Connection.RemoteIpAddress is { } ip
+        ? (ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip).ToString() : "sem-ip";
 }

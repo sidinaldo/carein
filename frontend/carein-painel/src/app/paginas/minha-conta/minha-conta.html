@@ -1,0 +1,41 @@
+<div class="pagina formulario">
+  <header class="cabecalho-pagina">
+    <div>
+      <h1>Minha conta</h1>
+      <p class="sub fraco">{{ auth.usuario()?.nome }} · {{ auth.usuario()?.email }}</p>
+    </div>
+  </header>
+
+  <div class="cartao bloco">
+    <form class="form-secao" (ngSubmit)="trocar()" novalidate><div class="cartao-corpo">
+      <strong>Trocar a senha</strong>
+      <p class="fraco">Ao trocar, você sai do CareIn em todo lugar e entra de novo com a senha nova.</p>
+      @if (erro()) { <div class="erro" role="alert">{{ erro() }}</div> }
+      <!-- para o gerenciador de senhas do navegador saber de quem é -->
+      <input type="email" name="username" autocomplete="username" [value]="auth.usuario()?.email ?? ''" hidden />
+      <div class="campo">
+        <label for="senha-atual">Senha atual</label>
+        <input id="senha-atual" name="atual" type="password" autocomplete="current-password" [valida]="v" campo="atual"
+               [ngModel]="atual()" (ngModelChange)="atual.set($event)" maxlength="200" required />
+        <app-erro-campo [de]="v" campo="atual" />
+      </div>
+      <div class="campo">
+        <label for="senha-nova">Nova senha</label>
+        <input id="senha-nova" name="nova" type="password" autocomplete="new-password" [valida]="v" campo="nova"
+               [ngModel]="nova()" (ngModelChange)="nova.set($event)" maxlength="200" required />
+        <app-erro-campo [de]="v" campo="nova" />
+        <div class="dica">Ao menos {{ minimo }} caracteres.</div>
+      </div>
+      <div class="campo">
+        <label for="senha-repetir">Repita a nova senha</label>
+        <input id="senha-repetir" name="repetir" type="password" autocomplete="new-password" [valida]="v" campo="repetir"
+               [ngModel]="repetir()" (ngModelChange)="repetir.set($event)" maxlength="200" required />
+        <app-erro-campo [de]="v" campo="repetir" />
+      </div>
+      <div class="rodape-direita">
+        @if (v.invalido()) { <p class="motivo-desabilitado" id="senha-motivo">Para trocar: {{ v.impedimento() }}</p> }
+        <button type="submit" class="btn" [disabled]="salvando() || v.invalido()" [attr.aria-describedby]="v.invalido() ? 'senha-motivo' : null">{{ salvando() ? 'Trocando…' : 'Trocar a senha' }}</button>
+      </div>
+    </div></form>
+  </div>
+</div>

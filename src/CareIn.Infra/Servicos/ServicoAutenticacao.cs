@@ -9,14 +9,15 @@ using Microsoft.Extensions.Logging;
 namespace CareIn.Infra.Servicos;
 
 public sealed class ServicoAutenticacao(
-    CareInDbContext db, IContextoClinica contexto, TimeProvider relogio, ILogger<ServicoAutenticacao> log)
+    CareInDbContext db, IContextoClinica contexto, TimeProvider relogio, IEsquecerSessao sessoes, ILogger<ServicoAutenticacao> log)
     : IServicoAutenticacao
 {
     /// <summary>O login acontece SEM clínica no contexto — é justamente ele que descobre a clínica.
     /// Por isso a consulta usa `IgnoreQueryFilters()` com o filtro explícito por e-mail, e a trilha
     /// é gravada com a clínica explícita do usuário encontrado.</summary>
-    public async Task<RespostaLogin> EntrarAsync(PedidoLogin pedido, string? ip, CancellationToken ct)
+    public async Task<RespostaLogin> EntrarAsync(PedidoLogin pedido, OrigemDoAcesso origem, CancellationToken ct)
     {
+        var ip = origem.Ip;
         var email = pedido.Email?.Trim().ToLowerInvariant() ?? "";
         var agora = relogio.GetUtcNow().UtcDateTime;
 
@@ -43,7 +44,7 @@ public sealed class ServicoAutenticacao(
         {
             HashSenha.Confere(pedido.Senha ?? "", PoliticaLogin.HashDummy);
             log.LogWarning("Login em conta bloqueada: {Email}", PoliticaLogin.MascararEmail(email));
-            ServicoTrilha.Registrar(db, relogio, usuario.ClinicaId, usuario.Id, AcoesTrilha.LoginBloqueado, null, ip);
+            ServicoTrilha.Registrar(db, relogio, usuario.ClinicaId, usuario.Id, AcoesTrilha.LoginBloqueado, origem.Navegador, ip);
             await db.SaveChangesAsync(ct);
             return new RespostaLogin(ResultadoLogin.Bloqueado);
         }
@@ -57,16 +58,39 @@ public sealed class ServicoAutenticacao(
                 usuario.FalhasLogin = 0;
                 log.LogWarning("Conta bloqueada por falhas seguidas: {Email}", PoliticaLogin.MascararEmail(email));
             }
-            ServicoTrilha.Registrar(db, relogio, usuario.ClinicaId, usuario.Id, AcoesTrilha.LoginFalhou, null, ip);
+            ServicoTrilha.Registrar(db, relogio, usuario.ClinicaId, usuario.Id, AcoesTrilha.LoginFalhou, origem.Navegador, ip);
             await db.SaveChangesAsync(ct);
             return new RespostaLogin(ResultadoLogin.CredenciaisInvalidas);
         }
 
+        // UM LOGIN, UMA SESSÃO: entrar aqui encerra a sessão aberta em qualquer outro navegador. A versão
+        // sobe com a linha do usuário travada: dois logins no mesmo instante saem com versões diferentes,
+        // e só o último vale.
+        var senhaConferida = usuario.SenhaHash;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var encerradas = await Sessoes.SubirVersaoAsync(db, usuario, MotivoFimSessao.OutroLogin, agora, ct);
+        // Com a linha travada, relê: a senha ou o acesso podem ter mudado enquanto o hash era conferido.
+        await db.Entry(usuario).ReloadAsync(ct);
+        if (!usuario.Ativo || usuario.SenhaHash != senhaConferida)
+        {
+            await tx.RollbackAsync(ct);
+            return new RespostaLogin(ResultadoLogin.CredenciaisInvalidas);
+        }
         usuario.FalhasLogin = 0;
         usuario.BloqueadoAte = null;
         usuario.UltimoAcessoEm = agora;
-        ServicoTrilha.Registrar(db, relogio, usuario.ClinicaId, usuario.Id, AcoesTrilha.LoginOk, null, ip);
+        db.Sessoes.Add(new SessaoAcesso
+        {
+            ClinicaId = usuario.ClinicaId, UsuarioId = usuario.Id, Versao = usuario.VersaoSessao,
+            InicioEm = agora, ExpiraEm = agora + origem.Validade, Navegador = origem.Navegador,
+            Ip = ip is { Length: > 64 } ? ip[..64] : ip
+        });
+        if (encerradas > 0)
+            ServicoTrilha.Registrar(db, relogio, usuario.ClinicaId, usuario.Id, AcoesTrilha.SessaoSubstituida, origem.Navegador, ip);
+        ServicoTrilha.Registrar(db, relogio, usuario.ClinicaId, usuario.Id, AcoesTrilha.LoginOk, origem.Navegador, ip);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        sessoes.Encerrar(usuario.Id, usuario.VersaoSessao);
 
         // Sem clínica no contexto: as exceções da pessoa, pela clínica dela, explícita.
         var excecoes = (await db.PermissoesDeUsuario.IgnoreQueryFilters().AsNoTracking()
@@ -90,6 +114,41 @@ public sealed class ServicoAutenticacao(
         return new UsuarioLogado(usuario.Id, usuario.Nome, usuario.Email, Papeis.Texto(usuario.Papel),
             Resumo(usuario.Clinica), Permissoes.NaApiPara(usuario.Papel, contexto.ExcecoesDePermissao));
     }
+
+    public async Task SairAsync(int versao, string? ip, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var usuario = await db.Usuarios.FirstOrDefaultAsync(u => u.Id == contexto.UsuarioId, ct) ?? throw new NaoEncontradoException();
+        // Só a sessão que pediu: um "Sair" atrasado não derruba quem acabou de entrar em outro lugar.
+        if (await Sessoes.SubirVersaoAsync(db, usuario, MotivoFimSessao.Saiu, Agora, ct, soSeVersao: versao) < 0) return;
+        ServicoTrilha.Registrar(db, relogio, usuario.ClinicaId, usuario.Id, AcoesTrilha.Logout, null, ip);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        sessoes.Encerrar(usuario.Id, usuario.VersaoSessao);
+    }
+
+    public async Task TrocarSenhaAsync(TrocaDeSenha troca, string? ip, CancellationToken ct)
+    {
+        var usuario = await db.Usuarios.FirstOrDefaultAsync(u => u.Id == contexto.UsuarioId, ct) ?? throw new NaoEncontradoException();
+        if (usuario.SenhaHash is null || !HashSenha.Confere(troca.SenhaAtual ?? "", usuario.SenhaHash))
+        {
+            ServicoTrilha.Registrar(db, relogio, usuario.ClinicaId, usuario.Id, AcoesTrilha.SenhaTrocaRecusada, null, ip);
+            await db.SaveChangesAsync(ct);
+            throw new RegraDeNegocioException("A senha atual não confere.");
+        }
+        var nova = Validacao.Senha(troca.NovaSenha);
+        if (nova == troca.SenhaAtual) throw new RegraDeNegocioException("A nova senha precisa ser diferente da atual.");
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        usuario.SenhaHash = HashSenha.Gerar(nova);
+        await Sessoes.SubirVersaoAsync(db, usuario, MotivoFimSessao.SenhaTrocada, Agora, ct);
+        ServicoTrilha.Registrar(db, relogio, usuario.ClinicaId, usuario.Id, AcoesTrilha.SenhaTrocada, null, ip);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        sessoes.Encerrar(usuario.Id, usuario.VersaoSessao);
+    }
+
+    private DateTime Agora => relogio.GetUtcNow().UtcDateTime;
 
     private static ClinicaResumo Resumo(Clinica c) => new(c.Id, c.Nome, c.Slug, c.FusoHorario, c.WhatsappOficialLiberado);
 }

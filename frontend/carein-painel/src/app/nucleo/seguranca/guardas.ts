@@ -43,7 +43,9 @@ export const guardaTemplates: CanActivateFn = () => {
  *  de verdade é o filtro da API; aqui só se evita a tela cheia de 403. Falha de rede deixa passar. */
 export const guardaAceite: CanActivateFn = () => {
   const router = inject(Router);
+  const auth = inject(AuthServico);
   return inject(LgpdServico).pendencias().pipe(
     map(p => p.pendentes.length ? router.createUrlTree(['/aceite']) : true),
-    catchError(() => of(true)));
+    // Se a falha foi a sessão encerrada, não abre a casca nem por um instante.
+    catchError(() => of(auth.autenticado() ? true : router.createUrlTree(['/entrar']))));
 };

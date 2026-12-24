@@ -34,6 +34,11 @@ export const routes: Routes = [
         path: 'equipe', canActivate: [guardaGesto('gerenciar_equipe')],
         loadComponent: () => import('./paginas/equipe/equipe').then(m => m.Equipe)
       },
+      { path: 'minha-conta', loadComponent: () => import('./paginas/minha-conta/minha-conta').then(m => m.MinhaConta) },
+      {
+        path: 'acessos', canActivate: [guardaGesto('ver_trilha')],
+        loadComponent: () => import('./paginas/acessos/acessos').then(m => m.Acessos)
+      },
       {
         path: 'plano', canActivate: [guardaGesto('configurar_clinica')],
         loadComponent: () => import('./paginas/plano/plano-pagina').then(m => m.PlanoPagina)

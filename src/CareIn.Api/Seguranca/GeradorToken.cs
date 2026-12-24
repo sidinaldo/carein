@@ -20,6 +20,8 @@ public sealed class OpcoesJwt
 /// se a senha confere é o `IServicoAutenticacao`.</summary>
 public sealed class GeradorToken(OpcoesJwt opcoes, TimeProvider relogio)
 {
+    public TimeSpan Validade => TimeSpan.FromHours(opcoes.HorasDeValidade);
+
     public (string Token, DateTime ExpiraEm) Gerar(UsuarioAutenticado u)
     {
         var expira = relogio.GetUtcNow().UtcDateTime.AddHours(opcoes.HorasDeValidade);

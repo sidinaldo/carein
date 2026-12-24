@@ -29,6 +29,7 @@ public sealed class ServicoConvite(CareInDbContext db, TimeProvider relogio) : I
         usuario.SenhaHash = HashSenha.Gerar(Validacao.Senha(aceite.Senha));
         usuario.ConviteHash = null;
         usuario.ConviteExpiraEm = null;
+        // Quem aceita nunca entrou: não há sessão para encerrar. A versão sobe por garantia.
         usuario.VersaoSessao++;
         ServicoTrilha.Registrar(db, relogio, usuario.ClinicaId, usuario.Id, AcoesTrilha.ConviteAceito, $"usuario:{usuario.Id}", ip);
         await db.SaveChangesAsync(ct);

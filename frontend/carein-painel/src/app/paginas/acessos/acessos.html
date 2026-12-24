@@ -1,0 +1,49 @@
+<div class="pagina">
+  <header class="cabecalho-pagina">
+    <div>
+      <h1>Acessos</h1>
+      <p class="sub fraco">Quem entrou no CareIn, quando e de onde. Cada login vale em um lugar por vez: ao entrar em outro navegador, o anterior é encerrado.</p>
+    </div>
+    <div class="acoes">
+      <label class="filtro-nomeado">Pessoa
+        <select [ngModel]="pessoa()" (ngModelChange)="filtrar($event)">
+          <option [ngValue]="null">Todas</option>
+          @for (p of pessoas(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
+        </select>
+      </label>
+    </div>
+  </header>
+
+  @if (acessos().length) {
+    <div class="cartao tabela-rolagem bloco">
+      <table class="tabela tabela-cartoes">
+        <thead><tr><th>Pessoa</th><th>Quando</th><th>Navegador</th><th>IP</th><th>Situação</th></tr></thead>
+        <tbody>
+          @for (a of acessos(); track a.id) {
+            <tr>
+              <td data-rotulo="Pessoa"><strong>{{ a.pessoa }}</strong>@if (a.estaSessao) { <span class="fraco"> (você, agora)</span> }</td>
+              <td data-rotulo="Quando" class="quando">{{ a.quando | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td data-rotulo="Navegador">{{ a.navegador || 'Não identificado' }}</td>
+              <td data-rotulo="IP" class="ip">{{ ip(a) }}</td>
+              <td data-rotulo="Situação" class="largo">
+                <app-situacao [estado]="tom(a)" [texto]="a.texto" modo="texto" />
+                @if (a.fimEm) { <small class="fraco fim">em {{ a.fimEm | date:'dd/MM HH:mm' }}</small> }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (carregando()) {
+    <p class="carregando-linha" role="status">Carregando os acessos…</p>
+  } @else if (erro()) {
+    <div class="erro-carga" role="alert"><span>{{ erro() }}</span>
+      <button type="button" class="btn btn-neutro btn-pequeno" (click)="tentarDeNovo()">Tentar de novo</button></div>
+  } @else {
+    @if (!acessos().length) { <div class="cartao vazio bloco">Nenhum acesso registrado para esta pessoa ainda.</div> }
+    @if (temMais()) { <button type="button" class="btn btn-neutro bloco" (click)="mais()">Mostrar acessos mais antigos</button> }
+    <p class="fraco ajuda-acessos">O IP identifica a conexão de internet: aparelhos na mesma rede da clínica costumam aparecer com o mesmo. Não reconhece um acesso? A pessoa deve <a routerLink="/minha-conta">trocar a senha</a>, o que encerra a sessão aberta.</p>
+  }
+</div>
