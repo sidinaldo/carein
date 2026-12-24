@@ -54,7 +54,10 @@ gravado direto pelo EF (a regra não marca no passado); o resto passa pelos serv
 Para encher uma clínica que já existe (sem apagar nem mudar o que ela tem), use
 `--clinica-do-usuario <email do dono>`: acrescenta especialidades, tipos e profissionais que faltam
 (até o limite do plano), grade só para quem não tem, pacientes, agenda sem sobrepor consultas e lista de espera.
-Ficam de fora: conversas do WhatsApp, lembretes enviados e prontuário.
+Conversas de WhatsApp fictícias: `--conversas 1000` (com `--clinica-do-usuario <email> --so-conversas`, só elas).
+São só gravadas, como se já tivessem acontecido (nada é enviado), no primeiro número cadastrado da
+clínica, com telefones `(84) 9000x-xxxx`, que não existem; metade vira paciente sem consulta.
+Ficam de fora: lembretes enviados e prontuário.
 
 ## Testes
 

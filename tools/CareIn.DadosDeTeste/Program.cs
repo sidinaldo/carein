@@ -3,6 +3,7 @@ using CareIn.Core.Entidades;
 using CareIn.Core.Seguranca;
 using CareIn.Core.Servicos;
 using CareIn.Core.Tempo;
+using CareIn.Core.Whatsapp;
 using CareIn.Core.Planos;
 using CareIn.Infra;
 using CareIn.Infra.CloudApi;
@@ -81,7 +82,7 @@ return 0;
 // ---------------------------------------------------------------------------------------------
 
 sealed record Opcoes(string Conexao, string Slug, string Senha, bool Forcar, int DiasPassados, int DiasFuturos, int Semente, string? DoUsuario,
-    string? Rotular = null, bool Aplicar = false)
+    string? Rotular = null, bool Aplicar = false, int Conversas = 0, bool SoConversas = false)
 {
     public static Opcoes? Ler(string[] args)
     {
@@ -105,6 +106,9 @@ sealed record Opcoes(string Conexao, string Slug, string Senha, bool Forcar, int
                                                     (não apaga nem muda o que já existe)
                   --rotular-exemplos clinica-demo   aplica as migrations e troca os nomes deixados por testes por nomes
                                                     de exemplo (só mostra; com --aplicar, troca)
+                  --conversas 1000                  conversas fictícias de WhatsApp (só gravadas, nada é enviado),
+                                                    com telefones (84) 9000x-xxxx, que não existem
+                  --so-conversas                    com --clinica-do-usuario: só as conversas e os contatos
                   --forcar                          aceita banco com nome de produção
                 """);
             return null;
@@ -119,7 +123,8 @@ sealed record Opcoes(string Conexao, string Slug, string Senha, bool Forcar, int
         return new Opcoes(conexao, Valor("--slug") ?? "clinica-demo", Valor("--senha") ?? "demo-carein-123", args.Contains("--forcar"),
             int.Parse(Valor("--dias-passados") ?? "30"), int.Parse(Valor("--dias-futuros") ?? "21"), int.Parse(Valor("--semente") ?? "42"),
             Valor("--clinica-do-usuario")?.Trim().ToLowerInvariant(),
-            Valor("--rotular-exemplos"), args.Contains("--aplicar"));
+            Valor("--rotular-exemplos"), args.Contains("--aplicar"),
+            int.Parse(Valor("--conversas") ?? "0"), args.Contains("--so-conversas"));
     }
 }
 
@@ -158,6 +163,13 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
 
     public async Task RodarAsync()
     {
+        if (opcoes.SoConversas)
+        {
+            if (opcoes.DoUsuario is null) throw new RegraDeNegocioException("--so-conversas precisa de --clinica-do-usuario.");
+            await AssumirExistenteAsync(opcoes.DoUsuario);
+            await ConversasAsync(Math.Max(opcoes.Conversas, 1));
+            return;
+        }
         if (opcoes.DoUsuario is { } email)
         {
             await AssumirExistenteAsync(email);
@@ -174,7 +186,148 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
         await PassadoAsync();
         await HojeEFuturoAsync();
         await ListaDeEsperaAsync();
+        if (opcoes.Conversas > 0) await ConversasAsync(opcoes.Conversas);
         Resumo();
+    }
+
+    // ----- conversas de WhatsApp: só GRAVADAS, como se já tivessem acontecido -----
+    // Nenhuma passa pelo envio: a saída já nasce "enviada e lida" (envio_iniciado_em/enviada_em
+    // preenchidos), e nada no CareIn reenvia mensagem gravada. Os telefones são (84) 9000x-xxxx:
+    // celular brasileiro começa com 9 seguido de 6 a 9, então 90 não é número de ninguém.
+    private static readonly string[] PrimeirosNomes =
+    [
+        "Ana", "Bruna", "Carlos", "Daniela", "Eduardo", "Fabiana", "Gilberto", "Heloísa", "Igor", "Jéssica",
+        "Kátia", "Luiz", "Mônica", "Nelson", "Olívia", "Paulo", "Quitéria", "Raimundo", "Simone", "Tiago",
+        "Úrsula", "Valter", "Wesley", "Yasmin", "Zélia", "Alice", "Benedito", "Cecília", "Danilo", "Elaine",
+        "Francisco", "Graça", "Hugo", "Ivone", "Josué", "Lúcia", "Mauro", "Neide", "Otávio", "Regina"
+    ];
+    private static readonly string[] Sobrenomes =
+    [
+        "Silva", "Santos", "Oliveira", "Souza", "Lima", "Pereira", "Costa", "Ferreira", "Rodrigues", "Almeida",
+        "Nascimento", "Araújo", "Medeiros", "Dantas", "Bezerra", "Cavalcanti", "Fernandes", "Gomes", "Macedo", "Queiroz"
+    ];
+
+    // Roteiros curtos: (true = paciente escreveu, false = recepção respondeu).
+    private static readonly (bool Entrada, string Texto)[][] Roteiros =
+    [
+        [(true, "Bom dia! Gostaria de marcar uma consulta."), (false, "Bom dia! Claro. Com qual profissional e qual período fica melhor para você?"),
+         (true, "Clínica geral, de manhã se possível."), (false, "Tenho quinta às 9h. Posso marcar?"), (true, "Pode sim, obrigada!")],
+        [(true, "Oi, qual o valor da consulta?"), (false, "Olá! A consulta particular é R$ 250,00 e o retorno em até 30 dias não é cobrado."), (true, "Aceitam cartão?"),
+         (false, "Aceitamos cartão de débito, crédito e Pix.")],
+        [(true, "Vocês atendem por convênio?"), (false, "No momento atendemos só particular, mas emitimos recibo para reembolso."), (true, "Entendi, vou ver com meu plano.")],
+        [(true, "Boa tarde, preciso remarcar minha consulta de amanhã."), (false, "Boa tarde! Sem problema. Prefere qual dia?"), (true, "Segunda à tarde."),
+         (false, "Remarcado para segunda às 15h. Até lá!")],
+        [(true, "Qual o endereço da clínica?"), (false, "Av. Prudente de Morais, 1200, Tirol. Temos estacionamento no subsolo."), (true, "Obrigado!")],
+        [(true, "Preciso levar algum exame?"), (false, "Se tiver exames dos últimos 6 meses, traga sim. Não precisa de jejum."), (true, "Ok 👍")],
+        [(true, "O doutor Bruno atende sábado?"), (false, "Atende sim, aos sábados das 8h às 12h."), (true, "Tem horário neste sábado?")],
+        [(true, "Oi, estou chegando uns 10 minutos atrasado."), (false, "Tudo bem, avisamos aqui. Até já!")],
+        [(true, "Confirmo minha consulta de amanhã."), (false, "Obrigado por confirmar! Até amanhã.")],
+        [(true, "Bom dia, a pediatra atende bebê de 6 meses?"), (false, "Bom dia! O Dr. Diego atende desde recém-nascidos."), (true, "Que ótimo. Quais os horários?"),
+         (false, "De segunda a sexta, das 7h30 às 11h30."), (true, "Vou ver aqui e já retorno.")],
+        [(true, "Vocês emitem nota fiscal?"), (false, "Emitimos sim, é só pedir na recepção no dia."), (true, "Perfeito.")],
+        [(true, "Olá"), (true, "Alguém pode me ajudar?")],
+        [(true, "Preciso de um atestado da consulta de ontem, como faço?"), (false, "Vou pedir para a doutora e te envio aqui ainda hoje."), (true, "Muito obrigada!")],
+        [(true, "Tem vaga para dermatologista esta semana?"), (false, "Esta semana está cheia. Posso te colocar na lista de espera e aviso se abrir uma vaga?"), (true, "Pode sim, por favor.")],
+        [(true, "Quero cancelar a consulta de sexta, não vou poder ir.")],
+        [(true, "Bom dia, o resultado do meu exame já chegou?")]
+    ];
+
+    private async Task ConversasAsync(int quantidade)
+    {
+        using var escopo = raiz.CreateScope();
+        var db = Servico<CareInDbContext>(escopo);
+        var pacientesServ = Servico<IServicoPacientes>(escopo);
+        var conexao = await db.Conexoes.AsNoTracking().OrderBy(c => c.Id).Select(c => new { c.Id, c.InstanceName }).FirstOrDefaultAsync()
+                      ?? throw new RegraDeNegocioException("A clínica não tem número de WhatsApp cadastrado: cadastre um na tela Conexão antes das conversas.");
+
+        // Continua a numeração das rodadas anteriores (o telefone é único por conexão).
+        var usados = (await db.Conversas.Where(c => c.TelefoneChave.StartsWith("55849000")).Select(c => c.TelefoneChave).ToListAsync()).ToHashSet();
+        var agora = DateTime.UtcNow;
+        int numero = 0, criadas = 0, comoPaciente = 0;
+        while (criadas < quantidade)
+        {
+            var lote = new List<(Conversa Conversa, (bool Entrada, string Texto)[] Roteiro, DateTime Inicio)>();
+            for (var i = 0; i < 100 && criadas < quantidade; numero++)
+            {
+                if (numero > 99_999) throw new RegraDeNegocioException("Acabaram os números fictícios (84) 9000x-xxxx.");
+                var fone = $"849000{numero:00000}";
+                var chave = CanonicalizadorTelefone.Chave(fone);
+                if (usados.Contains(chave)) continue;
+
+                var nome = $"{Sortear(PrimeirosNomes)} {Sortear(Sobrenomes)}";
+                // Metade vira contato cadastrado (paciente sem consulta: nenhum lembrete sai para ele).
+                if (sorte.NextDouble() < 0.5)
+                {
+                    try
+                    {
+                        await pacientesServ.CriarAsync(new DadosPaciente(nome, CanonicalizadorTelefone.Formatar(fone), null, null, null, null), default);
+                        comoPaciente++;
+                    }
+                    catch (RegraDeNegocioException) { }
+                }
+
+                var roteiro = Sortear(Roteiros);
+                // Mais conversas recentes que antigas: até 90 dias atrás, concentradas nos últimos dias.
+                var diasAtras = Math.Pow(sorte.NextDouble(), 2.5) * 90;
+                var inicio = agora.AddDays(-diasAtras).AddMinutes(-roteiro.Length * 6);
+                var c = new Conversa
+                {
+                    ClinicaId = contexto.ClinicaId, ConexaoId = conexao.Id, TelefoneChave = chave, Telefone = CanonicalizadorTelefone.Canonicalizar(fone),
+                    NomePerfil = sorte.NextDouble() < 0.85 ? nome : null, CriadoEm = inicio, UltimaMensagemEm = inicio
+                };
+                db.Conversas.Add(c);
+                lote.Add((c, roteiro, inicio));
+                usados.Add(chave);
+                criadas++;
+                i++;
+            }
+            await db.SaveChangesAsync();
+
+            foreach (var (c, roteiro, inicio) in lote)
+            {
+                var quando = inicio;
+                DateTime? aguardando = null;
+                var naoLidas = 0;
+                foreach (var (entrada, texto) in roteiro)
+                {
+                    quando = quando.AddMinutes(sorte.Next(1, 12));
+                    var m = new Mensagem
+                    {
+                        ClinicaId = contexto.ClinicaId, ConversaId = c.Id, ConexaoId = conexao.Id, InstanceName = conexao.InstanceName,
+                        Direcao = entrada ? DirecaoMensagem.Entrada : DirecaoMensagem.Saida, Texto = texto, CriadoEm = quando, GravadaEm = quando
+                    };
+                    if (entrada)
+                    {
+                        aguardando ??= quando;
+                        naoLidas++;
+                        c.UltimaEntradaEm = quando;
+                    }
+                    else
+                    {
+                        m.Origem = OrigemMensagem.Manual;
+                        m.EnviadaPor = Recepcao;
+                        m.EnvioIniciadoEm = quando;
+                        m.EnviadaEm = quando;
+                        m.Tentativas = 1;
+                        m.Ack = 3; // lida
+                        m.AckEm = quando.AddMinutes(1);
+                        aguardando = null;
+                        naoLidas = 0;
+                    }
+                    db.Mensagens.Add(m);
+                }
+                c.UltimaMensagemEm = quando;
+                c.UltimaMensagemDirecao = roteiro[^1].Entrada ? DirecaoMensagem.Entrada : DirecaoMensagem.Saida;
+                c.UltimaMensagemPrevia = roteiro[^1].Texto.Length > 200 ? roteiro[^1].Texto[..200] : roteiro[^1].Texto;
+                // Conversa antiga sem resposta já foi vista pela recepção; as recentes ficam por ler.
+                var recente = quando > agora.AddDays(-3);
+                c.NaoLidas = recente ? naoLidas : 0;
+                c.AguardandoDesde = recente ? aguardando : null;
+            }
+            await db.SaveChangesAsync();
+            Console.WriteLine($"{criadas} conversas...");
+        }
+        Console.WriteLine($"Pronto: {criadas} conversas novas no número {conexao.InstanceName}, {comoPaciente} delas com contato cadastrado como paciente.");
     }
 
     // ----- clínica, dono e equipe -----
