@@ -216,11 +216,18 @@ describe('OperadorPagina', () => {
   });
 
   it('desconto: mostra quanto fica antes de dar, e encerra com confirmação', async () => {
-    const { f, el, clicar, abrir } = await entrar();
+    const { f, el, botao, clicar, abrir } = await entrar();
     await abrir();
     await clicar('Dar desconto…');
     const por = (id: string, v: string) => { const i = el.querySelector<HTMLInputElement>('#' + id)!; i.value = v; i.dispatchEvent(new Event('input')); };
-    por('desc-pct', '20'); por('desc-n', '3'); por('desc-motivo', 'Fundador'); await f.whenStable();
+    // O botão desabilitado diz o que falta, na ordem dos campos.
+    expect(el.querySelector('#desc-falta')!.textContent).toBe('Para continuar: informe o desconto.');
+    por('desc-pct', '20'); por('desc-n', '3'); await f.whenStable();
+    expect(el.querySelector('#desc-falta')!.textContent).toBe('Para continuar: informe o motivo.');
+    expect(el.querySelector('label[for=desc-motivo]')!.textContent).toBe('Motivo (obrigatório, só você vê)');
+    expect(botao('Ver quanto fica').disabled).toBeTrue();
+    por('desc-motivo', 'Fundador'); await f.whenStable();
+    expect(el.querySelector('#desc-falta')).toBeNull();
     await clicar('Ver quanto fica');
     http.expectOne(`${API}/admin/operador/clinicas/7/desconto/previa`).flush({ linhas: ['Desconto de 20% nas próximas 3 cobranças.'], planoSimuladoId: 2,
       planos: [{ id: 2, nome: 'Consultório', valorMensalCentavos: 14900 }, { id: 3, nome: 'Clínica', valorMensalCentavos: 24900 }] });

@@ -38,7 +38,7 @@ import { dataBr, plural } from '../../nucleo/ui/texto';
             <input id="desc-pct" name="percentual" type="number" min="1" max="90" step="1" [(ngModel)]="percentual" (ngModelChange)="previa.set(null)" /></div>
           <div class="campo"><label for="desc-n">Em quantas cobranças</label>
             <input id="desc-n" name="cobrancas" type="number" min="1" max="24" step="1" [(ngModel)]="cobrancas" (ngModelChange)="previa.set(null)" /></div>
-          <div class="campo desconto-motivo"><label for="desc-motivo">Motivo (só você vê)</label>
+          <div class="campo desconto-motivo"><label for="desc-motivo">Motivo (obrigatório, só você vê)</label>
             <input id="desc-motivo" name="motivo" maxlength="300" [(ngModel)]="motivo" (ngModelChange)="previa.set(null)" /></div>
         </div>
         <span class="fraco pequeno">Cada cobrança vale um mês. No anual à vista, para dar desconto no ano todo, use 12.</span>
@@ -55,7 +55,8 @@ import { dataBr, plural } from '../../nucleo/ui/texto';
         }
         <div class="linha">
           <button type="button" class="btn btn-neutro" (click)="fechar()">Voltar</button>
-          <button type="submit" class="btn" [disabled]="ocupado() || !percentual || !cobrancas || !motivo.trim()">{{ previa() ? 'Dar desconto' : 'Ver quanto fica' }}</button>
+          <button type="submit" class="btn" [disabled]="ocupado() || !!impedimento" [attr.aria-describedby]="impedimento ? 'desc-falta' : null">{{ previa() ? 'Dar desconto' : 'Ver quanto fica' }}</button>
+          @if (impedimento) { <p class="motivo-desabilitado" id="desc-falta">Para continuar: {{ impedimento }}</p> }
         </div>
       </form>
     }`
@@ -78,6 +79,10 @@ export class DescontoOperador {
   readonly reais = reais;
   readonly br = dataBr;
 
+  /** O primeiro que falta, escrito ao lado do botão desabilitado ('' = pode seguir). */
+  get impedimento() {
+    return !this.percentual ? 'informe o desconto.' : !this.cobrancas ? 'informe em quantas cobranças.' : !this.motivo.trim() ? 'informe o motivo.' : '';
+  }
   private get dados() { return { percentual: Number(this.percentual), cobrancas: Number(this.cobrancas), motivo: this.motivo.trim() }; }
   conferir(plano: number | null = null) { this.fazer(this.servico.previaDoDesconto(this.clinicaId(), this.dados, plano), 'ver quanto fica', p => this.previa.set(p)); }
   conceder() {

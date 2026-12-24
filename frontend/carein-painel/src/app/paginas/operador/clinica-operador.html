@@ -19,7 +19,7 @@
         <div class="confirmar perigo" role="group" aria-labelledby="titulo-bloqueio">
           <strong id="titulo-bloqueio">Bloquear {{ d.clinica.nome }}?</strong>
           <span>Ninguém da clínica entra, as sessões caem e nada sai (lembretes, lista de espera, portal, TV, WhatsApp). Nada é apagado.</span>
-          <div class="campo"><label for="motivo">Motivo do bloqueio (fica na trilha da clínica)</label>
+          <div class="campo"><label for="motivo">Motivo do bloqueio (obrigatório, fica na trilha da clínica)</label>
             <input id="motivo" name="motivo" maxlength="300" [(ngModel)]="motivo" /></div>
           <div class="linha">
             <button type="button" class="btn btn-neutro" (click)="pedindoBloqueio.set(false)">Voltar</button>
@@ -115,7 +115,7 @@
           <form class="confirmar" (ngSubmit)="salvarLimite()">
             <div class="campo curto"><label for="limite-proprio">Quantos números esta clínica pode ter</label>
               <input id="limite-proprio" name="limite" type="number" min="1" max="50" [(ngModel)]="limite" /></div>
-            <div class="campo"><label for="motivo-limite">Motivo (fica na trilha da clínica)</label>
+            <div class="campo"><label for="motivo-limite">Motivo (obrigatório, fica na trilha da clínica)</label>
               <input id="motivo-limite" name="motivoLimite" maxlength="300" [(ngModel)]="motivoLimite" /></div>
             <span>Vale no lugar do limite do plano, mesmo se a clínica trocar de plano.</span>
             <div class="linha">
