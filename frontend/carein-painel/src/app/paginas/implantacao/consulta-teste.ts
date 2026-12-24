@@ -54,7 +54,7 @@ const RELER_MS = 4000, RELEITURAS = 15;
         <label class="opcao-marcavel"><input type="checkbox" name="enviar" id="tst-enviar" [disabled]="!podeEnviar()" [ngModel]="podeEnviar() && enviar()" (ngModelChange)="enviar.set($event)" aria-describedby="tst-dica" /> Mandar o lembrete agora</label>
         <div class="dica" id="tst-dica">
           @if (podeEnviar()) { <span class="fraco pequeno">Ele sai em seguida, com o dia e a hora da consulta. Sem marcar, sai na véspera.</span> }
-          @else { <span class="pequeno">O lembrete não sairia agora.</span> <app-estado-envio [de]="guia().whatsapp.lembretes" /> <span class="fraco pequeno">Você pode marcar mesmo assim, só para ver a agenda.</span> }
+          @else { <span class="pequeno">O lembrete não sairia agora.</span> <app-estado-envio origem="implantacao" [de]="guia().whatsapp.lembretes" /> <span class="fraco pequeno">Você pode marcar mesmo assim, só para ver a agenda.</span> }
         </div>
         @if (v.invalido()) { <p class="motivo-desabilitado" id="tst-motivo">Para marcar: {{ v.impedimento() }}</p> }
         <button type="submit" class="btn" [disabled]="ocupado() || v.invalido()" [attr.aria-describedby]="v.invalido() ? 'tst-motivo' : null">{{ ocupado() ? 'Marcando…' : 'Marcar consulta de teste' }}</button>

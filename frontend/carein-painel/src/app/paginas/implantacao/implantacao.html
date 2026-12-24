@@ -48,7 +48,7 @@
                     <p>É por este número que saem o lembrete e a confirmação da consulta. Tenha o celular da clínica em mãos: você lê um código com ele.</p>
                     <ul class="estados">
                       <li><app-situacao [estado]="g.whatsapp.conectado ? 'tom_ok' : 'tom_atencao'" [texto]="g.whatsapp.conectado ? 'Número conectado: ' + g.whatsapp.numero : 'Nenhum número conectado'" modo="texto" /></li>
-                      @if (g.whatsapp.conectado) { <li><app-estado-envio [de]="g.whatsapp.lembretes" /></li> }
+                      @if (g.whatsapp.conectado) { <li><app-estado-envio origem="implantacao" [de]="g.whatsapp.lembretes" /></li> }
                     </ul>
                     <div class="linha">
                       <a class="btn" [class.btn-neutro]="p.feito" routerLink="/conexoes" [queryParams]="voltar">{{ p.feito ? 'Ver a conexão' : 'Conectar o WhatsApp' }}</a>

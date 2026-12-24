@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { ImplantacaoPagina } from './implantacao';
 import { ConferenciaQuemAtende, GuiaDaImplantacao, LinhaQuemAtende, PassoOnboarding, SemanaSugerida } from '../../nucleo/modelos';
 import { ImplantacaoServico } from '../../nucleo/servicos/implantacao.servico';
+import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { DialogoServico } from '../../nucleo/ui/dialogo';
 import { API } from '../../nucleo/api-base';
 import { erroDaSemana, semanaDe, semanaEmTexto, turnosDa } from './editor-semana';
@@ -35,6 +36,7 @@ describe('Implantação guiada', () => {
   async function abrir(g: GuiaDaImplantacao) {
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
+    TestBed.inject(AuthServico).usuario.set({ id: 1, permissoes: ['configurar_clinica'] } as never);
     const f = TestBed.createComponent(ImplantacaoPagina);
     const pronto = async () => { await f.whenStable(); f.detectChanges(); };
     f.detectChanges(); http.expectOne(`${B}/guia`).flush(g); await pronto();
@@ -135,8 +137,11 @@ describe('Implantação guiada', () => {
   });
 
   it('consulta de teste: sair para ligar os lembretes e voltar mantém o que foi digitado', async () => {
-    const g = guia(['profissional', 'grade', 'whatsapp'], { profissionais: [beto] });
+    const g = guia(['profissional', 'grade', 'whatsapp'], { profissionais: [beto], whatsapp: { conectado: true, numero: 'Recepção',
+      lembretes: { codigo: 'desligado', tom: 'atencao', texto: 'Lembretes desligados', curto: '', causa: '', acao: 'Ligar os lembretes', rota: '/clinica?aba=lembretes' } } });
     const { f, el, pronto } = await abrir(g);
+    const ligar = [...el.querySelectorAll('app-consulta-teste a')].find(x => x.textContent!.includes('Ligar os lembretes'))!;
+    expect(ligar.getAttribute('href')).toBe('/clinica?aba=lembretes&de=implantacao');
     const fone = el.querySelector<HTMLInputElement>('#tst-fone')!;
     fone.value = '84999112233'; fone.dispatchEvent(new Event('input')); await pronto();
     f.destroy();

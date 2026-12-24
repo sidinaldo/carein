@@ -24,7 +24,15 @@ export class EstadoEnvio {
   de = input.required<SituacaoEnvio>();
   /** A tela onde já se está: o link para ela mesma não aparece. */
   aqui = input('');
-  destino = computed(() => { const s = this.de(); return s.rota && s.acao && s.rota !== this.aqui() ? this.router.parseUrl(s.rota) : null; });
+  /** Quem chamou (`?de=`): a tela aberta mostra o caminho de volta. */
+  origem = input('');
+  destino = computed(() => {
+    const s = this.de(), origem = this.origem();
+    if (!s.rota || !s.acao || s.rota === this.aqui()) return null;
+    const url = this.router.parseUrl(s.rota);
+    if (origem) url.queryParams = { ...url.queryParams, de: origem };
+    return url;
+  });
   pode = computed(() => {
     this.auth.usuario();
     const g = PERMISSAO[(this.de().rota ?? '').split('?')[0] as keyof typeof PERMISSAO];
