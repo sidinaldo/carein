@@ -120,7 +120,7 @@
                   <button type="button" class="btn btn-neutro" (click)="abrir(c)" [attr.aria-expanded]="abertaId() === c.id">
                     {{ abertaId() === c.id ? 'Fechar' : (estaConectada(c) || ehOficial(c) || !qrConfigurado() || reconectaComUmToque(c) ? 'Detalhes' : 'Conectar') }}
                   </button>
-                  <button type="button" class="btn btn-neutro" (click)="editar(c)">Renomear</button>
+                  <button type="button" class="btn btn-neutro" [id]="'renomear-' + c.id" (click)="editar(c)">Renomear</button>
                   @if (c.podeRemover) {
                     <button type="button" class="btn btn-perigo" (click)="pedirRemocao(c)">Apagar</button>
                   }

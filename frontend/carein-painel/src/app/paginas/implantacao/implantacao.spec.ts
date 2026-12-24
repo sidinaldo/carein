@@ -48,6 +48,14 @@ describe('Implantação guiada', () => {
   const depois = (ms: number) => new Promise(r => setTimeout(r, ms));
   afterEach(() => http?.verify());
 
+  it('o tipo de clínica diz qual é, ou que ainda não foi escolhido', async () => {
+    const { el } = await abrir(guia([]));
+    expect(el.textContent).toContain('tipo ainda não escolhido');
+    TestBed.resetTestingModule();
+    const { el: comTipo } = await abrir(guia([], { tipoNome: 'Odontologia' }));
+    expect(comTipo.textContent).toContain('Odontologia');
+  });
+
   it('abre no primeiro passo que falta, conta só os obrigatórios e diz o limite do plano sem falar em valor', async () => {
     const { el } = await abrir(guia([]));
     expect(el.querySelector('.andamento')!.textContent).toContain('2 de 6 passos');

@@ -627,6 +627,8 @@ export interface ConsultaDeTeste { consultaId: number; inicio: string; profissio
 export interface GuiaDaImplantacao {
   passos: PassoOnboarding[]; concluido: boolean; telefone: string | null; limite: LimiteDeQuemAtende; profissionais: ProfissionalNoGuia[];
   whatsapp: { conectado: boolean; numero: string | null; lembretes: SituacaoEnvio }; teste: ConsultaDeTeste | null;
+  /** Nulo: clínica anterior à escolha do tipo, com consultas cadastradas à mão. */
+  tipoNome?: string | null;
 }
 // ----- importar contatos (etapa 3)
 export interface LinhaContato {

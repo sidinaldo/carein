@@ -11,7 +11,7 @@
 @media (max-width: 760px) { .entrada { grid-template-columns: minmax(0, 1fr); margin-top: 0; } .entrada-lista { display: none; } }
 .com-olho { position: relative; }
 .com-olho input { width: 100%; padding-right: 50px; }
-.olho { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 44px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; cursor: pointer; color: var(--cor-texto-suave); }
+.olho { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; cursor: pointer; color: var(--cor-texto-suave); }
 .olho:hover { color: var(--cor-primaria); }
 .olho:focus-visible { outline: 2px solid var(--cor-primaria); outline-offset: -2px; }
 .volta-para { margin: 0 0 12px; font-size: 13.5px; }

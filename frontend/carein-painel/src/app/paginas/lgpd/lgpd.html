@@ -90,7 +90,7 @@
               <span class="fraco">{{ tipo(p.tipo) }}</span>
               @if (p.vencida) { <app-situacao estado="tom_perigo" texto="Prazo vencido" />
               } @else { <app-situacao [estado]="tomPedido(p.estado)" [texto]="estado(p.estado)" /> }
-              @if (p.pacienteId) { <a class="pequeno" [routerLink]="['/pacientes']" [queryParams]="{ id: p.pacienteId }">Ver paciente</a> }
+              @if (p.pacienteId) { <a class="pequeno link-alvo" [routerLink]="['/pacientes']" [queryParams]="{ id: p.pacienteId }">Ver paciente</a> }
             </div>
             <div class="fraco pequeno">Recebido em {{ br(p.recebidaEm) }} · @if (p.estado === 'aberta') { <strong class="prazo">Responder até {{ diaDoPrazo(p.prazoEm) }}</strong> } @else { prazo era {{ diaDoPrazo(p.prazoEm) }} }@if (p.contato) { · {{ p.contato }} }</div>
             @if (p.detalhe) { <p class="pequeno">{{ p.detalhe }}</p> }

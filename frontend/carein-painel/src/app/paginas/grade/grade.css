@@ -22,7 +22,7 @@
 .turno app-campo-hora ::ng-deep input { min-height: 36px; padding: 6px 8px; text-align: center; }
 .x { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; cursor: pointer; color: var(--cor-erro); }
 .x:hover { background: var(--cor-erro-area); }
-@media (pointer: coarse) { .x { width: 44px; height: 44px; } .turno app-campo-hora ::ng-deep input, .turno-extra select, .turno-extra .sala { min-height: 44px; } }
+@media (pointer: coarse), (max-width: 860px) { .x { width: 44px; height: 44px; } .turno app-campo-hora ::ng-deep input, .turno-extra select, .turno-extra .sala { min-height: 44px; } }
 .fraco-dia { color: var(--cor-texto-suave); padding: 0 4px; }
 .grade-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; }
 .grade-form input, .grade-form select { width: 100%; }
@@ -63,7 +63,7 @@ td strong + .pequeno { margin-left: 8px; }
 .opcao-dia { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-size: 14px; }
 .painel-copia .linha-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .painel-copia .espaco { flex: 1; }
-@media (pointer: coarse) { .opcao-dia { min-height: 44px; } }
+@media (pointer: coarse), (max-width: 860px) { .opcao-dia { min-height: 44px; } }
 @media (max-width: 600px) { .painel-copia { grid-column: 1 / -1; } }
 
 /* Quem atende hoje: uma linha por profissional; tocar abre a grade dele. */

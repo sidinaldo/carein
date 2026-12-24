@@ -93,7 +93,7 @@
                   (blur)="tocar('nome')" [attr.aria-invalid]="aviso('nome') ? 'true' : null" [attr.aria-describedby]="aviso('nome') ? 'pnome-erro' : null" />
                 @if (aviso('nome'); as a) { <p class="erro-campo" id="pnome-erro">{{ a }}</p> }</div>
               <div class="campo curto"><label for="pfone">Telefone (WhatsApp)</label>
-                <input id="pfone" name="telefone" type="tel" inputmode="tel" placeholder="(84) 98888-7777" [ngModel]="f.telefone" (ngModelChange)="campo('telefone', $event)"
+                <input id="pfone" name="telefone" type="tel" inputmode="tel" placeholder="Ex.: (84) 98888-7777" [ngModel]="f.telefone" (ngModelChange)="campo('telefone', $event)"
                   (blur)="tocar('telefone')" [attr.aria-invalid]="aviso('telefone') ? 'true' : null" [attr.aria-describedby]="aviso('telefone') ? 'pfone-erro' : null" />
                 @if (aviso('telefone'); as a) { <p class="erro-campo" id="pfone-erro">{{ a }}</p> }</div>
               <div class="campo medio"><label for="pemail">E-mail</label>

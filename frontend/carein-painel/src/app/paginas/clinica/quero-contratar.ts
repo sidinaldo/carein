@@ -58,7 +58,7 @@ import { erroAo } from '../../nucleo/erros';
             <strong>Pedir o plano {{ o.nome }}?</strong>
             <span>O pedido vai para o CareIn e não cobra nada agora. Depois da troca, você assina e paga nesta tela@if (piloto()) {; o piloto termina, e as mensagens automáticas voltam a sair com o primeiro pagamento}.</span>
             <div class="campo"><label for="obs-pedido">Quer dizer algo? (opcional)</label>
-              <input id="obs-pedido" name="observacao" maxlength="300" [(ngModel)]="observacao" placeholder="ex.: começar em janeiro" /></div>
+              <input id="obs-pedido" name="observacao" maxlength="300" [(ngModel)]="observacao" placeholder="Ex.: começar em janeiro" /></div>
             <div class="linha">
               <button type="button" class="btn btn-neutro" [disabled]="ocupado()" (click)="escolhido.set(null)">Voltar</button>
               <button type="submit" class="btn" [disabled]="ocupado()">{{ ocupado() ? 'Enviando…' : 'Enviar pedido' }}</button>

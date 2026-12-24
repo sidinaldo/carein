@@ -22,7 +22,7 @@
 .mais-menu { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 28px; margin: 2px 0 4px; border: 0; border-radius: 8px; cursor: pointer;
   background: color-mix(in srgb, var(--cor-sobre-lateral) 12%, transparent); color: var(--cor-sobre-lateral); font: inherit; font-size: 12.5px; }
 .mais-menu:hover { background: color-mix(in srgb, var(--cor-sobre-lateral) 20%, transparent); }
-@media (pointer: coarse) { .mais-menu { min-height: 44px; } }
+@media (pointer: coarse), (max-width: 860px) { .mais-menu { min-height: 44px; } }
 .grupo-nome { margin: 0; padding: 0 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--cor-sobre-lateral); opacity: .72; }
 .grupo ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
 .grupo a {

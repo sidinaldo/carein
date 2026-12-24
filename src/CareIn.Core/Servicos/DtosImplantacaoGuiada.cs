@@ -9,7 +9,7 @@ namespace CareIn.Core.Servicos;
 public sealed record GuiaDaImplantacao(
     IReadOnlyList<PassoOnboarding> Passos, bool Concluido, string? Telefone,
     LimiteDeQuemAtende Limite, IReadOnlyList<ProfissionalNoGuia> Profissionais,
-    WhatsappNoGuia Whatsapp, ConsultaDeTesteDto? Teste);
+    WhatsappNoGuia Whatsapp, ConsultaDeTesteDto? Teste, string? TipoNome = null);
 
 /// <summary>`Limite` nulo = o plano não limita. Só a conta de vagas: valor de mensalidade não aparece aqui.</summary>
 public sealed record LimiteDeQuemAtende(string? Plano, int? Limite, int Ativos);

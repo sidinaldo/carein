@@ -30,7 +30,7 @@
   @if (link(); as l) {
     <div class="cartao bloco aviso-link" [trazerParaVista]="l">
       <div class="cartao-corpo">
-        <strong>{{ l.tipo === 'convite' ? 'Link do convite de' : 'Link de nova senha de' }} {{ l.nome }}</strong>
+        <strong id="titulo-link" tabindex="-1">{{ l.tipo === 'convite' ? 'Link do convite de' : 'Link de nova senha de' }} {{ l.nome }}</strong>
         @if (l.tipo === 'nova-senha') {
           <p class="fraco pequeno">Mande este link só para {{ l.nome }}: quem o abrir cria a senha nova. Vale até {{ l.expiraEm | date:'HH:mm' }} e só pode ser usado uma vez. A senha de antes continua valendo até lá. Ele não aparece de novo: gerar outro cancela este. Quem gerou e quando foi usado fica em Acessos.</p>
         } @else { <p class="fraco pequeno">Mande este link para a pessoa (WhatsApp, por exemplo). Ela escolhe a própria senha. Vale até {{ l.expiraEm | date:'dd/MM HH:mm' }} e só pode ser usado uma vez. Ele não aparece de novo: se perder, gere outro.</p> }

@@ -26,6 +26,7 @@
 label, .rotulo { display: block; font-weight: 500; margin-bottom: 5px; }
 .dias { display: flex; gap: 6px; flex-wrap: wrap; }
 .dia { display: inline-flex; align-items: center; gap: 4px; font-weight: 400; border: 1px solid var(--cor-borda); border-radius: 999px; padding: 4px 10px; cursor: pointer; margin: 0; }
+@media (pointer: coarse), (max-width: 860px) { .dia { min-height: 44px; } }
 .dia.marcado { border-color: var(--cor-primaria); background: var(--cor-fundo); }
 .formulario .dia input { width: auto; margin: 0; }
 .achados { list-style: none; margin: 4px 0 0; padding: 0; border: 1px solid var(--cor-borda); border-radius: 8px; max-height: 220px; overflow-y: auto; }

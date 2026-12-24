@@ -20,7 +20,7 @@ import { VALIDACAO, Validacao } from '../../nucleo/ui/validacao';
       <form (ngSubmit)="salvar()" novalidate>
         <div class="miolo campo curto">
           <label for="imp-telefone">Telefone da clínica</label>
-          <input id="imp-telefone" name="telefone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(84) 3222-1100" [valida]="v" campo="telefone" #campo
+          <input id="imp-telefone" name="telefone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ex.: (84) 3222-1100" [valida]="v" campo="telefone" #campo
             [ngModel]="telefone()" (ngModelChange)="digitar($event, campo)" />
           <app-erro-campo [de]="v" campo="telefone" />
           <span class="ajuda">Aparece para o paciente na agenda online. Pode ser fixo.</span>

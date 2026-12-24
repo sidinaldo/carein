@@ -45,7 +45,7 @@ input[type=color] { width: 64px; height: 44px; padding: 3px; cursor: pointer; }
 .chip[aria-pressed=true], .chip.escolhido { background: var(--cor-primaria-suave); border-color: var(--cor-primaria); color: var(--cor-primaria); font-weight: 600; cursor: default; }
 .chip.escolhido button { width: 28px; height: 28px; border: 0; background: none; border-radius: 50%; font-size: 18px; line-height: 1; cursor: pointer; color: inherit; margin-right: -8px; }
 .chip.escolhido button:hover { background: color-mix(in srgb, var(--cor-primaria) 12%, transparent); }
-@media (pointer: coarse) { .chip { min-height: 44px; } }
+@media (pointer: coarse), (max-width: 860px) { .chip { min-height: 44px; } .chip.escolhido button { width: 44px; height: 44px; margin-right: -12px; } }
 
 /* ---- painel lateral do profissional ---- */
 .painel-form { display: flex; flex-direction: column; flex: 1; min-height: 0; }

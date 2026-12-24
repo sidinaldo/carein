@@ -131,7 +131,7 @@
               </div>
               <div class="campo">
                 <label for="pzap">WhatsApp com DDD</label>
-                <input id="pzap" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(84) 98888-7777"
+                <input id="pzap" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="Ex.: (84) 98888-7777"
                        [attr.aria-describedby]="tocouZap() && avisoZap() ? 'pzap-erro pzap-dica' : 'pzap-dica'" [attr.aria-invalid]="tocouZap() && avisoZap() ? 'true' : null"
                        [ngModel]="whatsapp()" (ngModelChange)="digitarWhatsapp($event)" (blur)="tocouZap.set(true)" maxlength="16" required />
                 @if (tocouZap() && avisoZap()) { <p class="erro-campo" id="pzap-erro">{{ avisoZap() }}</p> }

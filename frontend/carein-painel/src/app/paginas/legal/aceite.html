@@ -19,7 +19,7 @@
           @for (p of paragrafos(d.conteudo); track $index) { <p>{{ p }}</p> }
         </div>
         <label class="opcao-marcavel aceitar"><input type="checkbox" [checked]="marcados().has(d.id)" (change)="marcar(d.id, $any($event.target).checked)" />
-          <span>Li e aceito {{ nome(d.tipo).toLowerCase() }} (versão {{ d.versao }})</span></label>
+          <span>Li e aceito: {{ nome(d.tipo).toLowerCase() }} (versão {{ d.versao }})</span></label>
       </section>
     }
     @if (carregado()) {

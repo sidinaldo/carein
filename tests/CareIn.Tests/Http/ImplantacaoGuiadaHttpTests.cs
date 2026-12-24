@@ -105,6 +105,7 @@ public sealed class ImplantacaoGuiadaHttpTests(ApiDeTeste api) : IClassFixture<A
         // Falta só o telefone da clínica: a recepção é opcional e não segura a conclusão.
         Assert.Equal("dados_clinica", Assert.Single(guia.Passos, p => !p.Feito && !p.Opcional).Codigo);
         Assert.False(guia.Concluido);
+        Assert.NotNull(guia.TipoNome);
     }
 
     // ==================================================================== quem atende

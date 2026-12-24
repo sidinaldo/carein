@@ -59,7 +59,7 @@
 }
 .paciente-link:hover { border-color: var(--cor-primaria); }
 .paciente-link.novo { border-style: dashed; color: var(--cor-primaria); }
-@media (pointer: coarse) { .paciente-link { min-height: 44px; } }
+@media (pointer: coarse), (max-width: 860px) { .paciente-link { min-height: 44px; } }
 .opt-out {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
   border: 1px solid var(--cor-borda); border-radius: 10px; white-space: nowrap;

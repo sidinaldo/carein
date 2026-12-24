@@ -15,7 +15,7 @@
     <div class="desligado" role="status"><p class="marca-tv"><span class="ponto" aria-hidden="true"></span>CareIn</p>
       @if (semAtualizarDesde() !== null) { <p>Não foi possível abrir a TV. Tentando de novo…</p> } @else { <p>Abrindo a TV…</p> }</div>
   } @else if (tela(); as t) {
-    <header><strong>{{ t.clinica }}</strong>
+    <header><h1>{{ t.clinica }}</h1>
       @if (semAtualizarDesde() !== null) {
         <span class="sem-atualizar" role="status">Sem atualizar desde {{ semAtualizarDesde() }}: as chamadas podem estar desatualizadas. Tentando de novo…</span>
       }

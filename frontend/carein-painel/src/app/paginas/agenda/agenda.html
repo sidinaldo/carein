@@ -189,7 +189,7 @@
                          [attr.aria-invalid]="errosMarcacao().nome ? 'true' : null" [attr.aria-describedby]="errosMarcacao().nome ? 'erro-mnome' : null" />
                   @if (errosMarcacao().nome; as e) { <p class="erro-campo" id="erro-mnome">{{ e }}</p> }
                   <label for="mtel">Telefone (WhatsApp)</label>
-                  <input id="mtel" aria-label="Telefone do paciente novo" placeholder="(84) 98888-7777" [ngModel]="p.m.novoTelefone" (ngModelChange)="campoMarcacao('novoTelefone', $event)" />
+                  <input id="mtel" aria-label="Telefone do paciente novo" placeholder="Ex.: (84) 98888-7777" [ngModel]="p.m.novoTelefone" (ngModelChange)="campoMarcacao('novoTelefone', $event)" />
                 </div>
                 <button type="button" class="link" (click)="campoMarcacao('novo', false)">← Buscar um paciente cadastrado</button>
               } @else {

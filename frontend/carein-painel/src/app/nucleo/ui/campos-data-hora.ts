@@ -28,7 +28,7 @@ function mascara(digitos: string, partes: number[], sep: string) {
   selector: 'app-campo-data',
   template: `<span class="campo-data" [class.so-botao]="soBotao()">
     <input type="text" inputmode="numeric" autocomplete="off" placeholder="dd/mm/aaaa" maxlength="10"
-      [id]="idCampo()" [attr.aria-label]="rotulo() || null" [value]="texto()" [disabled]="desligado()"
+      [attr.id]="idCampo()" [attr.aria-label]="rotulo() || null" [value]="texto()" [disabled]="desligado()"
       [attr.aria-invalid]="invalido() || !!erroId() || valida?.temErro() || null" [attr.aria-describedby]="erroId() ?? valida?.descricao() ?? null" (input)="digitou($event)" (blur)="tocado()" />
     <button type="button" class="abrir" [disabled]="desligado()" [attr.aria-label]="(rotulo() || 'Data') + ': abrir calendário'" (click)="abrir()">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -92,7 +92,7 @@ export class CampoData implements ControlValueAccessor {
 @Component({
   selector: 'app-campo-hora',
   template: `<input type="text" class="campo-hora" inputmode="numeric" autocomplete="off" placeholder="hh:mm" maxlength="5"
-    [id]="idCampo()" [attr.aria-label]="rotulo() || null" [value]="texto()" [disabled]="desligado()"
+    [attr.id]="idCampo()" [attr.aria-label]="rotulo() || null" [value]="texto()" [disabled]="desligado()"
     [attr.aria-invalid]="invalido() || !!erroId() || valida?.temErro() || null" [attr.aria-describedby]="erroId() ?? valida?.descricao() ?? null" (input)="digitou($event)" (blur)="tocado()" />`,
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => CampoHora), multi: true }]
 })

@@ -2,6 +2,7 @@ using System.Globalization;
 using CareIn.Core;
 using CareIn.Core.Agenda;
 using CareIn.Core.Entidades;
+using CareIn.Core.Implantacao;
 using CareIn.Core.Servicos;
 using CareIn.Core.Tempo;
 using CareIn.Core.Whatsapp;
@@ -23,16 +24,17 @@ public sealed class ServicoGuiaImplantacao(CareInDbContext db, IContextoClinica 
 
     public async Task<GuiaDaImplantacao> GuiaAsync(CancellationToken ct)
     {
-        var telefone = await db.Clinicas.AsNoTracking().Select(c => c.Telefone).FirstOrDefaultAsync(ct);
+        var clinica = await db.Clinicas.AsNoTracking().Select(c => new { c.Telefone, c.Tipo }).FirstOrDefaultAsync(ct);
         var andamento = (await LeituraDaImplantacao.DasClinicasAsync(db, [contexto.ClinicaId], ct)).GetValueOrDefault(contexto.ClinicaId)
                         ?? throw new NaoEncontradoException();
         var profissionais = await db.Profissionais.AsNoTracking().Where(p => p.Ativo).OrderBy(p => p.Nome)
             .Select(p => new ProfissionalNoGuia(p.Id, p.Nome, db.GradeTurnos.Any(g => g.ProfissionalId == p.Id))).ToListAsync(ct);
         var conexoes = await db.Conexoes.AsNoTracking().OrderBy(c => c.Nome).ToListAsync(ct);
         var conectada = conexoes.FirstOrDefault(c => c.Status == StatusConexao.Conectado && c.ProblemaConferencia == null);
-        return new GuiaDaImplantacao(andamento.Passos, andamento.Concluido, telefone,
+        return new GuiaDaImplantacao(andamento.Passos, andamento.Concluido, clinica?.Telefone,
             await ServicoQuemAtende.LimiteAsync(db, contexto.ClinicaId, ct), profissionais,
-            new WhatsappNoGuia(conectada is not null, conectada?.Nome, await LembretesAsync(conexoes, ct)), await TesteAsync(ct));
+            new WhatsappNoGuia(conectada is not null, conectada?.Nome, await LembretesAsync(conexoes, ct)), await TesteAsync(ct),
+            clinica?.Tipo is { } tipo ? ModelosDeClinica.Nome(tipo) : null);
     }
 
     /// <summary>A mesma situação das outras telas, mais o que só o teste precisa: o lembrete da véspera

@@ -129,6 +129,7 @@ export class Equipe implements OnInit {
 
   private mostrarLink(nome: string, token: string, expiraEm: string, tipo: 'convite' | 'nova-senha' = 'convite') {
     this.link.set({ tipo, nome, url: `${location.origin}/${tipo}#${token}`, expiraEm });
+    setTimeout(() => document.getElementById('titulo-link')?.focus({ preventScroll: true }));
   }
 
   copiar() {

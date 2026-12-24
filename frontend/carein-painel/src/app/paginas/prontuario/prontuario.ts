@@ -131,7 +131,11 @@ export class ProntuarioPagina implements OnInit {
 
   abrirNovo() {
     this.novoAberto.set(true);
-    setTimeout(() => document.getElementById('tit-novo')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    setTimeout(() => {
+      const titulo = document.getElementById('tit-novo');
+      titulo?.focus({ preventScroll: true });
+      titulo?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
   }
 
   modelo(): ModeloAnamnese | undefined { return this.dados()?.modelos.find(m => m.id === this.modeloId); }

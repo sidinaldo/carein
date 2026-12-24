@@ -56,7 +56,7 @@ const TIPOS = [
           <h3 class="titulo-form">{{ t.nome }}: publicar versão nova</h3>
           <div class="form-grade">
             <div class="campo"><label for="doc-titulo">Título</label><input id="doc-titulo" name="titulo" maxlength="120" [(ngModel)]="titulo" /></div>
-            <div class="campo"><label for="doc-versao">Versão</label><input id="doc-versao" name="versao" maxlength="20" [(ngModel)]="versao" [placeholder]="'ex.: ' + exemploVersao" />
+            <div class="campo"><label for="doc-versao">Versão</label><input id="doc-versao" name="versao" maxlength="20" [(ngModel)]="versao" [placeholder]="'Ex.: ' + exemploVersao" />
               @if (atual) { <span class="ajuda">A que vale hoje é a {{ atual }}.</span> }</div>
             <div class="campo inteiro"><label for="doc-texto">Texto</label>
               <textarea id="doc-texto" name="conteudo" rows="14" maxlength="200000" [(ngModel)]="conteudo" aria-describedby="doc-dica"></textarea>

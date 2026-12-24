@@ -481,8 +481,9 @@ export class Conexao implements OnInit, OnDestroy {
   }
 
   // ---------------------------------------------------------------- renomear / apagar
-  editar(c: ConexaoModel) { this.vNome.limpar(); this.editandoId.set(c.id); this.eNome.set(c.nome); }
-  cancelarEdicao() { this.editandoId.set(null); }
+  editar(c: ConexaoModel) { this.vNome.limpar(); this.editandoId.set(c.id); this.eNome.set(c.nome); this.focar('nome-' + c.id); }
+  cancelarEdicao() { const id = this.editandoId(); this.editandoId.set(null); this.focar('renomear-' + id); }
+  private focar(id: string) { setTimeout(() => document.getElementById(id)?.focus()); }
 
   salvarEdicao(c: ConexaoModel) {
     if (!this.vNome.conferir()) return;

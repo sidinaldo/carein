@@ -92,6 +92,7 @@ export class ImplantacaoPagina implements OnInit, ComAlteracoes {
   /** O que já existe, ao lado do nome do passo. */
   resumo(p: PassoOnboarding, g: GuiaDaImplantacao): string {
     switch (p.codigo) {
+      case 'tipo_consulta': return g.tipoNome ?? (p.feito ? 'tipo ainda não escolhido' : '');
       case 'dados_clinica': return g.telefone ?? '';
       case 'profissional': return g.profissionais.length ? plural(g.profissionais.length, 'pessoa', 'pessoas') : '';
       case 'grade': return g.profissionais.length && this.semHorario().length ? plural(this.semHorario().length, 'pessoa sem horário', 'pessoas sem horário') : '';

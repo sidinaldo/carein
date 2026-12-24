@@ -43,7 +43,7 @@ const RELER_MS = 4000, RELEITURAS = 15;
         <p>Marque uma consulta com o seu próprio WhatsApp e veja o lembrete chegar, como o paciente vai ver.</p>
         <div class="campos">
           <div class="campo"><label for="tst-fone">Seu WhatsApp</label>
-            <input id="tst-fone" name="telefone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(84) 99999-0000" #fone [valida]="v" campo="telefone" [ngModel]="telefone()" (ngModelChange)="digitar($event, fone)" />
+            <input id="tst-fone" name="telefone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ex.: (84) 99999-0000" #fone [valida]="v" campo="telefone" [ngModel]="telefone()" (ngModelChange)="digitar($event, fone)" />
             <app-erro-campo [de]="v" campo="telefone" /></div>
           <div class="campo"><label for="tst-prof">Com quem</label>
             <select id="tst-prof" name="profissional" [ngModel]="profissional()" (ngModelChange)="profissional.set($event)">

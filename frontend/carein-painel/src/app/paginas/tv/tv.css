@@ -6,7 +6,7 @@
   gap: clamp(12px, 3vmin, 48px); padding: clamp(12px, 3.5vmin, 56px); box-sizing: border-box; font-size: clamp(14px, 3vmin, 40px); }
 header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 2vmin; min-width: 0;
   font-size: clamp(14px, 3.4vmin, 44px); color: #cbd5e1; }
-header strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header h1 { margin: 0; font-size: 1em; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .relogio { font-variant-numeric: tabular-nums; font-size: clamp(18px, 4.6vmin, 60px); color: #f8fafc; }
 .atual { min-height: 0; min-width: 0; overflow: hidden; background: #1d2850; border-radius: clamp(10px, 2.5vmin, 32px); padding: clamp(14px, 5vmin, 72px);
   display: flex; flex-direction: column; justify-content: center; transition: background .4s; }

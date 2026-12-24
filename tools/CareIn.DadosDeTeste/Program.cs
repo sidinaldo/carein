@@ -82,7 +82,7 @@ return 0;
 // ---------------------------------------------------------------------------------------------
 
 sealed record Opcoes(string Conexao, string Slug, string Senha, bool Forcar, int DiasPassados, int DiasFuturos, int Semente, string? DoUsuario,
-    string? Rotular = null, bool Aplicar = false, int Conversas = 0, bool SoConversas = false)
+    string? Rotular = null, bool Aplicar = false, int Conversas = 0, bool SoConversas = false, string Nome = "Clínica Bem Viver")
 {
     public static Opcoes? Ler(string[] args)
     {
@@ -98,6 +98,7 @@ sealed record Opcoes(string Conexao, string Slug, string Senha, bool Forcar, int
                 Popula uma clínica de demonstração.
                   --conexao "<connection string>"   (ou variável CAREIN_CONN)
                   --slug clinica-demo               endereço da clínica (precisa ser novo)
+                  --nome "Clínica Bem Viver"        nome da clínica criada
                   --senha demo-carein-123           senha de todos os logins (mín. 10)
                   --dias-passados 30                histórico de consultas
                   --dias-futuros 21                 agenda à frente
@@ -124,7 +125,7 @@ sealed record Opcoes(string Conexao, string Slug, string Senha, bool Forcar, int
             int.Parse(Valor("--dias-passados") ?? "30"), int.Parse(Valor("--dias-futuros") ?? "21"), int.Parse(Valor("--semente") ?? "42"),
             Valor("--clinica-do-usuario")?.Trim().ToLowerInvariant(),
             Valor("--rotular-exemplos"), args.Contains("--aplicar"),
-            int.Parse(Valor("--conversas") ?? "0"), args.Contains("--so-conversas"));
+            int.Parse(Valor("--conversas") ?? "0"), args.Contains("--so-conversas"), Valor("--nome") ?? "Clínica Bem Viver");
     }
 }
 
@@ -337,7 +338,7 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
         dominio = opcoes.Slug.Replace("-", "") + ".local";
         using var escopo = raiz.CreateScope();
         var criada = await Servico<IServicoCadastro>(escopo).CriarClinicaAsync(
-            new NovaClinica("Clínica Bem Viver", opcoes.Slug, Clinica.FusoPadrao, "Ana Souza", $"dono@{dominio}", opcoes.Senha), null, default);
+            new NovaClinica(opcoes.Nome, opcoes.Slug, Clinica.FusoPadrao, "Ana Souza", $"dono@{dominio}", opcoes.Senha), null, default);
         contexto.ClinicaId = criada.ClinicaId;
         contexto.UsuarioId = criada.DonoId;
         contexto.Papel = PapelUsuario.Dono;
@@ -346,7 +347,7 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
         Console.WriteLine($"Clínica {criada.ClinicaId} criada ({opcoes.Slug}).");
 
         await Servico<IServicoClinica>(escopo).AlterarAsync(new AlteracaoClinica(
-            "Clínica Bem Viver", Clinica.FusoPadrao, "(84) 3222-4455", $"contato@{dominio}",
+            opcoes.Nome, Clinica.FusoPadrao, "(84) 3222-4455", $"contato@{dominio}",
             "Av. Prudente de Morais, 1200, Tirol, Natal/RN", 60, PortalAtivo: true, PortalExigeAprovacao: false, PortalDiasAFrente: 30), default);
 
         var equipe = Servico<IServicoEquipe>(escopo);
@@ -803,7 +804,7 @@ sealed class Semente(IServiceProvider raiz, ContextoSemente contexto, Opcoes opc
         }
         Console.WriteLine($"""
 
-            Pronto. Clínica "Clínica Bem Viver" ({opcoes.Slug}), fuso {fuso}.
+            Pronto. Clínica "{opcoes.Nome}" ({opcoes.Slug}), fuso {fuso}.
             {pacientes.Count + 1} pacientes, {profissionais.Count} profissionais, {passadas} consultas passadas, {futuras} de hoje em diante.
 
             Logins (senha de todos: {opcoes.Senha}):
