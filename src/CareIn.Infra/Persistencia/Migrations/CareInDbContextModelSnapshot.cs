@@ -579,6 +579,11 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("telefone");
 
+                    b.Property<string>("TelefoneDeTeste")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)")
+                        .HasColumnName("telefone_de_teste");
+
                     b.Property<string>("Tipo")
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
@@ -2776,10 +2781,21 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasColumnType("character varying(13)")
                         .HasColumnName("telefone");
 
+                    b.Property<bool>("Teste")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("teste");
+
                     b.HasKey("Id");
 
                     b.HasAlternateKey("Id", "ClinicaId")
                         .HasName("uq_pacientes_id_clinica");
+
+                    b.HasIndex("ClinicaId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_pacientes_teste")
+                        .HasFilter("teste");
 
                     b.HasIndex("ClinicaId", "Cpf")
                         .IsUnique()

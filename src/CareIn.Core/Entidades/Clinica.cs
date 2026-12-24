@@ -79,5 +79,9 @@ public class Clinica
     /// padrão: chamar com outro em atendimento é permitido.</summary>
     public bool TravaChamada { get; set; }
 
+    /// <summary>O WhatsApp usado na consulta de teste (mesma chave da conversa). Fica depois de apagar o teste:
+    /// o que saiu para ele não conta como a primeira mensagem da clínica.</summary>
+    public string? TelefoneDeTeste { get; set; }
+
     public DateTime CriadoEm { get; set; }
 }

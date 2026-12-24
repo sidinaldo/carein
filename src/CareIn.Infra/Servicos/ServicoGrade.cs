@@ -40,6 +40,35 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
 
     private async Task<GradeDto> GravarGradeAsync(long profissionalId, AlteracaoGrade a, bool simular, CancellationToken ct)
     {
+        var novos = await TurnosNovosAsync(profissionalId, a, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.GradeTurnos.Where(g => g.ProfissionalId == profissionalId).ExecuteDeleteAsync(ct);
+        db.GradeTurnos.AddRange(novos);
+        if (simular)
+        {
+            await db.SaveChangesAsync(ct);
+            var simulada = await GradeAsync(profissionalId, ct) with
+            {
+                ConsultasAfetadas = await verificador.AfetadasAsync(profissionalId, await HojeAsync(ct), null, ct)
+            };
+            await tx.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            return simulada;
+        }
+        ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.GradeAlterada,
+            $"profissional:{profissionalId}");
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, profissionalId);
+        return await GradeAsync(profissionalId, ct) with
+        {
+            ConsultasAfetadas = await verificador.AfetadasAsync(profissionalId, await HojeAsync(ct), null, ct)
+        };
+    }
+
+    /// <summary>A semana pedida, conferida: horários válidos e especialidades que são deste profissional.</summary>
+    private async Task<List<GradeTurno>> TurnosNovosAsync(long profissionalId, AlteracaoGrade a, CancellationToken ct)
+    {
         await ProfissionalAsync(profissionalId, ct);
         var dele = (await db.ProfissionaisEspecialidades.AsNoTracking().Where(v => v.ProfissionalId == profissionalId)
             .Select(v => v.EspecialidadeId).ToListAsync(ct)).ToHashSet();
@@ -65,30 +94,110 @@ public sealed class ServicoGrade(CareInDbContext db, IContextoClinica contexto, 
                 });
             }
         }
+        return novos;
+    }
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.GradeTurnos.Where(g => g.ProfissionalId == profissionalId).ExecuteDeleteAsync(ct);
-        db.GradeTurnos.AddRange(novos);
-        if (simular)
+    // ==================================================================== semana sugerida (implantação)
+    private static readonly (string Inicio, string Fim)[] TurnosSugeridos = [("08:00", "12:00"), ("14:00", "18:00")];
+
+    /// <summary>O ponto de partida: segunda a sexta, manhã e tarde; o sábado de manhã a clínica liga se atende.
+    /// Quem já tem horário vem com o dele.</summary>
+    public async Task<SemanaSugerida> SemanaSugeridaAsync(CancellationToken ct)
+    {
+        var hoje = await HojeAsync(ct);
+        var turnos = (await db.GradeTurnos.AsNoTracking().OrderBy(g => g.DiaSemana).ThenBy(g => g.Inicio).ToListAsync(ct)).ToLookup(g => g.ProfissionalId);
+        var profs = await db.Profissionais.AsNoTracking().Where(p => p.Ativo).OrderBy(p => p.Nome).Select(p => new { p.Id, p.Nome }).ToListAsync(ct);
+        var ate = new DateOnly(hoje.Year + 1, 12, 31);
+        var feriados = await db.Feriados.AsNoTracking().Where(f => f.Data >= hoje && f.Data <= ate).OrderBy(f => f.Data).ToListAsync(ct);
+        var dias = feriados.Select(f => f.Data).ToHashSet();
+        return new SemanaSugerida(
+            Enumerable.Range(1, 5).SelectMany(d => TurnosSugeridos.Select(t => new TurnoSemanal(d, t.Inicio, t.Fim))).ToList(),
+            [new TurnoSemanal(6, TurnosSugeridos[0].Inicio, TurnosSugeridos[0].Fim)],
+            profs.Select(p => new ProfissionalNaSemana(p.Id, p.Nome,
+                turnos[p.Id].Select(t => new TurnoSemanal(t.DiaSemana, Hora(t.Inicio), Hora(t.Fim), t.EspecialidadeId, t.Sala)).ToList())).ToList(),
+            feriados.Select(f => new FeriadoDto(f.Id, Texto(f.Data), f.Nome)).ToList(),
+            NacionaisDaquiParaFrente(hoje).All(f => dias.Contains(f.Data)));
+    }
+
+    /// <summary>Grava de uma vez a semana de quem foi marcado (a da clínica, ou a exceção da pessoa) e os
+    /// feriados deste ano e do próximo. Tudo ou nada: um horário inválido e nada muda. Consulta já marcada
+    /// não se cancela: volta na lista das afetadas.</summary>
+    public async Task<SemanaAplicada> AplicarSemanaAsync(AplicacaoDaSemana semana, CancellationToken ct)
+    {
+        var pedidos = semana.Profissionais ?? [];
+        if (pedidos.Select(p => p.ProfissionalId).Distinct().Count() != pedidos.Count) throw new RegraDeNegocioException("O mesmo profissional veio duas vezes.");
+        var hoje = await HojeAsync(ct);
+        var feriados = FeriadosPedidos(semana, hoje);
+        if (pedidos.Count == 0 && feriados.Count == 0) throw new RegraDeNegocioException("Marque ao menos uma pessoa ou um feriado.");
+
+        var grades = new List<(long Id, List<GradeTurno> Turnos)>();
+        foreach (var p in pedidos)
         {
-            await db.SaveChangesAsync(ct);
-            var simulada = await GradeAsync(profissionalId, ct) with
-            {
-                ConsultasAfetadas = await verificador.AfetadasAsync(profissionalId, await HojeAsync(ct), null, ct)
-            };
-            await tx.RollbackAsync(ct);
-            db.ChangeTracker.Clear();
-            return simulada;
+            var turnos = await TurnosNovosAsync(p.ProfissionalId, new AlteracaoGrade(p.Turnos ?? semana.Turnos), ct);
+            if (turnos.Count == 0) throw new RegraDeNegocioException("Marque ao menos um dia de atendimento para cada pessoa.");
+            grades.Add((p.ProfissionalId, turnos));
         }
-        ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.GradeAlterada,
-            $"profissional:{profissionalId}");
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        await avisos.AgendaMudouAsync(contexto.ClinicaId, profissionalId);
-        return await GradeAsync(profissionalId, ct) with
+
+        var criados = 0;
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
-            ConsultasAfetadas = await verificador.AfetadasAsync(profissionalId, await HojeAsync(ct), null, ct)
-        };
+            var ids = grades.Select(g => g.Id).ToList();
+            await db.GradeTurnos.Where(g => ids.Contains(g.ProfissionalId)).ExecuteDeleteAsync(ct);
+            foreach (var (id, turnos) in grades)
+            {
+                db.GradeTurnos.AddRange(turnos);
+                ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.GradeAlterada, $"profissional:{id}");
+            }
+            // O que a clínica já cadastrou no dia fica como está.
+            var datas = feriados.Select(f => f.Data).ToList();
+            var existentes = (await db.Feriados.Where(f => datas.Contains(f.Data)).Select(f => f.Data).ToListAsync(ct)).ToHashSet();
+            foreach (var (data, nome) in feriados.Where(f => !existentes.Contains(f.Data)))
+            {
+                db.Feriados.Add(new Feriado { Data = data, Nome = nome, CriadoEm = Agora() });
+                criados++;
+            }
+            if (criados > 0) ServicoTrilha.Registrar(db, relogio, contexto.ClinicaId, contexto.UsuarioId, AcoesTrilha.FeriadoCriado, $"feriados:implantacao:{criados}");
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                throw new RegraDeNegocioException("Os feriados mudaram agora há pouco. Tente de novo. Nada foi gravado.", conflito: true);
+            }
+            await tx.CommitAsync(ct);
+        }
+        var afetadas = new Dictionary<long, ConsultaAfetada>();
+        if (criados > 0)
+        {
+            await avisos.AgendaMudouAsync(contexto.ClinicaId, null);
+            foreach (var a in await verificador.AfetadasAsync(null, hoje, null, ct)) afetadas.TryAdd(a.Id, a);
+        }
+        else
+            foreach (var (id, _) in grades)
+            {
+                await avisos.AgendaMudouAsync(contexto.ClinicaId, id);
+                foreach (var a in await verificador.AfetadasAsync(id, hoje, null, ct)) afetadas.TryAdd(a.Id, a);
+            }
+        return new SemanaAplicada(grades.Count, criados, afetadas.Values.OrderBy(a => a.Inicio).ToList());
+    }
+
+    private static IEnumerable<(DateOnly Data, string Nome)> NacionaisDaquiParaFrente(DateOnly hoje) =>
+        CalculadoraFeriados.Nacionais(hoje.Year).Concat(CalculadoraFeriados.Nacionais(hoje.Year + 1)).Where(f => f.Data >= hoje);
+
+    /// <summary>Uma data, um feriado. O municipal vence o nacional: é o nome que a clínica escreveu.</summary>
+    private static List<(DateOnly Data, string Nome)> FeriadosPedidos(AplicacaoDaSemana semana, DateOnly hoje)
+    {
+        var lista = new List<(DateOnly Data, string Nome)>();
+        foreach (var m in semana.FeriadosMunicipais ?? [])
+        {
+            var nome = Validacao.Nome(m.Nome, "nome do feriado da cidade");
+            if (nome.Length > 80) throw new RegraDeNegocioException("O nome do feriado passa de 80 caracteres.");
+            // 2000 é bissexto: 29/02 existe, e só entra nos anos que o têm.
+            if (m.Mes is < 1 or > 12 || m.Dia < 1 || m.Dia > DateTime.DaysInMonth(2000, m.Mes))
+                throw new RegraDeNegocioException($"A data de {nome} não existe. Use dia e mês, como 21/11.");
+            for (var ano = hoje.Year; ano <= hoje.Year + 1; ano++)
+                if (m.Dia <= DateTime.DaysInMonth(ano, m.Mes) && new DateOnly(ano, m.Mes, m.Dia) is var data && data >= hoje) lista.Add((data, nome));
+        }
+        if (semana.FeriadosNacionais) lista.AddRange(NacionaisDaquiParaFrente(hoje));
+        return lista.DistinctBy(f => f.Data).ToList();
     }
 
     // ==================================================================== exceções de um dia

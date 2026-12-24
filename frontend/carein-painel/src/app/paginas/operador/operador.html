@@ -69,7 +69,7 @@
       }
       <div class="tabela-rolagem">
         <table class="tabela tabela-cartoes clinicas">
-          <thead><tr><th>Clínica</th><th>Situação</th><th>Plano</th><th>Equipe</th><th>WhatsApp</th><th>Ativação</th><th>Último acesso</th></tr></thead>
+          <thead><tr><th>Clínica</th><th>Situação</th><th>Plano</th><th>Equipe</th><th>WhatsApp</th><th>Implantação</th><th>Ativação</th><th>Último acesso</th></tr></thead>
           <tbody>
             @for (c of filtradas(); track c.id) {
               <tr (click)="abrir(c.id)" [class.escolhida]="aberta() === c.id">
@@ -85,6 +85,10 @@
                   <span>{{ c.whatsapp.conectados }} de {{ c.whatsapp.numeros }} conectados@if (c.whatsapp.oficialLiberado) { · oficial liberado }</span>
                   @if (c.whatsapp.alertasCriticos) { <app-situacao estado="tom_perigo" [texto]="plural(c.whatsapp.alertasCriticos, 'alerta crítico', 'alertas críticos')" /> }
                 </div></td>
+                <td data-rotulo="Implantação">@if (c.implantacao; as i) {
+                  <app-situacao [estado]="i.passo ? 'tom_neutro' : 'tom_ok'" [texto]="i.passo ? i.feitos + ' de ' + i.total + ' passos' : 'Concluída'" modo="texto" />
+                  @if (i.passo) { <div class="fraco pequeno">{{ i.texto }}</div> }
+                }</td>
                 <td data-rotulo="Ativação">
                   <app-situacao [estado]="c.ativacao.etapa === 'ativa' ? 'tom_ok' : c.ativacao.atencao.length ? 'tom_atencao' : 'tom_neutro'" [texto]="etapas[c.ativacao.etapa]" modo="texto" />
                   <div class="fraco pequeno">@if (c.ativacao.etapa === 'ativa') { 1ª mensagem {{ c.ativacao.diasAteMensagem ? 'em ' + plural(c.ativacao.diasAteMensagem, 'dia', 'dias') : 'no mesmo dia' }} }
@@ -93,13 +97,13 @@
               </tr>
             } @empty {
               @if (erroClinicas()) {
-                <tr><td colspan="7"><div class="erro-carga" role="alert"><span><strong>A lista de clínicas não carregou.</strong> {{ erroClinicas() }}</span>
+                <tr><td colspan="8"><div class="erro-carga" role="alert"><span><strong>A lista de clínicas não carregou.</strong> {{ erroClinicas() }}</span>
                   <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar()">Tentar de novo</button></div></td></tr>
               } @else if (clinicas() === null) {
-                <tr><td colspan="7"><p class="carregando-linha" role="status">Carregando as clínicas…</p></td></tr>
+                <tr><td colspan="8"><p class="carregando-linha" role="status">Carregando as clínicas…</p></td></tr>
               } @else if (clinicas()!.length) {
-                <tr><td colspan="7"><div class="estado-vazio"><strong>Nenhuma clínica com esse filtro.</strong><button type="button" class="btn btn-neutro" (click)="limparFiltros()">Mostrar todas</button></div></td></tr>
-              } @else { <tr><td colspan="7"><div class="estado-vazio"><strong>Nenhuma clínica ainda.</strong><span>Crie a primeira em Nova clínica. O dono recebe um link para definir a senha.</span></div></td></tr> }
+                <tr><td colspan="8"><div class="estado-vazio"><strong>Nenhuma clínica com esse filtro.</strong><button type="button" class="btn btn-neutro" (click)="limparFiltros()">Mostrar todas</button></div></td></tr>
+              } @else { <tr><td colspan="8"><div class="estado-vazio"><strong>Nenhuma clínica ainda.</strong><span>Crie a primeira em Nova clínica. O dono recebe um link para definir a senha.</span></div></td></tr> }
             }
           </tbody>
         </table>

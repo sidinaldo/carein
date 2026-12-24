@@ -220,11 +220,14 @@ public sealed class ServicoOperador(
             .Select(c => new
             {
                 c.Id,
-                Em = db.Mensagens.IgnoreQueryFilters().Where(m => m.ClinicaId == c.Id && m.EnviadaEm != null)
+                Em = db.Mensagens.IgnoreQueryFilters().Where(m => m.ClinicaId == c.Id && m.EnviadaEm != null
+                        // O que saiu para o número da consulta de teste não é a clínica usando.
+                        && (c.TelefoneDeTeste == null || !db.Conversas.Any(v => v.Id == m.ConversaId && v.TelefoneChave == c.TelefoneDeTeste)))
                     .OrderBy(m => m.EnviadaEm).Select(m => m.EnviadaEm).FirstOrDefault()
             })
             .ToDictionaryAsync(x => x.Id, x => x.Em, ct);
 
+        var andamentos = await LeituraDaImplantacao.DasClinicasAsync(db, ids, ct);
         var planosDasClinicas = await planos.ResumosAsync(ids, ct);
         var direitos = await (from a in db.AssinaturasClinica.IgnoreQueryFilters().AsNoTracking()
                               join p in db.Planos.AsNoTracking() on a.PlanoId equals p.Id
@@ -245,16 +248,32 @@ public sealed class ServicoOperador(
                     doPlano, c.LimiteConexoes is not null, d?.WhatsappOficial == true, c.WhatsappOficialLiberado),
                 planosDasClinicas.GetValueOrDefault(c.Id),
                 Ativacao(c, u?.Ativos ?? 0, x?.Primeira, primeiras.GetValueOrDefault(c.Id), planosDasClinicas.GetValueOrDefault(c.Id)),
-                c.Demonstracao, c.Tipo is { } t ? ModelosDeClinica.Nome(t) : null);
+                c.Demonstracao, c.Tipo is { } t ? ModelosDeClinica.Nome(t) : null, Implantacao(c, u?.Ativos ?? 0, andamentos[c.Id]));
         }).ToList();
+    }
+
+    /// <summary>O primeiro passo que falta. Antes de alguém entrar, o que falta é o dono aceitar o convite.</summary>
+    private ImplantacaoDaClinica Implantacao(Clinica c, int pessoas, AndamentoDaImplantacao a)
+    {
+        var passo = a.Concluido ? null : pessoas == 0 ? "Entrada do dono" : a.Obrigatorios.First(p => !p.Feito).Nome;
+        int? dias = passo is null ? null : DiasEntre(a.UltimoAvanco, Agora, c.FusoHorario);
+        var desde = dias switch { null => "", 0 => "desde hoje", 1 => "há 1 dia", _ => $"há {dias} dias" };
+        var texto = passo is null ? "Concluída" : pessoas == 0 ? $"O dono ainda não entrou, {desde}" : $"Parou em {passo}, {desde}";
+        return new ImplantacaoDaClinica(a.Obrigatorios.Count(p => p.Feito), a.Obrigatorios.Count(), passo, dias, a.Passos, texto);
+    }
+
+    /// <summary>Dias no calendário da clínica.</summary>
+    private static int DiasEntre(DateTime de, DateTime ate, string fuso)
+    {
+        DateOnly Dia(DateTime utc) => DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(utc, fuso));
+        return Math.Max(0, Dia(ate).DayNumber - Dia(de).DayNumber);
     }
 
     /// <summary>Os passos, em ordem: alguém entrou, um número conectou, uma mensagem saiu. Quem já enviou
     /// está ativa mesmo que tenha apagado o número depois. Dias contados no calendário da clínica.</summary>
     private AtivacaoDaClinica Ativacao(Clinica c, int pessoas, DateTime? conectou, DateTime? enviou, PlanoDaClinicaResumo? plano)
     {
-        DateOnly Dia(DateTime utc) => DateOnly.FromDateTime(HorarioDaClinica.ParaLocal(utc, c.FusoHorario));
-        int Dias(DateTime de, DateTime ate) => Math.Max(0, Dia(ate).DayNumber - Dia(de).DayNumber);
+        int Dias(DateTime de, DateTime ate) => DiasEntre(de, ate, c.FusoHorario);
         var (etapa, desde) = enviou is not null ? ("ativa", (DateTime?)null)
             : conectou is not null ? ("mensagem", conectou)
             : pessoas == 0 ? ("convite", c.CriadoEm) : ("whatsapp", c.CriadoEm);

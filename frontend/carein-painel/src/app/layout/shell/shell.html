@@ -38,6 +38,9 @@
     @if (auth.autenticado() && avisoPlano(); as a) {
       <div class="faixa-plano" [class.ruim]="a.ruim">{{ a.texto }} <a routerLink="/plano">Ver o plano</a></div>
     }
+    @if (auth.autenticado() && daImplantacao()) {
+      <a class="volta-implantacao" routerLink="/implantacao"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg> Voltar à implantação</a>
+    }
     <!-- sem sessão, a página some na hora, sem esperar a tela de login carregar -->
     @if (auth.autenticado()) { <router-outlet /> }
   </main>

@@ -50,6 +50,7 @@
 .faixa-plano { background: var(--cor-aviso-area); border-bottom: 1px solid var(--cor-aviso-borda); padding: 8px 28px; font-size: 14px; }
 .faixa-plano.ruim { background: var(--cor-erro-area); border-bottom-color: var(--cor-erro-borda); }
 .faixa-plano a { margin-left: 8px; }
+.volta-implantacao { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 28px; border-bottom: 1px solid var(--cor-borda); background: var(--cor-primaria-suave); color: var(--cor-primaria); font-size: 14px; font-weight: 600; }
 
 /* ---------------------------------------------------------------- celular */
 .barra-baixo, .gaveta, .fundo-gaveta { display: none; }
@@ -57,6 +58,7 @@
   .lateral { display: none; }
   .conteudo { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .faixa-plano { padding: 8px 14px; }
+  .volta-implantacao { padding: 0 14px; }
 
   .barra-baixo {
     display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;

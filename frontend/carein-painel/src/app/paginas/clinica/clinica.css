@@ -128,3 +128,4 @@
 
 /* ---- o tipo da clínica, com a ida ao modelo ---- */
 .tipo-clinica { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.link-implantacao { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; font-size: 13.5px; }

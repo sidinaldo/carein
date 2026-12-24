@@ -186,7 +186,8 @@ public sealed class ServicoPainel(CareInDbContext db, LeitorDeAgenda leitor, Tim
             throw new RegraDeNegocioException($"No máximo {MaxDiasMetricas} dias por vez.");
         var (iniUtc, fimUtc) = Periodo(inicio, fim, fuso);
 
-        var noPeriodo = db.Consultas.Where(c => c.Inicio >= iniUtc && c.Inicio < fimUtc);
+        // A consulta de teste da implantação não é resultado da clínica.
+        var noPeriodo = db.Consultas.Where(c => c.Inicio >= iniUtc && c.Inicio < fimUtc && !db.Pacientes.Any(p => p.Id == c.PacienteId && p.Teste));
         // A consulta remarcada não conta duas vezes: vale a nova. O pedido do portal recusado nunca foi consulta.
         var recusados = db.ConsultasEventos.Where(e => e.De == EstadoConsulta.Solicitada && e.Para == EstadoConsulta.Cancelada)
             .Select(e => e.ConsultaId);

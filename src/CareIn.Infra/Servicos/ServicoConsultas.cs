@@ -109,9 +109,17 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
     // ==================================================================== marcar
     public async Task<ConsultaDto> MarcarAsync(NovaConsulta n, CancellationToken ct)
     {
-        var observacao = Opcional(n.Observacao, MaxObservacao, "A observação");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var nova = await MarcarNaTransacaoAsync(n, ct);
+        await tx.CommitAsync(ct);
+        await avisos.AgendaMudouAsync(contexto.ClinicaId, nova.ProfissionalId);
+        return (await DtosAsync([nova], await leitor.FusoAsync(ct), ct))[0];
+    }
 
+    /// <summary>Quem chama abre e fecha a transação, e avisa a agenda depois do commit.</summary>
+    internal async Task<Consulta> MarcarNaTransacaoAsync(NovaConsulta n, CancellationToken ct)
+    {
+        var observacao = Opcional(n.Observacao, MaxObservacao, "A observação");
         long? pacienteId = n.PacienteId;
         if (n.RetornoDeId is { } origemRetorno)
         {
@@ -133,9 +141,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         Trilha(AcoesTrilha.ConsultaMarcada, $"consulta:{nova.Id}");
         await ServicoLembretes.PlanejarAsync(db, nova, await leitor.FusoAsync(ct), Agora(), ct);
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        await avisos.AgendaMudouAsync(contexto.ClinicaId, nova.ProfissionalId);
-        return (await DtosAsync([nova], await leitor.FusoAsync(ct), ct))[0];
+        return nova;
     }
 
     // ==================================================================== remarcar
@@ -634,7 +640,7 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
         var profs = await db.Profissionais.AsNoTracking().Where(p => profIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, p => new { p.Nome, p.Cor }, ct);
         var pacs = await db.Pacientes.AsNoTracking().Where(p => pacIds.Contains(p.Id))
-            .ToDictionaryAsync(p => p.Id, p => new { p.Nome, p.Telefone }, ct);
+            .ToDictionaryAsync(p => p.Id, p => new { p.Nome, p.Telefone, p.Teste }, ct);
         var tipos = await db.TiposConsulta.AsNoTracking().Where(t => tipoIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Nome, ct);
         var remarcadas = await db.Consultas.AsNoTracking().Where(c => c.OrigemId != null && ids.Contains(c.OrigemId.Value))
             .ToDictionaryAsync(c => c.OrigemId!.Value, c => c.Id, ct);
@@ -648,7 +654,8 @@ public sealed class ServicoConsultas(CareInDbContext db, IContextoClinica contex
             HoraLocal(c.Inicio, fuso), HoraLocal(c.Fim, fuso), EstadosDaConsulta.Nome(c.Estado), c.Encaixe, c.Observacao,
             c.OrigemId, remarcadas.TryGetValue(c.Id, out var para) ? para : null, c.RetornoDeId,
             c.RetornoAte?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), TextosConsulta.Canal.Texto(c.Canal),
-            c.OrigemId is { } o && origens.TryGetValue(o, out var antes) ? HoraLocal(antes, fuso) : null)).ToList();
+            c.OrigemId is { } o && origens.TryGetValue(o, out var antes) ? HoraLocal(antes, fuso) : null,
+            pacs[c.PacienteId].Teste)).ToList();
     }
 
     private ConsultaEvento Evento(long consultaId, EstadoConsulta? de, EstadoConsulta para, string? motivo) => new()

@@ -135,6 +135,9 @@ public interface IServicoGrade
     Task<IReadOnlyList<FeriadoDto>> ImportarFeriadosAsync(int ano, CancellationToken ct);
     Task RemoverFeriadoAsync(long id, CancellationToken ct);
 
+    Task<SemanaSugerida> SemanaSugeridaAsync(CancellationToken ct);
+    Task<SemanaAplicada> AplicarSemanaAsync(AplicacaoDaSemana semana, CancellationToken ct);
+
     Task<DisponibilidadeDoDia> DisponibilidadeAsync(long profissionalId, string data, CancellationToken ct);
 }
 

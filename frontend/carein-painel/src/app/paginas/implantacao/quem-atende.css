@@ -1,0 +1,30 @@
+.miolo { padding: 16px 20px; }
+.limite { display: grid; gap: 4px; margin: 0 0 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.entradas { display: flex; flex-wrap: wrap; gap: 10px; }
+.colar { margin: 14px 0 0; max-width: 720px; }
+.colar textarea { width: 100%; }
+.colar .btn { margin-top: 10px; }
+.pequeno { font-size: 13px; line-height: 1.45; }
+.resumo-acao { margin: 0; padding: 12px 20px; border-top: 1px solid var(--cor-borda); font-size: 13.5px; }
+form { container-type: inline-size; }
+.pessoas { list-style: none; margin: 0; padding: 0; }
+.pessoas > li { padding: 10px 20px 14px; border-top: 1px solid var(--cor-borda); }
+.topo-pessoa { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 13.5px; }
+.topo-pessoa .btn-texto { margin-left: auto; }
+.ja { margin: 0; }
+.aviso-linha { margin: 6px 0 0; }
+.campos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px 14px; align-items: start; }
+.campos .campo { margin: 0; min-width: 0; }
+.campos input, .campos select { width: 100%; min-height: 44px; }
+@container (min-width: 560px) { .campos { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .c-nome, .c-esp { grid-column: span 3; } .c-reg, .c-dur, .c-acesso { grid-column: span 2; } .c-email, .c-papel { grid-column: span 3; } }
+@container (min-width: 960px) { .campos { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .c-nome, .c-esp, .c-acesso, .c-email, .c-papel { grid-column: span 4; } .c-reg, .c-dur { grid-column: span 2; } }
+.convites { margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--cor-sucesso-borda); border-radius: 10px; background: var(--cor-sucesso-area); }
+.convites h3 { margin: 0 0 4px; font-size: 15px; }
+.convites p { margin: 0 0 8px; }
+.convites ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.convites .quem { display: block; margin-bottom: 4px; overflow-wrap: anywhere; }
+.linha-link { display: flex; flex-wrap: wrap; gap: 8px; }
+.linha-link input { flex: 1 1 200px; min-width: 0; min-height: 44px; font-family: ui-monospace, monospace; font-size: 12.5px; }
+@media (max-width: 520px) { .miolo, .resumo-acao, .pessoas > li { padding-left: 14px; padding-right: 14px; } }

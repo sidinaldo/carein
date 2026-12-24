@@ -141,7 +141,7 @@
                 [attr.draggable]="podeArrastar(b.consulta)" (dragstart)="comecarArraste($event, b.consulta)" (dragend)="fimArraste()"
                 (click)="abrirConsulta(b.consulta)" [title]="hora(b.consulta.inicio) + '–' + hora(b.consulta.fim) + ' · ' + b.consulta.pacienteNome + ' · ' + estado(b.consulta.estado)">
                 <span class="linha topo-card"><span class="hora">{{ hora(b.consulta.inicio) }}</span><span class="nome">{{ b.consulta.pacienteNome }}</span>@if (b.altura < 42) { <app-situacao [estado]="b.consulta.estado" modo="so-icone" /> }</span>
-                <span class="linha detalhe"><app-situacao [estado]="b.consulta.estado" modo="texto" />@if (b.consulta.tipoConsultaNome) { <span class="sep">·</span>{{ b.consulta.tipoConsultaNome }} }@if (b.consulta.encaixe) { <span class="marca marca-encaixe">encaixe</span> }@if (b.consulta.canal === 'portal' && b.consulta.estado !== 'solicitada') { <span class="marca">portal</span> }</span>
+                <span class="linha detalhe"><app-situacao [estado]="b.consulta.estado" modo="texto" />@if (b.consulta.tipoConsultaNome) { <span class="sep">·</span>{{ b.consulta.tipoConsultaNome }} }@if (b.consulta.encaixe) { <span class="marca marca-encaixe">encaixe</span> }@if (b.consulta.canal === 'portal' && b.consulta.estado !== 'solicitada') { <span class="marca">portal</span> }@if (b.consulta.teste) { <span class="marca">teste</span> }</span>
               </button>
             }
             @if (linhaAgora(col); as y) { <div class="agora" [style.top.px]="y" aria-hidden="true">@if (primeira || col.data !== colunasVisiveis()[0].data) { <span class="agora-hora">{{ agoraTexto() }}</span> }</div> }
@@ -295,6 +295,7 @@
             <app-situacao [estado]="c.estado" />
             @if (c.encaixe) { <span class="etiqueta">encaixe</span> }
             @if (c.canal === 'portal') { <span class="etiqueta etiqueta-neutra">pela agenda online</span> }
+            @if (c.teste) { <span class="etiqueta">teste, fora das métricas</span> }
             <h2>{{ c.pacienteNome }}</h2>
             <button type="button" class="link pequeno" [attr.aria-expanded]="fichaDe() === c.pacienteId" (click)="fichaDe.set(c.pacienteId)">Ver ficha do paciente</button>
           </div>

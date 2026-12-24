@@ -1,0 +1,73 @@
+<div class="pagina">
+  <header class="cabecalho-pagina">
+    <div>
+      <h1>Implantação</h1>
+      <p class="sub fraco">Do cadastro à primeira consulta. Cada passo se marca sozinho quando fica pronto, e você pode parar e voltar quando quiser.</p>
+    </div>
+  </header>
+
+  @if (erro()) {
+    <div class="erro-carga" role="alert"><span>{{ erro() }}</span>
+      <button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar(!guia())">Tentar de novo</button></div>
+  }
+  @if (guia(); as g) {
+    <div class="andamento">
+      <strong role="status">{{ g.concluido ? 'Clínica pronta para atender' : feitos() + ' de ' + obrigatorios().length + ' passos' }}</strong>
+      <span class="barra" aria-hidden="true"><span [style.width.%]="100 * feitos() / obrigatorios().length"></span></span>
+      @if (g.concluido) { <a class="btn" routerLink="/agenda">Abrir a agenda</a> }
+    </div>
+
+    <ol class="passos-guia">
+      @for (p of g.passos; track p.codigo; let i = $index) {
+        <li class="cartao passo" [class.aberto]="aberto() === p.codigo">
+          <h2><button type="button" [id]="'passo-' + p.codigo" [attr.aria-expanded]="aberto() === p.codigo" [attr.aria-controls]="'corpo-' + p.codigo" (click)="alternar(p.codigo)">
+            <span class="numero" [class.feito]="p.feito" aria-hidden="true">
+              @if (p.feito) { <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> } @else { {{ i + 1 }} }</span>
+            <span class="nome">{{ p.nome }} @if (resumo(p, g); as r) { <span class="fraco">{{ r }}</span> }</span>
+            <app-situacao [estado]="p.feito ? 'feito' : p.opcional ? 'tom_neutro' : 'falta'" [texto]="p.feito ? 'Feito' : p.opcional ? 'Opcional' : 'Falta'" modo="texto" />
+            <svg class="seta" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button></h2>
+          <div class="corpo" [id]="'corpo-' + p.codigo" role="region" [attr.aria-labelledby]="'passo-' + p.codigo" [hidden]="aberto() !== p.codigo">
+            @if (montado(p.codigo)) {
+              @switch (p.codigo) {
+                @case ('tipo_consulta') {
+                  <div class="so-texto">
+                    <p>O tipo traz as especialidades e as consultas mais comuns, com a duração sugerida. Confira o que a clínica usa e ajuste os tempos.</p>
+                    <a class="btn" [class.btn-neutro]="p.feito" routerLink="/modelo-da-clinica" [queryParams]="voltar">{{ p.feito ? 'Conferir o modelo' : 'Escolher o tipo' }}</a>
+                  </div>
+                }
+                @case ('dados_clinica') { <app-telefone-clinica (salvou)="avancou(p.codigo)" /> }
+                @case ('profissional') { <app-quem-atende [limite]="g.limite" [cadastrados]="g.profissionais" (salvou)="avancou(p.codigo)" /> }
+                @case ('grade') {
+                  @if (g.profissionais.length) { <app-semana-clinica [profissionais]="g.profissionais" (salvou)="avancou(p.codigo)" /> }
+                  @else { <div class="so-texto"><p>Cadastre quem atende primeiro: o horário é de cada pessoa.</p>
+                    <button type="button" class="btn" (click)="alternar('profissional')">Ir para Quem atende</button></div> }
+                }
+                @case ('whatsapp') {
+                  <div class="so-texto">
+                    <p>É por este número que saem o lembrete e a confirmação da consulta. Tenha o celular da clínica em mãos: você lê um código com ele.</p>
+                    <ul class="estados">
+                      <li><app-situacao [estado]="g.whatsapp.conectado ? 'tom_ok' : 'tom_atencao'" [texto]="g.whatsapp.conectado ? 'Número conectado: ' + g.whatsapp.numero : 'Nenhum número conectado'" modo="texto" /></li>
+                      @if (g.whatsapp.conectado) { <li><app-estado-envio [de]="g.whatsapp.lembretes" /></li> }
+                    </ul>
+                    <div class="linha">
+                      <a class="btn" [class.btn-neutro]="p.feito" routerLink="/conexoes" [queryParams]="voltar">{{ p.feito ? 'Ver a conexão' : 'Conectar o WhatsApp' }}</a>
+                      <button type="button" class="btn btn-neutro" (click)="carregar()">Conferir de novo</button>
+                    </div>
+                  </div>
+                }
+                @case ('equipe') {
+                  <div class="so-texto">
+                    <p>Quem fica na recepção entra com o próprio login: marca, remarca e responde as conversas. Se você faz tudo, pode pular.</p>
+                    <a class="btn btn-neutro" routerLink="/equipe" [queryParams]="voltar">{{ p.feito ? 'Ver a equipe' : 'Convidar a recepção' }}</a>
+                  </div>
+                }
+                @case ('consulta_teste') { <app-consulta-teste [guia]="g" (mudou)="carregar()" /> }
+              }
+            }
+          </div>
+        </li>
+      }
+    </ol>
+  } @else if (!erro()) { <p class="carregando-linha" role="status">Abrindo a implantação…</p> }
+</div>

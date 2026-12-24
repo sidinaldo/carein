@@ -51,28 +51,12 @@ public sealed partial class ServicoClinica(CareInDbContext db, IContextoClinica 
         return Dto(clinica);
     }
 
-    /// <summary>===================== PRIMEIROS PASSOS: DERIVADOS, NÃO GUARDADOS =====================
-    /// Cada passo é uma pergunta ao estado real (padrão do Nexora): o WhatsApp que cai volta a acender
-    /// o passo sozinho.
-    /// ==============================================================</summary>
+    /// <summary>Os primeiros passos: a mesma leitura da tela guiada e do operador (`LeituraDaImplantacao`).</summary>
     public async Task<OnboardingDto> OnboardingAsync(CancellationToken ct)
     {
-        var clinica = await db.Clinicas.AsNoTracking().FirstOrDefaultAsync(ct) ?? throw new NaoEncontradoException();
-        var passos = new List<PassoOnboarding>
-        {
-            new("dados_clinica", "Preencher o telefone de contato da clínica", !string.IsNullOrWhiteSpace(clinica.Telefone)),
-            new("equipe", "Convidar a equipe",
-                await db.Usuarios.AsNoTracking().AnyAsync(u => u.Papel != PapelUsuario.Dono && u.Ativo, ct)),
-            new("whatsapp", "Conectar o WhatsApp da clínica",
-                await db.Conexoes.AsNoTracking().AnyAsync(c => c.Status == StatusConexao.Conectado && c.ProblemaConferencia == null, ct)),
-            new("profissional", "Cadastrar quem atende",
-                await db.Profissionais.AsNoTracking().AnyAsync(p => p.Ativo, ct)),
-            new("grade", "Montar a grade de quem atende",
-                await db.GradeTurnos.AsNoTracking().AnyAsync(g => db.Profissionais.Any(p => p.Id == g.ProfissionalId && p.Ativo), ct)),
-            new("tipo_consulta", "Cadastrar os tipos de consulta",
-                await db.TiposConsulta.AsNoTracking().AnyAsync(t => t.Ativo, ct))
-        };
-        return new OnboardingDto(passos, passos.All(p => p.Feito));
+        var a = (await LeituraDaImplantacao.DasClinicasAsync(db, [contexto.ClinicaId], ct)).GetValueOrDefault(contexto.ClinicaId)
+                ?? throw new NaoEncontradoException();
+        return new OnboardingDto(a.Passos, a.Concluido);
     }
 
     /// <summary>Telefone de contato: com DDD (fixo ou celular), gravado já formatado "(84) 3222-4455".

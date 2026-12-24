@@ -50,7 +50,7 @@ let totalDeRodapes = 0;
   template: `
     <span class="estado-form" role="status" aria-live="polite">
       @if (sujo()) {
-        <span class="ponto-sujo" aria-hidden="true"></span> Alterações não salvas
+        <span class="ponto-sujo" aria-hidden="true"></span> {{ textoSujo() }}
       } @else if (salvoEm()) {
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
         Salvo às {{ salvoEm() }}
@@ -79,6 +79,8 @@ export class AcoesFormulario {
   /** Sem mudança, o botão secundário (ex.: "Fechar"); vazio = não aparece. */
   textoFechar = input('');
   semMudanca = input('Nada alterado');
+  /** O que ainda não foi gravado, quando não é uma alteração (ex.: "Clínica ainda não criada"). */
+  textoSujo = input('Alterações não salvas');
   podeDescartar = input(true);
   /** O que falta para poder salvar (o `impedimento()` da validação): desabilita o botão e fica escrito. */
   impedimento = input('');

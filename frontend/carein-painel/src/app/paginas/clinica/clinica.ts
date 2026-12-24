@@ -67,7 +67,8 @@ const ACOES_PASSO: Record<string, { rotulo: string; rota?: string; query?: Recor
   whatsapp: { rotulo: 'Conectar', rota: '/conexoes' },
   profissional: { rotulo: 'Cadastrar', rota: '/cadastros' },
   grade: { rotulo: 'Montar a grade', rota: '/grade' },
-  tipo_consulta: { rotulo: 'Usar um modelo', rota: '/modelo-da-clinica' }
+  tipo_consulta: { rotulo: 'Usar um modelo', rota: '/modelo-da-clinica' },
+  consulta_teste: { rotulo: 'Marcar o teste', rota: '/implantacao' }
 };
 
 /** A TELA DA CLÍNICA: menu de seções à esquerda, cada uma com o estado SALVO escrito embaixo do nome
@@ -137,7 +138,9 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
     const m = Number(this.original()?.antecedenciaMinimaMinutos ?? 0);
     return this.antecedencias.some(a => a.minutos === m) ? null : m;
   });
-  pendentes = computed(() => this.passos()?.passos.filter(p => !p.feito) ?? []);
+  /** O opcional (convidar a recepção) não segura a implantação nem entra na conta. */
+  obrigatorios = computed(() => this.passos()?.passos.filter(p => !p.opcional) ?? []);
+  pendentes = computed(() => this.obrigatorios().filter(p => !p.feito));
   /** Primeiros passos numa linha; a lista do que falta abre sob demanda. */
   verPassos = signal(false);
 
@@ -250,7 +253,7 @@ export class ClinicaPagina implements OnInit, ComAlteracoes {
     if (!navigator.clipboard) { falhou(); return; }
     navigator.clipboard.writeText(this.linkPortal(slug)).then(() => this.toast.sucesso('Link copiado.'), falhou);
   }
-  feitos(p: Onboarding) { return p.passos.filter(s => s.feito).length; }
+  feitos = computed(() => this.obrigatorios().filter(s => s.feito).length);
   rotuloFusoConhecido(id: string) { return this.fusos.some(f => f.id === id); }
   minutos(m: number) { return m >= 60 && m % 60 === 0 ? `${m / 60} h` : `${m} min`; }
 

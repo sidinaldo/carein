@@ -148,8 +148,9 @@ export class OperadorPagina {
   }
 
   private alertas = viewChild(AlertasOperador);
+  private detalhe = viewChild(ClinicaOperador);
   /** "Atualizar" do topo vale para a aba aberta também: a lista de clínicas e, se já vistos, os alertas. */
-  atualizar() { this.carregar(); this.alertas()?.carregar(); }
+  atualizar() { this.carregar(); this.alertas()?.carregar(); this.detalhe()?.abrir(); }
 
   irPara(a: Aba) { this.aba.set(a); this.vistas.update(v => new Set(v).add(a)); this.lembrarLugar(); }
 

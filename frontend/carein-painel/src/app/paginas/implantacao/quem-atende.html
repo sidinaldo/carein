@@ -1,0 +1,109 @@
+<div class="miolo">
+  <p class="limite">
+    @if (cadastrados().length) { <span><strong>Já na clínica:</strong> {{ nomes() }}.</span> }
+    @if (limite().limite !== null) {
+      <span class="fraco">O plano {{ limite().plano }} vai até {{ plural(limite().limite!, 'profissional ativo', 'profissionais ativos') }}: {{ vagas() ? 'cabem mais ' + vagas() : 'não cabe mais ninguém' }}.</span>
+    } @else { <span class="fraco">O plano da clínica não limita quantas pessoas atendem.</span> }
+  </p>
+
+  @if (gravado(); as r) {
+    @if (r.convites.length) {
+      <section class="convites" aria-labelledby="qa-convites">
+        <h3 id="qa-convites" tabindex="-1">Entregue os convites</h3>
+        <p class="pequeno">Mande cada link só para a própria pessoa: ela cria a senha e entra. Os links não aparecem de novo; se perder um, gere outro em Equipe.</p>
+        <ul>
+          @for (c of r.convites; track c.usuarioId) {
+            <li><span class="quem"><strong>{{ c.nome }}</strong>&ngsp;<span class="fraco">{{ c.email }}, vale até {{ c.expiraEm | date:'dd/MM HH:mm' }}</span></span>
+              <span class="linha-link"><input readonly [value]="endereco(c.token)" [attr.aria-label]="'Link do convite de ' + c.nome" (focus)="$any($event.target).select()" />
+                <button type="button" class="btn btn-neutro" [attr.aria-label]="'Copiar o link de ' + c.nome" (click)="copiar(endereco(c.token), 'Link de ' + c.nome + ' copiado.')">Copiar</button></span></li>
+          }
+        </ul>
+      </section>
+    }
+  }
+
+  <div class="entradas">
+    <button type="button" class="btn" [class.btn-neutro]="linhas().length" (click)="adicionar()">Adicionar pessoa</button>
+    <button type="button" class="btn btn-neutro" [attr.aria-expanded]="colando()" (click)="colando.set(!colando())">Colar uma lista</button>
+    <button type="button" class="btn btn-neutro" [disabled]="lendo()" (click)="arquivo.click()">{{ lendo() ? 'Lendo…' : 'Enviar planilha' }}</button>
+    <input #arquivo type="file" hidden accept=".xlsx,.csv,.txt" aria-label="Planilha de quem atende" (change)="escolherArquivo(arquivo)" />
+    <button type="button" class="btn-texto" (click)="baixarModelo()">Baixar planilha modelo</button>
+  </div>
+  @if (colando()) {
+    <div class="colar campo">
+      <label for="qa-texto">Cole do Excel, do Google Planilhas ou do bloco de notas, uma pessoa por linha</label>
+      <textarea id="qa-texto" rows="5" placeholder="Dra. Ana Lima; Cardiologia; CRM 1234; 30; ana@clinica.com" aria-describedby="qa-texto-dica" [ngModel]="texto()" (ngModelChange)="texto.set($event)"></textarea>
+      <span class="ajuda" id="qa-texto-dica">Ordem: nome, especialidade, registro, duração em minutos, e-mail. Só o nome é obrigatório. Se a primeira linha tiver os títulos, a ordem pode ser outra.</span>
+      <button type="button" class="btn" [disabled]="lendo() || !texto().trim()" (click)="ler(texto())">{{ lendo() ? 'Lendo…' : 'Conferir a lista' }}</button>
+    </div>
+  }
+  @if (erroLeitura()) { <p class="erro-campo" role="alert">{{ erroLeitura() }}</p> }
+</div>
+
+@if (linhas().length) {
+  <form (ngSubmit)="gravar()" novalidate>
+    @if (ignoradas().length) { <p class="resumo-acao">Colunas que não usamos: {{ ignoradas().join(', ') }}.</p> }
+    @if (erroConferencia()) {
+      <div class="erro-carga" role="alert"><span>{{ erroConferencia() }}</span><button type="button" class="btn btn-neutro btn-pequeno" (click)="conferir()">Tentar de novo</button></div>
+    }
+    <ul class="pessoas">
+      @for (l of linhas(); track l.id; let i = $index) {
+        <li role="group" [attr.aria-label]="l.nome || 'Pessoa ' + (i + 1)">
+          <div class="topo-pessoa">
+            <span class="fraco">{{ i + 1 }}</span>
+            @let s = situacao(l); <app-situacao [estado]="s.estado" [texto]="s.texto" modo="texto" />
+            <button type="button" class="btn-texto" [attr.aria-label]="'Tirar ' + (l.nome || 'pessoa ' + (i + 1)) + ' da lista'" (click)="remover(l.id)">Tirar da lista</button>
+          </div>
+          @if (conferida(l)?.situacao === 'ja_cadastrado') {
+            <p class="ja"><strong>{{ l.nome }}</strong></p>
+          } @else {
+            <div class="campos">
+              <div class="campo c-nome"><label [for]="'qa-nome-' + l.id">Nome</label>
+                <input [id]="'qa-nome-' + l.id" [name]="'nome-' + l.id" maxlength="140" autocomplete="off" [ngModel]="l.nome" (ngModelChange)="mudar(l.id, 'nome', $event)" (blur)="tocar(l.id, 'nome')"
+                  [attr.aria-invalid]="!!erro(l, 'nome') || null" [attr.aria-describedby]="erro(l, 'nome') ? 'qa-e-nome-' + l.id : null" />
+                @if (erro(l, 'nome'); as e) { <p class="erro-campo" role="alert" [id]="'qa-e-nome-' + l.id">{{ e }}</p> }</div>
+              <div class="campo c-esp"><label [for]="'qa-esp-' + l.id">Especialidades</label>
+                <input [id]="'qa-esp-' + l.id" [name]="'esp-' + l.id" autocomplete="off" placeholder="Separe por vírgula" [ngModel]="l.especialidades" (ngModelChange)="mudar(l.id, 'especialidades', $event)" (blur)="tocar(l.id, 'especialidades')"
+                  [attr.aria-invalid]="!!erro(l, 'especialidades') || null" [attr.aria-describedby]="erro(l, 'especialidades') ? 'qa-e-esp-' + l.id : null" />
+                @if (erro(l, 'especialidades'); as e) { <p class="erro-campo" role="alert" [id]="'qa-e-esp-' + l.id">{{ e }}</p> }</div>
+              <div class="campo c-reg"><label [for]="'qa-reg-' + l.id">Registro</label>
+                <input [id]="'qa-reg-' + l.id" [name]="'reg-' + l.id" autocomplete="off" placeholder="CRM, CRO…" [ngModel]="l.registro" (ngModelChange)="mudar(l.id, 'registro', $event)" (blur)="tocar(l.id, 'registro')"
+                  [attr.aria-invalid]="!!erro(l, 'registro') || null" [attr.aria-describedby]="erro(l, 'registro') ? 'qa-e-reg-' + l.id : null" />
+                @if (erro(l, 'registro'); as e) { <p class="erro-campo" role="alert" [id]="'qa-e-reg-' + l.id">{{ e }}</p> }</div>
+              <div class="campo c-dur"><label [for]="'qa-dur-' + l.id">Consulta (min)</label>
+                <input [id]="'qa-dur-' + l.id" [name]="'dur-' + l.id" inputmode="numeric" autocomplete="off" [ngModel]="l.duracao" (ngModelChange)="mudar(l.id, 'duracao', $event)" (blur)="tocar(l.id, 'duracao')"
+                  [attr.aria-invalid]="!!erro(l, 'duracao') || null" [attr.aria-describedby]="erro(l, 'duracao') ? 'qa-e-dur-' + l.id : null" />
+                @if (erro(l, 'duracao'); as e) { <p class="erro-campo" role="alert" [id]="'qa-e-dur-' + l.id">{{ e }}</p> }</div>
+              <div class="campo c-acesso"><label [for]="'qa-acesso-' + l.id">Acesso ao sistema</label>
+                <select [id]="'qa-acesso-' + l.id" [name]="'acesso-' + l.id" [ngModel]="l.acesso" (ngModelChange)="mudar(l.id, 'acesso', $event)" (blur)="tocar(l.id, 'acesso')"
+                  [attr.aria-invalid]="!!erro(l, 'acesso') || null" [attr.aria-describedby]="erro(l, 'acesso') ? 'qa-e-acesso-' + l.id : null">
+                  <option value="sem">Sem acesso, só na agenda</option>
+                  <option value="convite">Convidar por link</option>
+                  <option value="meu">Sou eu, usar o meu login</option>
+                </select>
+                @if (erro(l, 'acesso'); as e) { <p class="erro-campo" role="alert" [id]="'qa-e-acesso-' + l.id">{{ e }}</p> }</div>
+              @if (l.acesso === 'convite') {
+                <div class="campo c-email"><label [for]="'qa-email-' + l.id">E-mail de acesso</label>
+                  <input type="email" [id]="'qa-email-' + l.id" [name]="'email-' + l.id" autocomplete="off" [ngModel]="l.email" (ngModelChange)="mudar(l.id, 'email', $event)" (blur)="tocar(l.id, 'email')"
+                    [attr.aria-invalid]="!!erro(l, 'email') || null" [attr.aria-describedby]="erro(l, 'email') ? 'qa-e-email-' + l.id : null" />
+                  @if (erro(l, 'email'); as e) { <p class="erro-campo" role="alert" [id]="'qa-e-email-' + l.id">{{ e }}</p> }</div>
+                <div class="campo c-papel"><label [for]="'qa-papel-' + l.id">Papel</label>
+                  <select [id]="'qa-papel-' + l.id" [name]="'papel-' + l.id" [ngModel]="l.papel" (ngModelChange)="mudar(l.id, 'papel', $event)" (blur)="tocar(l.id, 'papel')"
+                    [attr.aria-invalid]="!!erro(l, 'papel') || null" [attr.aria-describedby]="erro(l, 'papel') ? 'qa-e-papel-' + l.id : null">
+                    <option value="medico">Profissional: vê a própria agenda</option><option value="recepcionista">Recepção</option><option value="dono">Dono: acesso total</option>
+                    @if (l.papel !== 'medico' && l.papel !== 'recepcionista' && l.papel !== 'dono') { <option [value]="l.papel">{{ l.papel }}</option> }
+                  </select>
+                  @if (erro(l, 'papel'); as e) { <p class="erro-campo" role="alert" [id]="'qa-e-papel-' + l.id">{{ e }}</p> }</div>
+              }
+            </div>
+          }
+          @for (a of conferida(l)?.avisos ?? []; track a) { <p class="pequeno fraco aviso-linha">{{ a }}</p> }
+        </li>
+      }
+    </ul>
+    @if (resultado(); as r) {
+      <p class="resumo-acao" role="status">{{ plural(r.novos, 'pessoa pronta', 'pessoas prontas') }}@if (r.jaCadastrados) {, {{ plural(r.jaCadastrados, 'já está na clínica e fica como está', 'já estão na clínica e ficam como estão') }}}@if (r.comErro) {, {{ plural(r.comErro, 'para corrigir', 'para corrigir') }}. Nada é cadastrado enquanto houver linha para corrigir}.</p>
+    }
+    <app-acoes-formulario [sujo]="true" [impedimento]="impedimento()" [salvando]="salvando()" [textoSalvar]="textoSalvar()" textoSujo="Lista ainda não cadastrada" textoDescartar="Limpar a lista" (descartar)="limpar()" />
+  </form>
+}

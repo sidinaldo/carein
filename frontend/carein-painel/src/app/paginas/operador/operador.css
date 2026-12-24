@@ -1,5 +1,5 @@
 /* Moldura (topo com a marca), cabeçalho, situação, tabela e confirmação vêm do padrão global (styles.css). */
-.operador { max-width: 1180px; margin: 0 auto; padding: 24px 20px 40px; }
+.operador { max-width: 1320px; margin: 0 auto; padding: 24px 20px 40px; }
 .papel-topo { font-size: 14px; font-weight: 500; margin-left: 4px; }
 .cartao { margin-bottom: 18px; }
 .cartao-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -87,3 +87,5 @@ h3 { font-size: 14.5px; margin: 22px 0 10px; }
 .previa-modelo dt { color: var(--cor-texto-suave); }
 .previa-modelo dd { margin: 0; }
 @media (max-width: 520px) { .previa-modelo dl { grid-template-columns: minmax(0, 1fr); gap: 0; } .previa-modelo dd { margin-bottom: 8px; } }
+.passos-implantacao { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13.5px; }
+.clinicas td[data-rotulo=Equipe] { min-width: 96px; }

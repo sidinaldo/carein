@@ -169,10 +169,20 @@ export class Shell implements OnInit, OnDestroy {
           ? { texto: p.aviso, ruim: !p.resumo.enviaAutomatico || p.resumo.estado === 'em_atraso' } : null),
         error: () => { }
       });
-    this.navegacao = this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => this.fecharGaveta(false));
+    this.navegacao = this.router.events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => { this.fecharGaveta(false); this.verOrigem(); });
+    this.verOrigem();
   }
 
   ngOnDestroy() { this.dialogo.responder(false); this.aoVivo.parar(); this.navegacao?.unsubscribe(); this.vivo?.unsubscribe(); clearInterval(this.relogioContadores); }
+
+  /** A tela aberta a partir da implantação (?de=implantacao): o caminho de volta fica à mão enquanto se
+   *  está nela, mesmo que ela troque os próprios parâmetros (abas, dia da agenda). */
+  daImplantacao = signal<string | null>(null);
+  private verOrigem() {
+    const u = this.router.parseUrl(this.router.url), caminho = this.router.url.split(/[?#]/)[0];
+    if (u.queryParams['de'] === 'implantacao') this.daImplantacao.set(caminho);
+    else if (this.daImplantacao() !== caminho) this.daImplantacao.set(null);
+  }
 
   abrirGaveta() {
     this.gavetaAberta.set(true);

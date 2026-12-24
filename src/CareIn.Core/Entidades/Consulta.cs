@@ -34,6 +34,11 @@ public class Paciente : IPertenceAClinica
     /// <summary>Observação de RECEPÇÃO ("prefere manhã", "vem com acompanhante"). Nada clínico.</summary>
     public string? Observacao { get; set; }
     public bool Ativo { get; set; } = true;
+
+    /// <summary>O paciente da CONSULTA DE TESTE da implantação (no máximo um por clínica). Toda consulta dele
+    /// é teste: fica fora das métricas, não abre vaga na lista de espera e se apaga de uma vez.</summary>
+    public bool Teste { get; set; }
+    public const string NomeDeTeste = "Paciente de teste";
     public DateTime CriadoEm { get; set; }
     public DateTime AtualizadoEm { get; set; }
 }

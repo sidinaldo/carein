@@ -46,6 +46,14 @@
       </div>
     }
 
+    @if (d.clinica.implantacao; as i) {
+      <h3>Implantação: {{ i.feitos }} de {{ i.total }} passos</h3>
+      <p class="fraco pequeno">{{ i.texto }}. Atualiza sozinha com o que a clínica faz.</p>
+      <ul class="passos-implantacao">
+        @for (p of i.passos; track p.codigo) { <li><app-situacao [estado]="p.feito ? 'feito' : p.opcional ? 'tom_neutro' : 'falta'" modo="texto" [texto]="p.nome + (p.feito ? '' : p.opcional ? ' (opcional)' : ': falta')" /></li> }
+      </ul>
+    }
+
     <h3>Plano</h3>
       <div class="plano-clinica">
         <div class="campo"><label for="plano-clinica">Plano</label>

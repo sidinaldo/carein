@@ -133,6 +133,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.PortalDiasAFrente).HasColumnName("portal_dias_a_frente")
                 .HasDefaultValue(Clinica.PortalDiasPadrao);
             e.Property(x => x.TravaChamada).HasColumnName("trava_chamada").HasDefaultValue(false);
+            e.Property(x => x.TelefoneDeTeste).HasColumnName("telefone_de_teste").HasMaxLength(13);
             e.Property(x => x.Demonstracao).HasColumnName("demonstracao").HasDefaultValue(false);
             e.Property(x => x.Tipo).HasColumnName("tipo").HasMaxLength(30).HasConversion(Texto(TextosClinica.Tipo));
             e.Property(x => x.Areas).HasColumnName("areas").HasColumnType("text[]").HasDefaultValueSql("'{}'::text[]");
@@ -1001,6 +1002,8 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.Property(x => x.Cpf).HasColumnName("cpf").HasMaxLength(11);
             e.Property(x => x.Observacao).HasColumnName("observacao").HasMaxLength(Paciente.MaxObservacao);
             e.Property(x => x.Ativo).HasColumnName("ativo").HasDefaultValue(true);
+            e.Property(x => x.Teste).HasColumnName("teste").HasDefaultValue(false);
+            e.HasIndex(x => x.ClinicaId).IsUnique().HasDatabaseName("uq_pacientes_teste").HasFilter("teste");
             e.Property(x => x.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("now()");
             e.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em").HasDefaultValueSql("now()");
             e.HasAlternateKey(x => new { x.Id, x.ClinicaId }).HasName("uq_pacientes_id_clinica");

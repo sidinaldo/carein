@@ -1,0 +1,64 @@
+@if (erro()) {
+  <div class="erro-carga" role="alert"><span>{{ erro() }}</span><button type="button" class="btn btn-neutro btn-pequeno" (click)="carregar()">Tentar de novo</button></div>
+}
+@if (dados(); as d) {
+  <form (ngSubmit)="aplicar()" novalidate>
+    @if (afetadas().length) {
+      <div class="afetadas" role="alert">
+        <strong>{{ afetadas().length === 1 ? '1 consulta ficou' : afetadas().length + ' consultas ficaram' }} fora do horário</strong>
+        <p>Nenhuma foi cancelada. Remarque com o paciente:</p>
+        <ul>@for (a of afetadas(); track a.id) { <li>{{ quando(a.inicio) }}, {{ a.pacienteNome }}, com {{ a.profissionalNome }} <span class="fraco">({{ a.motivo }})</span></li> }</ul>
+      </div>
+    }
+    <div class="partes">
+      <section aria-labelledby="sem-clinica">
+        <h3 id="sem-clinica">A semana da clínica</h3>
+        <p class="fraco pequeno">É uma sugestão. Ajuste ao horário de vocês; quem atende diferente você muda ao lado.</p>
+        <app-editor-semana id="clinica" [semana]="semana()" (semanaChange)="mudarSemana($event)" />
+      </section>
+      <section aria-labelledby="sem-quem">
+        <h3 id="sem-quem">Quem segue esta semana</h3>
+        <p class="fraco pequeno">O horário de cada um é substituído só se estiver marcado.</p>
+        <ul class="quem">
+          @for (p of d.profissionais; track p.id) {
+            <li>
+              <label class="opcao-marcavel"><input type="checkbox" [name]="'seg-' + p.id" [id]="'seg-' + p.id" [ngModel]="marcados().has(p.id)" (ngModelChange)="marcar(p.id, $event)" /> <strong>{{ p.nome }}</strong></label>
+              @if (marcados().has(p.id)) {
+                @if (proprias()[p.id]; as propria) {
+                  <button type="button" class="btn-texto" [attr.aria-label]="'Usar a semana da clínica para ' + p.nome" (click)="seguir(p.id)">Usar a da clínica</button>
+                  <app-editor-semana class="propria" [id]="'p' + p.id" [semana]="propria" (semanaChange)="mudarPropria(p.id, $event)" />
+                } @else {
+                  <button type="button" class="btn-texto" [attr.aria-label]="'Dar outro horário para ' + p.nome" (click)="diferenciar(p.id)">Outro horário</button>
+                  <span class="detalhe fraco">{{ textoDaClinica() || 'Segue a semana da clínica' }}@if (p.turnos.length) {. Substitui o horário atual: {{ emTexto(p.turnos) }} }</span>
+                }
+              } @else { <span class="detalhe fraco">{{ p.turnos.length ? 'Fica como está: ' + emTexto(p.turnos) : 'Continua sem horário' }}</span> }
+            </li>
+          }
+        </ul>
+        <p class="pequeno fraco">Domingo, um dia diferente ou sala: <a routerLink="/grade" [queryParams]="voltar">abrir a Grade</a>.</p>
+      </section>
+      <section class="feriados" aria-labelledby="sem-feriados">
+        <h3 id="sem-feriados">Feriados</h3>
+        <p class="fraco pequeno">Nesses dias a agenda não oferece horário. Valem para este ano e o próximo.</p>
+        @if (d.temNacionais) { <p class="pequeno">Os feriados nacionais já estão na agenda.</p> }
+        @else { <label class="opcao-marcavel"><input type="checkbox" name="nacionais" id="sem-nacionais" [ngModel]="nacionais()" (ngModelChange)="mudarNacionais($event)" /> Incluir os feriados nacionais</label> }
+        @for (f of municipais(); track f.id) {
+          <div class="feriado" role="group" aria-label="Feriado da cidade">
+            <div class="campo data"><label [for]="'fer-data-' + f.id">Dia e mês</label>
+              <input #data [id]="'fer-data-' + f.id" inputmode="numeric" autocomplete="off" placeholder="dd/mm" maxlength="5" [value]="f.data" (input)="digitarData(f.id, data)" (blur)="tocar(f.id)"
+                [attr.aria-invalid]="tocado(f.id) && !!erroData(f) || null" [attr.aria-describedby]="tocado(f.id) && erroData(f) ? 'fer-ed-' + f.id : null" /></div>
+            <div class="campo nome"><label [for]="'fer-nome-' + f.id">Nome</label>
+              <input [id]="'fer-nome-' + f.id" [name]="'fer-nome-' + f.id" maxlength="80" autocomplete="off" placeholder="Ex.: aniversário da cidade" [ngModel]="f.nome" (ngModelChange)="mudarFeriado(f.id, { nome: $event })" (blur)="tocar(-f.id)"
+                [attr.aria-invalid]="tocado(-f.id) && !!erroNome(f) || null" [attr.aria-describedby]="tocado(-f.id) && erroNome(f) ? 'fer-en-' + f.id : null" /></div>
+            <button type="button" class="btn-texto" [attr.aria-label]="'Tirar o feriado ' + (f.nome || f.data)" (click)="removerFeriado(f.id)">Tirar</button>
+            @if (tocado(f.id) && erroData(f)) { <p class="erro-campo" role="alert" [id]="'fer-ed-' + f.id">{{ erroData(f) }}</p> }
+            @if (tocado(-f.id) && erroNome(f)) { <p class="erro-campo" role="alert" [id]="'fer-en-' + f.id">{{ erroNome(f) }}</p> }
+          </div>
+        }
+        <button type="button" class="btn btn-neutro" (click)="adicionarFeriado()">Adicionar feriado da cidade</button>
+      </section>
+    </div>
+    @if (aplicavel()) { <p class="resumo-acao" role="status"><strong>Ao aplicar:</strong> {{ resumo() }}.</p> }
+    <app-acoes-formulario [sujo]="aplicavel()" [impedimento]="impedimento()" [salvando]="salvando()" [salvoEm]="salvoEm()" textoSalvar="Aplicar a semana" textoSujo="Ainda não aplicada" semMudanca="Marque uma pessoa ou um feriado." [podeDescartar]="false" />
+  </form>
+} @else if (!erro()) { <p class="carregando-linha" role="status">Montando a semana…</p> }

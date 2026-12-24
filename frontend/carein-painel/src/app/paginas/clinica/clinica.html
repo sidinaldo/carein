@@ -11,9 +11,9 @@
       <section class="cartao bloco passos-cartao" aria-labelledby="passos-titulo">
         <div class="passos-linha">
           <strong id="passos-titulo">Primeiros passos</strong>
-          <span class="progresso-passos">{{ feitos(p) }} de {{ p.passos.length }}</span>
-          <span class="progresso" role="img" [attr.aria-label]="feitos(p) + ' de ' + p.passos.length + ' passos feitos'">
-            <span [style.width.%]="100 * feitos(p) / p.passos.length"></span>
+          <span class="progresso-passos">{{ feitos() }} de {{ obrigatorios().length }}</span>
+          <span class="progresso" role="img" [attr.aria-label]="feitos() + ' de ' + obrigatorios().length + ' passos feitos'">
+            <span [style.width.%]="100 * feitos() / obrigatorios().length"></span>
           </span>
           @if (pendentes()[0]; as s) {
             <span class="proximo-passo"><span class="fraco">Falta:</span> {{ s.titulo }}</span>
@@ -30,6 +30,7 @@
               {{ verPassos() ? 'Esconder' : (pendentes().length === 2 ? 'Ver o outro' : 'Ver os outros ' + (pendentes().length - 1)) }}</button>
           }
         </div>
+        <a class="link-implantacao" routerLink="/implantacao">Fazer tudo na implantação guiada</a>
         @if (verPassos() && pendentes().length > 1) {
           <ul class="passos" id="lista-passos">
             @for (s of pendentes().slice(1); track s.codigo) {

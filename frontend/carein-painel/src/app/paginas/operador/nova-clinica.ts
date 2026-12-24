@@ -72,7 +72,7 @@ export function sugerirEndereco(nome: string): string {
         @if (erro()) { <p class="erro" role="alert">{{ erro() }}</p> }
         </div>
         <app-acoes-formulario [sujo]="sujo()" [impedimento]="sujo() ? v.impedimento() : ''" [salvando]="ocupado()" textoSalvar="Criar clínica"
-          semMudanca="Preencha os dados da clínica." textoDescartar="Cancelar" textoFechar="Cancelar" (descartar)="cancelar.emit()" (fechar)="cancelar.emit()" />
+          semMudanca="Preencha os dados da clínica." textoSujo="Clínica ainda não criada" textoDescartar="Cancelar" textoFechar="Cancelar" (descartar)="cancelar.emit()" (fechar)="cancelar.emit()" />
       </form>
     </section>`
 })

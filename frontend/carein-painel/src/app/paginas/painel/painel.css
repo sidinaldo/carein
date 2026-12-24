@@ -77,3 +77,6 @@
 }
 
 .aviso-whatsapp { margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--cor-aviso-borda); border-radius: 10px; background: var(--cor-aviso-area); }
+.implantacao { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 14px 20px; margin-bottom: 14px; }
+.implantacao h2 { margin: 0; font-size: 16px; }
+.implantacao p { margin: 2px 0 0; }

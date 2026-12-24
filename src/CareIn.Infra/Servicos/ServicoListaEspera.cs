@@ -63,6 +63,8 @@ public sealed class ServicoListaEspera(
         var cfg = await db.ConfiguracoesListaEspera.AsNoTracking().FirstOrDefaultAsync(ct);
         if (cfg is not { Ativo: true }) return;
         if (await db.Vagas.AnyAsync(v => v.ConsultaOrigemId == c.Id, ct)) return;
+        // A consulta de teste não chama paciente de verdade.
+        if (await db.Pacientes.AnyAsync(p => p.Id == c.PacienteId && p.Teste, ct)) return;
         db.Vagas.Add(new Vaga
         {
             ClinicaId = c.ClinicaId, ConsultaOrigemId = c.Id, ProfissionalId = c.ProfissionalId, TipoConsultaId = c.TipoConsultaId,

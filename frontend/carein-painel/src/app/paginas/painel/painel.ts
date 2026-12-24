@@ -2,10 +2,11 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
+import { ClinicaServico } from '../../nucleo/servicos/equipe.servico';
 import { AuthServico } from '../../nucleo/servicos/auth.servico';
 import { ConexaoServico } from '../../nucleo/servicos/conexao.servico';
 import { PainelServico } from '../../nucleo/servicos/painel.servico';
-import { FilaDoDia, ItemFilaDoDia, MetricasPainel } from '../../nucleo/modelos';
+import { FilaDoDia, ItemFilaDoDia, MetricasPainel, Onboarding } from '../../nucleo/modelos';
 import { erroAo } from '../../nucleo/erros';
 import { Situacao, contagemSituacao, rotuloSituacao } from '../../nucleo/ui/situacao';
 import { CampoData } from '../../nucleo/ui/campos-data-hora';
@@ -47,6 +48,7 @@ export class Painel implements OnInit {
   private conexoes = inject(ConexaoServico);
   avisarWhatsapp = computed(() => this.auth.pode('gerenciar_conexoes') && this.conexoes.semNumero() === true);
   private servico = inject(PainelServico);
+  private clinica = inject(ClinicaServico);
   private consultas = inject(ConsultasServico);
   private toast = inject(ToastServico);
   /** A consulta cuja ação de um toque está indo ao servidor (o botão fica ocupado só nela). */
@@ -100,7 +102,17 @@ export class Painel implements OnInit {
   tituloFila = computed(() => this.ehHoje() ? 'Fila de hoje' : `Fila de ${diaPorExtenso(this.dia()).replace(/-feira/, '')}`);
   hojePorExtenso = computed(() => diaPorExtenso(this.hoje()));
 
+  /** Só para quem configura a clínica, e só enquanto falta algum passo. Se não carregar, não atrapalha o dia. */
+  private passos = signal<Onboarding | null>(null);
+  implantacao = computed(() => {
+    const p = this.passos();
+    if (!p || p.concluido) return null;
+    const conta = p.passos.filter(x => !x.opcional), proximo = conta.find(x => !x.feito);
+    return proximo ? { feitos: conta.filter(x => x.feito).length, total: conta.length, proximo: proximo.nome || proximo.titulo } : null;
+  });
+
   ngOnInit() {
+    if (this.auth.pode('configurar_clinica')) this.clinica.primeirosPassos().subscribe({ next: p => this.passos.set(p), error: () => { } });
     if (!this.auth.pode('ver_agenda')) return;
     this.carregarFila();
     this.carregarMetricas();

@@ -10,7 +10,12 @@ public sealed record ClinicaDoOperador(
     long Id, string Nome, string Slug, bool Bloqueada, string? BloqueadaEm, string? MotivoBloqueio, string CriadaEm,
     int Usuarios, int ConvitesPendentes, string? UltimoAcessoEm,
     WhatsappDaClinicaOperador Whatsapp, PlanoDaClinicaResumo? Plano = null,
-    AtivacaoDaClinica? Ativacao = null, bool Demonstracao = false, string? TipoNome = null);
+    AtivacaoDaClinica? Ativacao = null, bool Demonstracao = false, string? TipoNome = null,
+    ImplantacaoDaClinica? Implantacao = null);
+
+/// <summary>Em que passo da implantação a clínica parou e há quantos dias, contados do último passo
+/// concluído. `Passo` nulo = concluída. Só o andamento: nenhum dado de paciente.</summary>
+public sealed record ImplantacaoDaClinica(int Feitos, int Total, string? Passo, int? ParadaHaDias, IReadOnlyList<PassoOnboarding> Passos, string Texto);
 
 /// <summary>Até onde a clínica chegou: `Etapa` é o que FALTA ("convite", "whatsapp", "mensagem") ou "ativa".
 /// `ParadaHaDias` conta desde o passo anterior; `DiasAteMensagem`, da criação à primeira mensagem enviada.

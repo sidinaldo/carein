@@ -18,6 +18,13 @@
     <p class="aviso-faixa aviso-whatsapp" role="status">Nenhum número de WhatsApp está enviando: lembretes e respostas não saem.
       <a routerLink="/conexoes">Ver a conexão do WhatsApp</a></p>
   }
+  @if (implantacao(); as i) {
+    <section class="cartao implantacao" aria-labelledby="titulo-implantacao">
+      <div><h2 id="titulo-implantacao">Termine de preparar a clínica</h2>
+        <p class="fraco">{{ i.feitos }} de {{ i.total }} passos feitos. Agora: {{ i.proximo }}.</p></div>
+      <a routerLink="/implantacao" class="btn">Continuar a implantação</a>
+    </section>
+  }
   @if (!auth.pode('ver_agenda')) {
     <div class="cartao"><div class="estado-vazio">
       <strong>Bem-vindo ao CareIn.</strong>

@@ -76,7 +76,8 @@ public sealed record AlteracaoClinica(string Nome, string FusoHorario, string? T
     int? AntecedenciaMinimaMinutos = null, bool? PortalAtivo = null, bool? PortalExigeAprovacao = null, int? PortalDiasAFrente = null,
     bool? TravaChamada = null);
 
-public sealed record PassoOnboarding(string Codigo, string Titulo, bool Feito);
+/// <summary>`Nome` é o passo em poucas palavras. `Opcional` não segura a conclusão (nem toda clínica tem recepção).</summary>
+public sealed record PassoOnboarding(string Codigo, string Titulo, bool Feito, string Nome = "", bool Opcional = false);
 public sealed record OnboardingDto(IReadOnlyList<PassoOnboarding> Passos, bool Concluido);
 
 public sealed record NovoMembro(string Nome, string Email, string Papel, string SenhaInicial);

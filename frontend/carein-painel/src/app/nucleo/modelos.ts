@@ -76,7 +76,8 @@ export interface DadosClinica {
   /** O tipo da clínica, para ler; muda na tela Modelo da clínica. Nulo = ainda não escolhido. */
   tipoNome?: string | null;
 }
-export interface PassoOnboarding { codigo: string; titulo: string; feito: boolean; }
+/** `nome` é o curto; `opcional` não segura a conclusão. */
+export interface PassoOnboarding { codigo: string; titulo: string; feito: boolean; nome?: string; opcional?: boolean; }
 export interface Onboarding { passos: PassoOnboarding[]; concluido: boolean; }
 
 export interface RespostaToken {
@@ -406,6 +407,8 @@ export interface Consulta {
   inicio: string; fim: string; estado: EstadoConsulta | string; encaixe: boolean; observacao: string | null;
   origemId: number | null; origemInicio?: string | null; remarcadaParaId: number | null; retornoDeId: number | null; retornoAte: string | null;
   canal?: 'recepcao' | 'portal' | string;
+  /** A consulta de teste da implantação: fora das métricas. */
+  teste?: boolean;
 }
 export interface EventoConsulta { de: string | null; para: string; motivo: string | null; usuarioNome: string | null; quando: string; canal?: 'recepcao' | 'portal' | 'whatsapp'; }
 /** O que quem vê pode fazer com a consulta agora (o servidor decide; o painel só desenha). */
@@ -585,6 +588,8 @@ export interface ClinicaDoOperador {
   demonstracao: boolean;
   /** Nulo = clínica criada antes dos modelos. */
   tipoNome?: string | null;
+  /** Onde a implantação parou (`passo` nulo = concluída). */
+  implantacao?: { feitos: number; total: number; passo: string | null; paradaHaDias: number | null; passos: PassoOnboarding[]; texto: string } | null;
 }
 export type EtapaDeAtivacao = 'convite' | 'whatsapp' | 'mensagem';
 export type AtencaoDaClinica = EtapaDeAtivacao | 'piloto_terminando' | 'piloto_encerrado';
@@ -614,6 +619,33 @@ export interface ConferenciaDoModelo {
   tipoSalvo: string | null; areasSalvas: string[]; tipo: string | null; areas: string[]; opcoes: OpcaoDeTipoDeClinica[];
   especialidades: EspecialidadeNaConferencia[]; tiposConsulta: TipoConsultaNaConferencia[]; foraDoModelo: string[];
 }
+/** ---- implantação guiada (etapa 2) ---- */
+export interface LimiteDeQuemAtende { plano: string | null; limite: number | null; ativos: number; }
+export interface ProfissionalNoGuia { id: number; nome: string; temHorario: boolean; }
+export interface ConsultaDeTeste { consultaId: number; inicio: string; profissionalNome: string; telefone: string | null; estado: string; lembrete: LembreteConsulta | null; }
+export interface GuiaDaImplantacao {
+  passos: PassoOnboarding[]; concluido: boolean; telefone: string | null; limite: LimiteDeQuemAtende; profissionais: ProfissionalNoGuia[];
+  whatsapp: { conectado: boolean; numero: string | null; lembretes: SituacaoEnvio }; teste: ConsultaDeTeste | null;
+}
+export interface LinhaQuemAtende {
+  nome: string | null; especialidades: string | null; registro: string | null; duracao: string | null; email: string | null;
+  acesso: 'sem' | 'convite' | 'meu' | string | null; papel: string | null;
+}
+export interface LinhaConferida { numero: number; linha: LinhaQuemAtende; situacao: 'novo' | 'ja_cadastrado' | 'com_erro'; erros: Partial<Record<keyof LinhaQuemAtende, string>>; avisos: string[]; }
+export interface ConferenciaQuemAtende {
+  linhas: LinhaConferida[]; novos: number; jaCadastrados: number; comErro: number; limite: LimiteDeQuemAtende; impedimento: string | null;
+  especialidadesNovas: string[]; colunasIgnoradas: string[];
+}
+export interface ConviteDeQuemAtende { usuarioId: number; nome: string; email: string; token: string; expiraEm: string; }
+export interface QuemAtendeGravado { criados: number; jaCadastrados: number; especialidadesCriadas: string[]; convites: ConviteDeQuemAtende[]; }
+export interface SemanaSugerida {
+  turnos: TurnoSemanal[]; sabado: TurnoSemanal[]; profissionais: { id: number; nome: string; turnos: TurnoSemanal[] }[]; feriados: Feriado[]; temNacionais: boolean;
+}
+export interface AplicacaoDaSemana {
+  turnos: TurnoSemanal[]; profissionais: { profissionalId: number; turnos: TurnoSemanal[] | null }[];
+  feriadosNacionais: boolean; feriadosMunicipais: { dia: number; mes: number; nome: string }[];
+}
+export interface SemanaAplicada { profissionais: number; feriadosCriados: number; consultasAfetadas: ConsultaAfetada[]; }
 export interface AplicacaoDoModelo {
   tipo: string; areas: string[]; especialidades: { nome: string; marcada: boolean }[]; tiposConsulta: { nome: string; marcada: boolean; duracaoMinutos: number }[];
 }

@@ -95,11 +95,13 @@ public sealed class ServicoEquipe(
         return new ConviteGerado(usuario.Id, token, usuario.ConviteExpiraEm!.Value);
     }
 
-    private string NovoToken(Usuario usuario)
+    private string NovoToken(Usuario usuario) => NovoConvite(usuario, Agora);
+
+    internal static string NovoConvite(Usuario usuario, DateTime agora)
     {
         var token = TokenAleatorio();
         usuario.ConviteHash = HashDoToken(token);
-        usuario.ConviteExpiraEm = Agora.Add(ValidadeConvite);
+        usuario.ConviteExpiraEm = agora.Add(ValidadeConvite);
         return token;
     }
 

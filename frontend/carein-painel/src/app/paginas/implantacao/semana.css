@@ -1,0 +1,27 @@
+form { container-type: inline-size; }
+h3 { margin: 0 0 4px; font-size: 15px; }
+.pequeno { margin: 0 0 8px; font-size: 13px; line-height: 1.45; }
+.partes { display: grid; grid-template-columns: minmax(0, 1fr); }
+.partes > section { min-width: 0; padding: 16px 20px; }
+.partes > section + section { border-top: 1px solid var(--cor-borda); }
+@container (min-width: 860px) {
+  .partes { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .partes > section:nth-child(2) { border-top: 0; border-left: 1px solid var(--cor-borda); }
+  .feriados { grid-column: 1 / -1; }
+}
+.quem { list-style: none; margin: 0 0 12px; padding: 0; }
+.quem li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 4px 0 10px; border-top: 1px solid var(--cor-borda); }
+.quem .opcao-marcavel { overflow-wrap: anywhere; }
+.quem .detalhe { grid-column: 1 / -1; padding-left: 28px; font-size: 13px; line-height: 1.45; }
+.quem .propria { grid-column: 1 / -1; margin: 4px 0 0 28px; padding: 8px 14px; border-radius: 10px; background: var(--cor-fundo); }
+.feriado { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 12px; margin: 8px 0 12px; }
+.feriado .campo { margin: 0; }
+.feriado .data { width: 104px; }
+.feriado .nome { flex: 1 1 200px; max-width: 340px; }
+.feriado input { width: 100%; min-height: 44px; }
+.feriado .erro-campo { flex: 1 0 100%; margin: 0; }
+.resumo-acao { margin: 0; padding: 12px 20px; border-top: 1px solid var(--cor-borda); font-size: 13.5px; }
+.afetadas { margin: 16px 20px 0; padding: 12px 14px; border: 1px solid var(--cor-aviso-borda); border-radius: 10px; background: var(--cor-aviso-area); line-height: 1.5; }
+.afetadas p { margin: 0; }
+.afetadas ul { margin: 6px 0 0; padding-left: 18px; }
+@media (max-width: 520px) { .partes > section, .resumo-acao { padding-left: 14px; padding-right: 14px; } .quem .propria { margin-left: 0; } }
