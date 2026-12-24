@@ -34,6 +34,8 @@ public static class AcoesTrilha
     public const string Logout = "logout";
     public const string SenhaTrocada = "senha_trocada";
     public const string SenhaTrocaRecusada = "senha_troca_recusada";
+    public const string LinkNovaSenhaGerado = "link_nova_senha_gerado";
+    public const string LinkNovaSenhaUsado = "link_nova_senha_usado";
     public const string ClinicaCriada = "clinica_criada";
     public const string UsuarioCriado = "usuario_criado";
     public const string PapelAlterado = "papel_alterado";

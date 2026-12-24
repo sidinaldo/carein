@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API } from '../api-base';
-import { ConviteGerado, ConviteParaAceitar, DadosClinica, MembroEquipe, Onboarding, PapelExplicado, PermissoesDoMembro } from '../modelos';
+import { ConviteGerado, ConviteParaAceitar, DadosClinica, LinkNovaSenhaGerado, MembroEquipe, NovaSenhaParaCriar, Onboarding, PapelExplicado, PermissoesDoMembro } from '../modelos';
 
 /** A equipe (`api/equipe`, só o dono) e o aceite do convite (`api/convite`, anônimo). */
 @Injectable({ providedIn: 'root' })
@@ -21,6 +21,15 @@ export class EquipeServico {
   permissoes(id: number): Observable<PermissoesDoMembro> { return this.http.get<PermissoesDoMembro>(`${this.base}/${id}/permissoes`); }
   alterarPermissao(id: number, permissao: string, concedida: boolean | null): Observable<PermissoesDoMembro> {
     return this.http.put<PermissoesDoMembro>(`${this.base}/${id}/permissoes`, { permissao, concedida });
+  }
+
+  /** O link para quem esqueceu a senha: uso único, prazo curto. */
+  gerarNovaSenha(id: number): Observable<LinkNovaSenhaGerado> { return this.http.post<LinkNovaSenhaGerado>(`${this.base}/${id}/nova-senha`, {}); }
+  consultarNovaSenha(token: string): Observable<NovaSenhaParaCriar> {
+    return this.http.post<NovaSenhaParaCriar>(`${API}/nova-senha/consultar`, { token });
+  }
+  criarNovaSenha(token: string, senha: string): Observable<void> {
+    return this.http.post<void>(`${API}/nova-senha/criar`, { token, senha });
   }
 
   consultarConvite(token: string): Observable<ConviteParaAceitar> {

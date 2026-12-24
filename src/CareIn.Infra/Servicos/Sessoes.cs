@@ -30,6 +30,10 @@ internal static class Sessoes
         versao.OriginalValue = versao.CurrentValue;
         versao.IsModified = false;
 
+        // Link de nova senha pendente não sobrevive a uma troca de senha nem a uma mudança de acesso.
+        if (motivo is MotivoFimSessao.SenhaTrocada or MotivoFimSessao.AcessoAlterado)
+            await CancelarLinksDeSenhaAsync(db, usuario, agora, ct);
+
         var abertas = db.Sessoes.IgnoreQueryFilters()
             .Where(s => s.UsuarioId == usuario.Id && s.ClinicaId == usuario.ClinicaId && s.EncerradaEm == null);
         // A que já tinha vencido sozinha não foi derrubada por ninguém: fecha no horário em que venceu.
@@ -38,4 +42,9 @@ internal static class Sessoes
         return await abertas.ExecuteUpdateAsync(s => s
             .SetProperty(x => x.EncerradaEm, agora).SetProperty(x => x.Motivo, motivo), ct);
     }
+
+    public static Task CancelarLinksDeSenhaAsync(CareInDbContext db, Usuario usuario, DateTime agora, CancellationToken ct) =>
+        db.LinksNovaSenha.IgnoreQueryFilters()
+            .Where(l => l.UsuarioId == usuario.Id && l.ClinicaId == usuario.ClinicaId && l.UsadoEm == null && l.CanceladoEm == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.CanceladoEm, agora), ct);
 }

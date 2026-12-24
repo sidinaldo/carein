@@ -97,12 +97,15 @@ public sealed class ServicoEquipe(
 
     private string NovoToken(Usuario usuario)
     {
-        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
-            .Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        var token = TokenAleatorio();
         usuario.ConviteHash = HashDoToken(token);
         usuario.ConviteExpiraEm = Agora.Add(ValidadeConvite);
         return token;
     }
+
+    /// <summary>256 bits de acaso, no alfabeto que cabe numa URL.</summary>
+    internal static string TokenAleatorio() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+        .Replace('+', '-').Replace('/', '_').TrimEnd('=');
 
     /// <summary>SHA-256 basta (o token tem 256 bits de acaso; não há senha a proteger de dicionário).</summary>
     public static string HashDoToken(string token) =>

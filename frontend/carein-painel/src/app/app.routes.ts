@@ -6,6 +6,7 @@ export const routes: Routes = [
   { path: 'entrar', loadComponent: () => import('./paginas/login/login').then(m => m.Login) },
   // O link do convite: público, o token vem no FRAGMENTO (#...), que o navegador nunca manda a servidor.
   { path: 'convite', loadComponent: () => import('./paginas/convite/convite').then(m => m.AceitarConvite) },
+  { path: 'nova-senha', loadComponent: () => import('./paginas/nova-senha/nova-senha').then(m => m.NovaSenha) },
   // O portal do paciente: público, sem menu, a clínica vem do endereço.
   // A TV da sala de espera: pública, sem menu; o token do painel vem no FRAGMENTO (#t=...).
   // LGPD: termos e privacidade são públicos; o aceite pede sessão, mas fica fora do menu.

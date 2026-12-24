@@ -52,8 +52,8 @@ export class Equipe implements OnInit {
   }));
   abrirConvite() { this.v.limpar(); this.convidando.set(true); setTimeout(() => document.getElementById('cnome')?.focus()); }
   fecharConvite() { this.convidando.set(false); this.nome.set(''); this.email.set(''); }
-  /** O link do último convite gerado: aparece uma vez, para copiar. */
-  link = signal<{ nome: string; url: string; expiraEm: string } | null>(null);
+  /** O último link gerado (convite ou nova senha): aparece uma vez, para copiar. */
+  link = signal<{ tipo: 'convite' | 'nova-senha'; nome: string; url: string; expiraEm: string } | null>(null);
 
   permissoes = signal<PermissoesDoMembro | null>(null);
   nomeDasPermissoes = signal('');
@@ -118,8 +118,17 @@ export class Equipe implements OnInit {
     });
   }
 
-  private mostrarLink(nome: string, token: string, expiraEm: string) {
-    this.link.set({ nome, url: `${location.origin}/convite#${token}`, expiraEm });
+  /** Para quem esqueceu a senha. A senha atual não é mostrada nem muda até a pessoa usar o link. */
+  gerarNovaSenha(m: MembroEquipe) {
+    this.ocupadoId.set(m.id);
+    this.servico.gerarNovaSenha(m.id).subscribe({
+      next: l => { this.mostrarLink(m.nome, l.token, l.expiraEm, 'nova-senha'); this.ocupadoId.set(null); },
+      error: e => { this.toast.erro(erroAo(e, 'gerar o link de nova senha')); this.ocupadoId.set(null); }
+    });
+  }
+
+  private mostrarLink(nome: string, token: string, expiraEm: string, tipo: 'convite' | 'nova-senha' = 'convite') {
+    this.link.set({ tipo, nome, url: `${location.origin}/${tipo}#${token}`, expiraEm });
   }
 
   copiar() {

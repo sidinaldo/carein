@@ -2099,6 +2099,90 @@ namespace CareIn.Infra.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CareIn.Core.Entidades.LinkNovaSenha", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime?>("CanceladoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelado_em");
+
+                    b.Property<long>("ClinicaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("CriadoIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("criado_ip");
+
+                    b.Property<string>("CriadoNavegador")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("criado_navegador");
+
+                    b.Property<long>("CriadoPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("criado_por");
+
+                    b.Property<DateTime>("ExpiraEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expira_em");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTime?>("UsadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("usado_em");
+
+                    b.Property<string>("UsadoIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("usado_ip");
+
+                    b.Property<string>("UsadoNavegador")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("usado_navegador");
+
+                    b.Property<long>("UsuarioId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("uq_links_nova_senha_token");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_links_nova_senha_pendente")
+                        .HasFilter("usado_em IS NULL AND cancelado_em IS NULL");
+
+                    b.HasIndex("ClinicaId", "CriadoEm")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_links_nova_senha_clinica_criado");
+
+                    b.ToTable("links_nova_senha", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_links_nova_senha_fim", "usado_em IS NULL OR cancelado_em IS NULL");
+                        });
+                });
+
             modelBuilder.Entity("CareIn.Core.Entidades.LinkRemarcacao", b =>
                 {
                     b.Property<long>("Id")
@@ -4159,6 +4243,32 @@ namespace CareIn.Infra.Persistencia.Migrations
                         .HasPrincipalKey("Id", "ClinicaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_lembretes_mensagem");
+                });
+
+            modelBuilder.Entity("CareIn.Core.Entidades.LinkNovaSenha", b =>
+                {
+                    b.HasOne("CareIn.Core.Entidades.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_links_nova_senha_clinica");
+
+                    b.HasOne("CareIn.Core.Entidades.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("CriadoPor", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_links_nova_senha_criado_por");
+
+                    b.HasOne("CareIn.Core.Entidades.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId", "ClinicaId")
+                        .HasPrincipalKey("Id", "ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_links_nova_senha_usuario");
                 });
 
             modelBuilder.Entity("CareIn.Core.Entidades.LinkRemarcacao", b =>

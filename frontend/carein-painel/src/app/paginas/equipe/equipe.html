@@ -30,10 +30,12 @@
   @if (link(); as l) {
     <div class="cartao bloco aviso-link" [trazerParaVista]="l">
       <div class="cartao-corpo">
-        <strong>Link do convite de {{ l.nome }}</strong>
-        <p class="fraco pequeno">Mande este link para a pessoa (WhatsApp, por exemplo). Ela escolhe a própria senha. Vale até {{ l.expiraEm | date:'dd/MM HH:mm' }} e só pode ser usado uma vez. Ele não aparece de novo: se perder, gere outro.</p>
+        <strong>{{ l.tipo === 'convite' ? 'Link do convite de' : 'Link de nova senha de' }} {{ l.nome }}</strong>
+        @if (l.tipo === 'nova-senha') {
+          <p class="fraco pequeno">Mande este link só para {{ l.nome }}: quem o abrir cria a senha nova. Vale até {{ l.expiraEm | date:'HH:mm' }} e só pode ser usado uma vez. A senha de antes continua valendo até lá. Ele não aparece de novo: gerar outro cancela este. Quem gerou e quando foi usado fica em Acessos.</p>
+        } @else { <p class="fraco pequeno">Mande este link para a pessoa (WhatsApp, por exemplo). Ela escolhe a própria senha. Vale até {{ l.expiraEm | date:'dd/MM HH:mm' }} e só pode ser usado uma vez. Ele não aparece de novo: se perder, gere outro.</p> }
         <div class="linha-link">
-          <input readonly [value]="l.url" aria-label="Link do convite" (focus)="$any($event.target).select()" />
+          <input readonly [value]="l.url" [attr.aria-label]="l.tipo === 'convite' ? 'Link do convite' : 'Link de nova senha'" (focus)="$any($event.target).select()" />
           <button type="button" class="btn" (click)="copiar()">Copiar</button>
           <button type="button" class="btn btn-neutro" (click)="link.set(null)">Fechar</button>
         </div>
@@ -104,6 +106,9 @@
                 }
                 @if (m.papel !== 'dono') {
                   <button type="button" class="btn btn-neutro btn-pequeno" (click)="abrirPermissoes(m)">Permissões</button>
+                }
+                @if (m.situacao === 'ativo' && !ehVoce(m)) {
+                  <button type="button" class="btn btn-neutro btn-pequeno" [disabled]="ocupadoId() === m.id" (click)="gerarNovaSenha(m)" [attr.aria-label]="'Nova senha para ' + m.nome">Nova senha</button>
                 }
                 @if (!ehVoce(m)) {
                   @if (m.ativo) {

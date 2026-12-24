@@ -13,7 +13,8 @@ public sealed record OrigemDoAcesso(string? Ip, string? Navegador, TimeSpan Vali
 public sealed record TrocaDeSenha(string SenhaAtual, string NovaSenha);
 
 /// <summary>Uma linha do histórico de acessos. `Situacao`: aberta, outro_login, saiu, senha_trocada,
-/// acesso_alterado, expirou (entradas) ou senha_errada, bloqueado, desativado (tentativas que não entraram).
+/// acesso_alterado, expirou (entradas) ou senha_errada, bloqueado, desativado (tentativas que não
+/// entraram), ou link_gerado, link_usado (nova senha pelo dono).
 /// `Texto` é a frase pronta. `EstaSessao` = é a de quem está olhando.</summary>
 public sealed record AcessoDto(string Id, long UsuarioId, string Pessoa, DateTime Quando, string? Navegador, string? Ip,
     string Situacao, string Texto, DateTime? FimEm, bool EstaSessao);
@@ -49,6 +50,10 @@ public sealed record NovoConvite(string Nome, string Email, string Papel);
 /// <summary>O token em claro sai SÓ AQUI, uma vez: o dono entrega o link à pessoa (o CareIn ainda
 /// não manda e-mail). O banco guarda só o hash.</summary>
 public sealed record ConviteGerado(long UsuarioId, string Token, DateTime ExpiraEm);
+
+/// <summary>O token em claro sai SÓ AQUI, uma vez, para o dono entregar o link.</summary>
+public sealed record LinkNovaSenhaGerado(long UsuarioId, string Token, DateTime ExpiraEm);
+public sealed record NovaSenhaParaCriar(string Nome, string Email, string Clinica);
 
 public sealed record ConviteParaAceitar(string Nome, string Email, string Clinica, string Papel);
 public sealed record AceiteConvite(string Senha);

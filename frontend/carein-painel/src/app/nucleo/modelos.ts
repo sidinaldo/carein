@@ -27,6 +27,9 @@ export type Gesto =
   | 'atender_conversas' | 'gerenciar_cadastros' | 'gerenciar_grade' | 'ver_agenda' | 'agendar'
   | 'forcar_encaixe' | 'ver_pacientes' | 'gerenciar_pacientes' | 'ler_prontuario' | 'escrever_prontuario';
 
+export interface LinkNovaSenhaGerado { usuarioId: number; token: string; expiraEm: string; }
+export interface NovaSenhaParaCriar { nome: string; email: string; clinica: string; }
+
 /** Uma linha do histórico de acessos. `texto` vem pronto do servidor; `fimEm` = quando a sessão acabou. */
 export interface Acesso {
   id: string;

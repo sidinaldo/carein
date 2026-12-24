@@ -1,0 +1,41 @@
+<div class="tela-centro">
+  <div class="cartao caixa-publica">
+    <div class="cartao-corpo">
+      <h1 class="logotipo"><span class="logotipo-ponto" aria-hidden="true"></span>CareIn</h1>
+      @if (carregando()) {
+        <p class="carregando-linha" role="status">Abrindo o link…</p>
+      } @else if (pronto()) {
+        <p class="sub" role="status">Senha criada. Agora é só entrar com o seu e-mail e a senha nova.</p>
+        <a class="btn largo" routerLink="/entrar">Entrar</a>
+      } @else if (pessoa(); as p) {
+        <p class="fraco sub">Olá, {{ p.nome }}. Crie uma senha nova para entrar na <strong>{{ p.clinica }}</strong>. A senha anterior deixa de valer.</p>
+        @if (erro()) { <div class="erro" role="alert">{{ erro() }}</div> }
+        <form (ngSubmit)="criar()" novalidate>
+          <div class="campo">
+            <label for="email">E-mail (seu login)</label>
+            <input id="email" type="email" name="email" autocomplete="username" [value]="p.email" readonly />
+          </div>
+          <div class="campo">
+            <label for="senha">Nova senha</label>
+            <input id="senha" type="password" name="senha" autocomplete="new-password" maxlength="200" required [valida]="v" campo="senha"
+                   [ngModel]="senha()" (ngModelChange)="senha.set($event)" />
+            <app-erro-campo [de]="v" campo="senha" />
+            <div class="dica">Ao menos {{ minimo }} caracteres.</div>
+          </div>
+          <div class="campo">
+            <label for="repetir">Repita a nova senha</label>
+            <input id="repetir" type="password" name="repetir" autocomplete="new-password" maxlength="200" required [valida]="v" campo="repetir"
+                   [ngModel]="repetir()" (ngModelChange)="repetir.set($event)" />
+            <app-erro-campo [de]="v" campo="repetir" />
+          </div>
+          <button type="submit" class="btn largo" [disabled]="ocupado() || v.invalido()" [attr.aria-describedby]="v.invalido() ? 'nova-senha-motivo' : null">{{ ocupado() ? 'Criando…' : 'Criar senha' }}</button>
+          @if (v.invalido()) { <p class="motivo-desabilitado" id="nova-senha-motivo">Para criar: {{ v.impedimento() }}</p> }
+        </form>
+      } @else {
+        <h2>Não deu para abrir o link</h2>
+        <div class="erro" role="alert">{{ erro() }}</div>
+        <a class="btn btn-neutro largo" routerLink="/entrar">Ir para o login</a>
+      }
+    </div>
+  </div>
+</div>

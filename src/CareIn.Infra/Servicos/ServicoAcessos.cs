@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CareIn.Infra.Servicos;
 
-/// <summary>O histórico de acessos: cada login (quando, de que IP e navegador, como acabou) e cada
-/// tentativa recusada numa conta da clínica, do mais novo para o mais antigo. Tudo pelo filtro global:
+/// <summary>O histórico de acessos: cada login (quando, de que IP e navegador, como acabou), cada
+/// tentativa recusada numa conta da clínica e cada link de nova senha (quem gerou, quando foi usado), do mais novo para o mais antigo. Tudo pelo filtro global:
 /// a clínica do token.</summary>
 public sealed class ServicoAcessos(CareInDbContext db, IContextoClinica contexto, TimeProvider relogio) : IServicoAcessos
 {
@@ -34,6 +34,10 @@ public sealed class ServicoAcessos(CareInDbContext db, IContextoClinica contexto
                         && (e.Acao == AcoesTrilha.LoginFalhou || e.Acao == AcoesTrilha.LoginBloqueado))
             .OrderByDescending(e => e.Quando).ThenByDescending(e => e.Id).Take(ate).ToListAsync(ct);
 
+        var links = db.LinksNovaSenha.AsNoTracking().Where(l => usuarioId == null || l.UsuarioId == usuarioId);
+        var gerados = await links.OrderByDescending(l => l.CriadoEm).ThenByDescending(l => l.Id).Take(ate).ToListAsync(ct);
+        var usados = await links.Where(l => l.UsadoEm != null).OrderByDescending(l => l.UsadoEm).ThenByDescending(l => l.Id).Take(ate).ToListAsync(ct);
+
         var tudo = sessoes.Select(s =>
             {
                 var (situacao, texto, fim) = Situacao(s, agora);
@@ -50,10 +54,24 @@ public sealed class ServicoAcessos(CareInDbContext db, IContextoClinica contexto
                 return new AcessoDto($"t{e.Id}", e.UsuarioId!.Value, nomes[e.UsuarioId.Value], e.Quando, inativo ? null : e.Alvo, e.Ip,
                     situacao, texto, null, false);
             }))
+            .Concat(gerados.Select(l =>
+            {
+                var (texto, fim) = SituacaoDoLink(l, agora);
+                return new AcessoDto($"g{l.Id}", l.UsuarioId, nomes[l.UsuarioId], l.CriadoEm, l.CriadoNavegador, l.CriadoIp,
+                    "link_gerado", $"Link de nova senha gerado por {nomes[l.CriadoPor]}: {texto}", fim, false);
+            }))
+            .Concat(usados.Select(l => new AcessoDto($"u{l.Id}", l.UsuarioId, nomes[l.UsuarioId], l.UsadoEm!.Value, l.UsadoNavegador, l.UsadoIp,
+                "link_usado", $"Senha nova criada pelo link que {nomes[l.CriadoPor]} gerou", null, false)))
             .OrderByDescending(a => a.Quando).Skip(pular).Take(PorPagina + 1).ToList();
 
         return new HistoricoDeAcessos(tudo.Take(PorPagina).ToList(), tudo.Count > PorPagina && pagina < UltimaPagina, pessoas);
     }
+
+    private static (string Texto, DateTime? Fim) SituacaoDoLink(LinkNovaSenha l, DateTime agora) =>
+        l.UsadoEm is { } usado ? ("usado", usado)
+        : l.CanceladoEm is { } cancelado && cancelado < l.ExpiraEm ? ("cancelado sem uso", cancelado)
+        : l.ExpiraEm <= agora ? ("venceu sem uso", l.ExpiraEm)
+        : ("aguardando a pessoa usar", null);
 
     private static (string, string, DateTime?) Situacao(SessaoAcesso s, DateTime agora) => s.Motivo switch
     {

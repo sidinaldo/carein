@@ -55,7 +55,7 @@ export class Acessos implements OnInit {
   tom(a: Acesso) {
     if (a.situacao === 'aberta') return 'tom_ok';
     if (['senha_errada', 'bloqueado', 'desativado'].includes(a.situacao)) return 'tom_atencao';
-    return a.situacao === 'outro_login' ? 'tom_info' : 'tom_neutro';
+    return ['outro_login', 'link_gerado', 'link_usado'].includes(a.situacao) ? 'tom_info' : 'tom_neutro';
   }
 
   /** Os endereços do próprio computador só aparecem quando o CareIn roda nele. */

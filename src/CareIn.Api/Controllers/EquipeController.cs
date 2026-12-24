@@ -12,7 +12,7 @@ namespace CareIn.Api.Controllers;
 /// `GerenciarCadastros`, sem e-mail nem acesso das pessoas.</summary>
 [ApiController]
 [Route("api/equipe")]
-public sealed class EquipeController(IServicoEquipe equipe) : ControllerBase
+public sealed class EquipeController(IServicoEquipe equipe, IServicoNovaSenha novaSenha) : ControllerBase
 {
     [HttpGet]
     [Authorize(Policy = Politicas.ListarEquipe)]
@@ -46,6 +46,14 @@ public sealed class EquipeController(IServicoEquipe equipe) : ControllerBase
     [HttpPost("{id:long}/convite")]
     [Authorize(Policy = nameof(Permissao.GerenciarEquipe))]
     public Task<ConviteGerado> RenovarConvite(long id, CancellationToken ct) => equipe.RenovarConviteAsync(id, ct);
+
+    /// <summary>Link de uso único e prazo curto para quem esqueceu a senha. O token sai UMA vez; a senha
+    /// atual não aparece em lugar nenhum e vale até o link ser usado.</summary>
+    [HttpPost("{id:long}/nova-senha")]
+    [Authorize(Policy = nameof(Permissao.GerenciarEquipe))]
+    public async Task<ActionResult<LinkNovaSenhaGerado>> GerarNovaSenha(long id, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await novaSenha.GerarAsync(
+            id, RateLimitingConfig.Ip(HttpContext), NomeDoNavegador.De(Request.Headers.UserAgent), ct));
 
     [HttpPut("{id:long}/papel")]
     [Authorize(Policy = nameof(Permissao.GerenciarEquipe))]

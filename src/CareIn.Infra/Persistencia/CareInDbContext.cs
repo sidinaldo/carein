@@ -40,6 +40,7 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
     public DbSet<UsuarioPermissao> PermissoesDeUsuario => Set<UsuarioPermissao>();
     public DbSet<EventoAcesso> EventosAcesso => Set<EventoAcesso>();
     public DbSet<SessaoAcesso> Sessoes => Set<SessaoAcesso>();
+    public DbSet<LinkNovaSenha> LinksNovaSenha => Set<LinkNovaSenha>();
 
     // Canal WhatsApp (Fase 1).
     public DbSet<Conexao> Conexoes => Set<Conexao>();
@@ -260,6 +261,41 @@ public class CareInDbContext(DbContextOptions<CareInDbContext> options, IContext
             e.HasOne<Usuario>().WithMany().HasForeignKey(x => new { x.UsuarioId, x.ClinicaId })
                 .HasPrincipalKey(x => new { x.Id, x.ClinicaId })
                 .HasConstraintName("fk_sessoes_acesso_usuario").OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ==================================================================== links_nova_senha
+        mb.Entity<LinkNovaSenha>(e =>
+        {
+            e.ToTable("links_nova_senha", t => t.HasCheckConstraint("ck_links_nova_senha_fim", "usado_em IS NULL OR cancelado_em IS NULL"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            e.Property(x => x.ClinicaId).HasColumnName("clinica_id");
+            e.Property(x => x.UsuarioId).HasColumnName("usuario_id");
+            e.Property(x => x.TokenHash).HasColumnName("token_hash").IsRequired().HasMaxLength(64);
+            e.Property(x => x.CriadoPor).HasColumnName("criado_por");
+            e.Property(x => x.CriadoEm).HasColumnName("criado_em");
+            e.Property(x => x.CriadoIp).HasColumnName("criado_ip").HasMaxLength(64);
+            e.Property(x => x.CriadoNavegador).HasColumnName("criado_navegador").HasMaxLength(80);
+            e.Property(x => x.ExpiraEm).HasColumnName("expira_em");
+            e.Property(x => x.UsadoEm).HasColumnName("usado_em");
+            e.Property(x => x.UsadoIp).HasColumnName("usado_ip").HasMaxLength(64);
+            e.Property(x => x.UsadoNavegador).HasColumnName("usado_navegador").HasMaxLength(80);
+            e.Property(x => x.CanceladoEm).HasColumnName("cancelado_em");
+
+            e.HasIndex(x => x.TokenHash).IsUnique().HasDatabaseName("uq_links_nova_senha_token");
+            // Um link pendente por pessoa: gerar outro cancela o anterior.
+            e.HasIndex(x => x.UsuarioId).IsUnique().HasDatabaseName("uq_links_nova_senha_pendente")
+                .HasFilter("usado_em IS NULL AND cancelado_em IS NULL");
+            e.HasIndex(x => new { x.ClinicaId, x.CriadoEm }).HasDatabaseName("ix_links_nova_senha_clinica_criado").IsDescending(false, true);
+
+            e.HasOne<Clinica>().WithMany().HasForeignKey(x => x.ClinicaId)
+                .HasConstraintName("fk_links_nova_senha_clinica").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => new { x.UsuarioId, x.ClinicaId })
+                .HasPrincipalKey(x => new { x.Id, x.ClinicaId })
+                .HasConstraintName("fk_links_nova_senha_usuario").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => new { x.CriadoPor, x.ClinicaId })
+                .HasPrincipalKey(x => new { x.Id, x.ClinicaId })
+                .HasConstraintName("fk_links_nova_senha_criado_por").OnDelete(DeleteBehavior.Restrict);
         });
 
         MapearCanalWhatsapp(mb);

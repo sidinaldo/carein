@@ -32,6 +32,14 @@ public interface IServicoConvite
     Task AceitarAsync(string token, AceiteConvite aceite, string? ip, CancellationToken ct);
 }
 
+/// <summary>Nova senha para quem esqueceu: o dono gera o link; a pessoa o usa sem login.</summary>
+public interface IServicoNovaSenha
+{
+    Task<LinkNovaSenhaGerado> GerarAsync(long usuarioId, string? ip, string? navegador, CancellationToken ct);
+    Task<NovaSenhaParaCriar> ObterAsync(string? token, CancellationToken ct);
+    Task UsarAsync(string? token, string? senha, string? ip, string? navegador, CancellationToken ct);
+}
+
 public interface IServicoClinica
 {
     Task<DadosClinica> ObterAsync(CancellationToken ct);

@@ -17,10 +17,11 @@ select.papel { width: auto; }
 .painel-permissoes .painel-lateral-topo p { margin: 6px 0 0; }
 @media (max-width: 480px) { .gestos select { width: 132px; } }
 @media (max-width: 340px) { .gestos li { grid-template-columns: 1fr; } .gestos select { width: 100%; } }
-/* Cabem "Permissões" e "Desativar" lado a lado; um terceiro botão (Novo link) desce. */
+/* Cabem "Permissões", "Nova senha" e "Desativar" lado a lado no computador. */
 .tabela th, .tabela td { padding-left: 14px; padding-right: 14px; }
 .tabela th:first-child, .tabela td:first-child { padding-left: 20px; }
-.tabela td.acoes { min-width: 212px; }
+.tabela td.acoes { min-width: 320px; }
+@media (max-width: 1200px) { .tabela td.acoes { min-width: 212px; } }
 @media (max-width: 700px) { .tabela td.acoes { min-width: 0; } .tabela td, .tabela td:first-child { padding-left: 0; padding-right: 0; } }
 
 /* O que cada papel faz: vem da mesma tabela das rotas. */
